@@ -257,3 +257,126 @@ def test_activity_without_analytics_still_returns_204() -> None:
     with TestClient(application) as client:
         application.state.posthog_client = None
         assert client.post("/api/v1/notifications/activity").status_code == 204
+
+
+# ------------------------------------------------------------------------- client events
+
+INSTALL_ID = "3f1c2b8e-9d4a-4c1e-8b7a-2e5f6a7b8c9d"
+
+
+def _events_client(recorder):
+    application = create_app()
+    client = TestClient(application)
+    client.__enter__()
+    application.state.posthog_client = recorder
+    return client
+
+
+@pytest.fixture()
+def events_client():
+    recorder = RecordingClient()
+    client = _events_client(recorder)
+    yield client, recorder
+    client.__exit__(None, None, None)
+
+
+def _batch(*events, install_id=INSTALL_ID):
+    return {"install_id": install_id, "events": list(events)}
+
+
+def test_anonymous_events_use_the_install_id(events_client) -> None:
+    client, recorder = events_client
+    response = client.post(
+        "/api/v1/analytics/events",
+        json=_batch(
+            {"name": "app_opened", "properties": {"first_open": True, "src": "expo"}},
+            {"name": "map_opened"},
+        ),
+    )
+    assert response.status_code == 204
+    assert recorder.events() == ["app_opened", "map_opened"]
+    for call in [c for c in recorder.calls if c[0] == "capture"]:
+        assert call[2]["distinct_id"] == INSTALL_ID
+    assert recorder.captured("app_opened") == [{"first_open": True, "src": "expo"}]
+
+
+def test_unknown_events_and_properties_are_dropped(events_client) -> None:
+    client, recorder = events_client
+    response = client.post(
+        "/api/v1/analytics/events",
+        json=_batch(
+            {"name": "$identify", "properties": {"$anon_distinct_id": "x"}},
+            {"name": "screen_viewed"},
+            {"name": "post_create_abandoned", "properties": {"post_type": "lost", "step": "x"}},
+        ),
+    )
+    assert response.status_code == 204
+    assert recorder.events() == ["post_create_abandoned"]
+    assert recorder.captured("post_create_abandoned") == [{"post_type": "lost"}]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"install_id": "not-a-uuid", "events": [{"name": "map_opened"}]},
+        {"install_id": INSTALL_ID, "events": []},
+        {"install_id": INSTALL_ID, "events": [{"name": "map_opened"}] * 21},
+        {"install_id": INSTALL_ID, "events": [{"name": "x" * 65}]},
+        {"install_id": INSTALL_ID, "events": [{"name": "app_opened", "properties": {"src": 1}}]},
+    ],
+)
+def test_malformed_batches_are_rejected(events_client, body) -> None:
+    client, recorder = events_client
+    assert client.post("/api/v1/analytics/events", json=body).status_code == 422
+    assert recorder.events() == []
+
+
+def test_implausible_client_times_fall_back_to_server_time() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.api.v1.routes.analytics import event_time
+
+    now = datetime(2026, 11, 28, 12, tzinfo=UTC)
+    recent = now - timedelta(minutes=30)
+    assert event_time(recent, now) == recent
+    assert event_time(now - timedelta(days=3), now) == now
+    assert event_time(now + timedelta(hours=1), now) == now
+    assert event_time(None, now) == now
+
+
+def test_events_without_analytics_still_return_204() -> None:
+    client = _events_client(None)
+    try:
+        response = client.post("/api/v1/analytics/events", json=_batch({"name": "feed_opened"}))
+        assert response.status_code == 204
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_an_invalid_token_only_makes_the_batch_anonymous(events_client) -> None:
+    client, recorder = events_client
+    response = client.post(
+        "/api/v1/analytics/events",
+        json=_batch({"name": "feed_opened"}),
+        headers={"Authorization": "Bearer expired-or-garbage"},
+    )
+    assert response.status_code == 204
+    (call,) = [c for c in recorder.calls if c[0] == "capture"]
+    assert call[2]["distinct_id"] == INSTALL_ID
+
+
+def test_login_links_the_install_id_to_the_account(run_with) -> None:
+    user = _user()
+    client, recorder = run_with(FakeAuthService(user, created=False))
+
+    client.post("/api/v1/auth/google", json={"id_token": "t"}, headers={"X-Install-Id": INSTALL_ID})
+
+    assert recorder.events() == ["$identify", "user_logged_in"]
+    (identify,) = recorder.captured("$identify")
+    assert identify == {"$anon_distinct_id": INSTALL_ID}
+
+
+def test_a_malformed_install_id_is_ignored_at_login(run_with) -> None:
+    client, recorder = run_with(FakeAuthService(_user(), created=False))
+    client.post("/api/v1/auth/google", json={"id_token": "t"}, headers={"X-Install-Id": "abc"})
+    assert recorder.events() == ["user_logged_in"]

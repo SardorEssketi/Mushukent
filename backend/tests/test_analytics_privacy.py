@@ -32,6 +32,8 @@ ALLOWED_EVENT_PROPERTIES = {
     "method",
     "language",
     "signup_method",
+    # Links the pre-sign-in install id (a random UUID) to the account.
+    "$anon_distinct_id",
 }
 
 
@@ -136,8 +138,13 @@ def test_every_capture_call_in_the_codebase_uses_only_allowed_properties() -> No
                         "is_moderator",
                     }, (path.name, keys)
                 else:
-                    # Dynamic properties are only allowed where they are the audited helper's own.
-                    assert path.name == "auth.py", (path.name, ast.unparse(keyword.value))
+                    # Dynamic properties are only allowed where they are the audited helper's own,
+                    # or the client-event whitelist (tested in test_analytics_funnel.py).
+                    audited = path.relative_to(APP_DIR).as_posix()
+                    assert audited in {
+                        "api/v1/routes/auth.py",
+                        "api/v1/routes/analytics.py",
+                    }, (audited, ast.unparse(keyword.value))
     assert checked > 10
 
 
@@ -149,3 +156,32 @@ def test_posthog_log_export_only_carries_the_health_check() -> None:
         and path.name not in {"posthog_logging.py"}
     ]
     assert users == ["health.py"]
+
+
+# Client-event properties: closed sets, booleans or our own campaign slugs, never free text.
+CLIENT_EVENT_PROPERTIES = {"first_open", "src", "post_type", "step", "type"}
+
+
+def test_client_event_whitelist_only_carries_reviewed_properties() -> None:
+    from app.api.v1.routes.analytics import EVENT_WHITELIST
+
+    names = {name for validators in EVENT_WHITELIST.values() for name in validators}
+    assert names <= CLIENT_EVENT_PROPERTIES, names - CLIENT_EVENT_PROPERTIES
+
+
+def test_client_events_drop_personal_data_and_free_text() -> None:
+    from app.api.v1.routes.analytics import clean_properties
+
+    hostile = {
+        "src": "Call +998901234567",
+        "post_type": "cat",
+        "email": EMAIL,
+        "name": NAME,
+        "lat": "41.3111",
+        "text": "private bio text",
+        "type": "comment",
+    }
+    assert clean_properties("post_create_started", hostile) == {"post_type": "cat"}
+    assert clean_properties("app_opened", hostile) == {}
+    assert clean_properties("notification_opened", hostile) == {"type": "comment"}
+    assert clean_properties("$identify", hostile) is None

@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from posthog import identify_context, new_context
 from structlog import get_logger
@@ -33,6 +35,15 @@ router = APIRouter(prefix="/auth")
 logger = get_logger(__name__)
 
 
+def _install_id(request: Request) -> str | None:
+    """The client's random per-installation id (``X-Install-Id``), when it is a valid UUID."""
+    headers = getattr(request, "headers", None) or {}
+    try:
+        return str(UUID(headers.get("x-install-id", "")))
+    except ValueError:
+        return None
+
+
 def _identify_authenticated_user(
     request: Request,
     user: AuthUser,
@@ -60,6 +71,10 @@ def _identify_authenticated_user(
     with new_context():
         identify_context(str(user.id))
         posthog_client.set(distinct_id=str(user.id), properties=person_properties)
+        install_id = _install_id(request)
+        if install_id is not None:
+            # Merge the events this installation sent before sign-in into the account.
+            posthog_client.capture("$identify", properties={"$anon_distinct_id": install_id})
         if registration_method is not None:
             posthog_client.set_once(
                 distinct_id=str(user.id), properties={"signup_method": registration_method}
