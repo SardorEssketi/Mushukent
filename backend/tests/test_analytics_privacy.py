@@ -31,6 +31,10 @@ ALLOWED_EVENT_PROPERTIES = {
     # Forum (ADR-0026): a fixed category key and a boolean, never text.
     "category",
     "is_reply_to_reply",
+    # Registration funnel: sign-up method ("password" / "google") and interface language.
+    "method",
+    "language",
+    "signup_method",
 }
 
 
@@ -117,7 +121,7 @@ def test_every_capture_call_in_the_codebase_uses_only_allowed_properties() -> No
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
                 continue
-            if node.func.attr not in {"capture", "set"}:
+            if node.func.attr not in {"capture", "set", "set_once"}:
                 continue
             owner = ast.unparse(node.func.value)
             if "posthog" not in owner:
