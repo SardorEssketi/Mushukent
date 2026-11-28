@@ -7,9 +7,12 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+import posthog
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.analytics import SafeAnalyticsClient
+from app.core.client_platform import client_app_version, client_platform
 from app.core.dependencies import get_auth_service
 from app.features.auth.application.service import AuthSessionResult, RegistrationResult
 from app.features.auth.domain.models import AuthUser
@@ -146,3 +149,68 @@ def test_registration_without_analytics_still_succeeds(monkeypatch) -> None:
     with TestClient(application) as client:
         application.state.posthog_client = None
         assert client.post("/api/v1/auth/google", json={"id_token": "t"}).status_code == 200
+
+
+# ------------------------------------------------------------------ platform / environment
+
+
+@pytest.mark.parametrize(
+    ("headers", "expected"),
+    [
+        ({"x-client-platform": "android", "user-agent": "Mozilla/5.0"}, "android"),
+        ({"x-client-platform": "WEB"}, "web"),
+        ({"x-client-platform": "ios", "user-agent": "Dart/3.9 (dart:io)"}, "android"),
+        ({"user-agent": "Dart/3.9 (dart:io)"}, "android"),
+        ({"user-agent": "Mozilla/5.0 (Linux; Android 14) Chrome/130"}, "web"),
+        ({"user-agent": "curl/8.0"}, "unknown"),
+        ({}, "unknown"),
+    ],
+)
+def test_client_platform_prefers_the_header_then_the_user_agent(headers, expected) -> None:
+    assert client_platform(headers) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("0.2.3+18", "0.2.3+18"), ("1.0.0", "1.0.0"), ("0.2.3+18; drop", None), ("", None)],
+)
+def test_app_version_is_accepted_only_in_the_release_format(value, expected) -> None:
+    assert client_app_version({"x-app-version": value}) == expected
+
+
+def _tags_app():
+    application = create_app()
+
+    @application.get("/tags-probe")
+    def probe():
+        return posthog.get_tags()
+
+    return application
+
+
+def test_every_request_is_tagged_with_platform_and_app_version() -> None:
+    application = _tags_app()
+    with TestClient(application) as client:
+        application.state.posthog_client = RecordingClient()
+        android = client.get(
+            "/tags-probe",
+            headers={"User-Agent": "Dart/3.9 (dart:io)", "X-App-Version": "0.2.3+18"},
+        ).json()
+        browser = client.get("/tags-probe", headers={"User-Agent": "Mozilla/5.0"}).json()
+
+    assert android == {"platform": "android", "app_version": "0.2.3+18"}
+    assert browser == {"platform": "web"}
+
+
+def test_environment_is_added_to_every_captured_event() -> None:
+    recorder = RecordingClient()
+    client = SafeAnalyticsClient(recorder, base_properties={"environment": "production"})
+
+    client.capture("post_created", properties={"photo_count": 2})
+    client.capture("api_started")
+    client.set(distinct_id="u", properties={"preferred_language": "ru"})
+
+    assert recorder.captured("post_created") == [{"environment": "production", "photo_count": 2}]
+    assert recorder.captured("api_started") == [{"environment": "production"}]
+    (set_call,) = [call for call in recorder.calls if call[0] == "set"]
+    assert set_call[2]["properties"] == {"preferred_language": "ru"}

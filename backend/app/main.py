@@ -3,11 +3,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from posthog import identify_context, new_context
+from posthog import identify_context, new_context, tag
 from structlog import get_logger
 
 from app.api.v1.router import api_v1_router
 from app.core.analytics import Analytics
+from app.core.client_platform import client_app_version, client_platform
 from app.core.container import build_container
 from app.core.errors import register_error_handlers
 from app.core.load_shedding import LoadSheddingMiddleware
@@ -30,7 +31,11 @@ logger = get_logger(__name__)
 
 
 class PostHogContextMiddleware:
-    """Bind the authenticated user to the PostHog context for each request."""
+    """Bind the authenticated user and the client platform to the PostHog context per request.
+
+    Every event captured while handling the request carries ``platform`` (android / web /
+    unknown) and, when the client declares a valid one, ``app_version``.
+    """
 
     def __init__(self, app) -> None:
         self.app = app
@@ -47,7 +52,8 @@ class PostHogContextMiddleware:
             await self.app(scope, receive, send)
             return
 
-        authorization = dict(scope.get("headers", [])).get(b"authorization", b"").decode("latin-1")
+        raw_headers = dict(scope.get("headers", []))
+        authorization = raw_headers.get(b"authorization", b"").decode("latin-1")
         _, _, token = authorization.partition(" ")
         if self._token_service is None:
             self._token_service = JoseAccessTokenService(app.state.container.settings)
@@ -69,6 +75,14 @@ class PostHogContextMiddleware:
             context.__enter__()
             if principal is not None:
                 identify_context(str(principal.user_id))
+            headers = {
+                name.decode("latin-1"): raw_headers.get(name, b"").decode("latin-1")
+                for name in (b"x-client-platform", b"x-app-version", b"user-agent")
+            }
+            tag("platform", client_platform(headers))
+            app_version = client_app_version(headers)
+            if app_version is not None:
+                tag("app_version", app_version)
         except Exception as exc:
             logger.warning("analytics_context_failed", error_type=type(exc).__name__)
         try:
