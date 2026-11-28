@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.core.dependencies import get_current_active_user, get_notification_service
 from app.features.auth.application.schemas import ApiSuccess
@@ -55,10 +55,16 @@ def update_preferences(
 
 @router.post("/activity", status_code=status.HTTP_204_NO_CONTENT)
 def record_activity(
+    request: Request,
     user: AuthUser = Depends(get_current_active_user),
     service: NotificationService = Depends(get_notification_service),
 ) -> None:
-    service.record_activity(user.id)
+    # Signed-in clients call this on every launch and resume. The write is throttled to once
+    # per 15 minutes, and so is app_active: a retention signal that needs no client change.
+    if service.record_activity(user.id):
+        posthog_client = getattr(request.app.state, "posthog_client", None)
+        if posthog_client is not None:
+            posthog_client.capture("app_active")
 
 
 @router.post("/devices", status_code=status.HTTP_204_NO_CONTENT)
