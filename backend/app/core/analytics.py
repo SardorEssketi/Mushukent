@@ -26,10 +26,16 @@ _FAILURE_LOG_INTERVAL_SECONDS = 60.0
 
 
 class SafeAnalyticsClient:
-    """Proxy that turns any exception from the wrapped PostHog client into a log line."""
+    """Proxy that turns any exception from the wrapped PostHog client into a log line.
 
-    def __init__(self, client: Any) -> None:
+    ``base_properties`` (the deployment ``environment``) are added to every captured event,
+    including the ones sent outside a request (workers, ops metrics), so QA and local traffic
+    can be filtered out. An event's own properties win over them.
+    """
+
+    def __init__(self, client: Any, base_properties: dict[str, object] | None = None) -> None:
         self._client = client
+        self._base_properties = dict(base_properties or {})
         self._last_failure_log = 0.0
 
     def __getattr__(self, name: str) -> Any:
@@ -39,6 +45,11 @@ class SafeAnalyticsClient:
 
         def guarded(*args: Any, **kwargs: Any) -> Any:
             try:
+                if name == "capture" and self._base_properties:
+                    kwargs["properties"] = {
+                        **self._base_properties,
+                        **(kwargs.get("properties") or {}),
+                    }
                 return attribute(*args, **kwargs)
             except Exception as exc:  # analytics must never affect a request
                 self._log_failure(name, exc)
@@ -91,7 +102,9 @@ class Analytics:
                 disable_geoip=True,
             )
             atexit.register(self._raw_client.shutdown)
-            self.client = SafeAnalyticsClient(self._raw_client)
+            self.client = SafeAnalyticsClient(
+                self._raw_client, base_properties={"environment": settings.app_env}
+            )
         except Exception as exc:
             self._raw_client = None
             if settings.posthog_required:
