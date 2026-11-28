@@ -102,6 +102,7 @@ const beaconContext = {
   screen: { width: 390, height: 844 },
   Intl,
   URL,
+  URLSearchParams,
   fetch(url, options) { beacons.push({ url, body: JSON.parse(options.body) }); return Promise.resolve(); },
 };
 beaconContext.document = { ...context.document, referrer: '' };
@@ -111,5 +112,61 @@ assert.equal(beacons[0].body.distinct_id, '$posthog_cookieless');
 assert.equal(beacons[0].body.properties.$cookieless_mode, true);
 assert.equal(beacons[0].body.properties.$raw_user_agent, 'TestAgent/1.0');
 assert.equal(beacons[0].body.properties.$pathname, '/uz/');
+assert.equal(beacons[0].body.properties.$current_url, 'https://mushukistan.uz/uz/');
+assert.equal(beacons[0].body.properties.utm_source, undefined);
 assert.deepEqual(beaconValues, {}, 'beacon must not write browser storage');
 console.log('Cookieless page-view beacon passed.');
+
+// Attribution: only our slugs are kept, everything else in the query string is dropped, and
+// the source is carried on to Google Play (install referrer) and to the web app.
+function runBeacon({ hostname = 'mushukistan.uz', search = '', referrer = '', hrefs = [] }) {
+  const sent = [];
+  const links = hrefs.map((href) => {
+    const attributes = { href };
+    return { getAttribute: (name) => attributes[name], setAttribute: (name, value) => { attributes[name] = value; } };
+  });
+  const run = {
+    ...beaconContext,
+    location: { hostname, search, pathname: '/', href: `https://${hostname}/${search}` },
+    fetch(url, options) { sent.push(JSON.parse(options.body)); return Promise.resolve(); },
+  };
+  run.document = { ...context.document, referrer, querySelectorAll: () => links };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'src/site.js'), 'utf8'), run);
+  return { sent, links: links.map((link) => link.getAttribute('href')) };
+}
+
+const play = 'https://play.google.com/store/apps/details?id=uz.mushukistan.app';
+const expo = runBeacon({
+  search: '?src=expo&fbclid=IwAR0abc&email=a%40b.uz&utm_campaign=autumn-2026',
+  referrer: 'https://l.facebook.com/l.php?u=https%3A%2F%2Fmushukistan.uz%2F&h=private',
+  hrefs: [play, '/feed', '/map', '/privacy'],
+});
+assert.equal(expo.sent.length, 1);
+const props = expo.sent[0].properties;
+assert.equal(props.utm_source, 'expo');
+assert.equal(props.utm_campaign, 'autumn-2026');
+assert.equal(props.$current_url, 'https://mushukistan.uz/');
+assert.equal(props.$referrer, 'https://l.facebook.com/');
+assert.equal(props.$referring_domain, 'l.facebook.com');
+const body = JSON.stringify(expo.sent[0]);
+for (const secret of ['fbclid', 'IwAR0abc', 'a%40b', 'a@b', 'private']) {
+  assert.ok(!body.includes(secret), `beacon must not carry ${secret}`);
+}
+assert.deepEqual(expo.links, [
+  `${play}&referrer=utm_source%3Dexpo%26utm_campaign%3Dautumn-2026`,
+  '/feed?src=expo',
+  '/map?src=expo',
+  '/privacy',
+]);
+
+const utm = runBeacon({ search: '?utm_source=flyer&utm_medium=qr' });
+assert.equal(utm.sent[0].properties.utm_source, 'flyer');
+assert.equal(utm.sent[0].properties.utm_medium, 'qr');
+
+const freeText = runBeacon({ search: '?src=Expo%20Hall%20%2B998901234567', hrefs: [play] });
+assert.equal(freeText.sent[0].properties.utm_source, undefined);
+assert.deepEqual(freeText.links, [play], 'an invalid source leaves links unchanged');
+
+assert.equal(runBeacon({ hostname: 'copy-of-the-site.example' }).sent.length, 0, 'copies elsewhere send nothing');
+assert.equal(runBeacon({ hostname: 'www.mushukistan.uz' }).sent.length, 1);
+console.log('Landing attribution and host check passed.');
