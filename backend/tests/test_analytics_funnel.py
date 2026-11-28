@@ -13,7 +13,11 @@ from fastapi.testclient import TestClient
 
 from app.core.analytics import SafeAnalyticsClient
 from app.core.client_platform import client_app_version, client_platform
-from app.core.dependencies import get_auth_service
+from app.core.dependencies import (
+    get_auth_service,
+    get_current_active_user,
+    get_notification_service,
+)
 from app.features.auth.application.service import AuthSessionResult, RegistrationResult
 from app.features.auth.domain.models import AuthUser
 from app.main import create_app
@@ -214,3 +218,42 @@ def test_environment_is_added_to_every_captured_event() -> None:
     assert recorder.captured("api_started") == [{"environment": "production"}]
     (set_call,) = [call for call in recorder.calls if call[0] == "set"]
     assert set_call[2]["properties"] == {"preferred_language": "ru"}
+
+
+# ------------------------------------------------------------------------------ app_active
+
+
+class FakeNotificationService:
+    def __init__(self, written: bool) -> None:
+        self.written = written
+
+    def record_activity(self, user_id) -> bool:
+        return self.written
+
+
+@pytest.mark.parametrize(("written", "expected"), [(True, ["app_active"]), (False, [])])
+def test_app_active_follows_the_throttled_activity_write(written, expected) -> None:
+    application = create_app()
+    user = _user()
+    application.dependency_overrides[get_current_active_user] = lambda: user
+    application.dependency_overrides[get_notification_service] = lambda: FakeNotificationService(
+        written
+    )
+    recorder = RecordingClient()
+    with TestClient(application) as client:
+        application.state.posthog_client = recorder
+        response = client.post("/api/v1/notifications/activity")
+
+    assert response.status_code == 204
+    assert recorder.events() == expected
+
+
+def test_activity_without_analytics_still_returns_204() -> None:
+    application = create_app()
+    application.dependency_overrides[get_current_active_user] = lambda: _user()
+    application.dependency_overrides[get_notification_service] = lambda: FakeNotificationService(
+        True
+    )
+    with TestClient(application) as client:
+        application.state.posthog_client = None
+        assert client.post("/api/v1/notifications/activity").status_code == 204
