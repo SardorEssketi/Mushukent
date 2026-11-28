@@ -380,3 +380,47 @@ def test_a_malformed_install_id_is_ignored_at_login(run_with) -> None:
     client, recorder = run_with(FakeAuthService(_user(), created=False))
     client.post("/api/v1/auth/google", json={"id_token": "t"}, headers={"X-Install-Id": "abc"})
     assert recorder.events() == ["user_logged_in"]
+
+
+# ------------------------------------------------------------------------ internal accounts
+
+
+@pytest.fixture()
+def internal_ids(monkeypatch: pytest.MonkeyPatch):
+    from app.core.config import get_settings
+
+    def apply(value: str) -> None:
+        monkeypatch.setenv("ANALYTICS_INTERNAL_USER_IDS", value)
+        get_settings.cache_clear()
+
+    yield apply
+    get_settings.cache_clear()
+
+
+def _person_properties(recorder: RecordingClient) -> dict:
+    (set_call,) = [call for call in recorder.calls if call[0] == "set"]
+    return set_call[2]["properties"]
+
+
+def test_allowlisted_accounts_are_marked_internal(run_with, internal_ids) -> None:
+    user = _user()
+    internal_ids(f" not-a-uuid , {str(user.id).upper()} ")
+    client, recorder = run_with(FakeAuthService(user, created=False))
+    client.post("/api/v1/auth/google", json={"id_token": "t"})
+    assert _person_properties(recorder)["$internal_or_test_user"] is True
+
+
+def test_moderators_are_marked_internal(run_with, internal_ids) -> None:
+    internal_ids("")
+    user = _user()
+    user.is_moderator = True
+    client, recorder = run_with(FakeAuthService(user, created=False))
+    client.post("/api/v1/auth/google", json={"id_token": "t"})
+    assert _person_properties(recorder)["$internal_or_test_user"] is True
+
+
+def test_other_accounts_are_explicitly_not_internal(run_with, internal_ids) -> None:
+    internal_ids(str(uuid4()))
+    client, recorder = run_with(FakeAuthService(_user(), created=False))
+    client.post("/api/v1/auth/google", json={"id_token": "t"})
+    assert _person_properties(recorder)["$internal_or_test_user"] is False
