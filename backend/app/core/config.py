@@ -2,6 +2,7 @@ from functools import lru_cache
 from ipaddress import IPv4Network, IPv6Network, ip_network
 from pathlib import Path
 from typing import Self
+from uuid import UUID
 
 from cryptography.fernet import Fernet
 from pydantic import Field, field_validator, model_validator
@@ -28,6 +29,10 @@ class Settings(BaseSettings):
     # Analytics are optional by default. Set POSTHOG_REQUIRED=true to fail startup instead when
     # PostHog is not configured or cannot be initialised.
     posthog_required: bool = Field(default=False, alias="POSTHOG_REQUIRED")
+    # Comma-separated account ids (UUIDs) of team, QA and test accounts. They are marked
+    # $internal_or_test_user in PostHog so the test-account filter excludes them. Keep the list
+    # in the server's .env only (the repository is public).
+    analytics_internal_user_ids_value: str = Field(default="", alias="ANALYTICS_INTERNAL_USER_IDS")
 
     api_prefix: str = Field(default="/api/v1", alias="API_PREFIX")
     cors_allowed_origins: str = Field(default="", alias="CORS_ALLOWED_ORIGINS")
@@ -155,6 +160,17 @@ class Settings(BaseSettings):
     firebase_credentials_file: str = Field(default="", alias="FIREBASE_CREDENTIALS_FILE")
     firebase_project_id: str = Field(default="", alias="FIREBASE_PROJECT_ID")
     push_token_encryption_key: str = Field(default="", alias="PUSH_TOKEN_ENCRYPTION_KEY")
+
+    @property
+    def analytics_internal_user_ids(self) -> frozenset[str]:
+        """Valid UUIDs from ANALYTICS_INTERNAL_USER_IDS, normalised; malformed entries ignored."""
+        ids: set[str] = set()
+        for value in self.analytics_internal_user_ids_value.split(","):
+            try:
+                ids.add(str(UUID(value.strip())))
+            except ValueError:
+                continue
+        return frozenset(ids)
 
     @property
     def google_oauth_client_ids(self) -> list[str]:

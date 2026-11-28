@@ -35,6 +35,14 @@ router = APIRouter(prefix="/auth")
 logger = get_logger(__name__)
 
 
+def _is_internal_account(request: Request, user: AuthUser) -> bool:
+    """Team/QA/test accounts (ANALYTICS_INTERNAL_USER_IDS) and moderators."""
+    container = getattr(getattr(getattr(request, "app", None), "state", None), "container", None)
+    settings = getattr(container, "settings", None)
+    allowlist = getattr(settings, "analytics_internal_user_ids", frozenset())
+    return bool(user.is_moderator) or str(user.id) in allowlist
+
+
 def _install_id(request: Request) -> str | None:
     """The client's random per-installation id (``X-Install-Id``), when it is a valid UUID."""
     headers = getattr(request, "headers", None) or {}
@@ -66,6 +74,8 @@ def _identify_authenticated_user(
     person_properties: dict[str, object] = {
         "preferred_language": user.preferred_language,
         "is_moderator": user.is_moderator,
+        # Read by the project's test-account filter (cohort "Internal / Test users").
+        "$internal_or_test_user": _is_internal_account(request, user),
     }
 
     with new_context():

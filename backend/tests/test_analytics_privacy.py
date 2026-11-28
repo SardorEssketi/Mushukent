@@ -76,7 +76,11 @@ def test_identifying_a_user_sends_no_personal_data() -> None:
         assert secret not in sent, secret
     (set_call,) = [call for call in client.calls if call[0] == "set"]
     assert set_call[2]["distinct_id"] == str(user.id)
-    assert set(set_call[2]["properties"]) == {"preferred_language", "is_moderator"}
+    assert set(set_call[2]["properties"]) == {
+        "preferred_language",
+        "is_moderator",
+        "$internal_or_test_user",
+    }
 
 
 def test_identification_without_analytics_is_a_no_op() -> None:
