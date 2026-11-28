@@ -82,7 +82,12 @@ def test_read_only_public_gets_use_the_public_read_bucket(settings, path: str) -
 
 @pytest.mark.parametrize(
     "path",
-    ["/api/v1/views/seen", f"/api/v1/posts/{ID}/views", f"/api/v1/lost-pets/{ID}/views"],
+    [
+        "/api/v1/views/seen",
+        f"/api/v1/posts/{ID}/views",
+        f"/api/v1/lost-pets/{ID}/views",
+        "/api/v1/analytics/events",
+    ],
 )
 def test_view_telemetry_has_its_own_bucket(settings, path: str) -> None:
     key, limit = _rate_limit_key_and_limit(_request("POST", path), settings)
