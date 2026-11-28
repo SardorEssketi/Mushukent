@@ -24,7 +24,15 @@ NAME = "Private Person"
 PHONE = "+998901234567"
 TELEGRAM = "private_handle"
 # Property names that may be attached to events. Anything else needs a privacy review.
-ALLOWED_EVENT_PROPERTIES = {"photo_count", "comment_target", "login_method"}
+ALLOWED_EVENT_PROPERTIES = {
+    "photo_count",
+    "comment_target",
+    "login_method",
+    # Registration funnel: sign-up method ("password" / "google") and interface language.
+    "method",
+    "language",
+    "signup_method",
+}
 
 
 class RecordingClient:
@@ -110,7 +118,7 @@ def test_every_capture_call_in_the_codebase_uses_only_allowed_properties() -> No
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
                 continue
-            if node.func.attr not in {"capture", "set"}:
+            if node.func.attr not in {"capture", "set", "set_once"}:
                 continue
             owner = ast.unparse(node.func.value)
             if "posthog" not in owner:

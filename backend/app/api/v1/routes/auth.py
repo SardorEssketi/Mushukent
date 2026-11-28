@@ -38,8 +38,14 @@ def _identify_authenticated_user(
     user: AuthUser,
     event: str | None = None,
     properties: dict[str, object] | None = None,
+    registration_method: str | None = None,
 ) -> None:
-    """Identify successful auth transitions that lack a bearer-authenticated request."""
+    """Identify successful auth transitions that lack a bearer-authenticated request.
+
+    ``registration_method`` ("password" or "google") marks a transition that created the
+    account: exactly one ``user_registered`` is sent before ``event``, and the method is stored
+    once on the person so later logins never overwrite it.
+    """
     posthog_client = getattr(request.app.state, "posthog_client", None)
     if posthog_client is None:
         return
@@ -54,6 +60,17 @@ def _identify_authenticated_user(
     with new_context():
         identify_context(str(user.id))
         posthog_client.set(distinct_id=str(user.id), properties=person_properties)
+        if registration_method is not None:
+            posthog_client.set_once(
+                distinct_id=str(user.id), properties={"signup_method": registration_method}
+            )
+            posthog_client.capture(
+                "user_registered",
+                properties={
+                    "method": registration_method,
+                    "language": user.preferred_language,
+                },
+            )
         if event is not None:
             posthog_client.capture(event, properties=properties)
 
@@ -118,7 +135,7 @@ def register(
         accept_privacy=payload.accept_privacy,
     )
     if result.user is not None:
-        _identify_authenticated_user(request, result.user, event="user_registered")
+        _identify_authenticated_user(request, result.user, registration_method="password")
     return ApiSuccess(
         data=VerificationTokenData(
             email=result.email,
@@ -192,6 +209,7 @@ def login_with_google(
         result.user,
         event="user_logged_in",
         properties={"login_method": "google"},
+        registration_method="google" if result.created else None,
     )
     return ApiSuccess(
         data=AuthLoginData(
