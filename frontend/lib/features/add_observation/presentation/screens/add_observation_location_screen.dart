@@ -10,6 +10,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/osm_attribution.dart';
+import '../../../map/application/map_tiles.dart';
 import '../../application/add_observation_controller.dart';
 
 class AddObservationLocationScreen extends ConsumerStatefulWidget {
@@ -23,6 +24,7 @@ class AddObservationLocationScreen extends ConsumerStatefulWidget {
 class _AddObservationLocationScreenState
     extends ConsumerState<AddObservationLocationScreen> {
   final MapController _mapController = MapController();
+  late final TileLayer _tileLayer = buildMapTileLayer();
   LatLng? _selectedPoint;
   bool _resolvingCurrentLocation = false;
 
@@ -151,6 +153,7 @@ class _AddObservationLocationScreenState
             const SizedBox(height: AppSpacing.md),
             _LocationPickerMap(
               mapController: _mapController,
+              tileLayer: _tileLayer,
               selectedPoint: _selectedPoint,
               onTap: (point) {
                 setState(() {
@@ -174,11 +177,15 @@ class _AddObservationLocationScreenState
 class _LocationPickerMap extends StatelessWidget {
   const _LocationPickerMap({
     required this.mapController,
+    required this.tileLayer,
     required this.selectedPoint,
     required this.onTap,
   });
 
   final MapController mapController;
+
+  /// Kept by the screen's state so taps (rebuilds) never reload the tiles.
+  final TileLayer tileLayer;
   final LatLng? selectedPoint;
   final ValueChanged<LatLng> onTap;
 
@@ -210,20 +217,14 @@ class _LocationPickerMap extends StatelessWidget {
                 initialCenter: selectedPoint ?? const LatLng(41.3111, 69.2797),
                 initialZoom: selectedPoint == null ? 13.5 : 15.5,
                 cameraConstraint: CameraConstraint.contain(
-                  bounds: LatLngBounds(
-                    const LatLng(41.1800, 69.0500),
-                    const LatLng(41.4300, 69.4200),
-                  ),
+                  bounds: mapPickerBounds,
                 ),
                 minZoom: 11,
                 maxZoom: 18,
                 onTap: (_, point) => onTap(point),
               ),
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'mushukistan_frontend',
-                ),
+                tileLayer,
                 MarkerLayer(markers: markers),
                 const OsmAttribution(),
               ],
