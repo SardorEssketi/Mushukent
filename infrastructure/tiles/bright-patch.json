@@ -1,0 +1,6 @@
+{
+  "poi-railway": {
+    "filter": ["all", ["==", "$type", "Point"], ["has", "name"], ["==", "class", "railway"],
+               ["in", "subclass", "station", "subway", "halt"]]
+  }
+}

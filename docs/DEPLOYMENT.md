@@ -139,6 +139,7 @@ cmd /c "ssh -i %USERPROFILE%\.ssh\<root-key> -o IdentitiesOnly=yes $t sh -s < sc
 | Database | `postgis/postgis:15-3.4` | container `mushukistan-db`, volume `mushukistan_postgres_data` | **never recreated**; only Alembic migrations and backups |
 | Media | Cloudflare R2 (`R2_*` in `.env`), served from `media.mushukistan.uz` | external | nothing (local `backend_media` volume is dev only) |
 | TLS | Let's Encrypt on the host, `/etc/letsencrypt` | host files mounted read-only | nothing |
+| Map tiles | `scripts/tiles/rebuild.sh` on the owner's workstation (never on the server) | R2 bucket `mushukistan-tiles`, served from `tiles.mushukistan.uz` through the Cloudflare cache | nothing on the server; monthly rebuild, rollback and kill switch in `docs/maps/TILES_RUNBOOK.md` |
 
 Flutter Web and the landing page are **one release unit** with the Nginx config.
 They are always replaced as complete directories, never file by file.
@@ -306,6 +307,7 @@ for kept copies.
 | --- | --- |
 | Web/landing release failed | Switch only Nginx back with the command printed by `activate-web-release.sh` (also saved in the new release's `PREVIOUS_STATE.txt`): Compose from the previous working directory, same file set, `up -d --no-deps --no-build --force-recreate nginx`. That directory's symlinks still point to the previous web release, so keep both directories. Then `verify-public.sh` against the old bundle hash. No data or migration is involved. |
 | Backend failed, schema additive | Run Compose from the previous release directory (its overlay pins the previous image and the uvicorn-only command): stop the worker, recreate backend, wait healthy, recreate worker, then `nginx -s reload`. Keep the migrated schema; do not `alembic downgrade`. Check whether the rollback regresses privacy (see the plan's section 6). |
+| Map tiles wrong or broken | `docs/maps/TILES_RUNBOOK.md`, section Rollback: re-upload the previous build, `release-web rollback` for web, or the kill switch (remove the tiles custom domain) for Android. Never a Cloudflare block rule on the tiles host. |
 | Data loss/corruption | Last resort and the user's decision: restore the pre-release dump to a scratch database first, compare, and only with explicit approval restore to production. Never delete `mushukistan_postgres_data`. |
 
 ### Troubleshooting
