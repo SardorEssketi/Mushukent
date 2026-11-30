@@ -50,5 +50,11 @@ void main() {
     );
     expect(nginx, contains('add_header Content-Security-Policy'));
     expect(nginx, contains("connect-src 'self' blob:"));
+    final connectSrc = RegExp(r'connect-src ([^;]+);').firstMatch(nginx)!.group(1)!;
+    // Self-hosted basemap, plus OpenStreetMap for the per-tile fallback.
+    expect(connectSrc.split(' '), containsAll(<String>[
+      'https://tiles.mushukistan.uz',
+      'https://tile.openstreetmap.org',
+    ]));
   });
 }
