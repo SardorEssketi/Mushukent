@@ -52,7 +52,10 @@ section 9 closes these).
   | `name:en` | 10,139 | 73% |
   | `name:uz` | 3,165 | **23%** |
 
-  Which language the plain `name` tag is mostly in: **Not checked** (the query timed out).
+  Which language the plain `name` tag is in: **mixed**. On an Overpass mirror with data from
+  2026-07, `name` equals `name:ru` on 1,130 ways and `name:uz` on 2,885. So for most streets
+  `name` matches neither, and the `ru` set needs `name:ru` first. The spike confirms this on
+  current data.
 - **The OpenMapTiles schema has no `uz`** in its 80-language list (Verified, `openmaptiles.yaml`).
   It does carry `name:ru`, `name:en` and the computed `name:latin`.
 - **What is realistic:**
