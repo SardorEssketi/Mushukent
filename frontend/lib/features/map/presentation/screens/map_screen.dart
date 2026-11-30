@@ -20,6 +20,7 @@ import '../../../feed/presentation/widgets/feed_card_parts.dart';
 import '../../../posts/application/post_view_recorder.dart';
 import '../../application/map_marker_selection.dart';
 import '../../application/map_places_cache.dart';
+import '../../application/map_tiles.dart';
 import '../../application/map_viewport.dart';
 import '../../../../core/widgets/busy_retry_action.dart';
 import '../widgets/map_clustered_marker_layer.dart';
@@ -83,10 +84,7 @@ class MapScreen extends ConsumerStatefulWidget {
 class _MapScreenState extends ConsumerState<MapScreen>
     with TickerProviderStateMixin {
   final MapController _mapController = MapController();
-  late final TileLayer _tileLayer = TileLayer(
-    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    userAgentPackageName: 'mushukistan_frontend',
-  );
+  late final TileLayer _tileLayer = buildMapTileLayer();
   AnimationController? _centerAnimationController;
   late final ViewportRequestScheduler _viewportScheduler;
   MapCamera? _currentCamera;

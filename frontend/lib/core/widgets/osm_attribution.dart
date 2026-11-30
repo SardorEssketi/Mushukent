@@ -6,6 +6,10 @@ import 'package:url_launcher/url_launcher.dart';
 final Uri osmCopyrightUri =
     Uri.parse('https://www.openstreetmap.org/copyright');
 
+/// The OpenMapTiles page: our basemap is rendered with the OpenMapTiles
+/// schema and the OSM Bright style, whose licence asks for a visible credit.
+final Uri openMapTilesUri = Uri.parse('https://openmaptiles.org/');
+
 /// How long the credit stays open when a map appears. OSM's attribution
 /// guidelines require it to be visible without interaction; it may collapse
 /// after five seconds (or on map interaction) into the (i) button, from which
@@ -20,8 +24,9 @@ const Duration osmAttributionInitialDisplay = Duration(seconds: 5);
 @visibleForTesting
 Duration? debugOsmAttributionInitialDisplay;
 
-/// "© OpenStreetMap contributors", linked to the licence page. Every map
-/// that shows OpenStreetMap-based tiles must include it as a map child.
+/// "© OpenMapTiles" and "© OpenStreetMap contributors", each linked. Every
+/// map must include it as a map child. It sits bottom left, clear of the
+/// map's own controls on the right.
 class OsmAttribution extends StatelessWidget {
   const OsmAttribution({super.key, this.openUri = _openExternally});
 
@@ -31,9 +36,14 @@ class OsmAttribution extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RichAttributionWidget(
+      alignment: AttributionAlignment.bottomLeft,
       popupInitialDisplayDuration:
           debugOsmAttributionInitialDisplay ?? osmAttributionInitialDisplay,
       attributions: [
+        TextSourceAttribution(
+          'OpenMapTiles',
+          onTap: () => openUri(openMapTilesUri),
+        ),
         TextSourceAttribution(
           'OpenStreetMap contributors',
           onTap: () => openUri(osmCopyrightUri),

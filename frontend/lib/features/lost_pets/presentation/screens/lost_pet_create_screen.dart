@@ -22,11 +22,7 @@ import '../../../../core/widgets/osm_attribution.dart';
 import '../../../add_observation/application/pet_post_draft_controller.dart';
 import '../../../add_observation/presentation/widgets/contact_share_notice.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
-
-final _tashkentBounds = LatLngBounds(
-  const LatLng(41.1800, 69.0500),
-  const LatLng(41.4300, 69.4200),
-);
+import '../../../map/application/map_tiles.dart';
 
 class LostPetCreateScreen extends ConsumerStatefulWidget {
   const LostPetCreateScreen({super.key});
@@ -338,6 +334,7 @@ class LostPetLocationPicker extends StatefulWidget {
 class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
   static const _initialCenter = LatLng(41.3111, 69.2797);
   final MapController _mapController = MapController();
+  late final TileLayer _tileLayer = buildMapTileLayer();
   bool _locating = false;
 
   Future<void> _useCurrentLocation() async {
@@ -391,7 +388,7 @@ class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
                 initialCenter: selectedPoint ?? _initialCenter,
                 initialZoom: 13.5,
                 cameraConstraint: CameraConstraint.contain(
-                  bounds: _tashkentBounds,
+                  bounds: mapPickerBounds,
                 ),
                 minZoom: 11,
                 maxZoom: 18,
@@ -405,10 +402,7 @@ class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
                 },
               ),
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'mushukistan_frontend',
-                ),
+                _tileLayer,
                 if (selectedPoint != null)
                   MarkerLayer(
                     markers: [

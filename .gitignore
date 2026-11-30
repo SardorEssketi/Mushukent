@@ -22,6 +22,8 @@ build/
 
 # Env files
 .env
+# Scoped R2 token for the tiles bucket (scripts/tiles)
+.r2-tiles.env*
 /frontend/android/app/google-services.json
 **/firebase-admin*.json
 **/service-account*.json
