@@ -1,6 +1,6 @@
 # Self-hosted map tiles on Cloudflare R2: plan
 
-Status: **plan only, nothing built** (2026-11-30). It replaces load-300 audit item P2 (deferred
+Status: **built and live on the web since 2026-12-01** (Android with +18). Operations: `TILES_RUNBOOK.md`; client: `TILES_CLIENT_PLAN.md`. Originally: plan only, nothing built (2026-11-30). It replaces load-300 audit item P2 (deferred
 2026-11-28) and supersedes the draft `docs/audits/load-300/TILES_SELFHOST_PLAN.md` on branch
 `perf/fixes` (commit 75b1fa9). The provider comparison and the per-session tile measurement stay in
 `TILE_PROVIDERS.md` on the same branch.

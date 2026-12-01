@@ -1,6 +1,34 @@
 # Self-hosted tiles: client switch plan (+18)
 
-Status: **plan only, no code** (2026-11-30). Follows `SELF_HOSTED_TILES_PLAN.md`.
+Status (2026-12-01): **implemented; web live, Android pending.**
+- Code: PR #29, merged as `main` commit `2a7b2ed`.
+- Web: released as `20261130-2a7b2ed-self-hosted-tiles` on 2026-12-01, verified (see the release
+  record in `docs/DEPLOYMENT.md`).
+- Android: still on OpenStreetMap until **+18** (see "Android: how the tiles reach +18" below).
+- Operations: `docs/maps/TILES_RUNBOOK.md`.
+
+The plan below is kept as written on 2026-11-30, with three changes made in the implementation:
+- **Branch:** an own branch from `main` (`feat/self-hosted-tiles`) and an early web release, not
+  `feat/analytics-funnel` (owner decision).
+- **Fade-in:** turned off.
+- **`tileBounds`:** set to the coverage, so tiles outside it are never requested.
+
+## Android: how the tiles reach +18
+
+There is **no +18 build for now** (owner, 2026-12-01). The tiles reach Android only through +18,
+built together with the analytics work.
+- **Before the +18 build, `feat/analytics-funnel` must contain `main` with the tiles commits**
+  (`2a7b2ed` or later): merge `main` into it, or build +18 from `main` after the analytics PR is
+  merged. A +18 built from the analytics branch alone would still load OpenStreetMap.
+- **Merge check, 2026-12-01:** `git merge-tree` of the local `feat/analytics-funnel` (`0eb36b7`)
+  with `main` `2a7b2ed` gave **no conflicts**. The analytics changes do not touch the map files.
+- **Not on GitHub:** on 2026-12-01 `feat/analytics-funnel` existed only in the owner's local
+  checkout. Push it before relying on it.
+- **Checks on the +18 build:**
+  - its `main.dart.js` (web) and APK contain `tiles.mushukistan.uz/bright-ru`;
+  - `flutter test test/features/map/map_tiles_test.dart` passes on the merged tree;
+  - then the device QA in section 5.
+
 
 **What is live:** `https://tiles.mushukistan.uz/bright-ru/{z}/{x}/{y}.webp`, uploaded to R2 bucket
 `mushukistan-tiles`.
