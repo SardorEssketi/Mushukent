@@ -2,6 +2,8 @@
 # Monthly rebuild of the self-hosted basemap (docs/maps/TILES_RUNBOOK.md).
 # Runs on the owner's workstation with Docker. NEVER on the production server.
 #
+#   bash scripts/tiles/rebuild.sh --fetch-only  # download the pinned inputs, verify their MD5/SHA-256,
+#                                            # build the style; no Docker, no render, no bucket access
 #   bash scripts/tiles/rebuild.sh            # render + checks + upload DRY RUN (default)
 #   bash scripts/tiles/rebuild.sh --upload   # same, then asks you to type the set name to upload,
 #                                            # then runs the edge gate (verify_edge.sh)
@@ -14,7 +16,8 @@
 set -euo pipefail
 export MSYS_NO_PATHCONV=1   # Git Bash: keep /data container paths as they are
 
-ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+# Windows (Git Bash): use D:/... paths so Windows Python and Docker read them; plain pwd elsewhere.
+ROOT=$(cd "$(dirname "$0")/../.." && { pwd -W 2>/dev/null || pwd; })
 # shellcheck disable=SC1091
 source <(grep -E '^[A-Z0-9_]+=' "$ROOT/infrastructure/tiles/sources.lock")
 SET=${TILES_LABEL_SET:-ru}
@@ -28,8 +31,11 @@ SERVER=tiles-rebuild-server
 step() { printf '\n== %s\n' "$*"; }
 need() { command -v "$1" >/dev/null || { echo "missing: $1"; exit 1; }; }
 sha_ok() { [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || { echo "SHA-256 mismatch: $1"; exit 1; }; }
-for c in docker curl python unzip sha256sum md5sum; do need "$c"; done
-docker info >/dev/null 2>&1 || { echo "Docker is not running"; exit 1; }
+for c in curl python unzip sha256sum md5sum; do need "$c"; done
+if [ "$UPLOAD" != "--fetch-only" ]; then
+  need docker
+  docker info >/dev/null 2>&1 || { echo "Docker is not running"; exit 1; }
+fi
 mkdir -p "$W/data" "$W/styles/osm-bright" "$W/serve/styles" "$W/out"
 
 step "1/7 OSM extract"
@@ -61,6 +67,10 @@ cat > "$W/serve/config.json" <<JSON
   "data": { "tashkent": { "mbtiles": "tashkent.mbtiles" } }
 }
 JSON
+if [ "$UPLOAD" = "--fetch-only" ]; then
+  echo "FETCH-ONLY OK: extract MD5, style/sprite/font SHA-256 verified; style $STYLE_SET built in $W/serve/styles"
+  exit 0
+fi
 
 step "3/7 vector tiles (Planetiler)"
 docker run --rm -e JAVA_TOOL_OPTIONS=-Xmx2g -v "$W/data:/data" "$PLANETILER_IMAGE" \
