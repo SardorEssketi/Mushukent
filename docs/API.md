@@ -40,6 +40,9 @@ Rate limiting (MVP guidance)
 - Global conservative default: 60 requests / minute per authenticated user; 30 requests / minute per IP for anonymous endpoints.
 - Stricter limits on heavy endpoints: image upload and auth endpoints should be limited to 10 req/min per user or IP.
 - Return 429 with error.code = "RATE_LIMIT_EXCEEDED" and Retry-After header when limit exceeded.
+- Forum: `POST /forum/topics` uses the upload bucket, `PATCH /forum/topics/{id}` its own per-user
+  bucket (`RATE_LIMIT_FORUM_EDIT_PER_MINUTE`), public Forum reads the public-read bucket; topic
+  creation also has an hourly per-account cap (see Feature: Forum).
 
 Pagination format
 -----------------
@@ -970,6 +973,10 @@ Feature: Comments
 - Query: cursor, limit, order=asc|desc (default asc)
 - Response: GenericListResponse[CommentResponse]
 
+6a) POST and GET /api/v1/forum/topics/{topic_id}/comments
+- Forum replies: same shape as post comments, with `forum_topic_id` populated and the other
+  targets null. See Feature: Forum.
+
 7) DELETE /api/v1/comments/{comment_id}
 - Purpose: soft-delete a comment (owner or moderator)
 - Auth: Bearer
@@ -1119,6 +1126,78 @@ Feature: Feedback
 - Notification: after the row is committed, a best-effort Telegram message is sent to the developer in a background task. A missing or failing Telegram configuration never affects the response or the stored feedback.
 - There are no read, list, update or delete endpoints; feedback is read directly from the database and in Telegram.
 
+Feature: Forum (ADR-0026)
+-------------------------
+Topics in five fixed categories; replies are comments with `forum_topic_id` (see Feature:
+Comments). Free chat is an external Telegram group served as a link. Blocking follows
+`docs/BLOCKING.md`: topics and replies of a user who has a block with the viewer, in either
+direction, are hidden and interactions answer 404 like a missing topic.
+
+1) GET /api/v1/forum/meta
+- Auth: none
+- Response: `{"categories":["health","food_care","behavior","street_cats","about_app"],"chat_url":"https://t.me/mushukistan_chat"}`.
+  `chat_url` comes from the setting `FORUM_CHAT_URL` (default `https://t.me/mushukistan_chat`,
+  empty or an `https://` link); it is `null` when the setting is empty and the client hides the
+  chat card. Category labels are localized in the client.
+
+2) GET /api/v1/forum/topics?category=&limit=&cursor=
+- Auth: optional (a token applies the viewer's blocks)
+- Query: `category` one of the five keys (422 otherwise), `limit` 1-50 (default 20), opaque `cursor`
+- Order: pinned topics first, then `last_activity_at` desc, then id desc. A reply moves its topic
+  up, so a topic can move between pages while a reader pages through the list.
+- Response: GenericListResponse[ForumTopicListItem]: `id`, `category`, `title`, `preview` (first
+  200 characters of the text), `author` (`id`, `name`, `avatar_url`; null for a deleted account),
+  `thumb_url` (first photo), `photo_count`, `is_pinned`, `reply_count`, `last_activity_at`,
+  `created_at`, `edited_at`. `reply_count` is the number of replies the same viewer gets from the
+  reply list (`docs/COMMENT_COUNTS.md`).
+
+3) POST /api/v1/forum/topics
+- Auth: Bearer
+- Request: multipart form `category`, `title` (1-120 characters after trimming), `body`
+  (1-5,000), `photos` (0-3 JPEG/PNG files, 10 MB each). Optional UUID `Idempotency-Key` header:
+  the same publication protocol as posts (`docs/PUBLICATION_RELIABILITY.md`, operation
+  `target_kind = forum_topic`).
+- Response: ForumTopicResponse (201): the list fields plus `body` and `photos`
+  (`[{photo_url, thumb_url}]`).
+- Errors: 400 `INVALID_PAYLOAD` (more than 3 photos), 401, 409 publication codes, 413, 422
+  `VALIDATION_ERROR` / `INVALID_IMAGE`, 429 `FORUM_TOPIC_RATE_LIMITED` with `Retry-After` when the
+  account created `FORUM_TOPIC_CREATE_LIMIT_PER_HOUR` topics (default 5) in the last rolling hour.
+  Moderators are exempt from that cap (to seed starter topics). The request also counts in the
+  upload rate-limit bucket.
+
+4) GET /api/v1/forum/topics/{topic_id}
+- Auth: optional. Response: ForumTopicResponse. 404 `FORUM_TOPIC_NOT_FOUND` for a missing,
+  deleted or blocked topic.
+
+5) PATCH /api/v1/forum/topics/{topic_id}
+- Auth: Bearer; only the author (moderators cannot edit another user's topic)
+- Request JSON: any of `category`, `title`, `body` (same limits; explicit null or empty is 422;
+  unknown fields such as `photos` are rejected). Photos cannot be changed in this version.
+- Response: ForumTopicResponse with `edited_at` set after a real change. Does not change
+  `last_activity_at`.
+- Errors: 401, 403, 404, 422; 429 from the per-user `RATE_LIMIT_FORUM_EDIT_PER_MINUTE` bucket
+  (default 10).
+
+6) DELETE /api/v1/forum/topics/{topic_id}
+- Auth: Bearer; the author or a moderator. Soft delete; repeating it is a no-op (204). A moderator
+  deletion creates the existing `publication_removed` notification for the author
+  (`target_kind = forum_topic`).
+
+7) POST /api/v1/forum/topics/{topic_id}/pin and DELETE /api/v1/forum/topics/{topic_id}/pin
+- Auth: Bearer, moderators only (403 otherwise). Both are idempotent and return ForumTopicResponse.
+
+8) GET/POST /api/v1/forum/topics/{topic_id}/comments
+- Replies. Same request, response, pagination, editing (`PATCH /comments/{id}`) and deletion
+  (`DELETE /comments/{id}`) as post comments, with `forum_topic_id` populated. A new reply adds 1
+  to the topic's stored `reply_count` and sets `last_activity_at` to now; deleting a reply lowers
+  the count but does not lower `last_activity_at`. Notifications: a top-level reply notifies the
+  topic author (`comment`), a reply to a reply notifies the parent-comment author (`reply`),
+  never the actor; both use the existing comment/reply settings.
+
+Analytics (server-side, PostHog): `forum_topic_created {category, photo_count}`,
+`forum_reply_created {category, is_reply_to_reply}`, and `comment_created
+{comment_target: "forum_topic"}` for each reply. No text or personal data.
+
 Feature: Moderation
 -------------------
 1) POST /api/v1/reports
@@ -1132,7 +1211,8 @@ Feature: Moderation
     "reason":"Contains graphic content",
     "metadata": {"screenshot_url":"https://..."}
   }
-- Validation: target_type in post|comment|user|cat|lost_pet|adoption_post; target_id UUID; reason optional but recommended
+- Validation: target_type in post|comment|user|cat|lost_pet|adoption_post|forum_topic; target_id UUID; reason optional but recommended
+- A `forum_topic` report can be resolved with the action `soft_delete_post`, which removes the topic like other publications; a reported forum reply is a `comment` (its preview subtitle is `forum_topic:<id>`).
 - User-facing report reasons include `Child safety / exploitation`. The backend stores the selected reason as the existing free-text `reason` value so these reports enter the same moderation pipeline as other reports.
 - Response: ReportResponse (201)
 - Errors: 400, 401, 404 (if target not found)
@@ -1211,7 +1291,7 @@ Common error response examples
 
 Notification API (authenticated)
 --------------------------------
-- `GET /api/v1/notifications?limit=20&cursor=...`: newest-first keyset page. Items contain `id`, structured `kind` (`comment`, `reply`, `nearby_lost_pet`, `publication_removed`), nullable actor name, `target_kind`, `target_id`, nullable `comment_id`, `created_at`, and nullable `read_at`. The cursor is opaque. Deleted actors display generically; unavailable targets remain in history.
+- `GET /api/v1/notifications?limit=20&cursor=...`: newest-first keyset page. Items contain `id`, structured `kind` (`comment`, `reply`, `nearby_lost_pet`, `publication_removed`), nullable actor name, `target_kind` (`post`, `lost_pet`, `adoption_post`, `forum_topic`), `target_id`, nullable `comment_id`, `created_at`, and nullable `read_at`. The cursor is opaque. Deleted actors display generically; unavailable targets remain in history.
 - `GET /api/v1/notifications/unread-count`: `{count}` for the current user.
 - `POST /api/v1/notifications/{id}/read`: mark one of the caller's items read; 404 for another user's or missing item.
 - `POST /api/v1/notifications/read-all`: mark unread items read, returning `{marked}`. Opening the inbox itself does not change read state.
@@ -1236,3 +1316,4 @@ Implementation notes for backend engineers
 Change log
 ----------
 - 2026-07-23: Expanded API.md with full examples, validation, Pydantic model names and operational notes.
+- 2026-12-02: Forum (ADR-0026): `/forum/meta`, `/forum/topics`, forum replies as comments, `forum_topic` report and notification targets.

@@ -24,8 +24,12 @@ Bottom navigation with 5 tabs on main tab roots:
 1. Feed
 2. Map
 3. Add
-4. Leaderboard
+4. Forum (since 2026-12-02, ADR-0026; this position was the Leaderboard tab)
 5. Profile
+
+The Leaderboard is no longer a tab: a trophy button left of the bell in the Feed header opens it
+as a pushed page with a back button (accessible name «Лидеры» / "Leaderboard" / "Yetakchilar").
+The `/leaderboards` link still works.
 
 3.2 Shared UI Elements
 - App bar on screens that need title/actions.
@@ -274,7 +278,7 @@ Bottom navigation with 5 tabs on main tab roots:
 - Purpose: browse recent Cat posts, Cat needs help requests, Lost Pets, and rehoming posts.
 - Layout:
   - one lazy scrolling column, nearly full width on mobile (12px gutter, 16px from 560px) and centered at a readable maximum width on tablet/web; the header aligns with that column.
-  - compact header: the Mushukistan paw and wordmark on phones, or the localized Feed title when the navigation rail already shows the brand; notification bell for signed-in users, Login for guests.
+  - compact header: the Mushukistan paw and wordmark on phones, or the localized Feed title when the navigation rail already shows the brand; a trophy button that opens the Leaderboard (for everyone), then the notification bell for signed-in users, Login for guests.
   - horizontal, scrollable filters directly under the header: Recent, Popular, Cat needs help, Lost pets, and Adoption on mobile and desktop; Recent is visibly selected by default. The compact guest welcome card (short headline and one-line purpose, Create account and Map actions) follows the filters.
   - tapping the selected filter keeps it selected.
   - Popular alone shows compact Today, Month, All time period chips.
@@ -341,8 +345,36 @@ Bottom navigation with 5 tabs on main tab roots:
   - same comment list and input behavior as ordinary posts.
   - comments are visible only inside the Lost Pet detail screen.
 
+5.13a Forum (ADR-0026)
+- Purpose: a reason to come back: users ask questions and someone answers them.
+- Forum tab (`/forum`), top to bottom:
+  - a short subtitle;
+  - the card «Общий чат кошатников в Telegram» when the server sends a chat link
+    (`GET /forum/meta`, setting `FORUM_CHAT_URL`); tapping it opens Telegram outside the app; if no
+    app can open it a snackbar says so. No link, no card;
+  - horizontal category chips: «Все», «Здоровье и ветеринары», «Питание и уход», «Поведение и
+    воспитание», «Уличные кошки», «О Мушукистане»;
+  - topics: pinned first, then by last activity. Each item shows the category chip, a pinned badge,
+    the title, a two-line preview, the author, the reply count («Пока без ответов» when none) and
+    the relative time; the first photo as a thumbnail. "Load more" continues the cursor list.
+  - a floating «Создать тему» button. Guests are sent to sign in.
+  - empty states invite action, never a bare list: «Здесь пока тихо. Задайте первый вопрос о своей
+    кошке.» (all) or «В этом разделе пока нет тем. Начните первую.» (a category), with a button.
+- Topic page (`/forum/topics/:id`): category and pinned badge in the header area, title, author,
+  time and «изменено» after an edit, full text, photos, then «Ответы» (the existing comment thread:
+  threaded replies, edit window, delete, report, blocking). `?comments=1` (notifications, My
+  comments, moderation) scrolls to the replies. The ⋮ menu («Ещё») offers Edit and Delete to the
+  author, Pin/Unpin and Delete to moderators, and Report to other signed-in users.
+- New topic (`/forum/new`): section (required), title (required, 120), text (required, 5,000), up
+  to three photos. The same in-memory draft and publication id as the other create flows; an
+  uncertain outcome offers «Проверить статус публикации». After publishing the new topic opens.
+- Edit topic (`/forum/topics/:id/edit`): section, title and text; photos cannot be changed.
+- Notifications: a reply in your topic reads «… ответил(а) в вашей теме на форуме»; a reply to
+  your comment there «… ответил(а) на ваш комментарий на форуме». Both open the topic at its replies.
+
 5.14 Leaderboard Screen
 - Purpose: community ranking and engagement motivation.
+- Opened from the trophy in the Feed header (no longer a tab), with a back button.
 - Layout:
   - two-option segmented control: Active and Popular
   - compact period selector: Day, Week, Month, All time; Month is the default
@@ -553,6 +585,7 @@ Required screens:
 - Ordinary Post Map Picker
 - Feed
 - Post Detail
+- Forum, Forum Topic, New / Edit Topic
 - Leaderboard
 - Profile (self)
 - Public User Profile
@@ -565,7 +598,7 @@ Notifications
 -------------
 - The authenticated Feed app bar contains a bell with an unread badge. The inbox lists newest first, shows unread state and time, supports load more, and has an explicit Mark all as read action.
 - The Notification Center is the inbox only; its app bar has no settings gear. Preferences belong under Profile -> Settings -> Notifications.
-- Tapping a comment or reply opens its post at the existing comments section. Tapping a nearby Lost Pet opens its detail. A due follow-up push opens Feed so the existing persisted follow-up listener can present the due question. An inactivity push opens Feed, not an empty inbox. Unavailable content is handled without an external URL.
+- Tapping a comment or reply opens its post (or Forum topic) at the existing comments section. Tapping a nearby Lost Pet opens its detail. A due follow-up push opens Feed so the existing persisted follow-up listener can present the due question. An inactivity push opens Feed, not an empty inbox. Unavailable content is handled without an external URL.
 - Profile -> Settings -> Notifications (Android only) is a settings page. When the Android notification permission is off, a banner «Уведомления выключены в настройках телефона» offers «Включить». Five switches save immediately (optimistic, rolled back with a message on failure): comments on my posts, replies to my comments, reminders about my lost-pet and rehoming posts, nearby lost pets, and an inactivity reminder (all on by default except nearby). If push delivery is unavailable while permission is granted, one warning line says so. There is no map, point control or save button. On the web and other platforms the entry is hidden and its route redirects to Settings; the inbox works everywhere.
 - Nearby Lost Pet alerts use only the last authorized device location after a separate, explicit privacy disclosure and consent, plus Android location permission. The point is private, replaced on authenticated foreground launch/resume, and matched at a fixed 500 m. There is no map selection, fallback Tashkent position, background permission, continuous tracking, or location history. Turning the «Пропавшие питомцы рядом» switch on shows the location disclosure, then asks for location permission; if it is denied the switch stays off and «Открыть настройки геолокации» is offered. Turning it off withdraws consent and deletes the stored point. Missing/revoked permission, disabled location services, withdrawal, and an invalid or unavailable fix clear the point and stop matching when the authenticated app next connects. Offline deletion is retried on a later active resume; a server cannot observe an offline OS permission change. One account retains one point, from the last consenting Android device; device consent is scoped to that account on that installation. Browser activity never uploads or clears an Android point.
 - A first Android push request follows a localized one-time disclosure on authenticated launch; denial does not disable the inbox. OS permission status is independent of Firebase configuration. If push is unavailable, the status screen says so. Web has the inbox without browser push or Android-only actions.
@@ -581,4 +614,5 @@ Notifications
 Change Log
 ----------
 - 2026-07-23: Initial MVP UI/UX architecture document.
+- 2026-12-02: Forum tab replaces the Leaderboard tab; the Leaderboard opens from the Feed header trophy (ADR-0026).
 

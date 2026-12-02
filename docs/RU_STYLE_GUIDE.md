@@ -39,6 +39,9 @@ Confirmations and snackbars are per type: «Пост опубликован / у
 | **публикация** | пост, материал | only the generic word, where the text can refer to any type: «Публикация недоступна», a list or menu shared by all types (owner decision, 2026-11-28) |
 | **кошка** | животное, питомец | cat posts and «Кошке нужна помощь» |
 | **питомец** | животное, кошка | lost-pet and rehoming posts (may be any pet) |
+| **тема** | пост, тред, вопрос (as a noun for the item) | a Forum topic: «Создать тему», «Тема опубликована» |
+| **ответ** | комментарий (in the Forum) | a reply in a Forum topic: «Ответы», «Написать ответ» |
+| **форум** | — | the Forum tab; «на форуме» in running text |
 | **имя питомца** | кличка | a pet's name in lost-pet and rehoming posts, in labels and running text (owner decision, 2026-11-28); «имя кошки» for cat posts |
 | **пристройство** / «найти дом» | усыновление, передача | rehoming |
 | **пропал / нашёлся** | обнаружение, найден | lost pets: «Где видели в последний раз», «Питомец нашёлся» |

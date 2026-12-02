@@ -1,6 +1,6 @@
 # Mushukistan Account Deletion Policy
 
-Version: 2026-08-01
+Version: 2026-12-02
 
 Users can delete their account from Settings.
 
@@ -23,9 +23,10 @@ When account deletion is requested, the backend:
 - Deletes affected leaderboard cache entries.
 - Hides and anonymizes the user's posts, comments, and lost-pet posts.
 - Hides and anonymizes the user's adoption/rehoming posts.
+- Hides and anonymizes the user's Forum topics; their Forum replies are handled like comments.
 - Removes copied lost-pet and adoption/rehoming contact details.
 - Removes the user as creator/reporter/handler where possible.
-- Attempts best-effort media cleanup for profile, post, lost-pet, and adoption/rehoming media URLs.
+- Attempts best-effort media cleanup for profile, post, lost-pet, adoption/rehoming, and Forum topic media URLs.
 
 Backups are not configured in the verified repository. If backups are enabled later, backup deletion timing must be documented before production release.
 Mushukistan may retain limited records when necessary for legal compliance, security, fraud prevention, abuse prevention, copyright enforcement, or moderation audit purposes.

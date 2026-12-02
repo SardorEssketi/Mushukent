@@ -10,8 +10,8 @@ Before this change a block was stored in `user_blocks` and nothing else read it,
 
 A block between two users is **symmetric in effect**. If a row exists in `user_blocks` in either direction, then for those two users:
 
-1. **Content is invisible both ways.** Neither user sees the other's observations, lost-pet posts, adoption posts or comments in the feed, map, lists, cat pages, comment threads, user activity lists or notifications.
-2. **Interaction is rejected as "not found".** Commenting, replying, liking and "Contact owner" against the other user's content return the same 404 as a missing item (`POST_NOT_FOUND`, `LOST_PET_NOT_FOUND`, `ADOPTION_POST_NOT_FOUND`, `COMMENT_NOT_FOUND`, `LOST_PET_NOT_ACTIVE`, `ADOPTION_POST_NOT_ACTIVE`). A blocked user is not told that they are blocked.
+1. **Content is invisible both ways.** Neither user sees the other's observations, lost-pet posts, adoption posts, Forum topics or comments (including Forum replies) in the feed, map, lists, the Forum, cat pages, comment threads, user activity lists or notifications.
+2. **Interaction is rejected as "not found".** Commenting, replying, liking and "Contact owner" against the other user's content return the same 404 as a missing item (`POST_NOT_FOUND`, `LOST_PET_NOT_FOUND`, `ADOPTION_POST_NOT_FOUND`, `FORUM_TOPIC_NOT_FOUND`, `COMMENT_NOT_FOUND`, `LOST_PET_NOT_ACTIVE`, `ADOPTION_POST_NOT_ACTIVE`). A blocked user is not told that they are blocked.
 3. **No notifications.** A comment/reply notification, its push job and nearby-lost-pet alerts are not created between blocked users. Notifications that already exist are hidden (and not counted as unread) while the block exists. A push that was queued before the block is cancelled by the worker at delivery time.
 
 Directionality: *who* blocked is stored (`blocker_id` -> `blocked_id`) so only the blocker can remove the block and sees it in their blocked list. Visibility and interaction rules do not depend on the direction. If both users block each other, both rows must be removed before content is visible again.
@@ -34,7 +34,7 @@ Directionality: *who* blocked is stored (`blocker_id` -> `blocked_id`) so only t
 
 Because enforcement is on every read, a race between a block and an in-flight interaction is harmless: anything written just before the block commits is hidden by the read-time filter, and the worker re-checks blocks before sending a push. Duplicate or concurrent block requests collapse into one row (`INSERT ... ON CONFLICT DO NOTHING` on the unique `(blocker_id, blocked_id)`).
 
-Public read endpoints that now apply the filter accept an optional access token (`/feed`, `/posts/{id}`, comment lists, `/lost-pets`, `/lost-pets/map`, `/lost-pets/{id}`, `/adoption-posts`, `/adoption-posts/{id}`, `/cats`, `/cats/{id}`, `/cats/{id}/posts`, `/users/{id}`, `/users/{id}/posts`, `/users/{id}/comments`). Without a token they behave exactly as before. As with `/feed` before, an invalid token on these routes now returns 401 so the client refreshes it.
+Public read endpoints that now apply the filter accept an optional access token (`/feed`, `/posts/{id}`, comment lists, `/lost-pets`, `/lost-pets/map`, `/lost-pets/{id}`, `/adoption-posts`, `/adoption-posts/{id}`, `/cats`, `/cats/{id}`, `/cats/{id}/posts`, `/users/{id}`, `/users/{id}/posts`, `/users/{id}/comments`, `/forum/topics`, `/forum/topics/{id}`, `/forum/topics/{id}/comments`). Without a token they behave exactly as before. As with `/feed` before, an invalid token on these routes now returns 401 so the client refreshes it.
 
 ### Query cost (measured)
 
@@ -79,6 +79,8 @@ response reads them. Historic drift in them is therefore not visible to users; s
 `docs/COMMENT_COUNTS.md` for the optional, operator-run reconciliation.
 
 ## Known limits
+
+- A Forum reply by a user hidden from the viewer by a block still moves the topic up the list for everyone (`last_activity_at` is global, ADR-0026); the reply itself stays hidden.
 
 - `like_count` includes likes from blocked users (see above).
 - Android behaviour was not exercised; the code is shared with Flutter Web.
