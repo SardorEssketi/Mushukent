@@ -1,6 +1,525 @@
 {
+ "layers": {
   "poi-railway": {
-    "filter": ["all", ["==", "$type", "Point"], ["has", "name"], ["==", "class", "railway"],
-               ["in", "subclass", "station", "subway", "halt"]]
+   "filter": [
+    "all",
+    [
+     "==",
+     "$type",
+     "Point"
+    ],
+    [
+     "has",
+     "name"
+    ],
+    [
+     "==",
+     "class",
+     "railway"
+    ],
+    [
+     "in",
+     "subclass",
+     "station",
+     "subway",
+     "halt"
+    ]
+   ]
+  },
+  "poi-level-1": {
+   "minzoom": 15,
+   "filter": [
+    "all",
+    [
+     "==",
+     "$type",
+     "Point"
+    ],
+    [
+     "has",
+     "name"
+    ],
+    [
+     "!in",
+     "class",
+     "veterinary",
+     "parking",
+     "waste_basket",
+     "waste_disposal",
+     "recycling",
+     "shelter",
+     "hut",
+     "shed",
+     "gate",
+     "lift_gate",
+     "bollard",
+     "toilets",
+     "drinking_water",
+     "telephone",
+     "information",
+     "brownfield",
+     "border_control",
+     "entrance",
+     "atm"
+    ],
+    [
+     "!in",
+     "subclass",
+     "pet",
+     "parcel_locker",
+     "charging_station",
+     "vending_machine",
+     "waste_disposal",
+     "hut",
+     "shed"
+    ],
+    [
+     "any",
+     [
+      "!has",
+      "level"
+     ],
+     [
+      "==",
+      "level",
+      0
+     ]
+    ],
+    [
+     "any",
+     [
+      "in",
+      "class",
+      "hospital",
+      "doctors",
+      "dentist",
+      "pharmacy",
+      "school",
+      "college",
+      "museum",
+      "theatre",
+      "park",
+      "bank",
+      "lodging",
+      "bus",
+      "cafe",
+      "stadium"
+     ],
+     [
+      "in",
+      "subclass",
+      "arts_centre",
+      "mall",
+      "university"
+     ]
+    ]
+   ],
+   "layout": {
+    "text-size": 10,
+    "text-padding": 1,
+    "text-max-width": 8,
+    "symbol-sort-key": [
+     "get",
+     "rank"
+    ],
+    "icon-image": [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     "doctors",
+     "hospital_11",
+     [
+      "concat",
+      [
+       "get",
+       "class"
+      ],
+      "_11"
+     ]
+    ]
+   },
+   "paint": {
+    "text-color": "#6b6b6b",
+    "text-halo-color": "rgba(255,255,255,0.92)",
+    "text-halo-width": 1.3,
+    "icon-opacity": 0.65
+   }
+  },
+  "poi-level-2": {
+   "minzoom": 16,
+   "filter": [
+    "all",
+    [
+     "==",
+     "$type",
+     "Point"
+    ],
+    [
+     "has",
+     "name"
+    ],
+    [
+     "!in",
+     "class",
+     "veterinary",
+     "parking",
+     "waste_basket",
+     "waste_disposal",
+     "recycling",
+     "shelter",
+     "hut",
+     "shed",
+     "gate",
+     "lift_gate",
+     "bollard",
+     "toilets",
+     "drinking_water",
+     "telephone",
+     "information",
+     "brownfield",
+     "border_control",
+     "entrance",
+     "atm"
+    ],
+    [
+     "!in",
+     "subclass",
+     "pet",
+     "parcel_locker",
+     "charging_station",
+     "vending_machine",
+     "waste_disposal",
+     "hut",
+     "shed"
+    ],
+    [
+     "any",
+     [
+      "!has",
+      "level"
+     ],
+     [
+      "==",
+      "level",
+      0
+     ]
+    ],
+    [
+     "none",
+     [
+      "in",
+      "class",
+      "hospital",
+      "doctors",
+      "dentist",
+      "pharmacy",
+      "school",
+      "college",
+      "museum",
+      "theatre",
+      "park",
+      "bank",
+      "lodging",
+      "bus",
+      "cafe",
+      "stadium"
+     ],
+     [
+      "in",
+      "subclass",
+      "arts_centre",
+      "mall",
+      "university"
+     ]
+    ]
+   ],
+   "layout": {
+    "text-size": 10,
+    "text-padding": 1,
+    "text-max-width": 8,
+    "symbol-sort-key": [
+     "get",
+     "rank"
+    ],
+    "icon-image": [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     "doctors",
+     "hospital_11",
+     [
+      "concat",
+      [
+       "get",
+       "class"
+      ],
+      "_11"
+     ]
+    ]
+   },
+   "paint": {
+    "text-color": "#6b6b6b",
+    "text-halo-color": "rgba(255,255,255,0.92)",
+    "text-halo-width": 1.3,
+    "icon-opacity": 0.65
+   }
+  },
+  "poi-level-3": null,
+  "highway-name-minor": {
+   "layout": {
+    "text-size": {
+     "base": 1,
+     "stops": [
+      [
+       14,
+       10
+      ],
+      [
+       16,
+       11
+      ]
+     ]
+    },
+    "text-padding": 1,
+    "symbol-spacing": 160
+   },
+   "paint": {
+    "text-color": "#5d544a",
+    "text-halo-color": "rgba(255,255,255,0.9)",
+    "text-halo-width": 1.25
+   },
+   "minzoom": 14
+  },
+  "highway-name-path": {
+   "minzoom": 15,
+   "layout": {
+    "text-size": 9.5,
+    "text-padding": 1
+   },
+   "paint": {
+    "text-color": "hsl(30, 20%, 45%)",
+    "text-halo-color": "rgba(255,255,255,0.9)",
+    "text-halo-width": 1.2
+   }
+  },
+  "highway-path": {
+   "minzoom": 14,
+   "paint": {
+    "line-color": "#b0927a",
+    "line-dasharray": [
+     2,
+     1
+    ],
+    "line-width": {
+     "base": 1.2,
+     "stops": [
+      [
+       14,
+       1
+      ],
+      [
+       16,
+       1.6
+      ],
+      [
+       19,
+       4
+      ]
+     ]
+    }
+   }
+  },
+  "landuse-residential": {
+   "paint": {
+    "fill-color": "hsla(30, 10%, 85%, 0.6)"
+   }
+  },
+  "landuse-commercial": {
+   "paint": {
+    "fill-color": "hsla(0, 55%, 88%, 0.55)"
+   }
+  },
+  "landuse-industrial": {
+   "paint": {
+    "fill-color": "hsla(300, 25%, 89%, 0.55)"
+   }
+  },
+  "landcover-wood": {
+   "paint": {
+    "fill-color": "#a5cf94",
+    "fill-opacity": 0.75
+   }
+  },
+  "landcover-grass": {
+   "paint": {
+    "fill-color": "#cdebb0"
+   }
+  },
+  "landcover-grass-park": {
+   "paint": {
+    "fill-color": "#c8eec0",
+    "fill-opacity": 1
+   }
   }
+ },
+ "add": [
+  {
+   "before": "landuse-cemetery",
+   "layer": {
+    "id": "landuse-retail",
+    "type": "fill",
+    "source": "openmaptiles",
+    "source-layer": "landuse",
+    "filter": [
+     "all",
+     [
+      "==",
+      "$type",
+      "Polygon"
+     ],
+     [
+      "==",
+      "class",
+      "retail"
+     ]
+    ],
+    "paint": {
+     "fill-color": "hsla(5, 100%, 91%, 0.55)"
+    }
+   }
+  },
+  {
+   "before": "landuse-cemetery",
+   "layer": {
+    "id": "landuse-pitch",
+    "type": "fill",
+    "source": "openmaptiles",
+    "source-layer": "landuse",
+    "filter": [
+     "all",
+     [
+      "==",
+      "$type",
+      "Polygon"
+     ],
+     [
+      "==",
+      "class",
+      "pitch"
+     ]
+    ],
+    "paint": {
+     "fill-color": "#bfe5cf"
+    }
+   }
+  },
+  {
+   "before": "poi-level-2",
+   "layer": {
+    "id": "poi-parking",
+    "type": "symbol",
+    "source": "openmaptiles",
+    "source-layer": "poi",
+    "minzoom": 15,
+    "filter": [
+     "all",
+     [
+      "==",
+      "$type",
+      "Point"
+     ],
+     [
+      "==",
+      "class",
+      "parking"
+     ]
+    ],
+    "layout": {
+     "text-field": "P",
+     "text-font": [
+      "Noto Sans Bold"
+     ],
+     "text-size": 10,
+     "text-padding": 2
+    },
+    "paint": {
+     "text-color": "#7d9bd1",
+     "text-halo-color": "rgba(255,255,255,0.9)",
+     "text-halo-width": 1
+    }
+   }
+  },
+  {
+   "before": "poi-level-2",
+   "layer": {
+    "id": "poi-major-z15",
+    "type": "symbol",
+    "source": "openmaptiles",
+    "source-layer": "poi",
+    "minzoom": 14,
+    "maxzoom": 15,
+    "filter": [
+     "all",
+     [
+      "==",
+      "$type",
+      "Point"
+     ],
+     [
+      "has",
+      "name"
+     ],
+     [
+      "any",
+      [
+       "in",
+       "class",
+       "stadium",
+       "college"
+      ],
+      [
+       "in",
+       "subclass",
+       "mall",
+       "university"
+      ]
+     ]
+    ],
+    "layout": {
+     "text-field": "{name:latin}",
+     "text-font": [
+      "Noto Sans Regular"
+     ],
+     "text-size": 10.5,
+     "text-anchor": "top",
+     "text-offset": [
+      0,
+      0.6
+     ],
+     "text-max-width": 9,
+     "text-padding": 2,
+     "icon-image": [
+      "concat",
+      [
+       "get",
+       "class"
+      ],
+      "_11"
+     ]
+    },
+    "paint": {
+     "text-color": "#666666",
+     "text-halo-color": "rgba(255,255,255,0.92)",
+     "text-halo-width": 1.3,
+     "icon-opacity": 0.6
+    }
+   }
+  }
+ ],
+ "_note": "Zoom levels in this file are STYLE zooms. tileserver-gl renders a 256-px tile z at style zoom z-1 (styles assume 512-px tiles), so minzoom N takes effect from app/tile zoom N+1.",
+ "_poi_rules": "app z16 (style 15): clinics, hospitals, pharmacies, schools, universities, museums, theatres, arts centres, parks, banks, hotels, transit, cafes, stadiums, malls. app z17 (style 16): every other named POI. Hidden: utility features, vets, pet shops; parking has its own 'P' layer."
 }
