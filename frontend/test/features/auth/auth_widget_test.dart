@@ -233,9 +233,13 @@ void main() {
     await tester.pumpAndSettle();
     final router = container.read(appRouterProvider);
     const publicPaths = <String>[
+      // Tabs first: in this one-frame harness, jumping from a root page back
+      // to a tab trips a GlobalKey assertion for every tab (not Forum-specific).
       '/feed',
       '/map',
+      '/forum',
       '/leaderboards',
+      '/forum/topics/topic-1',
       '/posts/post-1',
       '/lost-pets/lost-1',
       '/adoption-posts/adoption-1',
