@@ -98,6 +98,12 @@ class Settings(BaseSettings):
         default=6.5, gt=0, alias="OPS_ALERT_REQUESTS_PER_SECOND"
     )
     feedback_rate_limit_per_hour: int = Field(default=3, alias="FEEDBACK_RATE_LIMIT_PER_HOUR")
+    # Forum (ADR-0026). The Telegram chat linked from the Forum screen; empty hides the card.
+    forum_chat_url: str = Field(default="https://t.me/mushukistan_chat", alias="FORUM_CHAT_URL")
+    # Topics one account may create per rolling hour (moderators are exempt, to seed topics).
+    forum_topic_create_limit_per_hour: int = Field(
+        default=5, ge=1, alias="FORUM_TOPIC_CREATE_LIMIT_PER_HOUR"
+    )
 
     rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
     rate_limit_auth_per_minute: int = Field(default=10, alias="RATE_LIMIT_AUTH_PER_MINUTE")
@@ -108,6 +114,10 @@ class Settings(BaseSettings):
     )
     rate_limit_user_per_minute: int = Field(default=60, alias="RATE_LIMIT_USER_PER_MINUTE")
     rate_limit_upload_per_minute: int = Field(default=10, alias="RATE_LIMIT_UPLOAD_PER_MINUTE")
+    # PATCH /forum/topics/{id}: per-user bucket for topic edits.
+    rate_limit_forum_edit_per_minute: int = Field(
+        default=10, ge=1, alias="RATE_LIMIT_FORUM_EDIT_PER_MINUTE"
+    )
     # Load audit FIX-7. View telemetry (views/seen, .../views) has its own bucket; unset means
     # "same number as the caller's normal bucket" (anon per IP, or per user when signed in).
     rate_limit_telemetry_per_minute: int | None = Field(
@@ -170,6 +180,14 @@ class Settings(BaseSettings):
     r2_bucket: str = Field(default="mushukistan-media", alias="R2_BUCKET")
     r2_public_base_url: str = Field(default="", alias="R2_PUBLIC_BASE_URL")
     media_storage_root: str = Field(default=".data/media", alias="MEDIA_STORAGE_ROOT")
+
+    @field_validator("forum_chat_url", mode="after")
+    @classmethod
+    def _validate_forum_chat_url(cls, value: str) -> str:
+        value = value.strip()
+        if value and not (value.startswith("https://") and len(value) > len("https://")):
+            raise ValueError("FORUM_CHAT_URL must be empty or an https:// link.")
+        return value
 
     @field_validator("app_env", mode="before")
     @classmethod
