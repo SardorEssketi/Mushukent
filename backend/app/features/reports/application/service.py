@@ -305,21 +305,7 @@ class ReportsService:
                     deleted_at=comment_repository.database_now(),
                     deleted_by_id=user.id,
                 ):
-                    if current.post_id is not None:
-                        post_repository = self.post_repository_factory(session)
-                        post = post_repository.get_by_id(
-                            current.post_id,
-                            include_deleted=True,
-                            viewer_user_id=user.id,
-                        )
-                        if post is not None:
-                            comment_repository.decrement_post_comment_count(post.id)
-                    elif current.lost_pet_id is not None:
-                        comment_repository.decrement_lost_pet_comment_count(current.lost_pet_id)
-                    elif current.adoption_post_id is not None:
-                        comment_repository.decrement_adoption_post_comment_count(
-                            current.adoption_post_id
-                        )
+                    comment_repository.decrement_comment_target_count(current)
             return
 
         if payload.action == ReportAction.SUSPEND_USER:

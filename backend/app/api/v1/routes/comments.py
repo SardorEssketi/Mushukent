@@ -82,6 +82,54 @@ def create_adoption_post_comment(
     return ApiSuccess(data=comment)
 
 
+@router.post(
+    "/forum/topics/{topic_id}/comments",
+    response_model=ApiSuccess[CommentResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_forum_topic_comment(
+    request: Request,
+    topic_id: UUID,
+    payload: CommentCreate,
+    current_user: AuthUser = Depends(get_current_active_user),
+    comments_service: CommentsService = Depends(get_comments_service),
+) -> ApiSuccess[CommentResponse]:
+    comment, category = comments_service.create_forum_topic_comment(topic_id, current_user, payload)
+    posthog_client = getattr(request.app.state, "posthog_client", None)
+    if posthog_client is not None:
+        # Forum replies are comments: keep the comment total complete, plus the forum event.
+        posthog_client.capture("comment_created", properties={"comment_target": "forum_topic"})
+        posthog_client.capture(
+            "forum_reply_created",
+            properties={
+                "category": category,
+                "is_reply_to_reply": payload.parent_comment_id is not None,
+            },
+        )
+    return ApiSuccess(data=comment)
+
+
+@router.get(
+    "/forum/topics/{topic_id}/comments",
+    response_model=ApiSuccess[GenericListResponse[CommentResponse]],
+)
+def list_forum_topic_comments(
+    topic_id: UUID,
+    query: CommentListQuery = Depends(),
+    current_user: AuthUser | None = Depends(get_optional_current_user),
+    comments_service: CommentsService = Depends(get_comments_service),
+) -> ApiSuccess[GenericListResponse[CommentResponse]]:
+    return ApiSuccess(
+        data=comments_service.list_forum_topic_comments(
+            topic_id,
+            current_user=current_user,
+            limit=query.limit,
+            cursor=query.cursor,
+            order=query.order,
+        )
+    )
+
+
 @router.get(
     "/posts/{post_id}/comments",
     response_model=ApiSuccess[GenericListResponse[CommentResponse]],

@@ -60,6 +60,7 @@ class CommentResponse(BaseModel):
     post_id: UUID | None = None
     lost_pet_id: UUID | None = None
     adoption_post_id: UUID | None = None
+    forum_topic_id: UUID | None = None
     parent_comment_id: UUID | None = None
     user: CommentUser | None = None
     content: str
@@ -86,6 +87,7 @@ def to_comment_response(
         post_id=comment.post_id,
         lost_pet_id=comment.lost_pet_id,
         adoption_post_id=comment.adoption_post_id,
+        forum_topic_id=comment.forum_topic_id,
         parent_comment_id=comment.parent_comment_id,
         user=(
             CommentUser.model_validate(comment.user, from_attributes=True)

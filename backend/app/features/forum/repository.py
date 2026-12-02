@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select, tuple_, update
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.features.forum.schemas import (
@@ -172,14 +172,6 @@ class SqlAlchemyForumRepository:
             )
         # created_at and last_activity_at both default to the transaction time.
         self.session.flush()
-
-    def record_reply(self, topic_id: UUID) -> None:
-        """A new reply: count it and move the topic up (same transaction as the comment)."""
-        self.session.execute(
-            update(Topic)
-            .where(Topic.id == topic_id)
-            .values(reply_count=Topic.reply_count + 1, last_activity_at=func.now())
-        )
 
 
 def _encode_cursor(is_pinned: bool, last_activity_at: datetime, topic_id: UUID) -> str:

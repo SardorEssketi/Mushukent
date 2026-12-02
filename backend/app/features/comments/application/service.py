@@ -220,6 +220,95 @@ class CommentsService:
                 edit_window_minutes=self.settings.comment_edit_window_minutes,
             )
 
+    def create_forum_topic_comment(
+        self,
+        topic_id: UUID,
+        user: AuthUser,
+        payload: CommentCreate,
+    ) -> tuple[CommentResponse, str]:
+        """A reply in a Forum topic; returns the comment and the topic category (analytics)."""
+        with self.db_session_manager.session_scope() as session:
+            repository = self.repository_factory(session)
+            # Topic row first (lock order, see lock_comment_target); a block hides it as missing.
+            topic = repository.lock_visible_forum_topic(topic_id, viewer_user_id=user.id)
+            if topic is None:
+                raise api_error(404, "FORUM_TOPIC_NOT_FOUND", "Forum topic not found.")
+            topic_author_id, category = topic
+            parent = self._validate_parent_comment(
+                repository,
+                payload.parent_comment_id,
+                forum_topic_id=topic_id,
+                actor_id=user.id,
+                session=session,
+            )
+
+            created = repository.create(
+                CommentCreateDraft(
+                    post_id=None,
+                    forum_topic_id=topic_id,
+                    parent_comment_id=payload.parent_comment_id,
+                    user_id=user.id,
+                    content=payload.content.strip(),
+                )
+            )
+            repository.increment_forum_topic_reply_count(topic_id)
+            self._notify_comment(
+                session,
+                created=created,
+                actor_id=user.id,
+                recipient_id=parent.user_id if parent else topic_author_id,
+                target_kind="forum_topic",
+                target_id=topic_id,
+                is_reply=parent is not None,
+            )
+            logger.info(
+                "forum_reply_created",
+                topic_id=str(topic_id),
+                comment_id=str(created.id),
+                actor_id=str(user.id),
+            )
+            return (
+                to_comment_response(
+                    created,
+                    edit_window_minutes=self.settings.comment_edit_window_minutes,
+                ),
+                category,
+            )
+
+    def list_forum_topic_comments(
+        self,
+        topic_id: UUID,
+        *,
+        current_user: AuthUser | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+        order: CommentOrder = CommentOrder.ASC,
+    ) -> GenericListResponse[CommentResponse]:
+        with self.db_session_manager.session_scope() as session:
+            repository = self.repository_factory(session)
+            viewer_id = current_user.id if current_user is not None else None
+            if repository.lock_visible_forum_topic(topic_id, viewer_user_id=viewer_id) is None:
+                raise api_error(404, "FORUM_TOPIC_NOT_FOUND", "Forum topic not found.")
+            try:
+                page = repository.list_for_forum_topic(
+                    topic_id,
+                    viewer_user_id=viewer_id,
+                    limit=limit,
+                    cursor=cursor,
+                    order=order,
+                )
+            except ValueError as exc:
+                raise api_error(
+                    422,
+                    "VALIDATION_ERROR",
+                    "Validation failed.",
+                    details={"cursor": ["invalid"]},
+                ) from exc
+            return to_comment_page_response(
+                page,
+                edit_window_minutes=self.settings.comment_edit_window_minutes,
+            )
+
     def list_comments(
         self,
         post_id: UUID,
@@ -482,12 +571,7 @@ class CommentsService:
             if not deleted:
                 return
 
-            if locked.post_id is not None:
-                repository.decrement_post_comment_count(locked.post_id)
-            elif locked.lost_pet_id is not None:
-                repository.decrement_lost_pet_comment_count(locked.lost_pet_id)
-            elif locked.adoption_post_id is not None:
-                repository.decrement_adoption_post_comment_count(locked.adoption_post_id)
+            repository.decrement_comment_target_count(locked)
             logger.info(
                 "comment_deleted",
                 comment_id=str(comment_id),
@@ -495,6 +579,9 @@ class CommentsService:
                 lost_pet_id=str(locked.lost_pet_id) if locked.lost_pet_id is not None else None,
                 adoption_post_id=(
                     str(locked.adoption_post_id) if locked.adoption_post_id is not None else None
+                ),
+                forum_topic_id=(
+                    str(locked.forum_topic_id) if locked.forum_topic_id is not None else None
                 ),
                 actor_id=str(user.id),
                 moderator=user.is_moderator,
@@ -514,6 +601,10 @@ class CommentsService:
             comment.adoption_post_id
         ):
             raise api_error(404, "ADOPTION_POST_NOT_FOUND", "Adoption post not found.")
+        elif comment.forum_topic_id is not None and not repository.forum_topic_exists(
+            comment.forum_topic_id
+        ):
+            raise api_error(404, "FORUM_TOPIC_NOT_FOUND", "Forum topic not found.")
 
     @staticmethod
     def _validate_parent_comment(
@@ -523,6 +614,7 @@ class CommentsService:
         post_id: UUID | None = None,
         lost_pet_id: UUID | None = None,
         adoption_post_id: UUID | None = None,
+        forum_topic_id: UUID | None = None,
         actor_id: UUID | None = None,
         session=None,
     ):
@@ -539,6 +631,7 @@ class CommentsService:
             (post_id is not None and parent.post_id == post_id)
             or (lost_pet_id is not None and parent.lost_pet_id == lost_pet_id)
             or (adoption_post_id is not None and parent.adoption_post_id == adoption_post_id)
+            or (forum_topic_id is not None and parent.forum_topic_id == forum_topic_id)
         )
         if not same_target:
             raise api_error(

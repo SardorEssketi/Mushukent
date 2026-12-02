@@ -24,7 +24,14 @@ NAME = "Private Person"
 PHONE = "+998901234567"
 TELEGRAM = "private_handle"
 # Property names that may be attached to events. Anything else needs a privacy review.
-ALLOWED_EVENT_PROPERTIES = {"photo_count", "comment_target", "login_method"}
+ALLOWED_EVENT_PROPERTIES = {
+    "photo_count",
+    "comment_target",
+    "login_method",
+    # Forum (ADR-0026): a fixed category key and a boolean, never text.
+    "category",
+    "is_reply_to_reply",
+}
 
 
 class RecordingClient:
