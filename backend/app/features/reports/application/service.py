@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Protocol
 from uuid import UUID
 
+from sqlalchemy import select
 from structlog import get_logger
 
 from app.core.security import api_error
@@ -33,6 +34,7 @@ from app.features.reports.domain.models import (
 )
 from app.features.reports.domain.repositories import ReportRepository
 from app.features.users.domain.repositories import UserProfileRepository
+from app.infrastructure.db.models import schema
 from app.infrastructure.db.session import DatabaseSessionManager
 
 logger = get_logger(__name__)
@@ -238,6 +240,13 @@ class ReportsService:
         if payload.action is None:
             return
 
+        if (
+            payload.action == ReportAction.SOFT_DELETE_POST
+            and target_type == ReportTargetType.FORUM_TOPIC
+        ):
+            self._remove_forum_topic(session, user, target_id)
+            return
+
         if payload.action == ReportAction.SOFT_DELETE_POST and target_type in (
             ReportTargetType.LOST_PET,
             ReportTargetType.ADOPTION_POST,
@@ -336,6 +345,20 @@ class ReportsService:
         repository.soft_delete(target_id, datetime.now(UTC), deleted_by_id=user.id)
         self._notify_publication_removed(
             session, user, owner_id=current.user_id, target_kind=target_kind, target_id=target_id
+        )
+
+    def _remove_forum_topic(self, session, user: AuthUser, target_id: UUID) -> None:
+        """Soft-delete a reported forum topic once (ADR-0026); later reports are no-ops."""
+        topic = session.scalars(
+            select(schema.ForumTopic).where(schema.ForumTopic.id == target_id).with_for_update()
+        ).first()
+        if topic is None or topic.deleted_at is not None:
+            return
+        topic.deleted_at = datetime.now(UTC)
+        topic.deleted_by_id = user.id
+        session.flush()
+        self._notify_publication_removed(
+            session, user, owner_id=topic.user_id, target_kind="forum_topic", target_id=target_id
         )
 
     def _notify_publication_removed(
@@ -449,6 +472,13 @@ class ReportsService:
                     raise api_error(404, "COMMENT_NOT_FOUND", "Comment not found.")
                 subtitle = f"adoption_post:{comment.adoption_post_id}"
                 is_public = True
+            elif comment.forum_topic_id is not None:
+                if not allow_missing and not comment_repository.forum_topic_exists(
+                    comment.forum_topic_id
+                ):
+                    raise api_error(404, "COMMENT_NOT_FOUND", "Comment not found.")
+                subtitle = f"forum_topic:{comment.forum_topic_id}"
+                is_public = True
             else:
                 if allow_missing:
                     return None
@@ -542,6 +572,23 @@ class ReportsService:
                 is_public=adoption_post.is_public,
                 is_active=adoption_post.deleted_at is None,
                 deleted_at=adoption_post.deleted_at,
+            )
+
+        if target_type == ReportTargetType.FORUM_TOPIC:
+            topic = session.get(schema.ForumTopic, target_id)
+            if topic is None or (topic.deleted_at is not None and not allow_missing):
+                if allow_missing:
+                    return None
+                raise api_error(404, "FORUM_TOPIC_NOT_FOUND", "Forum topic not found.")
+            return ReportTargetPreview(
+                id=topic.id,
+                target_type=target_type,
+                title=topic.title,
+                subtitle=topic.body[:120],
+                status="pinned" if topic.is_pinned else None,
+                is_public=True,
+                is_active=topic.deleted_at is None,
+                deleted_at=topic.deleted_at,
             )
 
         if allow_missing:
