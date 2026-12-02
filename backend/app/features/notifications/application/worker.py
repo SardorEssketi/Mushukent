@@ -38,6 +38,8 @@ PUSH_COPY = {
     "en": {
         "comment": ("New comment", "Someone commented on your post."),
         "reply": ("New reply", "Someone replied to your comment."),
+        "forum_comment": ("New answer in your topic", "Someone replied in your Forum topic."),
+        "forum_reply": ("New reply", "Someone replied to your comment in the Forum."),
         "nearby_lost_pet": (
             "Lost pet nearby",
             "A lost pet was reported near your last authorized location.",
@@ -53,6 +55,8 @@ PUSH_COPY = {
     "ru": {
         "comment": ("Новый комментарий", "Кто-то прокомментировал вашу публикацию."),
         "reply": ("Новый ответ", "Кто-то ответил на ваш комментарий."),
+        "forum_comment": ("Новый ответ в вашей теме", "Кто-то ответил в вашей теме на форуме."),
+        "forum_reply": ("Новый ответ", "Кто-то ответил на ваш комментарий на форуме."),
         "nearby_lost_pet": (
             "Рядом пропал питомец",
             "Рядом с вашим последним разрешённым местоположением ищут питомца.",
@@ -71,6 +75,8 @@ PUSH_COPY = {
     "uz": {
         "comment": ("Yangi izoh", "Kimdir postingizga izoh qoldirdi."),
         "reply": ("Yangi javob", "Kimdir izohingizga javob berdi."),
+        "forum_comment": ("Mavzuingizga yangi javob", "Kimdir forumdagi mavzuingizga javob yozdi."),
+        "forum_reply": ("Yangi javob", "Kimdir forumdagi izohingizga javob berdi."),
         "nearby_lost_pet": (
             "Yaqinda jonivor yo‘qoldi",
             "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yo‘qolgani e’lon qilindi.",
@@ -90,6 +96,13 @@ PUSH_COPY = {
         ),
     },
 }
+
+
+def push_copy_key(kind: str, target_kind: str | None) -> str:
+    """Forum comments and replies have their own wording (ADR-0026); the kind stays the same."""
+    if target_kind == "forum_topic" and kind in ("comment", "reply"):
+        return f"forum_{kind}"
+    return kind
 
 
 class NotificationWorker:
@@ -310,6 +323,7 @@ class NotificationWorker:
                 "post": schema.Post,
                 "lost_pet": schema.LostPet,
                 "adoption_post": schema.AdoptionPost,
+                "forum_topic": schema.ForumTopic,
             }.get(job.target_kind)
             target = session.get(target_model, job.target_id) if target_model else None
             return bool(target and not target.deleted_at)
@@ -323,6 +337,7 @@ class NotificationWorker:
                 "post": schema.Post,
                 "lost_pet": schema.LostPet,
                 "adoption_post": schema.AdoptionPost,
+                "forum_topic": schema.ForumTopic,
             }.get(job.target_kind)
             target = session.get(target_model, job.target_id) if target_model else None
             # Only while the publication is still removed (no restore exists today).
@@ -420,7 +435,9 @@ class NotificationWorker:
             user = session.get(schema.User, job.recipient_id)
             device = session.get(schema.NotificationDevice, job.device_id)
             token = self.cipher.decrypt(device.token_encrypted.encode()).decode()
-            title, body = PUSH_COPY.get(user.preferred_language, PUSH_COPY["en"])[job.kind]
+            title, body = PUSH_COPY.get(user.preferred_language, PUSH_COPY["en"])[
+                push_copy_key(job.kind, job.target_kind)
+            ]
             data = {"kind": job.kind}
             if job.notification_id:
                 data["notification_id"] = str(job.notification_id)
