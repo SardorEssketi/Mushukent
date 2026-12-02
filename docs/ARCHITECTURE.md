@@ -229,6 +229,8 @@ features/
 
     leaderboard/
 
+    forum/        (topics; replies reuse comments, ADR-0026)
+
 Features should not depend on each other unless necessary.
 
 6. User Flow

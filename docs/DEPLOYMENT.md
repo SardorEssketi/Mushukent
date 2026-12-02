@@ -913,3 +913,17 @@ Test locally without real credentials:
    `RUN_DB_INTEGRATION_TESTS=1` and `TEST_DATABASE_URL`).
 4. For a real Telegram check, set the two variables to a personal test bot and chat.
 
+## Forum settings (ADR-0026)
+
+The Forum needs migration `20261202_0038` (`alembic upgrade head`) before the backend that
+serves `/forum`. Optional backend `.env` settings (defaults shown):
+
+| Variable | Purpose |
+| --- | --- |
+| `FORUM_CHAT_URL` | Telegram chat linked from the Forum screen, default `https://t.me/mushukistan_chat`. Empty hides the card; anything else must start with `https://` or the API refuses to start. Changing it needs only a backend restart, no app release. |
+| `FORUM_TOPIC_CREATE_LIMIT_PER_HOUR` | Topics one account may create per rolling hour, default `5`. Moderators are exempt (to seed starter topics). |
+| `RATE_LIMIT_FORUM_EDIT_PER_MINUTE` | Topic edits (`PATCH /forum/topics/{id}`) per user per minute, default `10`. |
+
+Topic photos use the existing R2 bucket under the new prefix `forum/` (`forum/original/...`,
+`forum/thumbs/...`); no bucket or CDN change is needed in the repository.
+
