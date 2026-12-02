@@ -20,6 +20,8 @@ shown). It covers z10–z17 over the map bounds plus a margin: 26,410 tiles, abo
 1. **Who and when:** the owner, or the agent on the owner's go, on the workstation with Docker.
    Once a month, after a style change, or when the bounds change. Not during a promotion peak.
 2. **Render:** `MUSHUKISTAN_TILES_TOKEN_FILE=<path to .r2-tiles.env.txt> bash scripts/tiles/rebuild.sh`.
+   - To check only that the pinned inputs still download and match (no Docker, no bucket):
+     `bash scripts/tiles/rebuild.sh --fetch-only`.
    - It downloads the extract (MD5-checked) and the pinned style, sprites and fonts
      (SHA-256-checked, `infrastructure/tiles/sources.lock`).
    - It runs Planetiler, renders `bright-ru` and checks the count per zoom, the minimum tile size
