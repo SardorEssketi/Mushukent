@@ -30,8 +30,13 @@ def is_name_field(value) -> bool:
 
 def main() -> None:
     base, style_id, label_set, out_root = sys.argv[1:5]
-    hidden = set(sys.argv[5].split(",")) if len(sys.argv) > 5 and sys.argv[5] != "-" else set()
-    patches = json.loads(Path(sys.argv[6]).read_text(encoding="utf-8")) if len(sys.argv) > 6 else {}
+    hidden = {h for h in sys.argv[5].split(",") if h.strip() and h != "-"} if len(sys.argv) > 5 else set()
+    patch = json.loads(Path(sys.argv[6]).read_text(encoding="utf-8")) if len(sys.argv) > 6 else {}
+    # Patch format: {"layers": {id: changes}, "add": [{"before": id, "layer": {...}}]}.
+    # A bare {id: changes} map (the first format) is still accepted.
+    patches = patch.get("layers", {}) if ("layers" in patch or "add" in patch) else patch
+    patches = {k: v for k, v in patches.items() if not k.startswith("_")}
+    additions = patch.get("add", []) if isinstance(patch.get("add"), list) else []
     style = json.loads((Path(base) / "style.json").read_text(encoding="utf-8"))
     out = Path(out_root) / f"{style_id}-{label_set}"
     out.mkdir(parents=True, exist_ok=True)
@@ -49,8 +54,24 @@ def main() -> None:
     unknown = set(patches) - {l["id"] for l in style["layers"]}
     if unknown:
         sys.exit(f"unknown layers to patch: {sorted(unknown)}")
+    # A null entry removes the layer.
+    style["layers"] = [l for l in style["layers"] if not (l["id"] in patches and patches[l["id"]] is None)]
     for layer in style["layers"]:
-        layer.update(patches.get(layer["id"], {}))
+        for key, value in (patches.get(layer["id"]) or {}).items():
+            # layout/paint merge key by key; other keys (filter, minzoom) are replaced.
+            if key in ("layout", "paint") and isinstance(value, dict):
+                layer.setdefault(key, {}).update(value)
+            else:
+                layer[key] = value
+    ids = [l["id"] for l in style["layers"]]
+    for item in additions:
+        new = item["layer"]
+        if new["id"] in ids:
+            sys.exit(f"added layer {new['id']} already exists")
+        if item["before"] not in ids:
+            sys.exit(f"unknown anchor layer: {item['before']}")
+        style["layers"].insert(ids.index(item["before"]), new)
+        ids = [l["id"] for l in style["layers"]]
     changed = 0
     for layer in style["layers"]:
         layout = layer.get("layout", {})
@@ -63,7 +84,7 @@ def main() -> None:
     (out / "style.json").write_text(json.dumps(style, ensure_ascii=False), encoding="utf-8")
     for sprite in Path(base).glob("sprite*"):
         shutil.copy(sprite, out / sprite.name)
-    print(f"{out.name}: {changed} label layers -> {label_set}; hidden: {sorted(hidden) or 'none'}; patched: {sorted(patches) or 'none'}")
+    print(f"{out.name}: {changed} label layers -> {label_set}; hidden: {sorted(hidden) or 'none'}; patched: {len(patches)}; added: {len(additions)}")
 
 
 if __name__ == "__main__":

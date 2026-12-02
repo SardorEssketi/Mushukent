@@ -25,5 +25,10 @@ SPRITE2X_PNG_SHA256=c26647b95eb807beb0c7d9439d4a02468e7c19aa8f665b5e8580794fbfc0
 FONTS_ZIP_URL=https://github.com/openmaptiles/fonts/releases/download/v2.0/v2.0.zip
 FONTS_ZIP_SHA256=3a7a6c2dcd940a840aa6ffac8f39758252a667a0b329945b071fb44bf00e7f47
 
-# Style changes: POI icons hidden (our pins are the only icons), metro stations shown.
-HIDDEN_LAYERS=poi-level-1,poi-level-2,poi-level-3
+# Layers removed outright (comma-separated). Empty: every style change is an entry in
+# infrastructure/tiles/bright-patch.json (muted POIs from z16, metro stations, denser streets, landuse).
+HIDDEN_LAYERS=
+
+# Style version: part of the bucket prefix (bright-<label set>-<version>). Bump it ONLY for a style change
+# (new prefix + web release, atomic switch); monthly data refreshes keep it and overwrite + purge.
+TILES_STYLE_VERSION=v2

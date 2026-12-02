@@ -21,7 +21,8 @@ ROOT=$(cd "$(dirname "$0")/../.." && { pwd -W 2>/dev/null || pwd; })
 # shellcheck disable=SC1091
 source <(grep -E '^[A-Z0-9_]+=' "$ROOT/infrastructure/tiles/sources.lock")
 SET=${TILES_LABEL_SET:-ru}
-STYLE_SET="bright-$SET"
+STYLE_DIR="bright-$SET"                                   # style folder built by make_style.py
+STYLE_SET="bright-$SET${TILES_STYLE_VERSION:+-$TILES_STYLE_VERSION}"  # bucket prefix, e.g. bright-ru-v2
 W=${TILES_WORKDIR:-$ROOT/build/tiles}
 DATE=$(date +%Y%m%d)
 OUT="$W/out/$DATE"
@@ -63,7 +64,7 @@ cat > "$W/serve/config.json" <<JSON
 {
   "options": { "paths": { "root": "/data", "fonts": "fonts", "styles": "styles", "mbtiles": "." },
                "serveAllFonts": true },
-  "styles": { "$STYLE_SET": { "style": "$STYLE_SET/style.json" } },
+  "styles": { "$STYLE_SET": { "style": "$STYLE_DIR/style.json" } },
   "data": { "tashkent": { "mbtiles": "tashkent.mbtiles" } }
 }
 JSON

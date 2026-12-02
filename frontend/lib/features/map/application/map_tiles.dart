@@ -12,7 +12,7 @@ import 'package:latlong2/latlong.dart';
 /// dated rebuild prefix is a change to this value only.
 const String mapTileBaseUrl = String.fromEnvironment(
   'MUSHUKISTAN_TILE_BASE_URL',
-  defaultValue: 'https://tiles.mushukistan.uz/bright-ru',
+  defaultValue: 'https://tiles.mushukistan.uz/bright-ru-v2',
 );
 
 /// Used per tile, and only when our tile host fails with a network error, a

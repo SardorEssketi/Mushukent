@@ -146,9 +146,9 @@ void main() {
 
   group('buildMapTileLayer', () {
     test('points at the self-hosted WebP set by default', () {
-      expect(mapTileBaseUrl, 'https://tiles.mushukistan.uz/bright-ru');
+      expect(mapTileBaseUrl, 'https://tiles.mushukistan.uz/bright-ru-v2');
       expect(mapTileUrlTemplate(),
-          'https://tiles.mushukistan.uz/bright-ru/{z}/{x}/{y}.webp');
+          'https://tiles.mushukistan.uz/bright-ru-v2/{z}/{x}/{y}.webp');
       expect(mapTileUrlTemplate('https://example.test/bright-latin/'),
           'https://example.test/bright-latin/{z}/{x}/{y}.webp');
     });

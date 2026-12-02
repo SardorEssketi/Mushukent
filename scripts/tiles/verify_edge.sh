@@ -5,7 +5,7 @@
 # test upload. usage: verify_edge.sh [host] [style-set]
 set -u
 HOST=${1:-tiles.mushukistan.uz}
-SET=${2:-bright-ru}
+SET=${2:-bright-ru-v2}
 ORIGIN=https://mushukistan.uz
 UA_ANDROID="Dart/3.9 (dart:io)"
 fail=0
