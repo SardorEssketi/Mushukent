@@ -80,7 +80,7 @@ find nearby veterinary clinics, pet shops, and shelters;
 publish and find lost-pet alerts;
 create or browse adoption and rehoming posts;
 contact owners when a post allows it;
-participate in discussions, reports, leaderboards, and moderation;
+participate in discussions, the Forum, reports, leaderboards, and moderation;
 manage profiles, privacy, language, and account settings.
 8. User Stories
 Cat Owner
@@ -325,6 +325,30 @@ Supported periods: `day`, `week`, `month`, `all`; the frontend defaults to `mont
 
 Each ranking uses its own metric. Ties are ordered by user ID ascending.
 
+Forum
+
+Owner decision 2026-12-02 (ADR-0026): the Forum is part of the current version, ahead of the
+earlier roadmap. Purpose: give users a reason to come back ("someone answered my question").
+
+- The Forum is a bottom-navigation tab in the position the Leaderboards tab used to have. The
+  Leaderboards stay unchanged and open from a trophy button in the Feed header, left of the bell.
+- Five fixed categories: Health and vets (`health`), Food and care (`food_care`), Behaviour and
+  training (`behavior`), Street cats (`street_cats`), About Mushukistan (`about_app`).
+- A topic has an author, a category, a title (required, up to 120 characters), a text (required,
+  up to 5,000 characters), 0–3 photos, a reply count and the time of its last activity.
+- The topic list shows pinned topics first, then the rest by last activity, newest first, and can
+  be filtered by category. Guests can read; creating, replying, reporting and editing need sign-in.
+- Replies are comments: threaded replies, counts, editing, deletion, reports and blocking work as
+  for posts. A reply moves its topic up the list.
+- A top-level reply notifies the topic author; a reply to a reply notifies the parent-comment
+  author; no self-notifications. The existing comment and reply notification settings apply.
+- The author can edit the title, text and category and delete the topic. Moderators can delete any
+  topic and pin or unpin topics (used to seed starter topics). Photos cannot be changed after
+  publishing in this version.
+- Free chat is an external Telegram group, linked from a card at the top of the Forum. The link
+  comes from the server setting `FORUM_CHAT_URL`; when it is empty the card is hidden.
+- In-app chat and direct messages stay out of scope.
+
 Moderation
 
 Users shall be able to report inappropriate content.
@@ -378,11 +402,12 @@ Comments
 Profiles
 Profile settings and account lifecycle controls
 Leaderboards
+Forum (topics, replies, external Telegram chat link)
 Reports
 Moderation
 Notification behavior
 
-- A top-level comment on a user's ordinary, Lost Pet, or Rehoming post creates one persistent in-app notification for the owner. A reply creates one for the direct parent-comment author. Self-actions create none; an owner who is also the parent author receives one reply event.
+- A top-level comment on a user's ordinary, Lost Pet, or Rehoming post, or a top-level reply in their Forum topic, creates one persistent in-app notification for the owner. A reply creates one for the direct parent-comment author. Self-actions create none; an owner who is also the parent author receives one reply event.
 - New Lost Pets create in-app alerts only for users who explicitly enabled alerts and saved a private point within 500 m. The owner is excluded. Android push follows the same eligibility when permission and a device token are available.
 - Existing one-hour Lost Pet/Rehoming follow-ups remain the sole lifecycle source. A due cycle can enqueue one Android push per device; the existing in-app follow-up dialog remains authoritative.
 - An inactivity reminder is push-only, **enabled by default** (owner decision 2026-11-25), and sent once after seven full days without coarse authenticated app activity. Returning resets the inactivity cycle.
@@ -398,7 +423,7 @@ AI recognition
 Web application
 Multi-city support
 Video uploads
-Direct messaging
+Direct messaging and in-app chat (free chat is an external Telegram link)
 User following
 Offline mode
 14. Roadmap
@@ -412,6 +437,7 @@ Comments
 Likes
 Moderation
 Leaderboards
+Forum (owner decision 2026-12-02, ADR-0026)
 Version 1.1
 Badges
 User levels
