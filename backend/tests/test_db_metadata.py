@@ -43,6 +43,8 @@ def test_metadata_discovers_application_tables() -> None:
         "notification_push_jobs",
         "feedback",
         "media_deletion_jobs",
+        "forum_topics",
+        "forum_topic_photos",
     }
     assert Base.metadata.naming_convention == NAMING_CONVENTION
 
