@@ -19,6 +19,9 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/verify_email_screen.dart';
 import '../../features/feed/presentation/screens/feed_screen.dart';
+import '../../features/forum/presentation/screens/forum_screen.dart';
+import '../../features/forum/presentation/screens/forum_topic_detail_screen.dart';
+import '../../features/forum/presentation/screens/forum_topic_form_screen.dart';
 import '../../features/leaderboards/presentation/screens/leaderboard_screen.dart';
 import '../../features/legal/presentation/screens/legal_document_screen.dart';
 import '../../features/legal/presentation/screens/legal_update_screen.dart';
@@ -58,7 +61,7 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _mapNavigatorKey = GlobalKey<NavigatorState>();
 final _feedNavigatorKey = GlobalKey<NavigatorState>();
 final _addNavigatorKey = GlobalKey<NavigatorState>();
-final _leaderboardNavigatorKey = GlobalKey<NavigatorState>();
+final _forumNavigatorKey = GlobalKey<NavigatorState>();
 final _profileNavigatorKey = GlobalKey<NavigatorState>();
 
 bool _isAuthenticationEntryRoute(String path) =>
@@ -151,9 +154,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location.startsWith('/profile') ||
           location.startsWith('/notifications') ||
           location == '/report' ||
+          location == '/forum/new' ||
           ((location.startsWith('/posts/') ||
                   location.startsWith('/lost-pets/') ||
-                  location.startsWith('/adoption-posts/')) &&
+                  location.startsWith('/adoption-posts/') ||
+                  location.startsWith('/forum/topics/')) &&
               location.endsWith('/edit'));
 
       if (location == '/auth-required' &&
@@ -381,12 +386,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          // Forum tab (ADR-0026), in the position the Leaderboard tab had.
           StatefulShellBranch(
-            navigatorKey: _leaderboardNavigatorKey,
+            navigatorKey: _forumNavigatorKey,
             routes: [
               GoRoute(
-                path: '/leaderboards',
-                builder: (context, state) => const LeaderboardScreen(),
+                path: '/forum',
+                builder: (context, state) => const ForumScreen(),
               ),
             ],
           ),
@@ -534,6 +540,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             isCurrentUser: false,
           );
         },
+      ),
+      // The Leaderboard left the bottom navigation; it opens from the trophy in
+      // the Feed header. Same path, so existing links keep working.
+      GoRoute(
+        path: '/leaderboards',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const LeaderboardScreen(),
+      ),
+      GoRoute(
+        path: '/forum/new',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ForumTopicCreateScreen(),
+      ),
+      GoRoute(
+        path: '/forum/topics/:topicId',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ForumTopicDetailScreen(
+          topicId: state.pathParameters['topicId'] ?? '',
+          focusComments: state.uri.queryParameters['comments'] == '1',
+        ),
+      ),
+      GoRoute(
+        path: '/forum/topics/:topicId/edit',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ForumTopicEditScreen(
+          topicId: state.pathParameters['topicId'] ?? '',
+        ),
       ),
       GoRoute(
         path: '/posts/:postId',

@@ -33,6 +33,7 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
     'cat',
     'lost_pet',
     'adoption_post',
+    'forum_topic',
   };
 
   final _formKey = GlobalKey<FormState>();
@@ -237,6 +238,7 @@ IconData _targetIcon(String type) => switch (type) {
       'cat' => Icons.pets_outlined,
       'lost_pet' => Icons.search_outlined,
       'adoption_post' => Icons.home_outlined,
+      'forum_topic' => Icons.forum_outlined,
       _ => Icons.article_outlined,
     };
 
@@ -246,5 +248,6 @@ String _targetLabel(String type, AppStrings strings) => switch (type) {
       'cat' => strings.cat,
       'lost_pet' => strings.lostPet,
       'adoption_post' => strings.adoption,
+      'forum_topic' => strings.reportTargetForumTopic,
       _ => strings.post,
     };

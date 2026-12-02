@@ -16,6 +16,7 @@ String? notificationTargetPath(String kind, String id) {
     'post' => '/posts/$id',
     'lost_pet' => '/lost-pets/$id',
     'adoption_post' => '/adoption-posts/$id',
+    'forum_topic' => '/forum/topics/$id',
     _ => null,
   };
 }
@@ -162,6 +163,8 @@ class _NotificationCenterScreenState
           await content.getLostPet(entry.targetId);
         case 'adoption_post':
           await content.getAdoptionPost(entry.targetId);
+        case 'forum_topic':
+          await content.getForumTopic(entry.targetId);
       }
       if (mounted) context.push(destination);
     } catch (_) {

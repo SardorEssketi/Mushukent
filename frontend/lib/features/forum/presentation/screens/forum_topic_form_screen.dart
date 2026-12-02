@@ -1,0 +1,432 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/media/image_picker_options.dart';
+import '../../../../core/media/selected_image_pipeline.dart';
+import '../../../../core/network/api_error.dart';
+import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/form_icon_buttons.dart';
+import '../../application/forum_providers.dart';
+import '../../application/forum_topic_draft_controller.dart';
+import '../forum_strings.dart';
+
+/// Picks images for a new topic; overridden in tests.
+typedef ForumPhotoPicker = Future<List<LostPetPhotoUpload>> Function(int limit);
+
+final forumPhotoPickerProvider = Provider<ForumPhotoPicker>((ref) {
+  return (limit) async {
+    final files = await ImagePicker().pickMultiImage(
+      imageQuality: pickerImageQuality,
+      maxWidth: pickerMaxWidth,
+      maxHeight: pickerMaxHeight,
+      limit: limit,
+    );
+    if (files.isEmpty) return const [];
+    final prepared = await preparePickedXFilesForUpload(files, limit: limit);
+    return prepared
+        .map((item) => LostPetPhotoUpload(
+              bytes: item.bytes,
+              filename: item.filename,
+              contentType: item.contentType,
+            ))
+        .toList(growable: false);
+  };
+});
+
+String? validateForumTitle(ForumStrings strings, String? value) =>
+    (value?.trim() ?? '').isEmpty ? strings.get('title_required') : null;
+
+String? validateForumBody(ForumStrings strings, String? value) =>
+    (value?.trim() ?? '').isEmpty ? strings.get('body_required') : null;
+
+/// New topic: category, title, text and up to three photos. Uses the in-memory
+/// draft and publication id like the other create flows.
+class ForumTopicCreateScreen extends ConsumerStatefulWidget {
+  const ForumTopicCreateScreen({super.key});
+
+  @override
+  ConsumerState<ForumTopicCreateScreen> createState() =>
+      _ForumTopicCreateScreenState();
+}
+
+class _ForumTopicCreateScreenState
+    extends ConsumerState<ForumTopicCreateScreen> {
+  final _formKey = GlobalKey<FormState>();
+  bool _picking = false;
+  String? _error;
+
+  ForumTopicDraftController get _draft =>
+      ref.read(forumTopicDraftProvider.notifier);
+
+  Future<void> _pickPhotos() async {
+    final draft = ref.read(forumTopicDraftProvider);
+    if (_picking || draft.locked) return;
+    final attemptId = draft.publicationId;
+    final appStrings = ref.read(appStringsProvider);
+    setState(() {
+      _picking = true;
+      _error = null;
+    });
+    try {
+      final photos = await ref.read(forumPhotoPickerProvider)(
+          forumTopicMaxPhotos - draft.photos.length);
+      if (photos.isNotEmpty &&
+          mounted &&
+          ref.read(forumTopicDraftProvider).publicationId == attemptId) {
+        _draft.addPhotos(photos);
+      }
+    } catch (error) {
+      logPhotoPipelineFailure('forum_gallery_picker', error);
+      if (mounted) {
+        setState(() => _error = selectedImageErrorMessage(appStrings, error));
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    final strings = ref.read(forumStringsProvider);
+    final appStrings = ref.read(appStringsProvider);
+    final draft = ref.read(forumTopicDraftProvider);
+    if (draft.submitting || _picking || draft.completedUnavailable) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _error = null);
+    final created = await _draft.submit(
+      describeError: (MushukistanApiException error) => forumPublicationError(
+        strings,
+        (error) => publicationErrorMessage(appStrings, error),
+        error,
+      ),
+      fallbackError: strings.get('save_failed'),
+    );
+    if (created == null) return;
+    _draft.reset();
+    ref.read(postMutationRevisionProvider.notifier).state++;
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    context.pushReplacement('/forum/topics/${created.id}');
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(strings.get('published'))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ref.watch(forumStringsProvider);
+    final appStrings = ref.watch(appStringsProvider);
+    final draft = ref.watch(forumTopicDraftProvider);
+    final locked = draft.locked;
+    final error = _error ?? draft.errorMessage;
+    return Scaffold(
+      appBar: AppBar(title: Text(strings.get('new_topic'))),
+      body: AppContentWidth(
+        maxWidth: AppWidths.readable,
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            children: [
+              ForumCategoryField(
+                key: ValueKey('${draft.publicationId}:category'),
+                strings: strings,
+                value: draft.category,
+                enabled: !locked,
+                onChanged: _draft.setCategory,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              TextFormField(
+                key: ValueKey('${draft.publicationId}:title'),
+                enabled: !locked,
+                initialValue: draft.title,
+                onChanged: _draft.setTitle,
+                maxLength: forumTitleMaxLength,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: strings.get('topic_title'),
+                  hintText: strings.get('topic_title_hint'),
+                ),
+                validator: (value) => validateForumTitle(strings, value),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextFormField(
+                key: ValueKey('${draft.publicationId}:body'),
+                enabled: !locked,
+                initialValue: draft.body,
+                onChanged: _draft.setBody,
+                minLines: 5,
+                maxLines: 12,
+                maxLength: forumBodyMaxLength,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: strings.get('topic_body'),
+                  hintText: strings.get('topic_body_hint'),
+                  alignLabelWithHint: true,
+                ),
+                validator: (value) => validateForumBody(strings, value),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(strings.get('photos'),
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (var index = 0; index < draft.photos.length; index++)
+                    Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.memory(
+                            draft.photos[index].bytes,
+                            width: 92,
+                            height: 92,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          child: PhotoRemoveButton(
+                            position: index + 1,
+                            total: draft.photos.length,
+                            strings: appStrings,
+                            onPressed: locked
+                                ? null
+                                : () => _draft.removePhotoAt(index),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (draft.photos.length < forumTopicMaxPhotos)
+                    OutlinedButton.icon(
+                      onPressed: locked || _picking
+                          ? null
+                          : () => unawaited(_pickPhotos()),
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: Text(strings
+                          .get('add_photos')
+                          .replaceAll('{count}', '${draft.photos.length}')),
+                    ),
+                ],
+              ),
+              if (error != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.xl),
+              FilledButton.icon(
+                onPressed:
+                    draft.submitting || _picking || draft.completedUnavailable
+                        ? null
+                        : () => unawaited(_submit()),
+                icon: draft.submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.publish_outlined),
+                label: Text(draft.completedUnavailable
+                    ? appStrings.publicationAlreadyPublished
+                    : draft.outcomeUnknown
+                        ? appStrings.checkPublicationStatus
+                        : strings.get('publish')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Author edit: category, title and text (photos cannot change, ADR-0026).
+class ForumTopicEditScreen extends ConsumerStatefulWidget {
+  const ForumTopicEditScreen({super.key, required this.topicId});
+
+  final String topicId;
+
+  @override
+  ConsumerState<ForumTopicEditScreen> createState() =>
+      _ForumTopicEditScreenState();
+}
+
+class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _body = TextEditingController();
+  String? _category;
+  bool _loaded = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  void _fill(ForumTopicData topic) {
+    if (_loaded) return;
+    _loaded = true;
+    _title.text = topic.title;
+    _body.text = topic.body ?? topic.preview;
+    _category = topic.category;
+  }
+
+  Future<void> _save(ForumTopicData original) async {
+    final strings = ref.read(forumStringsProvider);
+    if (_saving || !(_formKey.currentState?.validate() ?? false)) return;
+    final category = _category != original.category ? _category : null;
+    final title = _title.text.trim() != original.title ? _title.text : null;
+    final body =
+        _body.text.trim() != (original.body ?? '').trim() ? _body.text : null;
+    if (category == null && title == null && body == null) {
+      context.pop();
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(mushukistanApiProvider).updateForumTopic(
+            widget.topicId,
+            category: category,
+            title: title,
+            body: body,
+          );
+      ref.read(postMutationRevisionProvider.notifier).state++;
+      ref.invalidate(forumTopicProvider(widget.topicId));
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      context.pop();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(strings.get('saved'))));
+    } catch (_) {
+      if (mounted) setState(() => _error = strings.get('save_failed'));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ref.watch(forumStringsProvider);
+    final topicAsync = ref.watch(forumTopicProvider(widget.topicId));
+    return Scaffold(
+      appBar: AppBar(title: Text(strings.get('edit_topic'))),
+      body: topicAsync.when(
+        skipLoadingOnRefresh: true,
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, __) => AppStatePanel(
+          icon: Icons.cloud_off_outlined,
+          title: strings.get('unavailable'),
+        ),
+        data: (topic) {
+          _fill(topic);
+          return AppContentWidth(
+            maxWidth: AppWidths.readable,
+            child: Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                children: [
+                  ForumCategoryField(
+                    strings: strings,
+                    value: _category,
+                    enabled: !_saving,
+                    onChanged: (value) => setState(() => _category = value),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  TextFormField(
+                    controller: _title,
+                    enabled: !_saving,
+                    maxLength: forumTitleMaxLength,
+                    decoration:
+                        InputDecoration(labelText: strings.get('topic_title')),
+                    validator: (value) => validateForumTitle(strings, value),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextFormField(
+                    controller: _body,
+                    enabled: !_saving,
+                    minLines: 5,
+                    maxLines: 12,
+                    maxLength: forumBodyMaxLength,
+                    decoration: InputDecoration(
+                      labelText: strings.get('topic_body'),
+                      alignLabelWithHint: true,
+                    ),
+                    validator: (value) => validateForumBody(strings, value),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Text(_error!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error)),
+                  ],
+                  const SizedBox(height: AppSpacing.xl),
+                  FilledButton(
+                    onPressed: _saving ? null : () => unawaited(_save(topic)),
+                    child: Text(strings.get('save')),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The section (category) picker shared by create and edit.
+class ForumCategoryField extends StatelessWidget {
+  const ForumCategoryField({
+    super.key,
+    required this.strings,
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final ForumStrings strings;
+  final String? value;
+  final bool enabled;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: strings.get('category')),
+      items: [
+        for (final key in forumCategoryKeys)
+          DropdownMenuItem(value: key, child: Text(strings.category(key))),
+      ],
+      onChanged: enabled
+          ? (selected) {
+              if (selected != null) onChanged(selected);
+            }
+          : null,
+      validator: (selected) =>
+          selected == null ? strings.get('category_required') : null,
+    );
+  }
+}

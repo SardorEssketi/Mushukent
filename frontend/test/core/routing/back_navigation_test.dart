@@ -48,7 +48,19 @@ FakeApiClient _apiClient() {
               'observation_count': 0,
               'total_likes_received': 0,
               'comment_count': 0,
-            });
+            })
+    ..setHandler(
+        'GET',
+        'forum/meta',
+        (_) => {
+              'categories': ['health'],
+              'chat_url': null,
+            })
+    ..setHandler(
+        'GET',
+        'forum/topics',
+        (_) => {'items': <Object?>[], 'next_cursor': null, 'limit': 20})
+    ..setHandler('GET', 'leaderboards/most_active', (_) => <Object?>[]);
   return client;
 }
 
@@ -180,8 +192,39 @@ void main() {
     expect(_path(router), '/profile/settings');
   });
 
+  testWidgets(
+      'Forum has the old Leaderboard tab position; the Feed trophy opens the '
+      'Leaderboard and Back returns to Feed', (tester) async {
+    final android = _AndroidBack(tester);
+    final router = await _signedInApp(tester);
+    final labels = [
+      for (final destination in tester.widgetList<NavigationDestination>(
+          find.byType(NavigationDestination)))
+        destination.label,
+    ];
+    expect(labels, ['Feed', 'Map', 'Add', 'Forum', 'Profile']);
+    expect(find.byTooltip('Leaderboard'), findsOneWidget);
+
+    await tester.tap(find.text('Forum'));
+    await tester.pumpAndSettle();
+    expect(_path(router), '/forum');
+
+    await tester.tap(find.text('Feed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Leaderboard'));
+    await tester.pumpAndSettle();
+    expect(_visible(router), '/leaderboards');
+    // A pushed page above the shell: no bottom navigation, a back button.
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(BackButton), findsOneWidget);
+
+    await _back(tester);
+    expect(_visible(router), '/feed');
+    expect(android.exits, 0);
+  });
+
   group('main tabs', () {
-    for (final tab in ['/map', '/add', '/leaderboards', '/profile']) {
+    for (final tab in ['/map', '/add', '/forum', '/profile']) {
       testWidgets('Back on the $tab root returns to Feed, not out of the app',
           (tester) async {
         final android = _AndroidBack(tester);

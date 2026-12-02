@@ -81,8 +81,8 @@ Future<(ProviderContainer, GoRouter)> _mount(
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
-              path: '/leaderboards',
-              builder: (_, __) => const Scaffold(body: Text('Leaders root')),
+              path: '/forum',
+              builder: (_, __) => const Scaffold(body: Text('Forum root')),
             ),
           ]),
           StatefulShellBranch(routes: [

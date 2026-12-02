@@ -1,0 +1,266 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_remote_image.dart';
+import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/publication_unavailable.dart';
+import '../../../auth/application/auth_controller.dart';
+import '../../../comments/presentation/screens/comments_screen.dart';
+import '../../application/forum_providers.dart';
+import '../forum_strings.dart';
+import 'forum_screen.dart';
+
+enum _TopicAction { edit, delete, pin, unpin, report }
+
+/// A Forum topic: full text, photos, author and its replies (comments).
+class ForumTopicDetailScreen extends ConsumerStatefulWidget {
+  const ForumTopicDetailScreen({
+    super.key,
+    required this.topicId,
+    this.focusComments = false,
+  });
+
+  final String topicId;
+
+  /// Scroll to the replies (opened from a notification).
+  final bool focusComments;
+
+  @override
+  ConsumerState<ForumTopicDetailScreen> createState() =>
+      _ForumTopicDetailScreenState();
+}
+
+class _ForumTopicDetailScreenState
+    extends ConsumerState<ForumTopicDetailScreen> {
+  bool _busy = false;
+
+  void _snack(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _onAction(_TopicAction action, ForumTopicData topic) async {
+    final strings = ref.read(forumStringsProvider);
+    final api = ref.read(mushukistanApiProvider);
+    switch (action) {
+      case _TopicAction.edit:
+        await context.push('/forum/topics/${topic.id}/edit');
+        return;
+      case _TopicAction.report:
+        await context.push(Uri(
+          path: '/report',
+          queryParameters: {
+            'type': 'forum_topic',
+            'id': topic.id,
+            'label': topic.title,
+          },
+        ).toString());
+        return;
+      case _TopicAction.delete:
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(strings.get('delete_title')),
+            content: Text(strings.get('delete_body')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(strings.get('cancel')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(strings.get('delete')),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        await _run(() => api.deleteForumTopic(topic.id), strings.get('deleted'),
+            leave: true);
+      case _TopicAction.pin:
+      case _TopicAction.unpin:
+        final pin = action == _TopicAction.pin;
+        await _run(
+          () => api.setForumTopicPinned(topic.id, pinned: pin),
+          strings.get(pin ? 'pinned_done' : 'unpinned_done'),
+        );
+    }
+  }
+
+  Future<void> _run(Future<void> Function() call, String done,
+      {bool leave = false}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final strings = ref.read(forumStringsProvider);
+    try {
+      await call();
+      // Lists and this page reload from the server.
+      ref.read(postMutationRevisionProvider.notifier).state++;
+      if (!leave) ref.invalidate(forumTopicProvider(widget.topicId));
+      if (!mounted) return;
+      _snack(done);
+      if (leave) {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/forum');
+        }
+      }
+    } catch (_) {
+      if (mounted) _snack(strings.get('action_failed'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ref.watch(forumStringsProvider);
+    final appStrings = ref.watch(appStringsProvider);
+    final topicAsync = ref.watch(forumTopicProvider(widget.topicId));
+    final user = ref.watch(currentUserProvider);
+    final topic = topicAsync.valueOrNull;
+    final isAuthor =
+        topic != null && user != null && topic.author?.id == user.id;
+    final isModerator = user?.isModerator == true;
+
+    final actions = <_TopicAction>[
+      if (topic != null && isAuthor) _TopicAction.edit,
+      if (topic != null && isModerator && !topic.isPinned) _TopicAction.pin,
+      if (topic != null && isModerator && topic.isPinned) _TopicAction.unpin,
+      if (topic != null && (isAuthor || isModerator)) _TopicAction.delete,
+      if (topic != null && user != null && !isAuthor) _TopicAction.report,
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(topic == null
+            ? strings.get('title')
+            : strings.category(topic.category)),
+        actions: [
+          if (actions.isNotEmpty)
+            PopupMenuButton<_TopicAction>(
+              enabled: !_busy,
+              tooltip: strings.get('more_actions'),
+              onSelected: (action) => unawaited(_onAction(action, topic!)),
+              itemBuilder: (context) => [
+                for (final action in actions)
+                  PopupMenuItem(
+                    value: action,
+                    child: Text(strings.get(action.name)),
+                  ),
+              ],
+            ),
+        ],
+      ),
+      body: topicAsync.when(
+        skipLoadingOnRefresh: true,
+        data: (topic) => _TopicBody(
+          topic: topic,
+          strings: strings,
+          focusComments: widget.focusComments,
+        ),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) =>
+            isPublicationUnavailable(error, 'FORUM_TOPIC_NOT_FOUND')
+                ? PublicationUnavailablePanel(strings: appStrings)
+                : AppStatePanel(
+                    icon: Icons.cloud_off_outlined,
+                    title: strings.get('load_failed'),
+                    action: FilledButton(
+                      onPressed: () =>
+                          ref.invalidate(forumTopicProvider(widget.topicId)),
+                      child: Text(strings.get('retry')),
+                    ),
+                  ),
+      ),
+    );
+  }
+}
+
+class _TopicBody extends ConsumerWidget {
+  const _TopicBody({
+    required this.topic,
+    required this.strings,
+    required this.focusComments,
+  });
+
+  final ForumTopicData topic;
+  final ForumStrings strings;
+  final bool focusComments;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final now = ref.watch(forumClockProvider)();
+    final author = topic.author?.name?.trim();
+    final meta = [
+      author == null || author.isEmpty ? strings.get('deleted_author') : author,
+      strings.relativeTime(topic.createdAt, now),
+      if (topic.editedAt != null) strings.get('edited'),
+    ].join(' · ');
+    return AppContentWidth(
+      maxWidth: AppWidths.readable,
+      child: ListView(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        children: [
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              ForumCategoryChip(label: strings.category(topic.category)),
+              if (topic.isPinned)
+                AppBadge(
+                  label: strings.get('pinned'),
+                  icon: Icons.push_pin_outlined,
+                  color: AppPalette.terracottaDark,
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(topic.title, style: theme.textTheme.headlineSmall),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            meta,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SelectableText(topic.body ?? topic.preview,
+              style: theme.textTheme.bodyLarge),
+          for (final photo in topic.photos) ...[
+            const SizedBox(height: AppSpacing.md),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: AppRemoteImage(
+                photo.photoUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox(height: 120),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xl),
+          CommentDeepLinkFocus(
+            focus: focusComments,
+            ready: !focusComments ||
+                !ref.watch(forumTopicCommentsProvider(topic.id)).isLoading,
+            child: ForumTopicCommentsSection(
+              topicId: topic.id,
+              title: strings.get('replies'),
+              inputHint: strings.get('reply_hint'),
+              emptyText: strings.get('replies_empty'),
+              padding: EdgeInsets.zero,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

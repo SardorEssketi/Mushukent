@@ -1,0 +1,280 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/localization/language_controller.dart';
+
+final forumStringsProvider = Provider<ForumStrings>((ref) {
+  return ForumStrings(ref.watch(appLanguageProvider).code);
+});
+
+/// Forum copy (ADR-0026). Russian follows docs/RU_STYLE_GUIDE.md: «тема» is a
+/// Forum topic, «ответ» a reply in it.
+class ForumStrings {
+  const ForumStrings(this.language);
+
+  final String language;
+
+  static const _copy = <String, Map<String, String>>{
+    'en': {
+      'tab': 'Forum',
+      'title': 'Forum',
+      'subtitle': 'Ask other cat people and share what helped',
+      'chat_title': 'Cat lovers chat on Telegram',
+      'chat_subtitle':
+          'Chat freely. Telegram is an external service with its own rules.',
+      'chat_failed':
+          'Could not open Telegram. Check that it is installed and try again.',
+      'all': 'All',
+      'category_health': 'Health and vets',
+      'category_food_care': 'Food and care',
+      'category_behavior': 'Behaviour and training',
+      'category_street_cats': 'Street cats',
+      'category_about_app': 'About Mushukistan',
+      'create': 'New topic',
+      'empty_all': 'It’s quiet here. Ask the first question about your cat.',
+      'empty_category': 'No topics here yet. Start the first one.',
+      'load_failed':
+          'Could not load topics. Check your connection and try again.',
+      'retry': 'Try again',
+      'load_more': 'Load more',
+      'pinned': 'Pinned',
+      'no_replies': 'No replies yet',
+      'deleted_author': 'Deleted account',
+      'edited': 'edited',
+      'new_topic': 'New topic',
+      'edit_topic': 'Edit topic',
+      'category': 'Section',
+      'category_required': 'Choose a section',
+      'topic_title': 'Title',
+      'topic_title_hint': 'For example: How often should a cat see a vet?',
+      'title_required': 'Write a title',
+      'topic_body': 'Text',
+      'topic_body_hint':
+          'Tell us more: the cat’s age, what happened, what you have tried',
+      'body_required': 'Write your question',
+      'photos': 'Photos (optional, up to 3)',
+      'add_photos': 'Add photos ({count}/3)',
+      'publish': 'Publish',
+      'save': 'Save',
+      'published': 'Topic published',
+      'saved': 'Changes saved',
+      'rate_limited':
+          'You have created many topics in the last hour. Please try again later.',
+      'save_failed': 'Could not save changes. Try again.',
+      'more_actions': 'More actions',
+      'edit': 'Edit',
+      'delete': 'Delete',
+      'delete_title': 'Delete this topic?',
+      'delete_body': 'Its replies will disappear too.',
+      'cancel': 'Cancel',
+      'deleted': 'Topic deleted',
+      'pin': 'Pin',
+      'unpin': 'Unpin',
+      'pinned_done': 'Topic pinned',
+      'unpinned_done': 'Topic unpinned',
+      'report': 'Report',
+      'action_failed': 'Something went wrong. Try again.',
+      'unavailable': 'This topic is no longer available.',
+      'replies': 'Replies',
+      'reply_hint': 'Write a reply',
+      'replies_empty': 'No replies yet. Be the first to help.',
+      'leaderboard': 'Leaderboard',
+    },
+    'ru': {
+      'tab': 'Форум',
+      'title': 'Форум',
+      'subtitle': 'Спросите других кошатников и поделитесь опытом',
+      'chat_title': 'Общий чат кошатников в Telegram',
+      'chat_subtitle':
+          'Общайтесь свободно. Telegram — внешний сервис со своими правилами.',
+      'chat_failed':
+          'Не удалось открыть Telegram. Проверьте, что он установлен, и попробуйте ещё раз.',
+      'all': 'Все',
+      'category_health': 'Здоровье и ветеринары',
+      'category_food_care': 'Питание и уход',
+      'category_behavior': 'Поведение и воспитание',
+      'category_street_cats': 'Уличные кошки',
+      'category_about_app': 'О Мушукистане',
+      'create': 'Создать тему',
+      'empty_all': 'Здесь пока тихо. Задайте первый вопрос о своей кошке.',
+      'empty_category': 'В этом разделе пока нет тем. Начните первую.',
+      'load_failed':
+          'Не удалось загрузить темы. Проверьте интернет и попробуйте ещё раз.',
+      'retry': 'Повторить',
+      'load_more': 'Загрузить ещё',
+      'pinned': 'Закреплено',
+      'no_replies': 'Пока без ответов',
+      'deleted_author': 'Удалённый аккаунт',
+      'edited': 'изменено',
+      'new_topic': 'Новая тема',
+      'edit_topic': 'Изменить тему',
+      'category': 'Раздел',
+      'category_required': 'Выберите раздел',
+      'topic_title': 'Заголовок',
+      'topic_title_hint': 'Например: как часто водить кошку к ветеринару?',
+      'title_required': 'Напишите заголовок',
+      'topic_body': 'Текст',
+      'topic_body_hint':
+          'Расскажите подробнее: возраст кошки, что случилось, что уже пробовали',
+      'body_required': 'Напишите ваш вопрос',
+      'photos': 'Фото (необязательно, до 3)',
+      'add_photos': 'Добавить фото ({count}/3)',
+      'publish': 'Опубликовать',
+      'save': 'Сохранить',
+      'published': 'Тема опубликована',
+      'saved': 'Изменения сохранены',
+      'rate_limited':
+          'За последний час вы создали много тем. Попробуйте позже.',
+      'save_failed': 'Не удалось сохранить изменения. Попробуйте ещё раз.',
+      'more_actions': 'Ещё',
+      'edit': 'Изменить',
+      'delete': 'Удалить',
+      'delete_title': 'Удалить тему?',
+      'delete_body': 'Ответы в ней тоже пропадут.',
+      'cancel': 'Отмена',
+      'deleted': 'Тема удалена',
+      'pin': 'Закрепить',
+      'unpin': 'Открепить',
+      'pinned_done': 'Тема закреплена',
+      'unpinned_done': 'Тема откреплена',
+      'report': 'Пожаловаться',
+      'action_failed': 'Что-то пошло не так. Попробуйте ещё раз.',
+      'unavailable': 'Тема недоступна.',
+      'replies': 'Ответы',
+      'reply_hint': 'Написать ответ',
+      'replies_empty': 'Ответов пока нет. Помогите первым.',
+      'leaderboard': 'Лидеры',
+    },
+    'uz': {
+      'tab': 'Forum',
+      'title': 'Forum',
+      'subtitle': 'Boshqa mushuksevarlardan so‘rang va tajriba ulashing',
+      'chat_title': 'Telegramdagi mushuksevarlar chati',
+      'chat_subtitle':
+          'Erkin suhbatlashing. Telegram o‘z qoidalariga ega tashqi xizmat.',
+      'chat_failed':
+          'Telegramni ochib bo‘lmadi. U o‘rnatilganini tekshirib, qayta urinib ko‘ring.',
+      'all': 'Hammasi',
+      'category_health': 'Salomatlik va veterinarlar',
+      'category_food_care': 'Ovqatlanish va parvarish',
+      'category_behavior': 'Xulq-atvor va tarbiya',
+      'category_street_cats': 'Ko‘cha mushuklari',
+      'category_about_app': 'Mushukiston haqida',
+      'create': 'Mavzu yaratish',
+      'empty_all':
+          'Bu yer hozircha jim. Mushukingiz haqida birinchi savolni bering.',
+      'empty_category':
+          'Bu bo‘limda hozircha mavzu yo‘q. Birinchisini boshlang.',
+      'load_failed':
+          'Mavzularni yuklab bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.',
+      'retry': 'Qayta urinish',
+      'load_more': 'Yana yuklash',
+      'pinned': 'Mahkamlangan',
+      'no_replies': 'Hozircha javob yo‘q',
+      'deleted_author': 'O‘chirilgan hisob',
+      'edited': 'tahrirlangan',
+      'new_topic': 'Yangi mavzu',
+      'edit_topic': 'Mavzuni tahrirlash',
+      'category': 'Bo‘lim',
+      'category_required': 'Bo‘limni tanlang',
+      'topic_title': 'Sarlavha',
+      'topic_title_hint':
+          'Masalan: mushukni veterinarga qanchalik tez-tez olib borish kerak?',
+      'title_required': 'Sarlavha yozing',
+      'topic_body': 'Matn',
+      'topic_body_hint':
+          'Batafsil yozing: mushukning yoshi, nima bo‘ldi, nimalarni sinab ko‘rdingiz',
+      'body_required': 'Savolingizni yozing',
+      'photos': 'Rasmlar (ixtiyoriy, 3 tagacha)',
+      'add_photos': 'Rasm qo‘shish ({count}/3)',
+      'publish': 'E’lon qilish',
+      'save': 'Saqlash',
+      'published': 'Mavzu e’lon qilindi',
+      'saved': 'O‘zgarishlar saqlandi',
+      'rate_limited':
+          'So‘nggi bir soatda ko‘p mavzu yaratdingiz. Keyinroq urinib ko‘ring.',
+      'save_failed': 'O‘zgarishlarni saqlab bo‘lmadi. Qayta urinib ko‘ring.',
+      'more_actions': 'Boshqa amallar',
+      'edit': 'Tahrirlash',
+      'delete': 'O‘chirish',
+      'delete_title': 'Mavzu o‘chirilsinmi?',
+      'delete_body': 'Undagi javoblar ham yo‘qoladi.',
+      'cancel': 'Bekor qilish',
+      'deleted': 'Mavzu o‘chirildi',
+      'pin': 'Mahkamlash',
+      'unpin': 'Mahkamlashni bekor qilish',
+      'pinned_done': 'Mavzu mahkamlandi',
+      'unpinned_done': 'Mavzu endi mahkamlanmagan',
+      'report': 'Shikoyat qilish',
+      'action_failed': 'Nimadir xato ketdi. Qayta urinib ko‘ring.',
+      'unavailable': 'Bu mavzu endi mavjud emas.',
+      'replies': 'Javoblar',
+      'reply_hint': 'Javob yozing',
+      'replies_empty': 'Hozircha javob yo‘q. Birinchi bo‘lib yordam bering.',
+      'leaderboard': 'Yetakchilar',
+    },
+  };
+
+  String get(String key) => _copy[language]?[key] ?? _copy['en']![key] ?? key;
+
+  String category(String key) => get('category_$key');
+
+  /// "3 replies" with the plural rules of each language.
+  String replyCount(int count) {
+    switch (language) {
+      case 'ru':
+        final mod10 = count % 10;
+        final mod100 = count % 100;
+        final word = mod10 == 1 && mod100 != 11
+            ? 'ответ'
+            : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+                ? 'ответа'
+                : 'ответов';
+        return '$count $word';
+      case 'uz':
+        return '$count ta javob';
+      default:
+        return count == 1 ? '1 reply' : '$count replies';
+    }
+  }
+
+  /// Short relative time for list items: "just now", "5 min", "3 h", "2 d",
+  /// then the date.
+  String relativeTime(DateTime time, DateTime now) {
+    final difference = now.difference(time);
+    final local = time.toLocal();
+    if (difference.inMinutes < 1) {
+      return switch (language) {
+        'ru' => 'только что',
+        'uz' => 'hozirgina',
+        _ => 'just now',
+      };
+    }
+    if (difference.inHours < 1) {
+      final minutes = difference.inMinutes;
+      return switch (language) {
+        'ru' => '$minutes мин назад',
+        'uz' => '$minutes daqiqa oldin',
+        _ => '$minutes min ago',
+      };
+    }
+    if (difference.inDays < 1) {
+      final hours = difference.inHours;
+      return switch (language) {
+        'ru' => '$hours ч назад',
+        'uz' => '$hours soat oldin',
+        _ => '$hours h ago',
+      };
+    }
+    if (difference.inDays < 7) {
+      final days = difference.inDays;
+      return switch (language) {
+        'ru' => '$days д назад',
+        'uz' => '$days kun oldin',
+        _ => '$days d ago',
+      };
+    }
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    return '$day.$month.${local.year}';
+  }
+}
