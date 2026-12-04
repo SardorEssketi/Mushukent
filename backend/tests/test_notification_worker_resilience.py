@@ -163,3 +163,31 @@ def test_stop_finishes_the_current_job_and_releases_the_rest(db_session_manager)
     )
     assert fresh.drain(datetime.now(UTC)) == 4
     assert _statuses(db_session_manager) == {"sent": 5}
+
+
+def test_sent_pushes_are_counted_per_recipient_and_failures_are_not(db_session_manager) -> None:
+    key = Fernet.generate_key().decode()
+    tokens = _backlog(db_session_manager, key, 3)
+    captured: list[tuple[str, dict, str]] = []
+    worker = NotificationWorker(
+        db_session_manager,
+        Settings(PUSH_TOKEN_ENCRYPTION_KEY=key),
+        _Sender(explode_for={tokens[0]}),
+        capture=lambda event, properties, distinct_id: captured.append(
+            (event, properties, distinct_id)
+        ),
+    )
+
+    assert worker.deliver(datetime.now(UTC)) == 2
+    with db_session_manager.session_scope() as session:
+        sent_to = {
+            str(user_id)
+            for user_id in session.scalars(
+                select(schema.NotificationPushJob.recipient_id).where(
+                    schema.NotificationPushJob.status == "sent"
+                )
+            )
+        }
+    assert [event for event, _, _ in captured] == ["push_sent", "push_sent"]
+    assert all(properties == {"kind": "comment"} for _, properties, _ in captured)
+    assert {distinct_id for _, _, distinct_id in captured} == sent_to

@@ -37,6 +37,8 @@ ALLOWED_EVENT_PROPERTIES = {
     "signup_method",
     # Links the pre-sign-in install id (a random UUID) to the account.
     "$anon_distinct_id",
+    # Worker push_sent: the notification kind (a fixed set).
+    "kind",
 }
 
 
