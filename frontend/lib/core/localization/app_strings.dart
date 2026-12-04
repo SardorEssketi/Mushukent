@@ -2696,6 +2696,19 @@ class AppStrings {
         _ => 'Rehoming post',
       };
 
+  String get reportTargetForumTopic => switch (this) {
+        _UzbekStrings() => 'Forum mavzusi',
+        _RussianStrings() => 'Тема на форуме',
+        _ => 'Forum topic',
+      };
+
+  /// Bottom-navigation label of the Forum tab (ADR-0026).
+  String get forum => switch (this) {
+        _UzbekStrings() => 'Forum',
+        _RussianStrings() => 'Форум',
+        _ => 'Forum',
+      };
+
   String get reportTargetOther => switch (this) {
         _UzbekStrings() => 'Boshqa kontent',
         _RussianStrings() => 'Другой контент',

@@ -481,6 +481,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             child: Row(
               children: [
                 const Expanded(child: _FeedHeaderTitle()),
+                const LeaderboardHeaderButton(),
                 if (authenticated) const NotificationBell(),
                 if (!authenticated && sessionResolving)
                   const _FeedHeaderSessionPending(),
@@ -1628,6 +1629,23 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Trophy left of the bell in the Feed header: opens the Leaderboard, which
+/// left the bottom navigation for the Forum tab (ADR-0026). The tooltip is
+/// its accessible name.
+class LeaderboardHeaderButton extends ConsumerWidget {
+  const LeaderboardHeaderButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(appStringsProvider);
+    return IconButton(
+      tooltip: strings.leaderboard,
+      onPressed: () => context.push('/leaderboards'),
+      icon: const Icon(Icons.emoji_events_outlined),
     );
   }
 }

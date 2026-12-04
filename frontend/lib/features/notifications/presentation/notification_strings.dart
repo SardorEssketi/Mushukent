@@ -21,6 +21,8 @@ class NotificationStrings {
       'load_more': 'Load more',
       'comment': 'commented on your post',
       'reply': 'replied to your comment',
+      'forum_comment': 'replied in your Forum topic',
+      'forum_reply': 'replied to your comment in the Forum',
       'deleted_actor': 'Someone',
       'unavailable': 'This content is no longer available.',
       'permission_context':
@@ -36,6 +38,7 @@ class NotificationStrings {
       'publication_removed_lost_pet': 'A moderator removed your lost pet post',
       'publication_removed_adoption_post':
           'A moderator removed your rehoming post',
+      'publication_removed_forum_topic': 'A moderator removed your Forum topic',
       'consent_allow': "Allow private nearby alerts",
       'consent_decline': "Do not use my location",
       'sync_failed':
@@ -66,6 +69,8 @@ class NotificationStrings {
       'load_more': 'Загрузить ещё',
       'comment': 'прокомментировал(а) вашу публикацию',
       'reply': 'ответил(а) на ваш комментарий',
+      'forum_comment': 'ответил(а) в вашей теме на форуме',
+      'forum_reply': 'ответил(а) на ваш комментарий на форуме',
       'deleted_actor': 'Пользователь',
       'unavailable': 'Публикация или комментарий больше недоступны.',
       'permission_context': 'Разрешить уведомления на этом телефоне?',
@@ -80,6 +85,7 @@ class NotificationStrings {
           'Модератор удалил ваше объявление о пропаже',
       'publication_removed_adoption_post':
           'Модератор удалил ваше объявление о пристройстве',
+      'publication_removed_forum_topic': 'Модератор удалил вашу тему на форуме',
       'nearby': "Пропавшие питомцы рядом",
       'consent_allow': "Разрешить оповещения о пропавших питомцах рядом",
       'consent_decline': "Не использовать моё местоположение",
@@ -111,6 +117,8 @@ class NotificationStrings {
       'load_more': 'Yana yuklash',
       'comment': 'postingizga izoh qoldirdi',
       'reply': 'izohingizga javob berdi',
+      'forum_comment': 'forumdagi mavzuingizga javob yozdi',
+      'forum_reply': 'forumdagi izohingizga javob berdi',
       'deleted_actor': 'Foydalanuvchi',
       'unavailable': 'Bu kontent endi mavjud emas.',
       'permission_context':
@@ -127,6 +135,8 @@ class NotificationStrings {
           'Moderator yo‘qolgan jonivor haqidagi postingizni olib tashladi',
       'publication_removed_adoption_post':
           'Moderator asrab olish postingizni olib tashladi',
+      'publication_removed_forum_topic':
+          'Moderator forumdagi mavzuingizni olib tashladi',
       'nearby': "Yaqindagi yo‘qolgan jonivorlar",
       'consent_allow': "Maxfiy yaqin atrof ogohlantirishlariga roziman",
       'consent_decline': "Joylashuvimdan foydalanmang",
@@ -172,6 +182,9 @@ class NotificationStrings {
     final actor = entry.actorName?.trim().isNotEmpty == true
         ? entry.actorName!
         : get('deleted_actor');
-    return '$actor ${get(entry.kind)}';
+    // Forum replies have their own wording (ADR-0026); the kind stays the same.
+    final key =
+        entry.targetKind == 'forum_topic' ? 'forum_${entry.kind}' : entry.kind;
+    return '$actor ${get(key)}';
   }
 }

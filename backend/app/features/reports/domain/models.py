@@ -13,6 +13,7 @@ class ReportTargetType(StrEnum):
     CAT = "cat"
     LOST_PET = "lost_pet"
     ADOPTION_POST = "adoption_post"
+    FORUM_TOPIC = "forum_topic"
 
 
 class ReportStatus(StrEnum):

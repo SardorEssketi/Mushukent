@@ -571,6 +571,143 @@ class MushukistanApi {
     );
   }
 
+  // --- Forum (ADR-0026) -------------------------------------------------------
+
+  Future<ForumMetaData> getForumMeta() {
+    return _client.get<ForumMetaData>(
+      'forum/meta',
+      decoder: (json) => ForumMetaData.fromJson(json),
+    );
+  }
+
+  Future<ApiPage<ForumTopicData>> listForumTopics({
+    String? category,
+    int limit = 20,
+    String? cursor,
+  }) {
+    return _client.get<ApiPage<ForumTopicData>>(
+      'forum/topics',
+      queryParameters: <String, dynamic>{
+        'limit': limit,
+        if (category != null) 'category': category,
+        if (cursor != null) 'cursor': cursor,
+      },
+      decoder: (json) => ApiPage.fromJson(
+        json,
+        (item) => ForumTopicData.fromJson(item),
+      ),
+    );
+  }
+
+  Future<ForumTopicData> getForumTopic(String topicId) {
+    return _client.get<ForumTopicData>(
+      'forum/topics/$topicId',
+      decoder: (json) => ForumTopicData.fromJson(json),
+    );
+  }
+
+  /// Creates a topic with 0-3 photos through the publication protocol
+  /// ([publicationId] is the idempotency key, like the other create flows).
+  Future<ForumTopicData> createForumTopic({
+    required String publicationId,
+    required String category,
+    required String title,
+    required String body,
+    List<LostPetPhotoUpload> photos = const [],
+  }) {
+    final formData = FormData.fromMap(
+      <String, dynamic>{
+        'category': category,
+        'title': title.trim(),
+        'body': body.trim(),
+        if (photos.isNotEmpty)
+          'photos': photos
+              .map(
+                (photo) => MultipartFile.fromBytes(
+                  photo.bytes,
+                  filename: photo.filename,
+                  contentType: MediaType.parse(photo.contentType),
+                ),
+              )
+              .toList(growable: false),
+      },
+    );
+    return _client.postMultipart<ForumTopicData>(
+      'forum/topics',
+      formData: formData,
+      publicationId: publicationId,
+      decoder: (json) => ForumTopicData.fromJson(json),
+    );
+  }
+
+  Future<ForumTopicData> updateForumTopic(
+    String topicId, {
+    String? category,
+    String? title,
+    String? body,
+  }) {
+    return _client.patchJson<ForumTopicData>(
+      'forum/topics/$topicId',
+      body: <String, Object?>{
+        if (category != null) 'category': category,
+        if (title != null) 'title': title.trim(),
+        if (body != null) 'body': body.trim(),
+      },
+      decoder: (json) => ForumTopicData.fromJson(json),
+    );
+  }
+
+  Future<void> deleteForumTopic(String topicId) {
+    return _client.delete('forum/topics/$topicId');
+  }
+
+  /// Moderators only. Pinning twice or unpinning an unpinned topic is harmless.
+  Future<void> setForumTopicPinned(String topicId, {required bool pinned}) {
+    if (pinned) {
+      return _client.postJson<Object?>(
+        'forum/topics/$topicId/pin',
+        body: const <String, Object?>{},
+        decoder: (json) => json,
+      );
+    }
+    return _client.delete('forum/topics/$topicId/pin');
+  }
+
+  Future<ApiPage<CommentData>> listForumTopicComments(
+    String topicId, {
+    int limit = 20,
+    String? cursor,
+    String order = 'asc',
+  }) {
+    return _client.get<ApiPage<CommentData>>(
+      'forum/topics/$topicId/comments',
+      queryParameters: <String, dynamic>{
+        'limit': limit,
+        'order': order,
+        if (cursor != null) 'cursor': cursor,
+      },
+      decoder: (json) => ApiPage.fromJson(
+        json,
+        (item) => CommentData.fromJson(item),
+      ),
+    );
+  }
+
+  Future<CommentData> createForumTopicComment(
+    String topicId,
+    String content, {
+    String? parentCommentId,
+  }) {
+    return _client.postJson<CommentData>(
+      'forum/topics/$topicId/comments',
+      body: <String, Object?>{
+        'content': content,
+        if (parentCommentId != null) 'parent_comment_id': parentCommentId,
+      },
+      decoder: (json) => CommentData.fromJson(json),
+    );
+  }
+
   Future<LikeData> likePost(String postId) {
     return _client.postJson<LikeData>(
       'posts/$postId/likes',
@@ -1921,6 +2058,7 @@ class CommentData {
     this.user,
     this.lostPetId,
     this.adoptionPostId,
+    this.forumTopicId,
     this.parentCommentId,
     this.editedAt,
     this.editUntil,
@@ -1930,6 +2068,7 @@ class CommentData {
   final String? postId;
   final String? lostPetId;
   final String? adoptionPostId;
+  final String? forumTopicId;
   final String? parentCommentId;
   final CommentUserData? user;
   final String content;
@@ -1946,6 +2085,7 @@ class CommentData {
       postId: postId,
       lostPetId: lostPetId,
       adoptionPostId: adoptionPostId,
+      forumTopicId: forumTopicId,
       parentCommentId: parentCommentId,
       user: user,
       content: content ?? this.content,
@@ -1962,12 +2102,116 @@ class CommentData {
       postId: _readStringOrNull(map['post_id']),
       lostPetId: _readStringOrNull(map['lost_pet_id']),
       adoptionPostId: _readStringOrNull(map['adoption_post_id']),
+      forumTopicId: _readStringOrNull(map['forum_topic_id']),
       parentCommentId: _readStringOrNull(map['parent_comment_id']),
       user: map['user'] == null ? null : CommentUserData.fromJson(map['user']),
       content: _readString(map['content']),
       createdAt: _readDateTime(map['created_at']),
       editedAt: _readDateTimeOrNull(map['edited_at']),
       editUntil: _readDateTimeOrNull(map['edit_until']),
+    );
+  }
+}
+
+/// The fixed Forum category keys, in display order (ADR-0026).
+const forumCategoryKeys = <String>[
+  'health',
+  'food_care',
+  'behavior',
+  'street_cats',
+  'about_app',
+];
+
+class ForumMetaData {
+  const ForumMetaData({required this.categories, this.chatUrl});
+
+  final List<String> categories;
+
+  /// The external Telegram chat; null hides the card.
+  final String? chatUrl;
+
+  factory ForumMetaData.fromJson(Object? json) {
+    final map = _readMap(json);
+    final url = _readStringOrNull(map['chat_url'])?.trim();
+    return ForumMetaData(
+      categories: _readListOrEmpty(map['categories'])
+          .map((item) => _readString(item))
+          .toList(growable: false),
+      chatUrl: url == null || url.isEmpty ? null : url,
+    );
+  }
+}
+
+class ForumTopicPhotoData {
+  const ForumTopicPhotoData({required this.photoUrl, this.thumbUrl});
+
+  final String photoUrl;
+  final String? thumbUrl;
+
+  factory ForumTopicPhotoData.fromJson(Object? json) {
+    final map = _readMap(json);
+    return ForumTopicPhotoData(
+      photoUrl: _readString(map['photo_url']),
+      thumbUrl: _readStringOrNull(map['thumb_url']),
+    );
+  }
+}
+
+class ForumTopicData {
+  const ForumTopicData({
+    required this.id,
+    required this.category,
+    required this.title,
+    required this.preview,
+    required this.lastActivityAt,
+    required this.createdAt,
+    this.body,
+    this.author,
+    this.thumbUrl,
+    this.photoCount = 0,
+    this.photos = const [],
+    this.isPinned = false,
+    this.replyCount = 0,
+    this.editedAt,
+  });
+
+  final String id;
+  final String category;
+  final String title;
+  final String preview;
+
+  /// Full text; only on the topic page (the list sends [preview]).
+  final String? body;
+  final PostAuthorData? author;
+  final String? thumbUrl;
+  final int photoCount;
+  final List<ForumTopicPhotoData> photos;
+  final bool isPinned;
+  final int replyCount;
+  final DateTime lastActivityAt;
+  final DateTime createdAt;
+  final DateTime? editedAt;
+
+  factory ForumTopicData.fromJson(Object? json) {
+    final map = _readMap(json);
+    return ForumTopicData(
+      id: _readString(map['id']),
+      category: _readString(map['category']),
+      title: _readString(map['title']),
+      preview: _readStringOrNull(map['preview']) ?? '',
+      body: _readStringOrNull(map['body']),
+      author:
+          map['author'] == null ? null : PostAuthorData.fromJson(map['author']),
+      thumbUrl: _readStringOrNull(map['thumb_url']),
+      photoCount: _readInt(map['photo_count']),
+      photos: _readListOrEmpty(map['photos'])
+          .map(ForumTopicPhotoData.fromJson)
+          .toList(growable: false),
+      isPinned: _readBoolOrNull(map['is_pinned']) ?? false,
+      replyCount: _readInt(map['reply_count']),
+      lastActivityAt: _readDateTime(map['last_activity_at']),
+      createdAt: _readDateTime(map['created_at']),
+      editedAt: _readDateTimeOrNull(map['edited_at']),
     );
   }
 }

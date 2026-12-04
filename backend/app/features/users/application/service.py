@@ -195,7 +195,7 @@ class UsersService:
                 .where(schema.Comment.deleted_by_id == user.id)
                 .values(deleted_by_id=None)
             )
-            for removed_model in (schema.LostPet, schema.AdoptionPost):
+            for removed_model in (schema.LostPet, schema.AdoptionPost, schema.ForumTopic):
                 session.execute(
                     update(removed_model)
                     .where(removed_model.deleted_by_id == user.id)
@@ -257,6 +257,23 @@ class UsersService:
                 adoption_post.deleted_at = adoption_post.deleted_at or now
                 for photo in adoption_post.photos:
                     photo.photo_url = f"deleted://adoption-post/{photo.id}"
+                    photo.thumb_url = None
+
+            # Forum topics are handled like posts (ADR-0026): hidden, anonymised, media queued.
+            forum_topic_rows = session.scalars(
+                select(schema.ForumTopic).where(schema.ForumTopic.user_id == user.id)
+            ).all()
+            for topic in forum_topic_rows:
+                media_urls.extend(photo.photo_url for photo in topic.photos)
+                media_urls.extend(photo.thumb_url for photo in topic.photos)
+                topic.user_id = None
+                topic.title = "[deleted]"
+                topic.body = "[deleted]"
+                topic.is_pinned = False
+                topic.pinned_at = None
+                topic.deleted_at = topic.deleted_at or now
+                for photo in topic.photos:
+                    photo.photo_url = f"deleted://forum-topic/{photo.id}"
                     photo.thumb_url = None
 
             session.execute(
@@ -621,6 +638,15 @@ class UsersService:
                     ),
                 ),
             ),
+            (
+                schema.ForumTopic,
+                (
+                    select(schema.ForumTopic.id).where(schema.ForumTopic.user_id == user_id),
+                    select(comment.forum_topic_id).where(
+                        comment.forum_topic_id.is_not(None), *active_comment
+                    ),
+                ),
+            ),
         )
         for model, id_sources in targets:
             session.execute(
@@ -645,7 +671,12 @@ class UsersService:
             update(comment)
             .where(comment.user_id == user_id, comment.deleted_at.is_(None))
             .values(user_id=None, content="[deleted]", deleted_at=now)
-            .returning(comment.post_id, comment.lost_pet_id, comment.adoption_post_id)
+            .returning(
+                comment.post_id,
+                comment.lost_pet_id,
+                comment.adoption_post_id,
+                comment.forum_topic_id,
+            )
             .execution_options(synchronize_session=False)
         ).all()
         session.execute(
@@ -656,14 +687,28 @@ class UsersService:
         )
 
         targets = (
-            (schema.Post, Counter(row.post_id for row in transitioned if row.post_id)),
-            (schema.LostPet, Counter(row.lost_pet_id for row in transitioned if row.lost_pet_id)),
+            (
+                schema.Post,
+                "comment_count",
+                Counter(row.post_id for row in transitioned if row.post_id),
+            ),
+            (
+                schema.LostPet,
+                "comment_count",
+                Counter(row.lost_pet_id for row in transitioned if row.lost_pet_id),
+            ),
             (
                 schema.AdoptionPost,
+                "comment_count",
                 Counter(row.adoption_post_id for row in transitioned if row.adoption_post_id),
             ),
+            (
+                schema.ForumTopic,
+                "reply_count",
+                Counter(row.forum_topic_id for row in transitioned if row.forum_topic_id),
+            ),
         )
-        for model, removed in targets:
+        for model, counter_name, removed in targets:
             if not removed:
                 continue
             removed_counts = values(
@@ -675,7 +720,11 @@ class UsersService:
                 update(model)
                 .where(model.id == removed_counts.c.id)
                 .values(
-                    comment_count=func.greatest(model.comment_count - removed_counts.c.removed, 0)
+                    {
+                        counter_name: func.greatest(
+                            getattr(model, counter_name) - removed_counts.c.removed, 0
+                        )
+                    }
                 )
                 .execution_options(synchronize_session=False)
             )

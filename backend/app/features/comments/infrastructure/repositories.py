@@ -59,6 +59,7 @@ class SqlAlchemyCommentRepository(CommentRepository):
             post_id=draft.post_id,
             lost_pet_id=draft.lost_pet_id,
             adoption_post_id=draft.adoption_post_id,
+            forum_topic_id=draft.forum_topic_id,
             parent_comment_id=draft.parent_comment_id,
             user_id=draft.user_id,
             content=draft.content,
@@ -106,6 +107,25 @@ class SqlAlchemyCommentRepository(CommentRepository):
                 schema.AdoptionPost.id == adoption_post_id,
                 schema.AdoptionPost.deleted_at.is_(None),
                 schema.AdoptionPost.is_public.is_(True),
+            )
+        )
+        return exists is not None
+
+    def lock_visible_forum_topic(
+        self, topic_id: UUID, *, viewer_user_id: UUID | None
+    ) -> tuple[UUID | None, str] | None:
+        """Lock a non-deleted topic the viewer may see; returns (author id, category)."""
+        statement = select(schema.ForumTopic.user_id, schema.ForumTopic.category).where(
+            schema.ForumTopic.id == topic_id, schema.ForumTopic.deleted_at.is_(None)
+        )
+        statement = exclude_blocked(statement, viewer_user_id, schema.ForumTopic.user_id)
+        row = self.session.execute(statement.with_for_update(of=schema.ForumTopic)).first()
+        return (row[0], row[1]) if row is not None else None
+
+    def forum_topic_exists(self, topic_id: UUID) -> bool:
+        exists = self.session.scalar(
+            select(schema.ForumTopic.id).where(
+                schema.ForumTopic.id == topic_id, schema.ForumTopic.deleted_at.is_(None)
             )
         )
         return exists is not None
@@ -196,6 +216,29 @@ class SqlAlchemyCommentRepository(CommentRepository):
         )
         return CommentPage(items=items, next_cursor=next_cursor, limit=limit)
 
+    def list_for_forum_topic(
+        self,
+        topic_id: UUID,
+        *,
+        limit: int,
+        cursor: str | None = None,
+        order: CommentOrder = CommentOrder.ASC,
+        viewer_user_id: UUID | None = None,
+    ) -> CommentPage:
+        statement = self._comment_statement(include_deleted=False).where(
+            schema.Comment.forum_topic_id == topic_id
+        )
+        statement = apply_comment_visibility(statement, viewer_user_id)
+        statement = self._apply_cursor(statement, cursor, order, limit)
+        rows = self.session.execute(statement).mappings().all()
+        items = [self._row_to_comment(row) for row in rows[:limit]]
+        next_cursor = (
+            self._encode_cursor(rows[limit - 1]["created_at"], rows[limit - 1]["comment_id"])
+            if len(rows) > limit
+            else None
+        )
+        return CommentPage(items=items, next_cursor=next_cursor, limit=limit)
+
     def list_for_user(
         self,
         user_id: UUID,
@@ -230,9 +273,14 @@ class SqlAlchemyCommentRepository(CommentRepository):
                         schema.AdoptionPost.deleted_at.is_(None),
                         schema.AdoptionPost.is_public.is_(True),
                     ),
+                    and_(
+                        schema.Comment.forum_topic_id.is_not(None),
+                        schema.ForumTopic.deleted_at.is_(None),
+                    ),
                 )
             )
         statement = exclude_blocked(statement, viewer_user_id, schema.Comment.user_id)
+        statement = exclude_blocked(statement, viewer_user_id, schema.ForumTopic.user_id)
         statement = exclude_blocked(statement, viewer_user_id, schema.Post.user_id)
         statement = exclude_blocked(statement, viewer_user_id, schema.LostPet.user_id)
         statement = exclude_blocked(statement, viewer_user_id, schema.AdoptionPost.user_id)
@@ -293,6 +341,7 @@ class SqlAlchemyCommentRepository(CommentRepository):
             (schema.Post, comment.post_id),
             (schema.LostPet, comment.lost_pet_id),
             (schema.AdoptionPost, comment.adoption_post_id),
+            (schema.ForumTopic, comment.forum_topic_id),
         ):
             if target_id is not None:
                 self.session.execute(
@@ -342,6 +391,36 @@ class SqlAlchemyCommentRepository(CommentRepository):
             .values(comment_count=func.greatest(schema.AdoptionPost.comment_count - 1, 0))
         )
 
+    def increment_forum_topic_reply_count(self, topic_id: UUID) -> None:
+        """Count a new reply and move the topic up the list (ADR-0026)."""
+        self.session.execute(
+            update(schema.ForumTopic)
+            .where(schema.ForumTopic.id == topic_id)
+            .values(
+                reply_count=schema.ForumTopic.reply_count + 1,
+                last_activity_at=func.now(),
+            )
+        )
+
+    def decrement_forum_topic_reply_count(self, topic_id: UUID) -> None:
+        # last_activity_at is deliberately not lowered (ADR-0026).
+        self.session.execute(
+            update(schema.ForumTopic)
+            .where(schema.ForumTopic.id == topic_id)
+            .values(reply_count=func.greatest(schema.ForumTopic.reply_count - 1, 0))
+        )
+
+    def decrement_comment_target_count(self, comment: CommentRecord) -> None:
+        """Lower the stored counter of the publication a deleted comment belonged to."""
+        if comment.post_id is not None:
+            self.decrement_post_comment_count(comment.post_id)
+        elif comment.lost_pet_id is not None:
+            self.decrement_lost_pet_comment_count(comment.lost_pet_id)
+        elif comment.adoption_post_id is not None:
+            self.decrement_adoption_post_comment_count(comment.adoption_post_id)
+        elif comment.forum_topic_id is not None:
+            self.decrement_forum_topic_reply_count(comment.forum_topic_id)
+
     def _comment_statement(self, *, include_deleted: bool):
         statement = (
             select(
@@ -349,6 +428,7 @@ class SqlAlchemyCommentRepository(CommentRepository):
                 schema.Comment.post_id.label("post_id"),
                 schema.Comment.lost_pet_id.label("lost_pet_id"),
                 schema.Comment.adoption_post_id.label("adoption_post_id"),
+                schema.Comment.forum_topic_id.label("forum_topic_id"),
                 schema.Comment.parent_comment_id.label("parent_comment_id"),
                 schema.Comment.user_id.label("comment_user_id"),
                 schema.Comment.content.label("content"),
@@ -370,6 +450,7 @@ class SqlAlchemyCommentRepository(CommentRepository):
                 schema.AdoptionPost,
                 schema.Comment.adoption_post_id == schema.AdoptionPost.id,
             )
+            .outerjoin(schema.ForumTopic, schema.Comment.forum_topic_id == schema.ForumTopic.id)
         )
         if not include_deleted:
             statement = statement.where(
@@ -386,6 +467,10 @@ class SqlAlchemyCommentRepository(CommentRepository):
                     and_(
                         schema.Comment.adoption_post_id.is_not(None),
                         schema.AdoptionPost.deleted_at.is_(None),
+                    ),
+                    and_(
+                        schema.Comment.forum_topic_id.is_not(None),
+                        schema.ForumTopic.deleted_at.is_(None),
                     ),
                 ),
             )
@@ -496,6 +581,7 @@ class SqlAlchemyCommentRepository(CommentRepository):
             post_id=row["post_id"],
             lost_pet_id=row["lost_pet_id"],
             adoption_post_id=row["adoption_post_id"],
+            forum_topic_id=row["forum_topic_id"],
             parent_comment_id=row["parent_comment_id"],
             user_id=row["comment_user_id"],
             content=row["content"],

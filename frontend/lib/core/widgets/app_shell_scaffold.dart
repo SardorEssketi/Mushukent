@@ -57,8 +57,7 @@ class AppShellScaffold extends ConsumerWidget {
       _NavItem(Icons.map_outlined, Icons.map_rounded, strings.map),
       _NavItem(Icons.add_rounded, Icons.add_rounded, strings.add,
           primary: true),
-      _NavItem(Icons.emoji_events_outlined, Icons.emoji_events_rounded,
-          strings.leaderboard),
+      _NavItem(Icons.forum_outlined, Icons.forum_rounded, strings.forum),
       _NavItem(
           Icons.person_outline_rounded, Icons.person_rounded, strings.profile),
     ];

@@ -93,6 +93,9 @@ Required production settings:
 | `RATE_LIMIT_PUBLIC_READ_PER_MINUTE` | Yes | No | Public read limit, currently `180`. | Security policy. |
 | `RATE_LIMIT_USER_PER_MINUTE` | Yes | No | Authenticated user limit, currently `60`. | Security policy. |
 | `RATE_LIMIT_UPLOAD_PER_MINUTE` | Yes | No | Upload limit, currently `10`. | Security policy. |
+| `RATE_LIMIT_FORUM_EDIT_PER_MINUTE` | No | No | Forum topic edits per user per minute, default `10`. | Security policy. |
+| `FORUM_CHAT_URL` | No | No | Telegram chat linked from the Forum; default `https://t.me/mushukistan_chat`; empty hides the card; must be `https://`. | Owner (Telegram group). |
+| `FORUM_TOPIC_CREATE_LIMIT_PER_HOUR` | No | No | Forum topics per account per rolling hour, default `5`; moderators exempt. | Security policy. |
 | `RATE_LIMIT_BACKEND` | Yes | No | `memory` for single-node MVP. | Deployment architecture. |
 | `RATE_LIMIT_REDIS_URL` | No | Yes | Leave blank until Redis-backed limiter exists. | Future Redis provisioning. |
 | `COMMENT_EDIT_WINDOW_MINUTES` | Yes | No | Owner edit window in minutes; defaults to `30`. | Comment authorization policy. |

@@ -29,9 +29,13 @@ MAX_BEARER_TOKEN_LENGTH = 4096
 _PUBLIC_READ_DETAIL = re.compile(
     r"^/(posts|cats|lost-pets|adoption-posts|places)/[^/]+$"
     r"|^/(posts|lost-pets|adoption-posts)/[^/]+/comments$"
+    r"|^/forum/(meta|topics)$|^/forum/topics/[^/]+(/comments)?$"
     r"|^/cats/[^/]+/posts$"
     r"|^/lost-pets/map$"
 )
+# Forum topic edits (PATCH) have their own per-user bucket (ADR-0026). Topic creation uses the
+# upload bucket plus the hourly per-account cap in the forum service.
+_FORUM_TOPIC = re.compile(r"^/forum/topics/[^/]+$")
 # View counting is telemetry: own bucket, so it never competes with real reads.
 _TELEMETRY = re.compile(r"^/views/seen$|^/(posts|lost-pets|adoption-posts)/[^/]+/views$")
 
@@ -306,6 +310,7 @@ def _rate_limit_key_and_limit(
         f"{api_prefix}/adoption-posts",
         f"{api_prefix}/cats",
         f"{api_prefix}/users/me/avatar",
+        f"{api_prefix}/forum/topics",
     }
     is_upload_endpoint = path in upload_paths and method in {"POST", "PATCH"}
     if method == "PATCH" and path.startswith(f"{api_prefix}/posts/"):
@@ -321,6 +326,7 @@ def _rate_limit_key_and_limit(
         or bool(_PUBLIC_READ_DETAIL.match(relative))
     )
     is_telemetry_endpoint = method == "POST" and bool(_TELEMETRY.match(relative))
+    is_forum_edit_endpoint = method == "PATCH" and bool(_FORUM_TOPIC.match(relative))
 
     if is_auth_endpoint or is_account_deletion_endpoint:
         return f"auth:ip:{_client_ip(request, settings)}", settings.rate_limit_auth_per_minute
@@ -335,6 +341,9 @@ def _rate_limit_key_and_limit(
 
     if is_upload_endpoint:
         return f"upload:{actor}", settings.rate_limit_upload_per_minute
+
+    if is_forum_edit_endpoint:
+        return f"forum-edit:{actor}", settings.rate_limit_forum_edit_per_minute
 
     if is_public_read_endpoint:
         return f"public-read:{actor}", settings.rate_limit_public_read_per_minute

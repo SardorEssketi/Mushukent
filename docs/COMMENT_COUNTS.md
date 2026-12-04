@@ -53,6 +53,16 @@ that publication's full comment list (all pages, top-level comments and replies)
   `idx_comments_lost_pet_id`, `idx_comments_adoption_post_id` and the `user_blocks` indexes serve
   the counts.
 
+## Forum topics (ADR-0026)
+
+Forum replies are comments with `forum_topic_id`. The `reply_count` returned with a topic (list
+and page) follows the same rule and the same predicate (`visible_comment_count` on
+`comments.forum_topic_id`, served by the partial index `idx_comments_forum_topic_visible`). The
+stored `forum_topics.reply_count` is maintained on every write like `comment_count` (create,
+author or moderator delete, report action, account deletion, all locking the topic row before
+the comment row) and is not returned by the API. A new reply also sets `last_activity_at`, which
+is not lowered when a reply is deleted.
+
 ## Query cost (measured locally)
 
 On a disposable local PostGIS 15 container (`postgis/postgis:15-3.4`) seeded with 50,000 posts,

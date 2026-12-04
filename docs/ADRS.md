@@ -330,3 +330,45 @@ storage keys only (no user id or URL). Migration `20261123_0036` is additive:
 rolling the application back leaves pending rows waiting until the new code
 runs again. Without the notification worker (local development without the
 `notifications` profile) jobs stay pending and nothing is deleted from storage.
+
+## ADR-0026: Forum topics reuse comments; free chat is an external Telegram link
+
+Date: 2026-12-02. Status: accepted (owner decision; the Forum was not on the roadmap).
+
+Retention is very low: in the contest week of 16 Nov 2026, 89 users were active, 50 posted, 3
+commented and 6 came back after 25 Nov. Users post once and leave and hardly talk to each other.
+The Forum gives them a reason to come back: someone answered their question.
+
+Decisions:
+
+- **Topics are a new publication type** (`forum_topics`, `forum_topic_photos`) with the same
+  soft-delete and moderation fields as lost-pet and adoption posts. Categories are a fixed list of
+  five keys, a Python enum and a database check constraint (like `notifications.kind`), not a
+  PostgreSQL enum type, so a later change is one constraint swap.
+- **Replies are comments.** `comments` gets a fourth nullable target, `forum_topic_id`, under the
+  same "exactly one target" check. Threading, pagination, editing, deletion, reports, blocking,
+  viewer-specific counts (`docs/COMMENT_COUNTS.md`) and comment/reply notifications are therefore
+  the existing, tested code, not a second reply engine. A reply also bumps the topic's
+  `last_activity_at` and stored `reply_count` in the same transaction, so active topics rise.
+  `last_activity_at` is not lowered when a reply is deleted, and a reply by a user hidden from a
+  viewer by a block still moves the topic for everyone (accepted, documented limits).
+- **Photos use the publication pipeline** (idempotency key, operation ledger, R2 prefix `forum/`,
+  media-deletion jobs on account deletion). Photos cannot be edited after publishing in this
+  version.
+- **Pinning** is a moderator action (`is_pinned`), needed so the owner can seed starter topics.
+  Pinned topics come first, then the rest by last activity. Moderators are exempt from the hourly
+  topic-creation cap for the same reason.
+- **Free chat is an external Telegram group**, not in-app chat. In-app chat needs real-time
+  transport, its own moderation, retention and abuse handling, and would split the few active
+  users across two places; the Forum is asynchronous and fits the existing moderation. The link is
+  served by `GET /forum/meta` from the setting `FORUM_CHAT_URL` (default
+  `https://t.me/mushukistan_chat`; empty hides the card), so it can change without an app release.
+  The Telegram group is a third-party service with its own rules (Community Guidelines).
+- **Analytics** are server-side: `forum_topic_created` (category, photo count) and
+  `forum_reply_created` (category, whether it replies to a reply), plus the existing
+  `comment_created` with `comment_target = forum_topic`. No text or personal data. A client
+  `forum_chat_link_opened` event is not sent: the app has no client analytics path.
+
+Rejected: a separate reply table (duplicates comments, counts, blocking and notifications);
+in-app chat or direct messages (out of scope); likes, following and search on topics (not needed
+for the retention goal).

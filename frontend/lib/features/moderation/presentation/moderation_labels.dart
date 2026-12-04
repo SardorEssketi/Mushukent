@@ -23,6 +23,7 @@ String reportTargetTypeLabel(AppStrings strings, String targetType) =>
       'cat' => strings.reportTargetCat,
       'lost_pet' => strings.reportTargetLostPet,
       'adoption_post' => strings.reportTargetAdoptionPost,
+      'forum_topic' => strings.reportTargetForumTopic,
       _ => strings.reportTargetOther,
     };
 
@@ -84,7 +85,8 @@ ModerationRemoval? removalFor(ReportData report) {
   return switch (report.targetType) {
     'post' ||
     'lost_pet' ||
-    'adoption_post' =>
+    'adoption_post' ||
+    'forum_topic' =>
       const ModerationRemoval(action: 'soft_delete_post', isSuspension: false),
     'comment' => const ModerationRemoval(
         action: 'soft_delete_comment', isSuspension: false),
@@ -110,6 +112,8 @@ String? reportedContentRoute(ReportData report) {
       return '/lost-pets/$id';
     case 'adoption_post':
       return '/adoption-posts/$id';
+    case 'forum_topic':
+      return '/forum/topics/$id';
     case 'user':
       return '/users/$id';
     case 'comment':
@@ -123,6 +127,7 @@ String? reportedContentRoute(ReportData report) {
         'post' => '/posts/$parentId?comments=1',
         'lost_pet' => '/lost-pets/$parentId',
         'adoption_post' => '/adoption-posts/$parentId',
+        'forum_topic' => '/forum/topics/$parentId?comments=1',
         _ => null,
       };
   }

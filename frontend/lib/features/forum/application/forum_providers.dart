@@ -1,0 +1,109 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/mushukistan_api.dart';
+
+/// Categories and the Telegram chat link, served by `GET /forum/meta`.
+final forumMetaProvider = FutureProvider.autoDispose<ForumMetaData>((ref) {
+  return ref.watch(mushukistanApiProvider).getForumMeta();
+});
+
+/// The category chip selected on the Forum screen; null is "All".
+final forumCategoryFilterProvider = StateProvider<String?>((ref) => null);
+
+/// Topics loaded so far for one filter (pinned first, then by last activity;
+/// the server decides the order).
+class ForumTopicList {
+  const ForumTopicList({
+    required this.items,
+    required this.nextCursor,
+    this.loadingMore = false,
+    this.loadMoreError,
+  });
+
+  final List<ForumTopicData> items;
+  final String? nextCursor;
+  final bool loadingMore;
+  final Object? loadMoreError;
+
+  bool get hasMore => nextCursor != null;
+
+  ForumTopicList copyWith({
+    List<ForumTopicData>? items,
+    String? nextCursor,
+    bool clearNextCursor = false,
+    bool? loadingMore,
+    Object? loadMoreError,
+    bool clearLoadMoreError = false,
+  }) {
+    return ForumTopicList(
+      items: items ?? this.items,
+      nextCursor: clearNextCursor ? null : (nextCursor ?? this.nextCursor),
+      loadingMore: loadingMore ?? this.loadingMore,
+      loadMoreError:
+          clearLoadMoreError ? null : (loadMoreError ?? this.loadMoreError),
+    );
+  }
+}
+
+/// Cursor-paginated topic list, keyed by category ('' = all). Refreshes
+/// whenever a publication changes ([postMutationRevisionProvider]), so a new
+/// reply, topic or deletion is reflected when the user comes back.
+class ForumTopicsController
+    extends AutoDisposeFamilyAsyncNotifier<ForumTopicList, String> {
+  int _generation = 0;
+
+  static const pageSize = 20;
+
+  String? get _category => arg.isEmpty ? null : arg;
+
+  @override
+  Future<ForumTopicList> build(String category) async {
+    ref.watch(postMutationRevisionProvider);
+    _generation++;
+    ref.onDispose(() => _generation++);
+    final page = await ref
+        .watch(mushukistanApiProvider)
+        .listForumTopics(category: _category, limit: pageSize);
+    return ForumTopicList(items: page.items, nextCursor: page.nextCursor);
+  }
+
+  Future<void> loadMore() async {
+    final current = state.valueOrNull;
+    if (current == null || !current.hasMore || current.loadingMore) return;
+    final generation = _generation;
+    state = AsyncData(
+        current.copyWith(loadingMore: true, clearLoadMoreError: true));
+    try {
+      final page = await ref.read(mushukistanApiProvider).listForumTopics(
+            category: _category,
+            limit: pageSize,
+            cursor: current.nextCursor,
+          );
+      if (generation != _generation) return;
+      final known = {for (final item in current.items) item.id};
+      state = AsyncData(ForumTopicList(
+        items: [
+          ...current.items,
+          ...page.items.where((item) => !known.contains(item.id)),
+        ],
+        nextCursor: page.nextCursor,
+      ));
+    } catch (error) {
+      if (generation != _generation) return;
+      state =
+          AsyncData(current.copyWith(loadingMore: false, loadMoreError: error));
+    }
+  }
+}
+
+final forumTopicsProvider = AsyncNotifierProvider.autoDispose
+    .family<ForumTopicsController, ForumTopicList, String>(
+  ForumTopicsController.new,
+);
+
+/// One topic. Not tied to [postMutationRevisionProvider]: a new reply must
+/// not reload the page under the reply field; actions invalidate it instead.
+final forumTopicProvider =
+    FutureProvider.autoDispose.family<ForumTopicData, String>((ref, topicId) {
+  return ref.watch(mushukistanApiProvider).getForumTopic(topicId);
+});

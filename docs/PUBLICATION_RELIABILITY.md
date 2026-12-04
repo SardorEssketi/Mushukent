@@ -10,7 +10,8 @@ Migration `20261102_0030` adds `publication_operations` after the unchanged
 omitting `Idempotency-Key`; their requests retain the existing creation contract,
 but cannot receive retry deduplication guarantees.
 
-All three creation endpoints accept an optional UUID `Idempotency-Key`. Keys are
+All four creation endpoints (posts, lost pets, adoption posts and, since ADR-0026, Forum
+topics) accept an optional UUID `Idempotency-Key`. Keys are
 scoped to the authenticated account. A fingerprint covers the normalized request,
 post type, image order, MIME types and image bytes, excluding transport filenames.
 The same key with different content returns 409 `PUBLICATION_KEY_CONFLICT`.

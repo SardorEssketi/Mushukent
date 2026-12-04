@@ -26,6 +26,7 @@ class ReportTargetType(StrEnum):
     CAT = "cat"
     LOST_PET = "lost_pet"
     ADOPTION_POST = "adoption_post"
+    FORUM_TOPIC = "forum_topic"
 
 
 class ReportStatus(StrEnum):
@@ -50,3 +51,13 @@ class PlaceCategory(StrEnum):
 class PlaceSource(StrEnum):
     OSM = "osm"
     MANUAL = "manual"
+
+
+class ForumCategory(StrEnum):
+    """The fixed Forum categories (ADR-0026). The client shows localized labels."""
+
+    HEALTH = "health"
+    FOOD_CARE = "food_care"
+    BEHAVIOR = "behavior"
+    STREET_CATS = "street_cats"
+    ABOUT_APP = "about_app"

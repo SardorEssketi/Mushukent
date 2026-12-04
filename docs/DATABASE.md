@@ -172,6 +172,7 @@ CREATE TABLE comments (
     post_id UUID NULL REFERENCES posts(id) ON DELETE CASCADE,
     lost_pet_id UUID NULL REFERENCES lost_pets(id) ON DELETE CASCADE,
     adoption_post_id UUID NULL REFERENCES adoption_posts(id) ON DELETE CASCADE,
+    forum_topic_id UUID NULL REFERENCES forum_topics(id) ON DELETE CASCADE,
     parent_comment_id UUID NULL REFERENCES comments(id) ON DELETE CASCADE,
     user_id UUID REFERENCES users(id) ON DELETE SET NULL,
     content TEXT NOT NULL,
@@ -184,6 +185,10 @@ CREATE TABLE comments (
 CREATE INDEX idx_comments_post_id ON comments (post_id);
 CREATE INDEX idx_comments_lost_pet_id ON comments (lost_pet_id);
 CREATE INDEX idx_comments_adoption_post_id ON comments (adoption_post_id);
+CREATE INDEX idx_comments_forum_topic_id ON comments (forum_topic_id);
+CREATE INDEX idx_comments_forum_topic_visible ON comments (forum_topic_id, user_id)
+    WHERE deleted_at IS NULL;
+-- Exactly one target: post_id, lost_pet_id, adoption_post_id or forum_topic_id.
 CREATE INDEX idx_comments_parent_comment_id ON comments (parent_comment_id);
 CREATE INDEX idx_comments_user_id ON comments (user_id);
 CREATE INDEX idx_comments_deleted_by_id ON comments (deleted_by_id);
@@ -228,7 +233,7 @@ CREATE INDEX idx_user_blocks_blocker_id ON user_blocks (blocker_id);
 CREATE INDEX idx_user_blocks_blocked_id ON user_blocks (blocked_id);
 
 -- Reports (content moderation)
-CREATE TYPE report_target_type AS ENUM ('post','comment','user','cat','lost_pet','adoption_post');
+CREATE TYPE report_target_type AS ENUM ('post','comment','user','cat','lost_pet','adoption_post','forum_topic');
 CREATE TYPE report_status AS ENUM ('open','resolved','dismissed');
 
 CREATE TABLE reports (
@@ -618,6 +623,63 @@ Notifications (migration `20261007_0025`)
 - `notification_devices`: Android device token ciphertext (Fernet), SHA-256 token hash for unique lookup, owner, and last seen timestamp. Raw tokens are not exposed by the API or normal logs.
 - `notification_push_jobs`: one row per logical event and device (`UNIQUE(event_key,device_id)`), due/lease/attempt/status fields, optional inbox reference and activity-cycle snapshot. The worker claims with `FOR UPDATE SKIP LOCKED`, checks current eligibility, calls FCM outside originating transactions, and retries at 1, 5, and 30 minutes (four total attempts). Invalid tokens are removed; terminal failures remain recorded. Application-level deduplication cannot make an ambiguously acknowledged FCM request exactly once.
 - `media_deletion_jobs` (migration `20261123_0036`): one row per R2 object key to delete (`UNIQUE(object_key)`), with reason, status (`pending`/`deleting`/`done`/`failed`), attempts, due time, lease and last error code; no user id or URL. Written in the account-deletion transaction; the notification worker claims with `FOR UPDATE SKIP LOCKED`, retries at 1 min, 5 min, 30 min, 2 h and 6 h (six attempts), then marks `failed` and emits `media_deletion_failed`. `done` rows are purged after 30 days (ADR-0025).
+
+Forum (migration `20261202_0038`, ADR-0026)
+--------------------------------------------
+```sql
+CREATE TABLE forum_topics (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NULL REFERENCES users(id) ON DELETE SET NULL,
+    category TEXT NOT NULL CHECK (category IN
+        ('health', 'food_care', 'behavior', 'street_cats', 'about_app')),
+    title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
+    body TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 5000),
+    is_pinned BOOLEAN NOT NULL DEFAULT false,
+    pinned_at TIMESTAMPTZ NULL,
+    reply_count INTEGER NOT NULL DEFAULT 0 CHECK (reply_count >= 0),
+    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    edited_at TIMESTAMPTZ NULL,
+    deleted_by_id UUID NULL REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMPTZ NULL
+);
+CREATE INDEX idx_forum_topics_list ON forum_topics
+    (is_pinned DESC, last_activity_at DESC, id DESC) WHERE deleted_at IS NULL;
+CREATE INDEX idx_forum_topics_category_list ON forum_topics
+    (category, is_pinned DESC, last_activity_at DESC, id DESC) WHERE deleted_at IS NULL;
+CREATE INDEX idx_forum_topics_user_id_created_at ON forum_topics (user_id, created_at);
+CREATE INDEX idx_forum_topics_deleted_by_id ON forum_topics (deleted_by_id);
+
+CREATE TABLE forum_topic_photos (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    topic_id UUID NOT NULL REFERENCES forum_topics(id) ON DELETE CASCADE,
+    photo_url TEXT NOT NULL,
+    thumb_url TEXT NULL,
+    position INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_forum_topic_photos_topic_id_position ON forum_topic_photos (topic_id, position);
+```
+
+- Replies are rows of `comments` with `forum_topic_id` (fourth target of
+  `comments_exactly_one_target`). The comment indexes are built `CONCURRENTLY`.
+- `reply_count` is the global count of non-deleted replies, maintained on every reply write
+  (create, delete, moderator/report delete, account deletion) like `comment_count`; API responses
+  use the viewer-specific count (`docs/COMMENT_COUNTS.md`). `last_activity_at` is set at creation
+  and on every new reply; it is not lowered when a reply is deleted.
+- Categories are a check constraint, not a PostgreSQL enum type, so a later change is one
+  constraint swap.
+- `report_target_type` gains `forum_topic`; the value is added in its own autocommit step after the
+  transactional part and is never used in the migration. `notifications.target_kind` and
+  `publication_operations.target_kind` checks allow `forum_topic`.
+- Downgrade (local and test databases only, never production) deletes all forum rows (reports,
+  notifications and push jobs, publication operations, replies, topics), restores the previous
+  checks and rebuilds `report_target_type` without `forum_topic`. Covered by
+  `backend/tests/test_forum_migration.py` (upgrade, downgrade, upgrade with forum rows present).
+- Account deletion anonymises the account's topics (title and text `[deleted]`, author null,
+  unpinned, soft-deleted), marks their photo URLs deleted and queues the objects in
+  `media_deletion_jobs`.
 
 Document history
 ----------------

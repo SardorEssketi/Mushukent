@@ -41,6 +41,14 @@ final CommentThreadProvider adoptionPostCommentsProvider =
   ),
 );
 
+final CommentThreadProvider forumTopicCommentsProvider =
+    AsyncNotifierProvider.autoDispose.family(
+  () => CommentThreadController(
+    (api, topicId, cursor) =>
+        api.listForumTopicComments(topicId, cursor: cursor),
+  ),
+);
+
 /// Scrolls to the existing comments section when a notification opens a post.
 ///
 /// The scroll waits until [ready] (the discussion has loaded or failed): while
@@ -173,6 +181,92 @@ class AdoptionPostCommentsSection extends ConsumerStatefulWidget {
   @override
   ConsumerState<AdoptionPostCommentsSection> createState() =>
       _AdoptionPostCommentsSectionState();
+}
+
+/// Replies of a Forum topic: the same comment thread as posts (ADR-0026),
+/// labelled as answers.
+class ForumTopicCommentsSection extends ConsumerStatefulWidget {
+  const ForumTopicCommentsSection({
+    super.key,
+    required this.topicId,
+    required this.title,
+    required this.inputHint,
+    required this.emptyText,
+    this.onReplyAdded,
+    this.padding = const EdgeInsets.all(24),
+    this.showCardChrome = false,
+  });
+
+  final String topicId;
+  final String title;
+  final String inputHint;
+  final String emptyText;
+  final VoidCallback? onReplyAdded;
+  final EdgeInsetsGeometry padding;
+  final bool showCardChrome;
+
+  @override
+  ConsumerState<ForumTopicCommentsSection> createState() =>
+      _ForumTopicCommentsSectionState();
+}
+
+class _ForumTopicCommentsSectionState
+    extends ConsumerState<ForumTopicCommentsSection> {
+  final _controller = TextEditingController();
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final commentsAsync = ref.watch(forumTopicCommentsProvider(widget.topicId));
+    final strings = ref.watch(appStringsProvider);
+    final currentUser = ref.watch(currentUserProvider);
+    final isAuthenticated = ref.watch(
+      authControllerProvider.select((state) => state.isAuthenticated),
+    );
+    final api = ref.read(mushukistanApiProvider);
+    return _CommentsContent(
+      commentsAsync: commentsAsync,
+      strings: strings,
+      padding: widget.padding,
+      showCardChrome: widget.showCardChrome,
+      title: widget.title,
+      inputHint: widget.inputHint,
+      emptyText: widget.emptyText,
+      onSubmit: (content, parentCommentId) async {
+        final created =
+            await ref.read(mushukistanApiProvider).createForumTopicComment(
+                  widget.topicId,
+                  content,
+                  parentCommentId: parentCommentId,
+                );
+        widget.onReplyAdded?.call();
+        return created;
+      },
+      onRefresh: () =>
+          ref.invalidate(forumTopicCommentsProvider(widget.topicId)),
+      thread: ref.read(forumTopicCommentsProvider(widget.topicId).notifier),
+      onMutation: () => ref.read(postMutationRevisionProvider.notifier).state++,
+      currentUserId: currentUser?.id,
+      isModerator: currentUser?.isModerator == true,
+      isAuthenticated: isAuthenticated,
+      onAuthenticationRequired: () => requestAuthentication(context),
+      onEdit: api.updateComment,
+      onDelete: api.deleteComment,
+      now: null,
+      controller: _controller,
+      submitting: _submitting,
+      error: _error,
+      setSubmitting: (value) => setState(() => _submitting = value),
+      setError: (value) => setState(() => _error = value),
+    );
+  }
 }
 
 class _PostCommentsSectionState extends ConsumerState<PostCommentsSection> {
@@ -351,6 +445,9 @@ class _CommentsContent extends StatefulWidget {
     required this.error,
     required this.setSubmitting,
     required this.setError,
+    this.title,
+    this.inputHint,
+    this.emptyText,
   });
 
   final AsyncValue<CommentThread> commentsAsync;
@@ -374,6 +471,12 @@ class _CommentsContent extends StatefulWidget {
   final String? error;
   final ValueChanged<bool> setSubmitting;
   final ValueChanged<String?> setError;
+
+  /// Optional labels for surfaces where comments are called something else
+  /// (Forum: "Replies"). Null keeps the comment wording.
+  final String? title;
+  final String? inputHint;
+  final String? emptyText;
 
   @override
   State<_CommentsContent> createState() => _CommentsContentState();
@@ -539,7 +642,7 @@ class _CommentsContentState extends State<_CommentsContent> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  widget.strings.comments,
+                  widget.title ?? widget.strings.comments,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ],
@@ -613,7 +716,8 @@ class _CommentsContentState extends State<_CommentsContent> {
                         maxLines: 5,
                         maxLength: 1000,
                         decoration: InputDecoration(
-                          hintText: widget.strings.addComment,
+                          hintText:
+                              widget.inputHint ?? widget.strings.addComment,
                           border: InputBorder.none,
                           counterText: '',
                           suffixIcon: widget.submitting
@@ -651,7 +755,7 @@ class _CommentsContentState extends State<_CommentsContent> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  widget.strings.noCommentsYet,
+                  widget.emptyText ?? widget.strings.noCommentsYet,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -714,7 +818,7 @@ class _CommentsContentState extends State<_CommentsContent> {
       ),
       error: (error, stackTrace) => AppStatePanel(
         icon: Icons.error_outline,
-        title: widget.strings.comments,
+        title: widget.title ?? widget.strings.comments,
         message: widget.strings.couldNotLoadSection,
         action: FilledButton(
           onPressed: widget.onRefresh,

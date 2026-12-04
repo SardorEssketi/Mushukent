@@ -18,6 +18,7 @@ import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
 import 'package:mushukistan_frontend/features/auth/presentation/screens/login_screen.dart';
 import 'package:mushukistan_frontend/features/auth/presentation/screens/register_screen.dart';
+import 'package:mushukistan_frontend/features/feed/presentation/screens/feed_screen.dart';
 import 'package:mushukistan_frontend/features/lost_pets/presentation/screens/lost_pet_create_screen.dart';
 import 'package:mushukistan_frontend/features/notifications/data/notification_api.dart';
 import 'package:mushukistan_frontend/features/notifications/presentation/notification_center_screen.dart';
@@ -56,6 +57,47 @@ List<int> _thumbnailWidths(WidgetTester tester) => [
     ];
 
 void main() {
+  group('Forum release: Feed header trophy', () {
+    for (final (language, name) in [
+      (AppLanguage.english, 'Leaderboard'),
+      (AppLanguage.russian, 'Лидеры'),
+      (AppLanguage.uzbek, 'Yetakchilar'),
+    ]) {
+      testWidgets('is named "$name" and opens the Leaderboard', (tester) async {
+        final handle = tester.ensureSemantics();
+        final container = ProviderContainer(overrides: [
+          appLanguageProvider.overrideWith((ref) => language),
+        ]);
+        addTearDown(container.dispose);
+        final router = GoRouter(routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, __) => Scaffold(
+              appBar: AppBar(actions: const [LeaderboardHeaderButton()]),
+            ),
+          ),
+          GoRoute(
+            path: '/leaderboards',
+            builder: (_, __) => const Scaffold(body: Text('Leaderboard page')),
+          ),
+        ]);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(routerConfig: router),
+        ));
+        await tester.pumpAndSettle();
+        final data = _button(tester, name);
+        expect(data.tooltip, name);
+        expect(data.hasAction(SemanticsAction.tap), isTrue);
+        await tester.tap(find.byTooltip(name));
+        await tester.pumpAndSettle();
+        expect(find.text('Leaderboard page'), findsOneWidget);
+        handle.dispose();
+      });
+    }
+  });
+
   group('AUTH-201 notification bell', () {
     Future<ProviderContainer> showBell(
       WidgetTester tester, {

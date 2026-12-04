@@ -307,8 +307,8 @@ class _ActivityError extends ConsumerWidget {
 
 /// Detail route of the publication a comment belongs to.
 ///
-/// A comment targets exactly one of an ordinary/Needs Help post, a Lost Pet
-/// or an Adoption post; the other identifiers are null. Returns null when no
+/// A comment targets exactly one of an ordinary/Needs Help post, a Lost Pet,
+/// an Adoption post or a Forum topic; the other identifiers are null. Returns null when no
 /// target identifier is present, so no `/posts/null` route is ever built.
 /// Deleted, private or blocked targets are handled by the detail screens.
 String? commentActivityRoute(CommentData comment) {
@@ -323,6 +323,8 @@ String? commentActivityRoute(CommentData comment) {
   if (lostPetId != null) return '/lost-pets/$lostPetId';
   final adoptionPostId = present(comment.adoptionPostId);
   if (adoptionPostId != null) return '/adoption-posts/$adoptionPostId';
+  final forumTopicId = present(comment.forumTopicId);
+  if (forumTopicId != null) return '/forum/topics/$forumTopicId?comments=1';
   return null;
 }
 

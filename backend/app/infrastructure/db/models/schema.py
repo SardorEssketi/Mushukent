@@ -24,6 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.infrastructure.db.base import Base
 from app.infrastructure.db.enums import (
     CatStatus,
+    ForumCategory,
     LeaderboardType,
     PlaceCategory,
     PlaceSource,
@@ -61,6 +62,7 @@ report_target_type_enum = ENUM(
     ReportTargetType.CAT.value,
     ReportTargetType.LOST_PET.value,
     ReportTargetType.ADOPTION_POST.value,
+    ReportTargetType.FORUM_TOPIC.value,
     name="report_target_type",
 )
 
@@ -113,7 +115,7 @@ class PublicationOperation(Base):
             "state IN ('pending', 'completed', 'failed')", name="publication_operation_state"
         ),
         CheckConstraint(
-            "target_kind IN ('post', 'lost_pet', 'adoption_post')",
+            "target_kind IN ('post', 'lost_pet', 'adoption_post', 'forum_topic')",
             name="publication_operation_kind",
         ),
     )
@@ -202,6 +204,11 @@ class User(UUIDPrimaryKeyMixin, Base):
         back_populates="author",
         foreign_keys="LostPet.user_id",
         passive_deletes=True,
+    )
+    forum_topics: Mapped[list["ForumTopic"]] = relationship(
+        back_populates="author",
+        passive_deletes=True,
+        foreign_keys="ForumTopic.user_id",
     )
     adoption_posts: Mapped[list["AdoptionPost"]] = relationship(
         back_populates="author",
@@ -513,6 +520,11 @@ class Comment(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         ForeignKey("adoption_posts.id", ondelete="CASCADE"),
         nullable=True,
     )
+    forum_topic_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("forum_topics.id", ondelete="CASCADE"),
+        nullable=True,
+    )
     parent_comment_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True),
         ForeignKey("comments.id", ondelete="CASCADE"),
@@ -537,6 +549,7 @@ class Comment(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     post: Mapped["Post"] = relationship(back_populates="comments")
     lost_pet: Mapped["LostPet | None"] = relationship(back_populates="comments")
     adoption_post: Mapped["AdoptionPost | None"] = relationship(back_populates="comments")
+    forum_topic: Mapped["ForumTopic | None"] = relationship(back_populates="comments")
     author: Mapped["User | None"] = relationship(
         back_populates="comments",
         foreign_keys=[user_id],
@@ -547,7 +560,8 @@ class Comment(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         CheckConstraint(
             "((post_id IS NOT NULL)::int + "
             "(lost_pet_id IS NOT NULL)::int + "
-            "(adoption_post_id IS NOT NULL)::int) = 1",
+            "(adoption_post_id IS NOT NULL)::int + "
+            "(forum_topic_id IS NOT NULL)::int) = 1",
             name="comments_exactly_one_target",
         ),
         Index("idx_comments_post_id", "post_id"),
@@ -560,6 +574,14 @@ class Comment(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         ),
         Index("idx_comments_lost_pet_id", "lost_pet_id"),
         Index("idx_comments_adoption_post_id", "adoption_post_id"),
+        Index("idx_comments_forum_topic_id", "forum_topic_id"),
+        # Visible reply counts as index-only scans (migration 20261202_0038).
+        Index(
+            "idx_comments_forum_topic_visible",
+            "forum_topic_id",
+            "user_id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         Index("idx_comments_parent_comment_id", "parent_comment_id"),
         Index("idx_comments_user_id", "user_id"),
         Index("idx_comments_deleted_by_id", "deleted_by_id"),
@@ -1203,7 +1225,7 @@ class Notification(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
             name="notifications_kind_valid",
         ),
         CheckConstraint(
-            "target_kind IN ('post', 'lost_pet', 'adoption_post')",
+            "target_kind IN ('post', 'lost_pet', 'adoption_post', 'forum_topic')",
             name="notifications_target_kind_valid",
         ),
         Index(
@@ -1350,4 +1372,107 @@ class MediaDeletionJob(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
             "next_attempt_at",
             postgresql_where=text("status IN ('pending', 'deleting')"),
         ),
+    )
+
+
+FORUM_CATEGORY_CHECK = "category IN (" + ", ".join(f"'{c.value}'" for c in ForumCategory) + ")"
+FORUM_TITLE_MAX_LENGTH = 120
+FORUM_BODY_MAX_LENGTH = 5000
+
+
+class ForumTopic(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
+    """A Forum topic (ADR-0026). Its replies are rows of ``comments`` with ``forum_topic_id``."""
+
+    __tablename__ = "forum_topics"
+
+    user_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    category: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    is_pinned: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Global count of non-deleted replies; API responses use the viewer-specific count instead.
+    reply_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    last_activity_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_by_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    author: Mapped["User | None"] = relationship(
+        back_populates="forum_topics", foreign_keys=[user_id]
+    )
+    photos: Mapped[list["ForumTopicPhoto"]] = relationship(
+        back_populates="topic",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ForumTopicPhoto.position",
+    )
+    comments: Mapped[list["Comment"]] = relationship(
+        back_populates="forum_topic",
+        passive_deletes=True,
+    )
+
+    __table_args__ = (
+        CheckConstraint(FORUM_CATEGORY_CHECK, name="forum_topics_category_valid"),
+        CheckConstraint(
+            f"char_length(title) BETWEEN 1 AND {FORUM_TITLE_MAX_LENGTH}",
+            name="forum_topics_title_length",
+        ),
+        CheckConstraint(
+            f"char_length(body) BETWEEN 1 AND {FORUM_BODY_MAX_LENGTH}",
+            name="forum_topics_body_length",
+        ),
+        CheckConstraint("reply_count >= 0", name="forum_topics_reply_count_non_negative"),
+        Index(
+            "idx_forum_topics_list",
+            text("is_pinned DESC"),
+            text("last_activity_at DESC"),
+            text("id DESC"),
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "idx_forum_topics_category_list",
+            "category",
+            text("is_pinned DESC"),
+            text("last_activity_at DESC"),
+            text("id DESC"),
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index("idx_forum_topics_user_id_created_at", "user_id", "created_at"),
+        Index("idx_forum_topics_deleted_by_id", "deleted_by_id"),
+    )
+
+
+class ForumTopicPhoto(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    __tablename__ = "forum_topic_photos"
+
+    topic_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("forum_topics.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    photo_url: Mapped[str] = mapped_column(Text, nullable=False)
+    thumb_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    position: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+
+    topic: Mapped["ForumTopic"] = relationship(back_populates="photos")
+
+    __table_args__ = (
+        CheckConstraint("position >= 0", name="forum_topic_photo_position_non_negative"),
+        Index("idx_forum_topic_photos_topic_id_position", "topic_id", "position"),
     )

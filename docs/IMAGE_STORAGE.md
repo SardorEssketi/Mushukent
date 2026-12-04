@@ -53,6 +53,7 @@ Folder layout:
 - `users/avatars/{yyyy}/{mm}/{dd}/...`
 - `lost-pets/original/{yyyy}/{mm}/{dd}/...` and `lost-pets/thumbs/...`
 - `adoption/original/{yyyy}/{mm}/{dd}/...` and `adoption/thumbs/...`
+- `forum/original/{yyyy}/{mm}/{dd}/...` and `forum/thumbs/...` (Forum topics, 0-3 photos, ADR-0026)
 
 Rationale:
 - Keeps object paths predictable and easy to audit.
@@ -158,7 +159,7 @@ Only URLs are stored in PostgreSQL. Binary image bytes are not stored in DB.
 
 10.3 Deletion
 - Standard post soft-delete does not guarantee immediate media removal.
-- Account deletion records the storage keys of the account's profile, post, lost-pet and adoption/rehoming media in `media_deletion_jobs` in the same transaction, and the notification worker deletes them from R2 with retries (ADR-0025). The request itself makes no R2 call.
+- Account deletion records the storage keys of the account's profile, post, lost-pet, adoption/rehoming and Forum topic media in `media_deletion_jobs` in the same transaction, and the notification worker deletes them from R2 with retries (ADR-0025). The request itself makes no R2 call.
 - Best-effort cleanup may skip a URL if object storage is not configured, if the URL cannot be mapped to a known storage key, or if the storage provider rejects the delete request.
 - Cleanup accepts absolute URLs only when their origin matches the configured storage public base URL. Encoded traversal and foreign origins are never converted to object keys.
 - Database URL references for hidden/anonymized account-owned content are cleared or replaced with deleted placeholders where required by response contracts.

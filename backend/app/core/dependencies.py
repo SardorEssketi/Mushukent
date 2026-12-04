@@ -31,6 +31,7 @@ from app.features.feed.infrastructure.repositories import SqlAlchemyFeedReposito
 from app.features.feedback.application.service import FeedbackService
 from app.features.feedback.infrastructure.repository import SqlAlchemyFeedbackRepository
 from app.features.feedback.infrastructure.telegram import TelegramFeedbackNotifier
+from app.features.forum.service import ForumService
 from app.features.leaderboards.application.service import LeaderboardService
 from app.features.leaderboards.infrastructure.repositories import SqlAlchemyLeaderboardRepository
 from app.features.likes.application.service import LikesService
@@ -281,6 +282,21 @@ async def get_adoption_posts_service(request: Request) -> AdoptionPostsService:
     return AdoptionPostsService(
         db_session_manager=container.db_session_manager,
         repository_factory=SqlAlchemyAdoptionPostRepository,
+        media_storage_service=media_storage_service,
+        notification_repository_factory=NotificationRepository,
+    )
+
+
+async def get_forum_service(request: Request) -> ForumService:
+    container = _container(request)
+    media_storage_service = (
+        MediaStorageService(storage=container.object_storage)
+        if container.object_storage is not None
+        else None
+    )
+    return ForumService(
+        settings=container.settings,
+        db_session_manager=container.db_session_manager,
         media_storage_service=media_storage_service,
         notification_repository_factory=NotificationRepository,
     )

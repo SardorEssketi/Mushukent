@@ -212,7 +212,7 @@ class DioMushukistanApiClient implements MushukistanApiClient {
   }) async {
     final normalizedPath = _normalizePath(path);
     if (authenticated &&
-        const {'posts', 'lost-pets', 'adoption-posts'}
+        const {'posts', 'lost-pets', 'adoption-posts', 'forum/topics'}
             .contains(normalizedPath)) {
       if (publicationId == null ||
           !RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
@@ -328,6 +328,7 @@ class DioMushukistanApiClient implements MushukistanApiClient {
         final expectedKind = switch (path) {
           'posts' => 'post',
           'lost-pets' => 'lost_pet',
+          'forum/topics' => 'forum_topic',
           _ => 'adoption_post'
         };
         if (status?['target_kind'] != expectedKind) {

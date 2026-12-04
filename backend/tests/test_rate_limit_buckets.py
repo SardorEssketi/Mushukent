@@ -68,6 +68,10 @@ ID = str(uuid4())
         f"/api/v1/adoption-posts/{ID}",
         f"/api/v1/adoption-posts/{ID}/comments",
         f"/api/v1/places/{ID}",
+        "/api/v1/forum/meta",
+        "/api/v1/forum/topics",
+        f"/api/v1/forum/topics/{ID}",
+        f"/api/v1/forum/topics/{ID}/comments",
     ],
 )
 def test_read_only_public_gets_use_the_public_read_bucket(settings, path: str) -> None:
@@ -134,3 +138,23 @@ def test_refresh_has_a_per_ip_backstop(settings, monkeypatch) -> None:
         ]
     assert codes[:5].count(429) == 0
     assert codes[5:] == [429, 429]
+
+
+def test_forum_writes_use_the_upload_and_forum_edit_buckets(settings) -> None:
+    assert _rate_limit_key_and_limit(_request("POST", "/api/v1/forum/topics"), settings) == (
+        "upload:ip:203.0.113.10",
+        10,
+    )
+    assert _rate_limit_key_and_limit(_request("PATCH", f"/api/v1/forum/topics/{ID}"), settings) == (
+        "forum-edit:ip:203.0.113.10",
+        settings.rate_limit_forum_edit_per_minute,
+    )
+    # Replies are ordinary comment writes; pinning and deleting are ordinary user writes.
+    for method, path in (
+        ("POST", f"/api/v1/forum/topics/{ID}/comments"),
+        ("POST", f"/api/v1/forum/topics/{ID}/pin"),
+        ("DELETE", f"/api/v1/forum/topics/{ID}"),
+    ):
+        assert _rate_limit_key_and_limit(_request(method, path), settings)[0] == (
+            "anon:ip:203.0.113.10"
+        )

@@ -27,6 +27,7 @@ class UploadPurpose(StrEnum):
     CAT_COVER = "cat_cover"
     LOST_PET = "lost_pet"
     ADOPTION = "adoption"
+    FORUM_TOPIC = "forum_topic"
 
 
 @dataclass(slots=True)
@@ -57,17 +58,18 @@ class MediaStorageService:
                 UploadPurpose.POST_OBSERVATION,
                 UploadPurpose.LOST_PET,
                 UploadPurpose.ADOPTION,
+                UploadPurpose.FORUM_TOPIC,
             }:
                 canonical_image, thumbnail_image = self.processor.process_observation_image(
                     content,
                     content_type=content_type,
                     original_filename=original_filename,
                 )
-                canonical_kind = (
-                    MediaKind.LOST_PET
-                    if purpose == UploadPurpose.LOST_PET
-                    else MediaKind.ADOPTION if purpose == UploadPurpose.ADOPTION else MediaKind.POST
-                )
+                canonical_kind = {
+                    UploadPurpose.LOST_PET: MediaKind.LOST_PET,
+                    UploadPurpose.ADOPTION: MediaKind.ADOPTION,
+                    UploadPurpose.FORUM_TOPIC: MediaKind.FORUM_TOPIC,
+                }.get(purpose, MediaKind.POST)
                 canonical_variant = MediaVariant.ORIGINAL
                 thumbnail_variant = MediaVariant.THUMBNAIL
                 canonical = self._upload_variant(
@@ -243,6 +245,7 @@ MEDIA_KEY_PREFIXES = (
     "cats/covers/",
     "lost-pets/",
     "adoption/",
+    "forum/",
 )
 
 

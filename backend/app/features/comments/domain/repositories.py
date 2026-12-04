@@ -15,6 +15,7 @@ class CommentCreateDraft:
         post_id: UUID | None,
         lost_pet_id: UUID | None = None,
         adoption_post_id: UUID | None = None,
+        forum_topic_id: UUID | None = None,
         parent_comment_id: UUID | None = None,
         user_id: UUID,
         content: str,
@@ -22,6 +23,7 @@ class CommentCreateDraft:
         self.post_id = post_id
         self.lost_pet_id = lost_pet_id
         self.adoption_post_id = adoption_post_id
+        self.forum_topic_id = forum_topic_id
         self.parent_comment_id = parent_comment_id
         self.user_id = user_id
         self.content = content
@@ -126,3 +128,25 @@ class CommentRepository(Protocol):
     def increment_adoption_post_comment_count(self, adoption_post_id: UUID) -> None: ...
 
     def decrement_adoption_post_comment_count(self, adoption_post_id: UUID) -> None: ...
+
+    def lock_visible_forum_topic(
+        self, topic_id: UUID, *, viewer_user_id: UUID | None
+    ) -> tuple[UUID | None, str] | None: ...
+
+    def forum_topic_exists(self, topic_id: UUID) -> bool: ...
+
+    def list_for_forum_topic(
+        self,
+        topic_id: UUID,
+        *,
+        limit: int,
+        cursor: str | None = None,
+        order: CommentOrder = CommentOrder.ASC,
+        viewer_user_id: UUID | None = None,
+    ) -> CommentPage: ...
+
+    def increment_forum_topic_reply_count(self, topic_id: UUID) -> None: ...
+
+    def decrement_forum_topic_reply_count(self, topic_id: UUID) -> None: ...
+
+    def decrement_comment_target_count(self, comment: CommentRecord) -> None: ...

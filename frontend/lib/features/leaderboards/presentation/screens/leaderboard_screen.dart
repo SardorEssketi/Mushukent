@@ -34,7 +34,16 @@ class LeaderboardScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      // Opened from the Feed header as a pushed page: a back button, no title
+      // (the hero below already names the page).
+      appBar: context.canPop()
+          ? AppBar(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+            )
+          : null,
       body: SafeArea(
+        top: !context.canPop(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

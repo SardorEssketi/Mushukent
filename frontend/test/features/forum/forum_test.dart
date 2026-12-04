@@ -1,0 +1,439 @@
+// Forum screens (ADR-0026): list, filter, pinned topics, empty state, the
+// Telegram card, create validation, topic page with replies, moderator pin.
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mushukistan_frontend/core/localization/language_controller.dart';
+import 'package:mushukistan_frontend/core/network/api_error.dart';
+import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
+import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
+import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
+import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
+import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_screen.dart';
+import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_detail_screen.dart';
+import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_form_screen.dart';
+
+import '../../support/fakes.dart';
+
+final _now = DateTime.utc(2026, 12, 2, 12);
+
+Map<String, Object?> _topic(
+  String id, {
+  String title = 'Topic',
+  String category = 'health',
+  bool pinned = false,
+  int replies = 0,
+  String authorId = 'author-1',
+  String? body,
+}) =>
+    {
+      'id': id,
+      'category': category,
+      'title': title,
+      'preview': 'Preview of $title',
+      if (body != null) 'body': body,
+      'author': {'id': authorId, 'name': 'Dilnoza'},
+      'photo_count': 0,
+      'photos': <Object?>[],
+      'is_pinned': pinned,
+      'reply_count': replies,
+      'last_activity_at': '2026-12-02T11:00:00Z',
+      'created_at': '2026-12-01T10:00:00Z',
+    };
+
+Map<String, Object?> _page(List<Map<String, Object?>> items) =>
+    {'items': items, 'next_cursor': null, 'limit': 20};
+
+FakeApiClient _client({
+  String? chatUrl = 'https://t.me/mushukistan_chat',
+  List<Map<String, Object?>> topics = const [],
+}) {
+  return FakeApiClient()
+    ..setHandler(
+        'GET',
+        'forum/meta',
+        (_) => {
+              'categories': [
+                'health',
+                'food_care',
+                'behavior',
+                'street_cats',
+                'about_app'
+              ],
+              'chat_url': chatUrl,
+            })
+    ..setHandler('GET', 'forum/topics', (call) {
+      final category = call.queryParameters?['category'];
+      return _page([
+        for (final topic in topics)
+          if (category == null || topic['category'] == category) topic,
+      ]);
+    });
+}
+
+ProviderContainer _container(
+  FakeApiClient client, {
+  String? userId = 'viewer-1',
+  bool moderator = false,
+  AppLanguage language = AppLanguage.english,
+  List<Uri>? launched,
+  bool launchSucceeds = true,
+}) {
+  return ProviderContainer(overrides: [
+    mushukistanApiProvider.overrideWithValue(MushukistanApi(client: client)),
+    authRepositoryProvider.overrideWithValue(FakeAuthRepository(
+      restoreResult: userId == null
+          ? const SessionRestoreMissing()
+          : SessionRestoreSuccess(AuthSession.restored(
+              accessToken: 'token',
+              user: testUser(id: userId, isModerator: moderator))),
+    )),
+    googleIdentityTokenProvider
+        .overrideWithValue(FakeGoogleIdentityTokenProvider()),
+    appLanguageProvider.overrideWith((ref) => language),
+    forumClockProvider.overrideWithValue(() => _now),
+    forumLinkLauncherProvider.overrideWithValue((uri) async {
+      launched?.add(uri);
+      return launchSucceeds;
+    }),
+  ]);
+}
+
+Future<GoRouter> _pump(
+  WidgetTester tester,
+  ProviderContainer container, {
+  String initial = '/forum',
+}) async {
+  final router = GoRouter(
+    initialLocation: initial,
+    routes: [
+      GoRoute(path: '/forum', builder: (_, __) => const ForumScreen()),
+      GoRoute(
+          path: '/forum/new',
+          builder: (_, __) => const ForumTopicCreateScreen()),
+      GoRoute(
+        path: '/forum/topics/:id',
+        builder: (_, state) =>
+            ForumTopicDetailScreen(topicId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/forum/topics/:id/edit',
+        builder: (_, state) =>
+            ForumTopicEditScreen(topicId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+          path: '/report',
+          builder: (_, state) => Text('Report ${state.uri.query}')),
+      GoRoute(path: '/login', builder: (_, __) => const Text('Sign in')),
+      GoRoute(
+          path: '/auth-required', builder: (_, __) => const Text('Sign in')),
+    ],
+  );
+  addTearDown(router.dispose);
+  addTearDown(container.dispose);
+  await tester.pumpWidget(UncontrolledProviderScope(
+    container: container,
+    child: MaterialApp.router(routerConfig: router),
+  ));
+  await tester.pumpAndSettle();
+  return router;
+}
+
+List<String> _titles(WidgetTester tester) => [
+      for (final tile
+          in tester.widgetList<ForumTopicTile>(find.byType(ForumTopicTile)))
+        tile.topic.title,
+    ];
+
+void main() {
+  group('forum list', () {
+    testWidgets('shows topics in server order with the pinned badge',
+        (tester) async {
+      final client = _client(topics: [
+        _topic('t1', title: 'Starter: how to use the forum', pinned: true),
+        _topic('t2', title: 'My cat sneezes', replies: 3),
+        _topic('t3', title: 'Best food?', category: 'food_care'),
+      ]);
+      await _pump(tester, _container(client));
+      expect(_titles(tester),
+          ['Starter: how to use the forum', 'My cat sneezes', 'Best food?']);
+      expect(find.text('Pinned'), findsOneWidget);
+      expect(find.textContaining('3 replies'), findsOneWidget);
+      expect(find.textContaining('No replies yet'), findsNWidgets(2));
+      expect(find.textContaining('1 h ago'), findsWidgets);
+      expect(find.text('Health and vets'), findsWidgets);
+    });
+
+    testWidgets('category chips filter the list on the server', (tester) async {
+      final client = _client(topics: [
+        _topic('t1', title: 'Vet question'),
+        _topic('t2', title: 'Food question', category: 'food_care'),
+      ]);
+      await _pump(tester, _container(client));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Food and care'));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Food question']);
+      expect(client.calls.last.queryParameters?['category'], 'food_care');
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Vet question', 'Food question']);
+    });
+
+    testWidgets('an empty forum invites the first question (ru)',
+        (tester) async {
+      await _pump(tester, _container(_client(), language: AppLanguage.russian));
+      expect(
+        find.text('Здесь пока тихо. Задайте первый вопрос о своей кошке.'),
+        findsOneWidget,
+      );
+      // The invitation has its own button besides the floating one.
+      expect(find.text('Создать тему'), findsNWidgets(2));
+      expect(find.text('Общий чат кошатников в Telegram'), findsOneWidget);
+    });
+
+    testWidgets('guests are sent to sign in before creating a topic',
+        (tester) async {
+      final router = await _pump(tester, _container(_client(), userId: null));
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      expect(
+          router.routeInformationProvider.value.uri.path, isNot('/forum/new'));
+      expect(find.text('Sign in'), findsOneWidget);
+    });
+  });
+
+  group('Telegram card', () {
+    testWidgets('opens the chat link served by the backend', (tester) async {
+      final launched = <Uri>[];
+      await _pump(tester, _container(_client(), launched: launched));
+      await tester.tap(find.text('Cat lovers chat on Telegram'));
+      await tester.pumpAndSettle();
+      expect(launched, [Uri.parse('https://t.me/mushukistan_chat')]);
+    });
+
+    testWidgets('is hidden when the backend sends no chat link',
+        (tester) async {
+      await _pump(tester, _container(_client(chatUrl: null)));
+      expect(find.byType(ForumChatCard), findsNothing);
+      expect(find.text('Cat lovers chat on Telegram'), findsNothing);
+    });
+
+    testWidgets('explains when no app can open the link', (tester) async {
+      await _pump(tester, _container(_client(), launchSucceeds: false));
+      await tester.tap(find.text('Cat lovers chat on Telegram'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not open Telegram'), findsOneWidget);
+    });
+
+    testWidgets('is announced as a link button', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, _container(_client()));
+      final data =
+          tester.getSemantics(find.byType(ForumChatCard)).getSemanticsData();
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.flagsCollection.isLink, isTrue);
+      expect(data.label, contains('Cat lovers chat on Telegram'));
+      handle.dispose();
+    });
+  });
+
+  group('create topic', () {
+    testWidgets('validates category, title and text before sending',
+        (tester) async {
+      final client = _client();
+      await _pump(tester, _container(client), initial: '/forum/new');
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose a section'), findsOneWidget);
+      expect(find.text('Write a title'), findsOneWidget);
+      expect(find.text('Write your question'), findsOneWidget);
+      expect(client.calls.where((c) => c.method == 'POST'), isEmpty);
+    });
+
+    testWidgets('publishes and opens the new topic', (tester) async {
+      final client = _client()
+        ..setHandler('POST', 'forum/topics',
+            (_) => _topic('new-1', title: 'Sneezing kitten', body: 'Help'))
+        ..setHandler('GET', 'forum/topics/new-1',
+            (_) => _topic('new-1', title: 'Sneezing kitten', body: 'Help'))
+        ..setHandler('GET', 'forum/topics/new-1/comments', (_) => _page([]));
+      final router =
+          await _pump(tester, _container(client), initial: '/forum/new');
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Health and vets').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Title'), 'Sneezing kitten');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Text'), 'Help');
+      expect(find.text('Add photos (0/3)'), findsOneWidget);
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+
+      final post = client.calls.singleWhere((c) => c.method == 'POST');
+      final fields = Map.fromEntries((post.body as FormData).fields);
+      expect(fields, {
+        'category': 'health',
+        'title': 'Sneezing kitten',
+        'body': 'Help',
+      });
+      expect(router.routeInformationProvider.value.uri.path,
+          '/forum/topics/new-1');
+      expect(find.text('Topic published'), findsOneWidget);
+    });
+
+    testWidgets('shows the forum limit message when rate limited',
+        (tester) async {
+      final client = _client()
+        ..setHandler('POST', 'forum/topics', (_) {
+          throw const MushukistanApiException(
+            kind: ApiFailureKind.unknown,
+            code: 'FORUM_TOPIC_RATE_LIMITED',
+            message: 'Too many',
+            statusCode: 429,
+          );
+        });
+      await _pump(tester, _container(client), initial: '/forum/new');
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Street cats').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextFormField, 'Title'), 'T');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Text'), 'B');
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+      expect(
+          find.textContaining('many topics in the last hour'), findsOneWidget);
+    });
+  });
+
+  group('topic page', () {
+    FakeApiClient detailClient(
+        {String authorId = 'author-1', bool pinned = false}) {
+      return _client()
+        ..setHandler(
+            'GET',
+            'forum/topics/t1',
+            (_) => _topic('t1',
+                title: 'My cat sneezes',
+                body: 'Since Monday, twice a day.',
+                authorId: authorId,
+                pinned: pinned,
+                replies: 1))
+        ..setHandler(
+            'GET',
+            'forum/topics/t1/comments',
+            (_) => _page([
+                  {
+                    'id': 'c1',
+                    'forum_topic_id': 't1',
+                    'content': 'Take her to the vet.',
+                    'created_at': '2026-12-02T10:00:00Z',
+                    'user': {'id': 'helper-1', 'name': 'Helper'},
+                  }
+                ]));
+    }
+
+    testWidgets('shows the full text and its replies', (tester) async {
+      await _pump(tester, _container(detailClient()),
+          initial: '/forum/topics/t1');
+      expect(find.text('My cat sneezes'), findsOneWidget);
+      expect(find.text('Since Monday, twice a day.'), findsOneWidget);
+      expect(find.text('Replies'), findsWidgets);
+      expect(find.text('Take her to the vet.'), findsOneWidget);
+    });
+
+    testWidgets('a reader can report; the menu has an accessible name',
+        (tester) async {
+      final router = await _pump(tester, _container(detailClient()),
+          initial: '/forum/topics/t1');
+      expect(find.byTooltip('More actions'), findsOneWidget);
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report'), findsOneWidget);
+      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Pin'), findsNothing);
+      await tester.tap(find.text('Report'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('type=forum_topic'), findsOneWidget);
+      expect(router.canPop(), isTrue);
+    });
+
+    testWidgets('the author can edit and delete', (tester) async {
+      await _pump(tester, _container(detailClient(), userId: 'author-1'),
+          initial: '/forum/topics/t1');
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.text('Report'), findsNothing);
+    });
+  });
+
+  testWidgets(
+      'a moderator seeds several topics in a row and pins them from the app',
+      (tester) async {
+    final created = <String>[];
+    final pinned = <String>[];
+    final client = _client();
+    client.setHandler('POST', 'forum/topics', (call) {
+      final id = 'seed-${created.length + 1}';
+      created.add(id);
+      final fields = Map.fromEntries((call.body as FormData).fields);
+      return _topic(id, title: fields['title']!, body: fields['body']);
+    });
+    for (final id in ['seed-1', 'seed-2']) {
+      client
+        ..setHandler(
+            'GET',
+            'forum/topics/$id',
+            (_) =>
+                _topic(id, title: id, body: 'b', pinned: pinned.contains(id)))
+        ..setHandler('GET', 'forum/topics/$id/comments', (_) => _page([]))
+        ..setHandler('POST', 'forum/topics/$id/pin', (_) {
+          pinned.add(id);
+          return _topic(id, title: id, body: 'b', pinned: true);
+        });
+    }
+    final container =
+        _container(client, userId: 'moderator-1', moderator: true);
+    final router = await _pump(tester, container, initial: '/forum/new');
+
+    for (final title in ['Welcome', 'Vaccination schedule']) {
+      router.go('/forum/new');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('About Mushukistan').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Title'), title);
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Text'), 'Body');
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pin'));
+      await tester.pumpAndSettle();
+      expect(find.text('Topic pinned'), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).last))
+          .removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+    }
+
+    expect(created, ['seed-1', 'seed-2']);
+    expect(pinned, ['seed-1', 'seed-2']);
+    // Each new draft is a new publication: two different idempotency keys
+    // would be sent (the fake records one POST per topic).
+    expect(
+        client.calls
+            .where((c) => c.method == 'POST' && c.path == 'forum/topics'),
+        hasLength(2));
+  });
+}

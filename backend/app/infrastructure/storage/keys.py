@@ -13,6 +13,7 @@ class MediaKind(StrEnum):
     CAT_COVER = "cat_cover"
     LOST_PET = "lost_pet"
     ADOPTION = "adoption"
+    FORUM_TOPIC = "forum_topic"
 
 
 class MediaVariant(StrEnum):
@@ -43,6 +44,7 @@ class MediaKeyFactory:
             MediaKind.CAT_COVER: "cat",
             MediaKind.LOST_PET: "lost_pet",
             MediaKind.ADOPTION: "adoption",
+            MediaKind.FORUM_TOPIC: "forum_topic",
         }[kind]
         folder = {
             MediaKind.POST: "posts/original",
@@ -50,11 +52,13 @@ class MediaKeyFactory:
             MediaKind.CAT_COVER: "cats/covers",
             MediaKind.LOST_PET: "lost-pets/original",
             MediaKind.ADOPTION: "adoption/original",
+            MediaKind.FORUM_TOPIC: "forum/original",
         }[kind]
         if variant == MediaVariant.THUMBNAIL:
             folder = {
                 MediaKind.LOST_PET: "lost-pets/thumbs",
                 MediaKind.ADOPTION: "adoption/thumbs",
+                MediaKind.FORUM_TOPIC: "forum/thumbs",
             }.get(kind, "posts/thumbs")
 
         return (
