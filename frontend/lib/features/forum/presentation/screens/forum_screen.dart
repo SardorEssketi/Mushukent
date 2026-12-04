@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/lifecycle/app_resume.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
@@ -47,6 +48,8 @@ class ForumScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Others' new topics and replies appear after the app was away for a while.
+    listenForStaleResume(ref, () => ref.invalidate(forumTopicsProvider));
     final strings = ref.watch(forumStringsProvider);
     final category = ref.watch(forumCategoryFilterProvider);
     final listKey = category ?? '';

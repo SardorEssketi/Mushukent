@@ -17,6 +17,7 @@ import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
 import 'package:mushukistan_frontend/features/notifications/application/nearby_alerts.dart';
 import 'package:mushukistan_frontend/features/notifications/application/notification_push.dart';
+import 'package:mushukistan_frontend/features/notifications/data/notification_api.dart';
 
 import '../../support/fakes.dart';
 
@@ -65,7 +66,7 @@ FakeApiClient _apiClient() {
 }
 
 ProviderContainer _container(AuthRepository repository,
-    {bool autoReconnect = true}) {
+    {bool autoReconnect = true, FakeApiClient? client}) {
   return ProviderContainer(overrides: [
     authRepositoryProvider.overrideWithValue(repository),
     // Without automatic re-checks no reconnect timer outlives a session-unavailable test.
@@ -79,7 +80,7 @@ ProviderContainer _container(AuthRepository repository,
       ),
     googleIdentityTokenProvider
         .overrideWithValue(FakeGoogleIdentityTokenProvider()),
-    apiClientProvider.overrideWithValue(_apiClient()),
+    apiClientProvider.overrideWithValue(client ?? _apiClient()),
     nearbyAlertsAndroidProvider.overrideWithValue(false),
     devicePushAccessProvider.overrideWithValue(_NoDevicePush()),
     authenticatedOnboardingStoreProvider.overrideWithValue(
@@ -699,5 +700,37 @@ void main() {
         });
       }
     }
+  });
+
+  testWidgets(
+      'APP-06: an account change reloads the forum list and forgets the unread '
+      'count of the previous account', (tester) async {
+    final client = _apiClient()
+      ..setHandler(
+          'GET', 'notifications/unread-count', (_) => {'count': 3});
+    final container = _container(
+      FakeAuthRepository(
+        restoreResult: SessionRestoreSuccess(
+          AuthSession.restored(accessToken: 'access', user: testUser()),
+        ),
+      ),
+      client: client,
+    );
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+    await _tapTab(tester, 'Forum');
+    int count(String path) =>
+        client.calls.where((call) => call.path == path).length;
+    final topicLoads = count('forum/topics');
+    await container.read(unreadNotificationCountProvider.future);
+    final unreadLoads = count('notifications/unread-count');
+
+    await container.read(authControllerProvider.notifier).logout();
+    await tester.pumpAndSettle();
+    await container.read(unreadNotificationCountProvider.future);
+
+    expect(count('forum/topics'), greaterThan(topicLoads));
+    expect(count('notifications/unread-count'), unreadLoads + 1);
   });
 }

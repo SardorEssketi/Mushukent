@@ -21,6 +21,7 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/verify_email_screen.dart';
 import '../../features/feed/presentation/screens/feed_screen.dart';
+import '../../features/forum/application/forum_providers.dart';
 import '../../features/forum/presentation/screens/forum_screen.dart';
 import '../../features/forum/presentation/screens/forum_topic_detail_screen.dart';
 import '../../features/forum/presentation/screens/forum_topic_form_screen.dart';
@@ -36,6 +37,7 @@ import '../../features/moderation/presentation/screens/moderation_reports_screen
 import '../../features/moderation/presentation/screens/post_history_screen.dart';
 import '../../features/notifications/presentation/notification_center_screen.dart';
 import '../../features/notifications/application/nearby_alerts.dart';
+import '../../features/notifications/data/notification_api.dart';
 import '../../features/notifications/presentation/notification_settings_screen.dart';
 import '../../features/moderation/presentation/screens/report_content_screen.dart';
 import '../../features/posts/presentation/screens/post_detail_screen.dart';
@@ -649,6 +651,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ref.invalidate(adoptionMutationOverridesProvider);
       ref.invalidate(deletedAdoptionIdsProvider);
       ref.invalidate(resolvedAdoptionIdsProvider);
+      // Viewer-specific: blocks hide topics, and the badge counts this account's inbox.
+      ref.invalidate(forumTopicsProvider);
+      ref.invalidate(unreadNotificationCountProvider);
     }
     if (previous?.isAuthenticated == true &&
         (authState.phase == AuthPhase.unauthenticated ||
