@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../application/auth_controller.dart';
@@ -10,9 +11,14 @@ import 'google_sign_in_entry_button.dart';
 
 /// The token exists only for this sign-in attempt, including password confirmation.
 class GoogleSignInAction extends ConsumerStatefulWidget {
-  const GoogleSignInAction({super.key, required this.enabled});
+  const GoogleSignInAction(
+      {super.key, required this.enabled, this.signUp = false});
 
   final bool enabled;
+
+  /// Shown on the sign-up screen: the attempt counts as a started Google sign-up. Whether it
+  /// created an account is the server's `user_registered` event.
+  final bool signUp;
 
   @override
   ConsumerState<GoogleSignInAction> createState() => _GoogleSignInActionState();
@@ -23,6 +29,11 @@ class _GoogleSignInActionState extends ConsumerState<GoogleSignInAction> {
 
   Future<void> _signIn(
       BuildContext context, WidgetRef ref, String token) async {
+    if (widget.signUp) {
+      ref
+          .read(appAnalyticsProvider)
+          .track('sign_up_started', {'method': 'google'});
+    }
     try {
       await ref
           .read(authControllerProvider.notifier)

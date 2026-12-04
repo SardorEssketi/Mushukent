@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
@@ -64,6 +65,11 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
       }
     }
   }
+
+  /// A new publication of [postType] was started from the chooser (drafts continue silently).
+  void _started(String postType) => ref
+      .read(appAnalyticsProvider)
+      .track('post_create_started', {'post_type': postType});
 
   @override
   Widget build(BuildContext context) {
@@ -131,6 +137,7 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
                   description: strings.catObservationAddSubtitle,
                   accent: colors.primary,
                   onTap: () {
+                    _started('cat');
                     ref
                         .read(addObservationControllerProvider.notifier)
                         .reset(kind: 'observation');
@@ -143,6 +150,7 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
                   description: strings.needsHelpCreateSubtitle,
                   accent: colors.secondary,
                   onTap: () {
+                    _started('cat');
                     ref
                         .read(addObservationControllerProvider.notifier)
                         .reset(kind: 'needs_help');
@@ -154,20 +162,26 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
                   title: strings.lostPet,
                   description: strings.lostPetAlertSubtitle,
                   accent: colors.error,
-                  onTap: () => unawaited(_openContactRequiredFlow(
-                    path: '/add/lost-pet',
-                    requirementMessage: strings.phoneNumberRequiredForLostPet,
-                  )),
+                  onTap: () {
+                    _started('lost');
+                    unawaited(_openContactRequiredFlow(
+                      path: '/add/lost-pet',
+                      requirementMessage: strings.phoneNumberRequiredForLostPet,
+                    ));
+                  },
                 ),
                 _CreateActionCard(
                   icon: Icons.home_outlined,
                   title: strings.findANewHome,
                   description: strings.findANewHomeSubtitle,
                   accent: AppPalette.adoption,
-                  onTap: () => unawaited(_openContactRequiredFlow(
-                    path: '/add/adoption',
-                    requirementMessage: strings.phoneNumberRequiredForAdoption,
-                  )),
+                  onTap: () {
+                    _started('adoption');
+                    unawaited(_openContactRequiredFlow(
+                      path: '/add/adoption',
+                      requirementMessage: strings.phoneNumberRequiredForAdoption,
+                    ));
+                  },
                 ),
               ];
               if (constraints.maxWidth < AppWidths.readable - AppSpacing.xl) {

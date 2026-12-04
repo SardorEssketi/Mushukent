@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/brand_header.dart';
@@ -53,6 +54,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
 
     final registrationLanguage = ref.read(appLanguageProvider);
+    ref
+        .read(appAnalyticsProvider)
+        .track('sign_up_started', {'method': 'password'});
     try {
       _submitting = true;
       await controller.register(
@@ -99,7 +103,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 enabled: !isLoading,
               ),
               const SizedBox(height: 12),
-              GoogleSignInAction(enabled: !isLoading),
+              GoogleSignInAction(enabled: !isLoading, signUp: true),
               const SizedBox(height: 12),
               Row(
                 children: [

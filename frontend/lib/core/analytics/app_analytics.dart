@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../network/api_error.dart';
 import '../network/mushukistan_api.dart';
 import '../network/publication_retry.dart';
 
@@ -149,4 +150,24 @@ String? campaignSource(Uri address) {
   return value != null && RegExp(r'^[a-z0-9_-]{1,32}$').hasMatch(value)
       ? value
       : null;
+}
+
+/// Why a publish failed, as the closed set the server accepts for `post_publish_failed`. Never
+/// the server's message or code itself.
+String publishFailureReason(Object error) {
+  if (error is! MushukistanApiException) return 'unknown';
+  if (error.statusCode == 429 || error.code.endsWith('RATE_LIMITED')) {
+    return 'rate_limited';
+  }
+  return switch (error.kind) {
+    ApiFailureKind.network =>
+      error.code.contains('TIMEOUT') ? 'timeout' : 'network',
+    ApiFailureKind.validation ||
+    ApiFailureKind.conflict ||
+    ApiFailureKind.forbidden ||
+    ApiFailureKind.notFound =>
+      'validation',
+    ApiFailureKind.server || ApiFailureKind.parse => 'server',
+    ApiFailureKind.unauthorized || ApiFailureKind.unknown => 'unknown',
+  };
 }

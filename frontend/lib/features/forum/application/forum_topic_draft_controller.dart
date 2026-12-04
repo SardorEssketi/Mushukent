@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/analytics/app_analytics.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/network/mushukistan_api.dart';
 import '../../../core/network/publication_retry.dart';
@@ -17,8 +18,9 @@ const forumBodyMaxLength = 5000;
 final forumTopicDraftProvider =
     StateNotifierProvider<ForumTopicDraftController, ForumTopicDraftState>(
         (ref) {
-  final controller =
-      ForumTopicDraftController(ref.watch(mushukistanApiProvider));
+  final controller = ForumTopicDraftController(
+      ref.watch(mushukistanApiProvider),
+      analytics: ref.watch(appAnalyticsProvider));
   final store = ref.watch(tokenStoreProvider);
   if (store is GuardedAuthTokenStore) {
     // A different account never inherits the previous account's draft.
@@ -82,9 +84,12 @@ class ForumTopicDraftState {
 }
 
 class ForumTopicDraftController extends StateNotifier<ForumTopicDraftState> {
-  ForumTopicDraftController(this._api) : super(ForumTopicDraftState());
+  ForumTopicDraftController(this._api, {AppAnalytics? analytics})
+      : _analytics = analytics ?? AppAnalytics.disabled(),
+        super(ForumTopicDraftState());
 
   final MushukistanApi _api;
+  final AppAnalytics _analytics;
 
   void setCategory(String value) {
     state = state.copyWith(category: value, errorMessage: null);
@@ -130,6 +135,7 @@ class ForumTopicDraftController extends StateNotifier<ForumTopicDraftState> {
       return created;
     } on MushukistanApiException catch (error) {
       if (state.publicationId != attemptId) return null;
+      _failed(error);
       state = state.copyWith(
         submitting: false,
         publicationId: publicationAllowsReplacement(error)
@@ -140,12 +146,16 @@ class ForumTopicDraftController extends StateNotifier<ForumTopicDraftState> {
         errorMessage: describeError(error),
       );
       return null;
-    } catch (_) {
+    } catch (error) {
       if (state.publicationId != attemptId) return null;
+      _failed(error);
       state = state.copyWith(submitting: false, errorMessage: fallbackError);
       return null;
     }
   }
+
+  void _failed(Object error) => _analytics.track('post_publish_failed',
+      {'post_type': 'forum_topic', 'reason': publishFailureReason(error)});
 
   /// Clears the draft; the next one gets a fresh publicationId.
   void reset() {

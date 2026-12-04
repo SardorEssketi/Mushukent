@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/analytics/app_analytics.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/media/selected_image_pipeline.dart';
 import '../../../core/network/api_error.dart';
@@ -28,8 +29,9 @@ StateNotifierProvider<PetPostDraftController, PetPostDraftState>
         };
 
 PetPostDraftController _create(Ref ref, PetPostType type) {
-  final controller =
-      PetPostDraftController(ref.watch(mushukistanApiProvider), type);
+  final controller = PetPostDraftController(
+      ref.watch(mushukistanApiProvider), type,
+      analytics: ref.watch(appAnalyticsProvider));
   final store = ref.watch(tokenStoreProvider);
   if (store is GuardedAuthTokenStore) {
     final changes = store.sessionChanges.listen((_) => controller.reset());
@@ -98,9 +100,12 @@ class PetPostDraftState {
 }
 
 class PetPostDraftController extends StateNotifier<PetPostDraftState> {
-  PetPostDraftController(this._api, this.type) : super(PetPostDraftState());
+  PetPostDraftController(this._api, this.type, {AppAnalytics? analytics})
+      : _analytics = analytics ?? AppAnalytics.disabled(),
+        super(PetPostDraftState());
 
   final MushukistanApi _api;
+  final AppAnalytics _analytics;
   final PetPostType type;
 
   void addPhotos(List<LostPetPhotoUpload> photos) {
@@ -156,6 +161,7 @@ class PetPostDraftController extends StateNotifier<PetPostDraftState> {
       return true;
     } on MushukistanApiException catch (error) {
       if (state.publicationId != attemptId) return false;
+      _failed(error);
       state = state.copyWith(
         submitting: false,
         publicationId: publicationAllowsReplacement(error)
@@ -166,13 +172,22 @@ class PetPostDraftController extends StateNotifier<PetPostDraftState> {
         errorMessage: publicationErrorMessage(strings, error),
       );
       return false;
-    } catch (_) {
+    } catch (error) {
       if (state.publicationId != attemptId) return false;
+      _failed(error);
       state = state.copyWith(
           submitting: false, errorMessage: strings.couldNotSaveChanges);
       return false;
     }
   }
+
+  void _failed(Object error) => _analytics.track('post_publish_failed', {
+        'post_type': switch (type) {
+          PetPostType.lostPet => 'lost',
+          PetPostType.adoption => 'adoption',
+        },
+        'reason': publishFailureReason(error),
+      });
 
   /// Clears the draft; the next one gets a fresh publicationId.
   void reset() {

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mushukistan_frontend/core/analytics/app_analytics.dart';
+import 'package:mushukistan_frontend/core/analytics/track_on_show.dart';
+import 'package:mushukistan_frontend/core/network/api_error.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FixedInstallIds implements InstallIdStore {
@@ -107,5 +109,40 @@ void main() {
     expect(campaignSource(Uri.parse('https://x/?src=expo')), 'expo');
     expect(campaignSource(Uri.parse('https://x/?src=Call%20me')), isNull);
     expect(campaignSource(Uri.parse('https://x/')), isNull);
+  });
+
+  test('publish failures are reported as a closed set, never the message', () {
+    MushukistanApiException error(ApiFailureKind kind,
+            {String code = 'X', int? status}) =>
+        MushukistanApiException(
+            kind: kind,
+            code: code,
+            message: 'Phone +998 rejected',
+            statusCode: status);
+    expect(publishFailureReason(error(ApiFailureKind.network)), 'network');
+    expect(
+        publishFailureReason(
+            error(ApiFailureKind.network, code: 'PHOTO_UPLOAD_TIMEOUT')),
+        'timeout');
+    expect(publishFailureReason(error(ApiFailureKind.server, status: 429)),
+        'rate_limited');
+    expect(
+        publishFailureReason(
+            error(ApiFailureKind.conflict, code: 'FORUM_TOPIC_RATE_LIMITED')),
+        'rate_limited');
+    expect(
+        publishFailureReason(error(ApiFailureKind.validation)), 'validation');
+    expect(publishFailureReason(error(ApiFailureKind.parse)), 'server');
+    expect(publishFailureReason(StateError('x')), 'unknown');
+  });
+
+  test('the sign-in gate reports the app section, not the address', () {
+    expect(authGateTrigger('/forum/topics/123?comments=1'), 'forum_topic');
+    expect(authGateTrigger('/forum/new'), 'forum');
+    expect(authGateTrigger('/posts/abc'), 'post');
+    expect(authGateTrigger('/add/details'), 'post');
+    expect(authGateTrigger('/lost-pets/abc'), 'lost_pet');
+    expect(authGateTrigger('/users/abc'), 'profile');
+    expect(authGateTrigger(null), 'other');
   });
 }
