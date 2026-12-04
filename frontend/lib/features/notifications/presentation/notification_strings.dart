@@ -27,6 +27,11 @@ class NotificationStrings {
       'unavailable': 'This content is no longer available.',
       'permission_context':
           'Allow Android notifications to receive these alerts on this device?',
+      'permission_reason_post':
+          "We'll let you know when someone comments on your post.",
+      'permission_reason_forum_topic':
+          "We'll let you know when someone replies in your topic.",
+      'permission_reason_comment': "We'll let you know when someone replies to you.",
       'allow': 'Continue',
       'cancel': 'Cancel',
       'open_android_settings': 'Open Android settings',
@@ -74,6 +79,11 @@ class NotificationStrings {
       'deleted_actor': 'Пользователь',
       'unavailable': 'Публикация или комментарий больше недоступны.',
       'permission_context': 'Разрешить уведомления на этом телефоне?',
+      'permission_reason_post':
+          'Мы сообщим, когда кто-то прокомментирует ваш пост.',
+      'permission_reason_forum_topic':
+          'Мы сообщим, когда в вашей теме появится ответ.',
+      'permission_reason_comment': 'Мы сообщим, когда вам ответят.',
       'allow': 'Продолжить',
       'cancel': 'Отмена',
       'open_android_settings': 'Открыть настройки Android',
@@ -123,6 +133,11 @@ class NotificationStrings {
       'unavailable': 'Bu kontent endi mavjud emas.',
       'permission_context':
           'Ushbu qurilmada ogohlantirishlar uchun Android bildirishnomalariga ruxsat berasizmi?',
+      'permission_reason_post':
+          'Postingizga kimdir izoh qoldirsa, sizga xabar beramiz.',
+      'permission_reason_forum_topic':
+          'Mavzuingizda javob paydo bo‘lsa, sizga xabar beramiz.',
+      'permission_reason_comment': 'Sizga kimdir javob bersa, xabar beramiz.',
       'allow': 'Davom etish',
       'cancel': 'Bekor qilish',
       'open_android_settings': 'Android sozlamalarini ochish',

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/analytics/app_analytics.dart';
 import '../../../core/routing/app_router.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/notification_api.dart';
@@ -93,12 +94,48 @@ class DevicePushAccess {
 final pushPermissionGrantsProvider = StateProvider<int>((ref) => 0);
 
 /// The deferred notification prompts, shown at a natural moment (Lost Pets,
-/// notification settings) instead of after registration or launch.
+/// notification settings, after a first post, topic or reply) instead of after
+/// registration or launch.
 /// Each prompt appears at most once per account; a dismissal is remembered
 /// and the settings screens stay available. Returns true if the push prompt
 /// was shown (so callers can skip their own fallback).
+/// Where the app asks for notification permission. After a first post, topic or reply the
+/// dialog says what the user will be told about (RET-01); never at launch.
+enum PushPromptContext {
+  post('post'),
+  forumTopic('forum_topic'),
+  comment('comment'),
+  lostPet('lost_pet'),
+  settings('settings');
+
+  const PushPromptContext(this.analyticsKey);
+  final String analyticsKey;
+
+  /// The one-line reason shown above the question, or null for the generic dialog.
+  String? reasonKey() => switch (this) {
+        post => 'permission_reason_post',
+        forumTopic => 'permission_reason_forum_topic',
+        comment => 'permission_reason_comment',
+        lostPet || settings => null,
+      };
+}
+
+/// Set by a screen after a successful post, topic or reply; [NotificationLifecycle] then asks
+/// for permission once the screen has moved on, so the asking screen needs no context or ref
+/// after its own await.
+final pushPromptRequestProvider =
+    StateProvider<PushPromptContext?>((ref) => null);
+
+/// Asks for notification permission after a success in [promptContext], at most once per
+/// account (the shared "asked" marker). Safe to call from any signed-in success path.
+void requestPushPromptAfterSuccess(
+    WidgetRef ref, PushPromptContext promptContext) {
+  ref.read(pushPromptRequestProvider.notifier).state = promptContext;
+}
+
 Future<bool> askForNotificationsOnce(BuildContext context, WidgetRef ref,
-    {bool includeNearby = true}) async {
+    {bool includeNearby = true,
+    PushPromptContext promptContext = PushPromptContext.lostPet}) async {
   try {
     // The app always has a session controller by now. Reading the user must
     // not create one (and its restore timers) for a screen shown on its own.
@@ -120,8 +157,8 @@ Future<bool> askForNotificationsOnce(BuildContext context, WidgetRef ref,
       await ref.read(nearbyAlertsProvider).setConsent(user, granted);
     }
 
-    if (!AndroidPushConfiguration.ready || !stillCurrent()) return false;
     final access = ref.read(devicePushAccessProvider);
+    if (!access.available || !stillCurrent()) return false;
     if (!DevicePushAccess.shouldExplainPermission(await access.status(),
         alreadyAsked: await consent.pushAsked(user))) {
       return false;
@@ -129,10 +166,24 @@ Future<bool> askForNotificationsOnce(BuildContext context, WidgetRef ref,
     if (!stillCurrent()) return false;
     await consent.markPushAsked(user);
     if (!context.mounted || !stillCurrent()) return false;
+    final analytics = ref.read(appAnalyticsProvider);
+    final where = {'context': promptContext.analyticsKey};
+    analytics.track('push_permission_prompted', where);
+    final reasonKey = promptContext.reasonKey();
     final allowed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-              content: Text(copy.get('permission_context')),
+              content: reasonKey == null
+                  ? Text(copy.get('permission_context'))
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(copy.get(reasonKey)),
+                        const SizedBox(height: 12),
+                        Text(copy.get('permission_context')),
+                      ],
+                    ),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
@@ -142,12 +193,16 @@ Future<bool> askForNotificationsOnce(BuildContext context, WidgetRef ref,
                     child: Text(copy.get('allow'))),
               ],
             ));
+    var granted = false;
     if (allowed == true && stillCurrent()) {
       // The grant notifier is app-wide; read it before the system dialog so a
       // disposed screen cannot break token registration.
       final grants = ref.read(pushPermissionGrantsProvider.notifier);
-      if (await access.requestPermission()) grants.state++;
+      granted = await access.requestPermission();
+      if (granted) grants.state++;
     }
+    analytics.track('push_permission_answered',
+        {...where, 'accepted': allowed == true, 'granted': granted});
     return true;
   } catch (_) {
     // Prompts are advisory; storage/channel failures must not break screens.
@@ -240,6 +295,9 @@ class AndroidPushService {
   }
 }
 
+/// How long after a successful post, topic or reply the permission dialog appears.
+const pushPromptDelay = Duration(milliseconds: 600);
+
 class NotificationLifecycle extends ConsumerStatefulWidget {
   const NotificationLifecycle(
       {super.key, required this.router, required this.child});
@@ -271,6 +329,12 @@ class _NotificationLifecycleState extends ConsumerState<NotificationLifecycle>
     _nearby.foreground(initialLifecycle == null ||
         initialLifecycle == AppLifecycleState.resumed);
     WidgetsBinding.instance.addObserver(this);
+    ref.listenManual<PushPromptContext?>(pushPromptRequestProvider,
+        (previous, next) {
+      if (next == null) return;
+      ref.read(pushPromptRequestProvider.notifier).state = null;
+      unawaited(_promptAfterSuccess(next));
+    });
     ref.listenManual<int>(pushPermissionGrantsProvider, (previous, next) {
       if (_activeUser != null) {
         unawaited(_sync(_activeUser!, forceRegistration: true));
@@ -298,6 +362,17 @@ class _NotificationLifecycleState extends ConsumerState<NotificationLifecycle>
     }
   }
 
+  /// Waits for the screen change and the confirmation message to settle, then asks over
+  /// whatever page is now visible.
+  Future<void> _promptAfterSuccess(PushPromptContext promptContext) async {
+    await Future<void>.delayed(pushPromptDelay);
+    if (!mounted) return;
+    final navigator = widget.router.routerDelegate.navigatorKey.currentContext;
+    if (navigator == null || !navigator.mounted) return;
+    await askForNotificationsOnce(navigator, ref,
+        includeNearby: false, promptContext: promptContext);
+  }
+
   void _handlePush(RemoteMessage message) {
     if (!mounted) return;
     final phase = ref.read(authControllerProvider).phase;
@@ -310,6 +385,10 @@ class _NotificationLifecycleState extends ConsumerState<NotificationLifecycle>
 
   void _openPush(RemoteMessage message) {
     if (!mounted) return;
+    final pushKind = message.data['kind'];
+    // The server keeps only known notification kinds.
+    ref.read(appAnalyticsProvider).track(
+        'notification_opened', {if (pushKind is String) 'type': pushKind});
     final notificationId = message.data['notification_id'];
     if (notificationId != null &&
         RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(notificationId) &&

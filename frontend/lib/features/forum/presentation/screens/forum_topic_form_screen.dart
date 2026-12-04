@@ -13,6 +13,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
+import '../../../notifications/application/notification_push.dart';
 import '../../application/forum_providers.dart';
 import '../../application/forum_topic_draft_controller.dart';
 import '../forum_strings.dart';
@@ -110,6 +111,7 @@ class _ForumTopicCreateScreenState
     if (created == null) return;
     _draft.reset();
     ref.read(postMutationRevisionProvider.notifier).state++;
+    requestPushPromptAfterSuccess(ref, PushPromptContext.forumTopic);
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     context.pushReplacement('/forum/topics/${created.id}');
