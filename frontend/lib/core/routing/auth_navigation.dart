@@ -28,14 +28,29 @@ String authenticationRequiredLocation(Uri intendedLocation) {
   ).toString();
 }
 
-void requestAuthentication(BuildContext context) {
+/// Sends a guest to sign in and, afterwards, back to [returnTo] or, by default, to the page they
+/// are looking at (a pushed topic or post too, not only the tab under it).
+void requestAuthentication(BuildContext context, {String? returnTo}) {
   final router = GoRouter.maybeOf(context);
   if (router == null) {
     return;
   }
   router.push(
-    authenticationRequiredLocation(router.routeInformationProvider.value.uri),
+    authenticationRequiredLocation(
+      returnTo == null ? visibleRouteUri(router) : Uri.parse(returnTo),
+    ),
   );
+}
+
+/// The route the user is looking at. The router's own URI only knows the declarative location; a
+/// screen opened with `context.push` (the Feed's Login button) is the last match of the delegate's
+/// configuration instead.
+Uri visibleRouteUri(GoRouter router) {
+  final configuration = router.routerDelegate.currentConfiguration;
+  final declared = router.routeInformationProvider.value.uri;
+  if (configuration.isEmpty) return declared;
+  final visiblePath = configuration.last.matchedLocation;
+  return visiblePath == declared.path ? declared : Uri(path: visiblePath);
 }
 
 String authEntryLocation(String path, String? redirect) {

@@ -128,7 +128,9 @@ Future<GoRouter> _pump(
           builder: (_, state) => Text('Report ${state.uri.query}')),
       GoRoute(path: '/login', builder: (_, __) => const Text('Sign in')),
       GoRoute(
-          path: '/auth-required', builder: (_, __) => const Text('Sign in')),
+          path: '/auth-required',
+          builder: (_, state) =>
+              Text('Sign in → ${state.uri.queryParameters['redirect']}')),
     ],
   );
   addTearDown(router.dispose);
@@ -201,7 +203,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           router.routeInformationProvider.value.uri.path, isNot('/forum/new'));
-      expect(find.text('Sign in'), findsOneWidget);
+      // RET-06: after signing in they land on the form they asked for.
+      expect(find.text('Sign in → /forum/new'), findsOneWidget);
     });
   });
 

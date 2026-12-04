@@ -1,3 +1,5 @@
+export 'auth_navigation.dart' show visibleRouteUri;
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -76,17 +78,6 @@ String sessionUnavailableLocation(Uri intendedLocation) {
     path: '/session-unavailable',
     queryParameters: {'redirect': redirect},
   ).toString();
-}
-
-/// The route the user is looking at. The router's own URI only knows the declarative location; a
-/// screen opened with `context.push` (the Feed's Login button) is the last match of the delegate's
-/// configuration instead.
-Uri visibleRouteUri(GoRouter router) {
-  final configuration = router.routerDelegate.currentConfiguration;
-  final declared = router.routeInformationProvider.value.uri;
-  if (configuration.isEmpty) return declared;
-  final visiblePath = configuration.last.matchedLocation;
-  return visiblePath == declared.path ? declared : Uri(path: visiblePath);
 }
 
 /// Pages owned by the sign-in, session and legal redirects. A notification never stacks on top of

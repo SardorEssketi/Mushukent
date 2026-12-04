@@ -38,7 +38,8 @@ class ForumScreen extends ConsumerWidget {
       authControllerProvider.select((state) => state.isAuthenticated),
     );
     if (!authenticated) {
-      requestAuthentication(context);
+      // After signing in the guest lands on the new-topic form they asked for.
+      requestAuthentication(context, returnTo: '/forum/new');
       return;
     }
     context.push('/forum/new');
