@@ -166,7 +166,21 @@ def test_posthog_log_export_only_carries_the_health_check() -> None:
 
 
 # Client-event properties: closed sets, booleans or our own campaign slugs, never free text.
-CLIENT_EVENT_PROPERTIES = {"first_open", "src", "post_type", "step", "type"}
+CLIENT_EVENT_PROPERTIES = {
+    "first_open",
+    "src",
+    "post_type",
+    "step",
+    "type",
+    # Batch 1 retention events (ADR-0027): closed sets and booleans.
+    "reason",
+    "category",
+    "context",
+    "accepted",
+    "granted",
+    "trigger",
+    "method",
+}
 
 
 def test_client_event_whitelist_only_carries_reviewed_properties() -> None:
@@ -192,3 +206,29 @@ def test_client_events_drop_personal_data_and_free_text() -> None:
     assert clean_properties("app_opened", hostile) == {}
     assert clean_properties("notification_opened", hostile) == {"type": "comment"}
     assert clean_properties("$identify", hostile) is None
+
+
+@pytest.mark.parametrize(
+    ("event", "properties", "kept"),
+    [
+        (
+            "post_publish_failed",
+            {"post_type": "forum_topic", "reason": "Phone +998901234567 rejected"},
+            {"post_type": "forum_topic"},
+        ),
+        ("forum_topic_viewed", {"category": "health", "title": "My cat"}, {"category": "health"}),
+        ("forum_topic_viewed", {"category": "Health problems"}, {}),
+        (
+            "push_permission_answered",
+            {"context": "comment", "accepted": True, "granted": "yes"},
+            {"context": "comment", "accepted": True},
+        ),
+        ("auth_gate_shown", {"trigger": "/forum/topics/123"}, {}),
+        ("sign_up_started", {"method": "google", "email": EMAIL}, {"method": "google"}),
+        ("verification_shown", {"email": EMAIL}, {}),
+    ],
+)
+def test_retention_events_keep_only_known_values(event, properties, kept) -> None:
+    from app.api.v1.routes.analytics import clean_properties
+
+    assert clean_properties(event, properties) == kept

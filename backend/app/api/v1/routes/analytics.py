@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
 from app.core.dependencies import get_optional_current_principal
+from app.infrastructure.db.enums import ForumCategory
 
 router = APIRouter(prefix="/analytics")
 
@@ -33,8 +34,20 @@ _MAX_EVENT_AGE = timedelta(hours=24)
 # Campaign sources are short slugs chosen by us (expo, flyer, banner...), never free text.
 _SLUG = re.compile(r"^[a-z0-9_-]{1,32}$")
 
-POST_TYPES = frozenset({"cat", "lost", "adoption"})
+POST_TYPES = frozenset({"cat", "lost", "adoption", "forum_topic"})
 CREATE_STEPS = frozenset({"photo", "location", "details"})
+# Why a publish failed, as a closed set the client maps to (never the server's message).
+PUBLISH_FAILURES = frozenset(
+    {"network", "timeout", "rate_limited", "validation", "server", "unknown"}
+)
+FORUM_CATEGORIES = frozenset(category.value for category in ForumCategory)
+# Where the app asked for notification permission.
+PUSH_PROMPT_CONTEXTS = frozenset({"post", "forum_topic", "comment", "lost_pet", "settings"})
+# The screen a guest was on when a sign-in was required (a route section, not the URL).
+AUTH_TRIGGERS = frozenset(
+    {"feed", "map", "post", "lost_pet", "adoption_post", "forum", "forum_topic", "profile", "other"}
+)
+SIGN_UP_METHODS = frozenset({"password", "google"})
 NOTIFICATION_TYPES = frozenset(
     {
         "comment",
@@ -71,6 +84,25 @@ EVENT_WHITELIST = {
     "post_create_started": {"post_type": _one_of(POST_TYPES)},
     "post_create_abandoned": {"post_type": _one_of(POST_TYPES), "step": _one_of(CREATE_STEPS)},
     "notification_opened": {"type": _one_of(NOTIFICATION_TYPES)},
+    "post_publish_failed": {
+        "post_type": _one_of(POST_TYPES),
+        "reason": _one_of(PUBLISH_FAILURES),
+    },
+    # Forum (ADR-0026, ADR-0027).
+    "forum_opened": {},
+    "forum_topic_viewed": {"category": _one_of(FORUM_CATEGORIES)},
+    "forum_chat_link_opened": {},
+    # Notification permission: our explanation dialog, then the system answer.
+    "push_permission_prompted": {"context": _one_of(PUSH_PROMPT_CONTEXTS)},
+    "push_permission_answered": {
+        "context": _one_of(PUSH_PROMPT_CONTEXTS),
+        "accepted": _boolean,
+        "granted": _boolean,
+    },
+    # Sign-up funnel: completion is the server's user_registered / sign-in events.
+    "auth_gate_shown": {"trigger": _one_of(AUTH_TRIGGERS)},
+    "sign_up_started": {"method": _one_of(SIGN_UP_METHODS)},
+    "verification_shown": {},
 }
 
 
