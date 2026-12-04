@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../analytics/track_on_show.dart';
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/adoption_posts/presentation/screens/adoption_post_create_screen.dart';
 import '../../features/adoption_posts/presentation/screens/adoption_post_detail_screen.dart';
@@ -96,16 +97,18 @@ const _gateLocations = <String>{
 
 /// Opens [destination] (a notification target, optionally with a query) so Back has somewhere
 /// sensible to go: it is pushed on top of the screen the user is on, and a cold start is on the
-/// Feed, so Back leads there. A destination that is already on screen is not opened twice.
-void openNotificationDestination(GoRouter router, String destination) {
+/// Feed, so Back leads there. A destination that is already on screen is not opened twice:
+/// returns false then, and the caller reloads that page instead.
+bool openNotificationDestination(GoRouter router, String destination) {
   final target = Uri.parse(destination);
   final visible = visibleRouteUri(router);
-  if (visible.path == target.path) return;
+  if (visible.path == target.path) return false;
   if (_gateLocations.contains(visible.path)) {
     router.go(destination);
-    return;
+    return true;
   }
   unawaited(router.push<void>(destination));
+  return true;
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -257,9 +260,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
           child: BackToFeedScope(
-            child: AuthRequiredScreen(
-              redirect: validatedPostAuthRedirect(
-                state.uri.queryParameters['redirect'],
+            child: TrackOnShow(
+              event: 'auth_gate_shown',
+              properties: {
+                'trigger': authGateTrigger(state.uri.queryParameters['redirect'])
+              },
+              child: AuthRequiredScreen(
+                redirect: validatedPostAuthRedirect(
+                  state.uri.queryParameters['redirect'],
+                ),
               ),
             ),
           ),
@@ -294,9 +303,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/verify-email',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => VerifyEmailScreen(
-          token: state.uri.queryParameters['token'],
-        ),
+        builder: (context, state) {
+          final token = state.uri.queryParameters['token'];
+          final screen = VerifyEmailScreen(token: token);
+          // "Check your email" after sign-up; opening the link is the server's email_verified.
+          return token == null
+              ? TrackOnShow(event: 'verification_shown', child: screen)
+              : screen;
+        },
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -544,7 +558,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/forum/new',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const ForumTopicCreateScreen(),
+        builder: (context, state) => const TrackOnShow(
+          event: 'post_create_started',
+          properties: {'post_type': 'forum_topic'},
+          child: ForumTopicCreateScreen(),
+        ),
       ),
       GoRoute(
         path: '/forum/topics/:topicId',

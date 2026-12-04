@@ -17,6 +17,7 @@ import '../presentation/notification_center_screen.dart';
 import '../presentation/nearby_alert_privacy.dart';
 import '../presentation/notification_strings.dart';
 import 'nearby_alerts.dart';
+import 'notification_target_refresh.dart';
 
 class AndroidPushConfiguration {
   static const enabled = bool.fromEnvironment('ENABLE_ANDROID_PUSH');
@@ -428,7 +429,10 @@ class _NotificationLifecycleState extends ConsumerState<NotificationLifecycle>
                 message.data['kind'] == 'reply')
         ? '$path?comments=1'
         : path;
-    openNotificationDestination(widget.router, destination ?? '/notifications');
+    final opened = destination ?? '/notifications';
+    if (!openNotificationDestination(widget.router, opened)) {
+      refreshNotificationTarget(ref, Uri.parse(opened));
+    }
   }
 
   Future<void> _sync(String userId, {bool forceRegistration = false}) async {

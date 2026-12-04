@@ -1,19 +1,24 @@
 // Forum screens (ADR-0026): list, filter, pinned topics, empty state, the
 // Telegram card, create validation, topic page with replies, moderator pin.
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mushukistan_frontend/core/analytics/app_analytics.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/network/api_error.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
+import 'package:mushukistan_frontend/core/routing/auth_navigation.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_detail_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_form_screen.dart';
+import 'package:mushukistan_frontend/features/notifications/application/notification_target_refresh.dart';
 
 import '../../support/fakes.dart';
 
@@ -80,8 +85,14 @@ ProviderContainer _container(
   AppLanguage language = AppLanguage.english,
   List<Uri>? launched,
   bool launchSucceeds = true,
+  List<Map<String, Object>>? events,
 }) {
   return ProviderContainer(overrides: [
+    if (events != null)
+      appAnalyticsProvider.overrideWithValue(AppAnalytics(
+        installIds: _InstallIds(),
+        sender: (_, batch) async => events.addAll(batch),
+      )),
     mushukistanApiProvider.overrideWithValue(MushukistanApi(client: client)),
     authRepositoryProvider.overrideWithValue(FakeAuthRepository(
       restoreResult: userId == null
@@ -141,6 +152,12 @@ Future<GoRouter> _pump(
   ));
   await tester.pumpAndSettle();
   return router;
+}
+
+class _InstallIds implements InstallIdStore {
+  @override
+  Future<InstallId> read() async =>
+      const InstallId('3f1c2b8e-9d4a-4c1e-8b7a-2e5f6a7b8c9d', created: false);
 }
 
 List<String> _titles(WidgetTester tester) => [
@@ -438,5 +455,73 @@ void main() {
         client.calls
             .where((c) => c.method == 'POST' && c.path == 'forum/topics'),
         hasLength(2));
+  });
+
+  group('retention (audit batch 1)', () {
+    FakeApiClient topicClient() => _client(topics: [_topic('t1')])
+      ..setHandler(
+          'GET',
+          'forum/topics/t1',
+          (_) => _topic('t1',
+              title: 'My cat sneezes',
+              body: 'Since Monday.',
+              category: 'behavior'))
+      ..setHandler('GET', 'forum/topics/t1/comments', (_) => _page(const []));
+
+    int topicLoads(FakeApiClient client) => client.calls
+        .where((c) => c.method == 'GET' && c.path == 'forum/topics/t1')
+        .length;
+
+    testWidgets('a guest who signs in from an opened topic returns to it',
+        (tester) async {
+      final router =
+          await _pump(tester, _container(topicClient(), userId: null));
+      unawaited(router.push('/forum/topics/t1'));
+      await tester.pumpAndSettle();
+      requestAuthentication(tester.element(find.text('My cat sneezes')));
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in → /forum/topics/t1'), findsOneWidget);
+    });
+
+    testWidgets(
+        'viewing a topic and opening the chat are recorded without text',
+        (tester) async {
+      final events = <Map<String, Object>>[];
+      final client = topicClient();
+      final router = await _pump(tester, _container(client, events: events));
+      await tester.tap(find.text('Cat lovers chat on Telegram'));
+      await tester.pumpAndSettle();
+      unawaited(router.push('/forum/topics/t1'));
+      await tester.pumpAndSettle();
+      // A reload of the same page is not a second view.
+      await tester.fling(
+          find.text('My cat sneezes'), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+
+      expect(topicLoads(client), 2, reason: 'pull to refresh reloads');
+      expect([for (final e in events) e['name']],
+          ['forum_chat_link_opened', 'forum_topic_viewed']);
+      expect(events.last['properties'], {'category': 'behavior'});
+    });
+
+    testWidgets('a push for the topic already on screen reloads it',
+        (tester) async {
+      final client = topicClient();
+      await _pump(tester, _container(client), initial: '/forum/topics/t1');
+      final loadsBefore = topicLoads(client);
+      final replyLoads = client.calls
+          .where((c) => c.path == 'forum/topics/t1/comments')
+          .length;
+      final ref =
+          tester.element(find.byType(ForumTopicDetailScreen)) as WidgetRef;
+      refreshNotificationTarget(ref, Uri.parse('/forum/topics/t1?comments=1'));
+      await tester.pumpAndSettle();
+      expect(topicLoads(client), loadsBefore + 1);
+      expect(
+          client.calls
+              .where((c) => c.path == 'forum/topics/t1/comments')
+              .length,
+          replyLoads + 1);
+    });
   });
 }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/lifecycle/app_resume.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
@@ -204,6 +205,7 @@ class ForumChatCard extends ConsumerWidget {
   Future<void> _open(BuildContext context, WidgetRef ref) async {
     final strings = ref.read(forumStringsProvider);
     final messenger = ScaffoldMessenger.of(context);
+    ref.read(appAnalyticsProvider).track('forum_chat_link_opened');
     final uri = Uri.tryParse(url);
     final opened = uri != null &&
         uri.scheme == 'https' &&
