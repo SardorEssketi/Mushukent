@@ -795,6 +795,19 @@ class MushukistanApi {
     );
   }
 
+  /// Whitelisted product events (ADR-0027). Signed in, the server attributes them to the
+  /// account; otherwise to [installId].
+  Future<void> sendAnalyticsEvents({
+    required String installId,
+    required List<Map<String, Object>> events,
+  }) {
+    return _client.postJson<void>(
+      'analytics/events',
+      body: <String, Object?>{'install_id': installId, 'events': events},
+      decoder: (_) {},
+    );
+  }
+
   Future<ReportData> createReport({
     required String targetType,
     required String targetId,

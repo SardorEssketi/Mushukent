@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
 
+import '../analytics/app_analytics.dart';
 import '../config/app_environment.dart';
 import '../storage/token_store.dart';
 import '../storage/token_store_provider.dart';
@@ -106,6 +107,7 @@ class DioMushukistanApiClient implements MushukistanApiClient {
   factory DioMushukistanApiClient.fromEnvironment({
     required AppEnvironment environment,
     required AuthTokenStore tokenStore,
+    Future<String?> Function()? installId,
   }) {
     final dio = Dio(
       BaseOptions(
@@ -115,9 +117,12 @@ class DioMushukistanApiClient implements MushukistanApiClient {
         sendTimeout: environment.requestTimeout,
         // `x-contact-mode: reveal` tells the server this app fetches owner contacts through the
         // explicit reveal endpoints, so detail responses never need to carry them.
-        headers: const {
+        headers: {
           'accept': 'application/json',
           'x-contact-mode': 'reveal',
+          // Analytics dimensions only (ADR-0027); never used for authorisation.
+          'x-client-platform': kIsWeb ? 'web' : 'android',
+          if (_appVersion.isNotEmpty) 'x-app-version': _appVersion,
         },
         validateStatus: (_) => true,
       ),
@@ -136,6 +141,7 @@ class DioMushukistanApiClient implements MushukistanApiClient {
         },
       ),
     );
+    if (installId != null) dio.interceptors.add(InstallIdHeader(installId));
     return DioMushukistanApiClient(
       dio: dio,
       tokenStore: tokenStore,
@@ -877,8 +883,42 @@ const _mediaUrlKeys = <String>{
 final apiClientProvider = Provider<MushukistanApiClient>((ref) {
   final environment = ref.watch(appEnvironmentProvider);
   final tokenStore = ref.watch(tokenStoreProvider);
+  final analytics = ref.watch(analyticsEnabledProvider);
+  final installIds = ref.watch(installIdStoreProvider);
   return DioMushukistanApiClient.fromEnvironment(
     environment: environment,
     tokenStore: tokenStore,
+    installId: analytics ? () async => (await installIds.read()).value : null,
   );
 });
+
+/// Build-time app version (`--dart-define=MUSHUKISTAN_APP_VERSION`, set by build_production).
+const _appVersion = String.fromEnvironment('MUSHUKISTAN_APP_VERSION');
+
+/// Adds `X-Install-Id` to the auth routes that create a session, so the server can link this
+/// installation's earlier (signed-out) events to the account (ADR-0027). No other request
+/// carries it.
+class InstallIdHeader extends Interceptor {
+  InstallIdHeader(this._installId);
+
+  static const routes = {
+    'auth/login',
+    'auth/google',
+    'auth/register',
+    'auth/verify-email',
+  };
+
+  final Future<String?> Function() _installId;
+
+  @override
+  Future<void> onRequest(
+      RequestOptions options, RequestInterceptorHandler handler) async {
+    if (routes.contains(options.path)) {
+      try {
+        final value = await _installId();
+        if (value != null) options.headers['X-Install-Id'] = value;
+      } catch (_) {/* Analytics never blocks sign-in. */}
+    }
+    handler.next(options);
+  }
+}

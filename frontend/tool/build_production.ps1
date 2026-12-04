@@ -28,6 +28,13 @@ if ($normalizedGoogleClientId -notmatch '^\d+-[a-z0-9]+\.apps\.googleusercontent
 }
 
 $frontendRoot = Split-Path -Parent $PSScriptRoot
+# The pubspec version (for example 0.3.0+18) goes into the app for analytics and feedback reports.
+$pubspecVersion = Select-String -LiteralPath (Join-Path $frontendRoot 'pubspec.yaml') `
+    -Pattern '^version:\s*(\d+\.\d+\.\d+\+\d+)\s*$' | Select-Object -First 1
+if ($null -eq $pubspecVersion) {
+    throw 'pubspec.yaml has no version in the form 1.2.3+4.'
+}
+$appVersion = $pubspecVersion.Matches[0].Groups[1].Value
 if ($Target -eq 'Web' -and $EnableAndroidPush) {
     throw 'Android push cannot be enabled for Web.'
 }
@@ -45,7 +52,8 @@ try {
             $ErrorActionPreference = 'Continue'
             & flutter build web --release --no-web-resources-cdn `
                 "--dart-define=MUSHUKISTAN_API_BASE_URL=$normalizedApiBaseUrl" `
-                "--dart-define=MUSHUKISTAN_GOOGLE_CLIENT_ID=$normalizedGoogleClientId"
+                "--dart-define=MUSHUKISTAN_GOOGLE_CLIENT_ID=$normalizedGoogleClientId" `
+                "--dart-define=MUSHUKISTAN_APP_VERSION=$appVersion"
         } finally {
             $ErrorActionPreference = $nativeBuildErrorAction
         }
@@ -114,7 +122,8 @@ try {
         $ErrorActionPreference = 'Continue'
         & flutter build $androidArtifact --release `
             "--dart-define=MUSHUKISTAN_API_BASE_URL=$normalizedApiBaseUrl" `
-            "--dart-define=MUSHUKISTAN_GOOGLE_SERVER_CLIENT_ID=$normalizedGoogleClientId" @pushBuildArguments
+            "--dart-define=MUSHUKISTAN_GOOGLE_SERVER_CLIENT_ID=$normalizedGoogleClientId" `
+            "--dart-define=MUSHUKISTAN_APP_VERSION=$appVersion" @pushBuildArguments
     } finally {
         $ErrorActionPreference = $nativeBuildErrorAction
     }
