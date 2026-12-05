@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
+import 'core/analytics/app_analytics.dart';
 import 'core/config/app_environment.dart';
 import 'core/localization/language_controller.dart';
 import 'core/startup/startup_log.dart';
@@ -23,6 +24,8 @@ Future<void> main() async {
           // Russian until the user picks a language (saved choice or account
           // language replaces it in MushukistanApp). Widget tests keep English.
           appLanguageProvider.overrideWith((ref) => defaultAppLanguage),
+          // Product events through the server whitelist (ADR-0027); off in widget tests.
+          analyticsEnabledProvider.overrideWithValue(true),
         ],
         child: const MushukistanApp(),
       ),

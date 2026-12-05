@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../analytics/app_analytics.dart';
 import '../localization/app_strings.dart';
 import '../navigation/tab_actions.dart';
 import '../navigation/settings_changes_guard.dart';
@@ -41,7 +42,12 @@ class AppShellScaffold extends ConsumerWidget {
       }
     }
     navigationShell.goBranch(index, initialLocation: true);
+    final opened = _tabEvents[index];
+    if (opened != null) ref.read(appAnalyticsProvider).track(opened);
   }
+
+  /// Tab switches recorded for the retention questions (ADR-0027); Add and Profile are not.
+  static const _tabEvents = {0: 'feed_opened', 1: 'map_opened', 3: 'forum_opened'};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

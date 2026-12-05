@@ -73,7 +73,8 @@ class _NotificationSettingsScreenState
   /// First tap asks in-app (once per account); afterwards, or once Android
   /// blocks the prompt, it opens the system notification settings.
   Future<void> _enableNotifications() async {
-    if (await askForNotificationsOnce(context, ref, includeNearby: false)) {
+    if (await askForNotificationsOnce(context, ref,
+        includeNearby: false, promptContext: PushPromptContext.settings)) {
       await _load(quiet: true);
       return;
     }

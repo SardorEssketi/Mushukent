@@ -1,9 +1,13 @@
+export 'auth_navigation.dart' show visibleRouteUri;
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../analytics/app_analytics.dart';
+import '../analytics/track_on_show.dart';
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/adoption_posts/presentation/screens/adoption_post_create_screen.dart';
 import '../../features/adoption_posts/presentation/screens/adoption_post_detail_screen.dart';
@@ -19,6 +23,7 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/verify_email_screen.dart';
 import '../../features/feed/presentation/screens/feed_screen.dart';
+import '../../features/forum/application/forum_providers.dart';
 import '../../features/forum/presentation/screens/forum_screen.dart';
 import '../../features/forum/presentation/screens/forum_topic_detail_screen.dart';
 import '../../features/forum/presentation/screens/forum_topic_form_screen.dart';
@@ -34,6 +39,7 @@ import '../../features/moderation/presentation/screens/moderation_reports_screen
 import '../../features/moderation/presentation/screens/post_history_screen.dart';
 import '../../features/notifications/presentation/notification_center_screen.dart';
 import '../../features/notifications/application/nearby_alerts.dart';
+import '../../features/notifications/data/notification_api.dart';
 import '../../features/notifications/presentation/notification_settings_screen.dart';
 import '../../features/moderation/presentation/screens/report_content_screen.dart';
 import '../../features/posts/presentation/screens/post_detail_screen.dart';
@@ -78,17 +84,6 @@ String sessionUnavailableLocation(Uri intendedLocation) {
   ).toString();
 }
 
-/// The route the user is looking at. The router's own URI only knows the declarative location; a
-/// screen opened with `context.push` (the Feed's Login button) is the last match of the delegate's
-/// configuration instead.
-Uri visibleRouteUri(GoRouter router) {
-  final configuration = router.routerDelegate.currentConfiguration;
-  final declared = router.routeInformationProvider.value.uri;
-  if (configuration.isEmpty) return declared;
-  final visiblePath = configuration.last.matchedLocation;
-  return visiblePath == declared.path ? declared : Uri(path: visiblePath);
-}
-
 /// Pages owned by the sign-in, session and legal redirects. A notification never stacks on top of
 /// them: the redirects decide where the user goes next.
 const _gateLocations = <String>{
@@ -103,16 +98,42 @@ const _gateLocations = <String>{
 
 /// Opens [destination] (a notification target, optionally with a query) so Back has somewhere
 /// sensible to go: it is pushed on top of the screen the user is on, and a cold start is on the
-/// Feed, so Back leads there. A destination that is already on screen is not opened twice.
-void openNotificationDestination(GoRouter router, String destination) {
+/// Feed, so Back leads there. A destination that is already on screen is not opened twice:
+/// returns false then, and the caller reloads that page instead.
+bool openNotificationDestination(GoRouter router, String destination) {
   final target = Uri.parse(destination);
   final visible = visibleRouteUri(router);
-  if (visible.path == target.path) return;
+  if (visible.path == target.path) return false;
   if (_gateLocations.contains(visible.path)) {
+    router.go(destination);
+    return true;
+  }
+  unawaited(router.push<void>(destination));
+  return true;
+}
+
+/// Lands a user who just signed in (or accepted updated terms) on [destination] so Back and the
+/// tab bar work: a page outside the tabs (a topic, a post, a profile) is pushed over the tab it
+/// belongs to, as a notification is; a tab page is opened directly (REV-01).
+void landAfterSignIn(GoRouter router, String destination) {
+  final root = _tabRootFor(Uri.parse(destination).path);
+  if (root == null) {
     router.go(destination);
     return;
   }
+  router.go(root);
   unawaited(router.push<void>(destination));
+}
+
+/// The tab under a page that is not part of the tab shell, or null for a tab page.
+String? _tabRootFor(String path) {
+  if (path == '/forum') return null;
+  for (final root in const ['/feed', '/map', '/add', '/profile']) {
+    if (path == root || path.startsWith('$root/')) return null;
+  }
+  if (path.startsWith('/forum/')) return '/forum';
+  if (path.startsWith('/moderation')) return '/profile';
+  return '/feed';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -264,9 +285,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
           child: BackToFeedScope(
-            child: AuthRequiredScreen(
-              redirect: validatedPostAuthRedirect(
-                state.uri.queryParameters['redirect'],
+            child: TrackOnShow(
+              event: 'auth_gate_shown',
+              properties: {
+                'trigger': authGateTrigger(state.uri.queryParameters['redirect'])
+              },
+              child: AuthRequiredScreen(
+                redirect: validatedPostAuthRedirect(
+                  state.uri.queryParameters['redirect'],
+                ),
               ),
             ),
           ),
@@ -301,9 +328,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/verify-email',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => VerifyEmailScreen(
-          token: state.uri.queryParameters['token'],
-        ),
+        builder: (context, state) {
+          final token = state.uri.queryParameters['token'];
+          final screen = VerifyEmailScreen(token: token);
+          // "Check your email" after sign-up; opening the link is the server's email_verified.
+          return token == null
+              ? TrackOnShow(event: 'verification_shown', child: screen)
+              : screen;
+        },
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -551,7 +583,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/forum/new',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const ForumTopicCreateScreen(),
+        builder: (context, state) => const TrackOnShow(
+          event: 'post_create_started',
+          properties: {'post_type': 'forum_topic'},
+          child: ForumTopicCreateScreen(),
+        ),
       ),
       GoRoute(
         path: '/forum/topics/:topicId',
@@ -658,6 +694,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ref.invalidate(adoptionMutationOverridesProvider);
       ref.invalidate(deletedAdoptionIdsProvider);
       ref.invalidate(resolvedAdoptionIdsProvider);
+      // Viewer-specific: blocks hide topics, and the badge counts this account's inbox.
+      ref.invalidate(forumTopicsProvider);
+      ref.invalidate(unreadNotificationCountProvider);
+      if (previous?.user != null) {
+        // Signed out or switched: later anonymous events start a new identity (REV-07).
+        unawaited(ref.read(appAnalyticsProvider).resetInstallId());
+      }
     }
     if (previous?.isAuthenticated == true &&
         (authState.phase == AuthPhase.unauthenticated ||
@@ -674,9 +717,35 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
     if (authState.isAuthenticated && isAuthEntryRoute) {
       final destination = validatedPostAuthRedirect(
-        currentUri.queryParameters['redirect'],
+            currentUri.queryParameters['redirect'],
+          ) ??
+          '/feed';
+      // A finished session check (a page opened by its address while the session was being
+      // restored) keeps that address. Only an actual sign-in lands over a tab.
+      final restored = switch (previous?.phase) {
+        null ||
+        AuthPhase.initial ||
+        AuthPhase.restoring ||
+        AuthPhase.sessionUnavailable =>
+          true,
+        _ => false,
+      };
+      if (restored || authState.user?.legalAcceptanceRequired == true) {
+        // For outdated terms the redirect shows them first and keeps the destination.
+        router.go(destination);
+      } else {
+        landAfterSignIn(router, destination);
+      }
+      return;
+    }
+    if (currentUri.path == '/legal-update' &&
+        authState.isAuthenticated &&
+        authState.user?.legalAcceptanceRequired != true) {
+      landAfterSignIn(
+        router,
+        validatedPostAuthRedirect(currentUri.queryParameters['redirect']) ??
+            '/feed',
       );
-      router.go(destination ?? '/feed');
       return;
     }
 

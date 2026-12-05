@@ -14,6 +14,7 @@ from __future__ import annotations
 import atexit
 import time
 from typing import Any
+from uuid import UUID
 
 from structlog import get_logger
 
@@ -25,11 +26,29 @@ logger = get_logger(__name__)
 _FAILURE_LOG_INTERVAL_SECONDS = 60.0
 
 
-class SafeAnalyticsClient:
-    """Proxy that turns any exception from the wrapped PostHog client into a log line."""
+ANONYMOUS_ID_PREFIX = "install:"
 
-    def __init__(self, client: Any) -> None:
+
+def anonymous_distinct_id(install_id: UUID) -> str:
+    """The PostHog distinct id of an installation before sign-in (ADR-0027).
+
+    Prefixed so it can never equal an account id: account ids are bare UUIDs and appear in the
+    public API, and an unauthenticated caller chooses its install id.
+    """
+    return f"{ANONYMOUS_ID_PREFIX}{install_id}"
+
+
+class SafeAnalyticsClient:
+    """Proxy that turns any exception from the wrapped PostHog client into a log line.
+
+    ``base_properties`` (the deployment ``environment``) are added to every captured event,
+    including the ones sent outside a request (workers, ops metrics), so QA and local traffic
+    can be filtered out. An event's own properties win over them.
+    """
+
+    def __init__(self, client: Any, base_properties: dict[str, object] | None = None) -> None:
         self._client = client
+        self._base_properties = dict(base_properties or {})
         self._last_failure_log = 0.0
 
     def __getattr__(self, name: str) -> Any:
@@ -39,6 +58,11 @@ class SafeAnalyticsClient:
 
         def guarded(*args: Any, **kwargs: Any) -> Any:
             try:
+                if name == "capture" and self._base_properties:
+                    kwargs["properties"] = {
+                        **self._base_properties,
+                        **(kwargs.get("properties") or {}),
+                    }
                 return attribute(*args, **kwargs)
             except Exception as exc:  # analytics must never affect a request
                 self._log_failure(name, exc)
@@ -91,7 +115,9 @@ class Analytics:
                 disable_geoip=True,
             )
             atexit.register(self._raw_client.shutdown)
-            self.client = SafeAnalyticsClient(self._raw_client)
+            self.client = SafeAnalyticsClient(
+                self._raw_client, base_properties={"environment": settings.app_env}
+            )
         except Exception as exc:
             self._raw_client = None
             if settings.posthog_required:

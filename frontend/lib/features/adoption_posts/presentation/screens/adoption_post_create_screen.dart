@@ -16,6 +16,7 @@ import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../../add_observation/application/pet_post_draft_controller.dart';
 import '../../../add_observation/presentation/widgets/contact_share_notice.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
+import '../../../notifications/application/notification_push.dart';
 
 class AdoptionPostCreateScreen extends ConsumerStatefulWidget {
   const AdoptionPostCreateScreen({super.key});
@@ -127,6 +128,8 @@ class _AdoptionPostCreateScreenState
     if (!published) return;
     ref.invalidate(feedPostsProvider);
     _draft.reset();
+    // Shown over the Feed once this screen has gone (REV-03).
+    requestPushPromptAfterSuccess(ref, PushPromptContext.adoptionPost);
     if (mounted) {
       final messenger = ScaffoldMessenger.of(context);
       context.go('/feed');

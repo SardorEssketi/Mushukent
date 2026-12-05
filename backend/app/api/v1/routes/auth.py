@@ -1,7 +1,10 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from posthog import identify_context, new_context
 from structlog import get_logger
 
+from app.core.analytics import anonymous_distinct_id
 from app.core.dependencies import (
     get_auth_service,
     get_current_active_user,
@@ -33,13 +36,37 @@ router = APIRouter(prefix="/auth")
 logger = get_logger(__name__)
 
 
+def _is_internal_account(request: Request, user: AuthUser) -> bool:
+    """Team/QA/test accounts (ANALYTICS_INTERNAL_USER_IDS) and moderators."""
+    container = getattr(getattr(getattr(request, "app", None), "state", None), "container", None)
+    settings = getattr(container, "settings", None)
+    allowlist = getattr(settings, "analytics_internal_user_ids", frozenset())
+    return bool(user.is_moderator) or str(user.id) in allowlist
+
+
+def _install_id(request: Request) -> str | None:
+    """The anonymous distinct id of the client's installation (``X-Install-Id``, a random UUID),
+    namespaced as in the events route, or None when the header is missing or malformed."""
+    headers = getattr(request, "headers", None) or {}
+    try:
+        return anonymous_distinct_id(UUID(headers.get("x-install-id", "")))
+    except ValueError:
+        return None
+
+
 def _identify_authenticated_user(
     request: Request,
     user: AuthUser,
     event: str | None = None,
     properties: dict[str, object] | None = None,
+    registration_method: str | None = None,
 ) -> None:
-    """Identify successful auth transitions that lack a bearer-authenticated request."""
+    """Identify successful auth transitions that lack a bearer-authenticated request.
+
+    ``registration_method`` ("password" or "google") marks a transition that created the
+    account: exactly one ``user_registered`` is sent before ``event``, and the method is stored
+    once on the person so later logins never overwrite it.
+    """
     posthog_client = getattr(request.app.state, "posthog_client", None)
     if posthog_client is None:
         return
@@ -49,11 +76,28 @@ def _identify_authenticated_user(
     person_properties: dict[str, object] = {
         "preferred_language": user.preferred_language,
         "is_moderator": user.is_moderator,
+        # Read by the project's test-account filter (cohort "Internal / Test users").
+        "$internal_or_test_user": _is_internal_account(request, user),
     }
 
     with new_context():
         identify_context(str(user.id))
         posthog_client.set(distinct_id=str(user.id), properties=person_properties)
+        install_id = _install_id(request)
+        if install_id is not None:
+            # Merge the events this installation sent before sign-in into the account.
+            posthog_client.capture("$identify", properties={"$anon_distinct_id": install_id})
+        if registration_method is not None:
+            posthog_client.set_once(
+                distinct_id=str(user.id), properties={"signup_method": registration_method}
+            )
+            posthog_client.capture(
+                "user_registered",
+                properties={
+                    "method": registration_method,
+                    "language": user.preferred_language,
+                },
+            )
         if event is not None:
             posthog_client.capture(event, properties=properties)
 
@@ -118,7 +162,7 @@ def register(
         accept_privacy=payload.accept_privacy,
     )
     if result.user is not None:
-        _identify_authenticated_user(request, result.user, event="user_registered")
+        _identify_authenticated_user(request, result.user, registration_method="password")
     return ApiSuccess(
         data=VerificationTokenData(
             email=result.email,
@@ -192,6 +236,7 @@ def login_with_google(
         result.user,
         event="user_logged_in",
         properties={"login_method": "google"},
+        registration_method="google" if result.created else None,
     )
     return ApiSuccess(
         data=AuthLoginData(

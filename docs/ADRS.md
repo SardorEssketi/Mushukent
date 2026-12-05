@@ -367,8 +367,55 @@ Decisions:
 - **Analytics** are server-side: `forum_topic_created` (category, photo count) and
   `forum_reply_created` (category, whether it replies to a reply), plus the existing
   `comment_created` with `comment_target = forum_topic`. No text or personal data. A client
-  `forum_chat_link_opened` event is not sent: the app has no client analytics path.
+  `forum_chat_link_opened` event was not sent at first because the app had no client analytics
+  path; ADR-0027 added one, and the app now sends it with `forum_opened` and `forum_topic_viewed`.
 
 Rejected: a separate reply table (duplicates comments, counts, blocking and notifications);
 in-app chat or direct messages (out of scope); likes, following and search on topics (not needed
 for the retention goal).
+
+## ADR-0027: Client product events go through the server whitelist
+
+Date: 2026-12-04. Status: accepted (owner approval of audit batch 1, 2026-12-04).
+
+The Forum shipped to improve retention (ADR-0026), but PostHog only saw actions the server
+handles: a user who comes back and only reads, the sign-up funnel, notification permission and
+forum reading were invisible.
+
+Decisions:
+
+- **No analytics SDK in the apps.** The app sends events to our own `POST /api/v1/analytics/events`
+  (`backend/app/api/v1/routes/analytics.py`). The server keeps only the event names in
+  `EVENT_WHITELIST` and, for each, properties from closed sets, booleans or our campaign slugs, and
+  forwards them to PostHog without the client's IP address. Free text, ids, URLs and error messages
+  cannot pass: a publish failure is reported as one of six reasons, a sign-in gate as an app
+  section, never the address.
+- **Identity.** Before sign-in the distinct id is a random per-installation UUID kept in shared
+  preferences (`install_id`). The app sends it as `X-Install-Id` only on the auth routes that
+  create a session (`auth/login`, `auth/google`, `auth/register`, `auth/verify-email`), where the
+  server links it to the account. Signed in, events are attributed to the account. In PostHog the
+  anonymous distinct id is `install:<uuid>`, both in the events route and in the `$anon_distinct_id`
+  sent at sign-in: account ids are bare UUIDs and public in the API, and an unauthenticated caller
+  chooses its install id, so the prefix keeps it from ever acting as an account. When an account
+  signs out (or deletion signs it out) the app replaces the install id with a new one, so later
+  anonymous events are not merged into the account that left.
+- **Client behaviour** (`frontend/lib/core/analytics/app_analytics.dart`): events tracked in one
+  turn of the event loop go out as one batch (at most 20); a failed batch is dropped; nothing waits
+  on analytics. It is off unless `main.dart` turns it on, so widget tests send nothing. Every
+  request carries `X-Client-Platform` and, in release builds, `X-App-Version` (passed by
+  `build_production.ps1` from `pubspec.yaml`).
+- **Events.** `app_opened` (launch, and a return after 30 minutes away), `feed_opened`,
+  `map_opened`, `forum_opened`, `forum_topic_viewed`, `forum_chat_link_opened`,
+  `post_create_started`, `post_publish_failed`, `push_permission_prompted`,
+  `push_permission_answered`, `notification_opened`, `auth_gate_shown`, `sign_up_started`,
+  `verification_shown`. The worker adds `push_sent` (notification kind) for each delivered push.
+  Completion steps stay server-side (`user_registered`, `user_logged_in`, `email_verified`,
+  `post_created`, `forum_topic_created`, `comment_created`, `app_active`).
+- **Notification permission** is asked once per account after a first successful cat post,
+  rehoming post, forum topic or comment/reply, with a one-line reason (RET-01), still never at
+  launch.
+
+Rejected: the PostHog Flutter SDK (it would send the IP address and device data directly and
+needs its own privacy review); `post_create_abandoned` from the client for now (started without
+created answers the same question); a server-side "first post" flag (PostHog's "first time for
+user" counting covers it).

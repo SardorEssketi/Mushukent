@@ -1198,6 +1198,40 @@ Analytics (server-side, PostHog): `forum_topic_created {category, photo_count}`,
 `forum_reply_created {category, is_reply_to_reply}`, and `comment_created
 {comment_target: "forum_topic"}` for each reply. No text or personal data.
 
+Feature: Analytics (client events, ADR-0027)
+--------------------------------------------
+1) POST /api/v1/analytics/events
+- Purpose: product events from the apps, forwarded to PostHog through a whitelist
+- Auth: optional Bearer. Signed in, events are attributed to the account; otherwise to the PostHog
+  distinct id `install:<install_id>` (never a bare UUID, so it cannot be an account id).
+  An expired or invalid token only makes the batch anonymous.
+- Request:
+  ```json
+  {
+    "install_id": "3f1c2b8e-9d4a-4c1e-8b7a-2e5f6a7b8c9d",
+    "events": [
+      {"name": "forum_topic_viewed", "properties": {"category": "health"},
+       "timestamp": "2026-12-04T10:00:00Z"}
+    ]
+  }
+  ```
+- Validation: `install_id` is a UUID; 1-20 events; names up to 64 characters; up to 8 properties,
+  each a string (up to 64 characters) or a boolean. A client timestamp older than 24 hours or more
+  than 5 minutes ahead is replaced by the server time. Unknown events and properties, and values
+  outside each property's closed set, are dropped silently.
+- Accepted events and properties (`EVENT_WHITELIST`): `app_opened {first_open, src}`,
+  `feed_opened`, `map_opened`, `post_create_started {post_type}`,
+  `post_create_abandoned {post_type, step}`, `post_publish_failed {post_type, reason}`,
+  `notification_opened {type}`, `forum_opened`, `forum_topic_viewed {category}`,
+  `forum_chat_link_opened`, `push_permission_prompted {context}`,
+  `push_permission_answered {context, accepted, granted}`, `auth_gate_shown {trigger}`,
+  `sign_up_started {method}`, `verification_shown`.
+- Response: 204 for a well-formed body, whether or not analytics is configured; 422 for a malformed
+  one. Rate limit: the telemetry bucket.
+- Related headers on other requests: `X-Client-Platform` (`android`/`web`) and `X-App-Version`
+  (`0.3.0+18`) tag every event of the request; `X-Install-Id` on `auth/login`, `auth/google`,
+  `auth/register` and `auth/verify-email` links the installation's earlier events to the account.
+
 Feature: Moderation
 -------------------
 1) POST /api/v1/reports
@@ -1317,3 +1351,4 @@ Change log
 ----------
 - 2026-07-23: Expanded API.md with full examples, validation, Pydantic model names and operational notes.
 - 2026-12-02: Forum (ADR-0026): `/forum/meta`, `/forum/topics`, forum replies as comments, `forum_topic` report and notification targets.
+- 2026-12-04: Client analytics events (ADR-0027): `POST /analytics/events`, `X-Client-Platform`, `X-App-Version`, `X-Install-Id`.

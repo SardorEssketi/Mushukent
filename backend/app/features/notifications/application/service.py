@@ -155,11 +155,12 @@ class NotificationService:
         with self.manager.session_scope() as session:
             return NotificationRepository(session).mark_all_read(user_id, datetime.now(UTC))
 
-    def record_activity(self, user_id: UUID) -> None:
+    def record_activity(self, user_id: UUID) -> bool:
+        """Store the activity time; True when it was written (at most once per 15 minutes)."""
         with self.manager.session_scope() as session:
             repo = NotificationRepository(session)
             repo.preferences(user_id)
-            repo.record_activity(user_id, datetime.now(UTC))
+            return repo.record_activity(user_id, datetime.now(UTC))
 
     def register_device(self, user_id: UUID, token: str, previous_token: str | None = None) -> None:
         if not self.push_available:

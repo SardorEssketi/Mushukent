@@ -31,6 +31,14 @@ ALLOWED_EVENT_PROPERTIES = {
     # Forum (ADR-0026): a fixed category key and a boolean, never text.
     "category",
     "is_reply_to_reply",
+    # Registration funnel: sign-up method ("password" / "google") and interface language.
+    "method",
+    "language",
+    "signup_method",
+    # Links the pre-sign-in install id (a random UUID) to the account.
+    "$anon_distinct_id",
+    # Worker push_sent: the notification kind (a fixed set).
+    "kind",
 }
 
 
@@ -73,7 +81,11 @@ def test_identifying_a_user_sends_no_personal_data() -> None:
         assert secret not in sent, secret
     (set_call,) = [call for call in client.calls if call[0] == "set"]
     assert set_call[2]["distinct_id"] == str(user.id)
-    assert set(set_call[2]["properties"]) == {"preferred_language", "is_moderator"}
+    assert set(set_call[2]["properties"]) == {
+        "preferred_language",
+        "is_moderator",
+        "$internal_or_test_user",
+    }
 
 
 def test_identification_without_analytics_is_a_no_op() -> None:
@@ -117,7 +129,7 @@ def test_every_capture_call_in_the_codebase_uses_only_allowed_properties() -> No
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
                 continue
-            if node.func.attr not in {"capture", "set"}:
+            if node.func.attr not in {"capture", "set", "set_once"}:
                 continue
             owner = ast.unparse(node.func.value)
             if "posthog" not in owner:
@@ -135,8 +147,13 @@ def test_every_capture_call_in_the_codebase_uses_only_allowed_properties() -> No
                         "is_moderator",
                     }, (path.name, keys)
                 else:
-                    # Dynamic properties are only allowed where they are the audited helper's own.
-                    assert path.name == "auth.py", (path.name, ast.unparse(keyword.value))
+                    # Dynamic properties are only allowed where they are the audited helper's own,
+                    # or the client-event whitelist (tested in test_analytics_funnel.py).
+                    audited = path.relative_to(APP_DIR).as_posix()
+                    assert audited in {
+                        "api/v1/routes/auth.py",
+                        "api/v1/routes/analytics.py",
+                    }, (audited, ast.unparse(keyword.value))
     assert checked > 10
 
 
@@ -148,3 +165,73 @@ def test_posthog_log_export_only_carries_the_health_check() -> None:
         and path.name not in {"posthog_logging.py"}
     ]
     assert users == ["health.py"]
+
+
+# Client-event properties: closed sets, booleans or our own campaign slugs, never free text.
+CLIENT_EVENT_PROPERTIES = {
+    "first_open",
+    "src",
+    "post_type",
+    "step",
+    "type",
+    # Batch 1 retention events (ADR-0027): closed sets and booleans.
+    "reason",
+    "category",
+    "context",
+    "accepted",
+    "granted",
+    "trigger",
+    "method",
+}
+
+
+def test_client_event_whitelist_only_carries_reviewed_properties() -> None:
+    from app.api.v1.routes.analytics import EVENT_WHITELIST
+
+    names = {name for validators in EVENT_WHITELIST.values() for name in validators}
+    assert names <= CLIENT_EVENT_PROPERTIES, names - CLIENT_EVENT_PROPERTIES
+
+
+def test_client_events_drop_personal_data_and_free_text() -> None:
+    from app.api.v1.routes.analytics import clean_properties
+
+    hostile = {
+        "src": "Call +998901234567",
+        "post_type": "cat",
+        "email": EMAIL,
+        "name": NAME,
+        "lat": "41.3111",
+        "text": "private bio text",
+        "type": "comment",
+    }
+    assert clean_properties("post_create_started", hostile) == {"post_type": "cat"}
+    assert clean_properties("app_opened", hostile) == {}
+    assert clean_properties("notification_opened", hostile) == {"type": "comment"}
+    assert clean_properties("$identify", hostile) is None
+
+
+@pytest.mark.parametrize(
+    ("event", "properties", "kept"),
+    [
+        (
+            "post_publish_failed",
+            {"post_type": "forum_topic", "reason": "Phone +998901234567 rejected"},
+            {"post_type": "forum_topic"},
+        ),
+        ("forum_topic_viewed", {"category": "health", "title": "My cat"}, {"category": "health"}),
+        ("forum_topic_viewed", {"category": "Health problems"}, {}),
+        (
+            "push_permission_answered",
+            {"context": "comment", "accepted": True, "granted": "yes"},
+            {"context": "comment", "accepted": True},
+        ),
+        ("push_permission_prompted", {"context": "adoption_post"}, {"context": "adoption_post"}),
+        ("auth_gate_shown", {"trigger": "/forum/topics/123"}, {}),
+        ("sign_up_started", {"method": "google", "email": EMAIL}, {"method": "google"}),
+        ("verification_shown", {"email": EMAIL}, {}),
+    ],
+)
+def test_retention_events_keep_only_known_values(event, properties, kept) -> None:
+    from app.api.v1.routes.analytics import clean_properties
+
+    assert clean_properties(event, properties) == kept

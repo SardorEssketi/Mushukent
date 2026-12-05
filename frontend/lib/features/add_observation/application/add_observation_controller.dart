@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/analytics/app_analytics.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/media/selected_image_pipeline.dart';
 import '../../../core/network/mushukistan_api.dart';
@@ -12,8 +13,8 @@ import '../../../core/storage/token_store_provider.dart';
 
 final addObservationControllerProvider =
     StateNotifierProvider<AddObservationController, AddObservationState>((ref) {
-  final controller =
-      AddObservationController(ref.watch(mushukistanApiProvider));
+  final controller = AddObservationController(ref.watch(mushukistanApiProvider),
+      analytics: ref.watch(appAnalyticsProvider));
   final store = ref.watch(tokenStoreProvider);
   if (store is GuardedAuthTokenStore) {
     final changes = store.sessionChanges.listen((_) => controller.reset());
@@ -92,9 +93,12 @@ class AddObservationState {
 }
 
 class AddObservationController extends StateNotifier<AddObservationState> {
-  AddObservationController(this._api) : super(AddObservationState());
+  AddObservationController(this._api, {AppAnalytics? analytics})
+      : _analytics = analytics ?? AppAnalytics.disabled(),
+        super(AddObservationState());
 
   final MushukistanApi _api;
+  final AppAnalytics _analytics;
 
   void setPhoto({
     required Uint8List bytes,
@@ -174,6 +178,8 @@ class AddObservationController extends StateNotifier<AddObservationState> {
       return post;
     } catch (error) {
       if (state.publicationId != attemptId) rethrow;
+      _analytics.track('post_publish_failed',
+          {'post_type': 'cat', 'reason': publishFailureReason(error)});
       state = state.copyWith(
         submitting: false,
         publicationId: publicationAllowsReplacement(error)

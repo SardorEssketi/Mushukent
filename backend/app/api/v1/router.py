@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.routes.adoption_posts import router as adoption_posts_router
+from app.api.v1.routes.analytics import router as analytics_router
 from app.api.v1.routes.auth import router as auth_router
 from app.api.v1.routes.cats import router as cats_router
 from app.api.v1.routes.comments import router as comments_router
@@ -40,3 +41,4 @@ api_v1_router.include_router(forum_router, tags=["forum"])
 api_v1_router.include_router(moderation_router, tags=["moderation"])
 api_v1_router.include_router(notifications_router, tags=["notifications"])
 api_v1_router.include_router(places_router, tags=["places"])
+api_v1_router.include_router(analytics_router, tags=["analytics"])

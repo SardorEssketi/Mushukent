@@ -3,6 +3,7 @@ from __future__ import annotations
 import atexit
 import signal
 import threading
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -112,12 +113,15 @@ class NotificationWorker:
         settings: Settings,
         sender: FcmSender,
         media_deletions: MediaDeletionProcessor | None = None,
+        capture: Callable[..., None] | None = None,
     ) -> None:
         self.manager = manager
         self.settings = settings
         self.sender = sender
         # Deletes R2 objects recorded by account deletion (ADR-0025), on the same loop.
         self.media_deletions = media_deletions
+        # PostHog capture (``_build_capture``), or None when analytics is not configured.
+        self.capture = capture
         self.cipher = Fernet(settings.push_token_encryption_key.encode())
         # Set by SIGTERM/SIGINT (`docker stop`). The worker finishes the job it is sending, puts
         # the claimed jobs it has not started back to pending, and exits within seconds instead of
@@ -433,6 +437,7 @@ class NotificationWorker:
                 job.lease_until = None
                 return 0
             user = session.get(schema.User, job.recipient_id)
+            recipient_id, kind = job.recipient_id, job.kind
             device = session.get(schema.NotificationDevice, job.device_id)
             token = self.cipher.decrypt(device.token_encrypted.encode()).decode()
             title, body = PUSH_COPY.get(user.preferred_language, PUSH_COPY["en"])[
@@ -456,8 +461,7 @@ class NotificationWorker:
             if result.success:
                 job.status = "sent"
                 job.sent_at = datetime.now(UTC)
-                return 1
-            if result.invalid_token:
+            elif result.invalid_token:
                 device_id = job.device_id
                 session.expunge(job)
                 session.execute(
@@ -475,7 +479,12 @@ class NotificationWorker:
                     seconds=RETRY_DELAYS[job.attempts - 1]
                 )
                 job.last_error_code = result.error_code
-        return 0
+        if not result.success:
+            return 0
+        # After the commit: a push counts as sent only once its job is recorded as sent.
+        if self.capture is not None:
+            self.capture("push_sent", {"kind": kind}, distinct_id=str(recipient_id))
+        return 1
 
     def _release_unstarted(self, job_ids: list[UUID]) -> None:
         """On stop: claimed jobs that were not started go back to pending, due now, and the claim's
@@ -563,10 +572,10 @@ def _build_capture(settings: Settings):
         logger.warning("worker_analytics_init_failed", error_type=type(exc).__name__)
         return None
     atexit.register(raw.shutdown)
-    client = SafeAnalyticsClient(raw)
+    client = SafeAnalyticsClient(raw, base_properties={"environment": settings.app_env})
 
-    def capture(event: str, properties: dict) -> None:
-        client.capture(distinct_id="mushukistan-worker", event=event, properties=properties)
+    def capture(event: str, properties: dict, distinct_id: str = "mushukistan-worker") -> None:
+        client.capture(distinct_id=distinct_id, event=event, properties=properties)
 
     return capture
 
@@ -578,17 +587,18 @@ def main() -> None:
     sender = FcmSender(settings.firebase_credentials_file, settings.firebase_project_id)
     manager = DatabaseSessionManager(settings.database_url)
     storage = build_object_storage(settings, client_config=R2_CLIENT_CONFIG)
+    capture = _build_capture(settings)
     media_deletions = (
         MediaDeletionProcessor(
             manager,
             storage,
-            capture=_build_capture(settings),
+            capture=capture,
             alert=_build_ops_alert(settings),
         )
         if storage is not None
         else None
     )
-    worker = NotificationWorker(manager, settings, sender, media_deletions)
+    worker = NotificationWorker(manager, settings, sender, media_deletions, capture=capture)
     worker.install_signal_handlers()
     worker.run_forever()
 

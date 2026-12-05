@@ -45,6 +45,9 @@ class AuthSessionResult:
     refresh_token: str
     token_type: str = "Bearer"
     expires_in: int = 3600
+    # True only when this sign-in created the account (Google sign-up); analytics uses it to
+    # tell a registration from a returning login.
+    created: bool = False
 
 
 @dataclass(slots=True)
@@ -269,6 +272,7 @@ class AuthService(AuthenticationService):
     ) -> AuthSessionResult:
         assert claims.sub is not None
         subject = claims.sub
+        created = False
         with self.db_session_manager.session_scope() as session:
             repository = self.repository_factory(session)
             user = repository.get_by_google_subject(subject)
@@ -353,6 +357,7 @@ class AuthService(AuthenticationService):
                     accepted_privacy_version=CURRENT_PRIVACY_VERSION,
                     accepted_legal_at=datetime.now(UTC),
                 )
+                created = True
             else:
                 if not self._has_current_legal_acceptance(user) and (
                     accept_terms and accept_privacy
@@ -374,7 +379,9 @@ class AuthService(AuthenticationService):
             user = repository.update_last_login_at(user.id, datetime.now(UTC)) or user
             principal = self._principal_from_user(user)
 
-        return self._issue_session(user, principal)
+        result = self._issue_session(user, principal)
+        result.created = created
+        return result
 
     def accept_legal(
         self,

@@ -273,6 +273,9 @@ def test_verified_google_email_auto_links_existing_password_account(
     )
 
     assert google_login.user.id == existing.id
+    # Linking Google to an existing account is a login, not a registration.
+    assert google_login.created is False
+    assert repeated_google_login.created is False
     assert password_login.user.id == existing.id
     assert repeated_google_login.user.id == existing.id
     assert len(repository.users_by_id) == 1
@@ -294,6 +297,8 @@ def test_new_google_identity_reuses_the_same_user_on_repeated_login(
     second = service.authenticate_with_google_id_token("google-id-token")
 
     assert second.user.id == first.user.id
+    assert first.created is True
+    assert second.created is False
     assert len(repository.users_by_id) == 1
     assert first.user.email_verified is True
     assert first.user.password_hash is None

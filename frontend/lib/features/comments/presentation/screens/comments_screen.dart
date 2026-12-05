@@ -13,6 +13,7 @@ import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../auth/application/auth_controller.dart';
+import '../../../notifications/application/notification_push.dart';
 import '../../application/comment_thread_controller.dart';
 
 typedef CommentThreadProvider = AutoDisposeAsyncNotifierProviderFamily<
@@ -253,6 +254,8 @@ class _ForumTopicCommentsSectionState
           ref.invalidate(forumTopicCommentsProvider(widget.topicId)),
       thread: ref.read(forumTopicCommentsProvider(widget.topicId).notifier),
       onMutation: () => ref.read(postMutationRevisionProvider.notifier).state++,
+      onCreated: () =>
+          requestPushPromptAfterSuccess(ref, PushPromptContext.comment),
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
@@ -301,6 +304,8 @@ class _PostCommentsSectionState extends ConsumerState<PostCommentsSection> {
       onRefresh: () => ref.invalidate(commentsProvider(widget.postId)),
       thread: ref.read(commentsProvider(widget.postId).notifier),
       onMutation: () => ref.read(postMutationRevisionProvider.notifier).state++,
+      onCreated: () =>
+          requestPushPromptAfterSuccess(ref, PushPromptContext.comment),
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
@@ -353,6 +358,8 @@ class _LostPetCommentsSectionState
           ref.invalidate(lostPetCommentsProvider(widget.lostPetId)),
       thread: ref.read(lostPetCommentsProvider(widget.lostPetId).notifier),
       onMutation: () => ref.read(postMutationRevisionProvider.notifier).state++,
+      onCreated: () =>
+          requestPushPromptAfterSuccess(ref, PushPromptContext.comment),
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
@@ -407,6 +414,8 @@ class _AdoptionPostCommentsSectionState
       thread: ref
           .read(adoptionPostCommentsProvider(widget.adoptionPostId).notifier),
       onMutation: () => ref.read(postMutationRevisionProvider.notifier).state++,
+      onCreated: () =>
+          requestPushPromptAfterSuccess(ref, PushPromptContext.comment),
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
@@ -433,6 +442,7 @@ class _CommentsContent extends StatefulWidget {
     required this.onRefresh,
     required this.thread,
     required this.onMutation,
+    this.onCreated,
     required this.currentUserId,
     required this.isModerator,
     required this.isAuthenticated,
@@ -459,6 +469,9 @@ class _CommentsContent extends StatefulWidget {
   final VoidCallback onRefresh;
   final CommentThreadController thread;
   final VoidCallback onMutation;
+
+  /// After a new comment or reply is posted (not after an edit or delete).
+  final VoidCallback? onCreated;
   final String? currentUserId;
   final bool isModerator;
   final bool isAuthenticated;
@@ -605,6 +618,8 @@ class _CommentsContentState extends State<_CommentsContent> {
       widget.controller.clear();
       unawaited(widget.thread.addCreated(created));
       widget.onMutation();
+      // The owning section (and its ref) outlives this widget, so mounted here is enough.
+      if (mounted) widget.onCreated?.call();
       _showSuccess(widget.strings.commentPosted);
       if (mounted) {
         setState(() {

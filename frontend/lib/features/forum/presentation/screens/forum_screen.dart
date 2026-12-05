@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/analytics/app_analytics.dart';
+import '../../../../core/lifecycle/app_resume.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
@@ -38,7 +40,8 @@ class ForumScreen extends ConsumerWidget {
       authControllerProvider.select((state) => state.isAuthenticated),
     );
     if (!authenticated) {
-      requestAuthentication(context);
+      // After signing in the guest lands on the new-topic form they asked for.
+      requestAuthentication(context, returnTo: '/forum/new');
       return;
     }
     context.push('/forum/new');
@@ -46,6 +49,8 @@ class ForumScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Others' new topics and replies appear after the app was away for a while.
+    listenForStaleResume(ref, () => ref.invalidate(forumTopicsProvider));
     final strings = ref.watch(forumStringsProvider);
     final category = ref.watch(forumCategoryFilterProvider);
     final listKey = category ?? '';
@@ -200,6 +205,7 @@ class ForumChatCard extends ConsumerWidget {
   Future<void> _open(BuildContext context, WidgetRef ref) async {
     final strings = ref.read(forumStringsProvider);
     final messenger = ScaffoldMessenger.of(context);
+    ref.read(appAnalyticsProvider).track('forum_chat_link_opened');
     final uri = Uri.tryParse(url);
     final opened = uri != null &&
         uri.scheme == 'https' &&

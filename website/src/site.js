@@ -11,16 +11,67 @@
   function isDark() {
     return root.dataset.theme === "dark" || (root.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
   }
+  // Campaign attribution (QR codes, links): only src / utm_source / utm_medium / utm_campaign,
+  // and only short lowercase slugs we chose ourselves ("expo", "flyer"). Every other query
+  // parameter (click ids such as fbclid, anything personal) is never read or sent.
+  var attribution = {};
+  try {
+    var params = new URLSearchParams(location.search || "");
+    var slug = function (value) { return /^[a-z0-9_-]{1,32}$/.test(value || "") ? value : null; };
+    var source = slug(params.get("src")) || slug(params.get("utm_source"));
+    if (source) attribution.utm_source = source;
+    if (slug(params.get("utm_medium"))) attribution.utm_medium = params.get("utm_medium");
+    if (slug(params.get("utm_campaign"))) attribution.utm_campaign = params.get("utm_campaign");
+  } catch (_) {}
+  // Carry the source on: to Google Play as an install referrer (read by the Android app on its
+  // first launch) and to the web app as ?src=.
+  if (attribution.utm_source && document.querySelectorAll) {
+    var referrer = Object.keys(attribution).map(function (key) {
+      return key + "=" + attribution[key];
+    }).join("&");
+    try {
+      document.querySelectorAll("a[href]").forEach(function (link) {
+        var href = link.getAttribute("href");
+        if (href.indexOf("https://play.google.com/store/apps/details?") === 0) {
+          link.setAttribute("href", href + "&referrer=" + encodeURIComponent(referrer));
+        } else if (href === "/feed" || href === "/map") {
+          link.setAttribute("href", href + "?src=" + attribution.utm_source);
+        }
+      });
+    } catch (_) {}
+  }
   // Cookieless page-view beacon: no cookies, no storage, no person profile. It uses PostHog's
   // cookieless server hash mode (same payload as posthog-js cookieless_mode "always"): PostHog
   // derives a visitor and session id from a daily-rotating salted hash on its servers, so daily
   // unique visitors and sessions are counted without a persistent identifier. Requires "Cookieless
   // server hash mode" in the PostHog project settings. The token is a public write-only key.
+  // Sent only from our own hosts, so copies of this page elsewhere do not count as visits. The
+  // page address and referrer are sent without query string or fragment.
   try {
     var host = location.hostname;
-    if (host !== "localhost" && host !== "127.0.0.1" && navigator.doNotTrack !== "1") {
+    var ownHost = host === "mushukistan.uz" || host === "www.mushukistan.uz";
+    if (ownHost && navigator.doNotTrack !== "1") {
       var timezone;
       try { timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (_) {}
+      var referrerUrl = null;
+      try { referrerUrl = document.referrer ? new URL(document.referrer) : null; } catch (_) {}
+      var properties = {
+        $cookieless_mode: true,
+        $process_person_profile: false,
+        $lib: "mushukistan-site",
+        $raw_user_agent: navigator.userAgent,
+        $timezone: timezone,
+        $current_url: "https://" + host + location.pathname,
+        $host: host,
+        $pathname: location.pathname,
+        $referrer: referrerUrl ? referrerUrl.origin + "/" : "$direct",
+        $referring_domain: referrerUrl ? referrerUrl.hostname : "$direct",
+        $screen_width: screen.width,
+        $screen_height: screen.height,
+        $language: navigator.language,
+        site_lang: root.lang
+      };
+      Object.keys(attribution).forEach(function (key) { properties[key] = attribution[key]; });
       fetch("https://eu.i.posthog.com/i/v0/e/", {
         method: "POST",
         keepalive: true,
@@ -29,22 +80,7 @@
           api_key: "phc_mmQo5L8B4scoCC4dg4ofuxuncefhwoAdMpcHrFSU3PCm",
           event: "$pageview",
           distinct_id: "$posthog_cookieless",
-          properties: {
-            $cookieless_mode: true,
-            $process_person_profile: false,
-            $lib: "mushukistan-site",
-            $raw_user_agent: navigator.userAgent,
-            $timezone: timezone,
-            $current_url: location.href,
-            $host: host,
-            $pathname: location.pathname,
-            $referrer: document.referrer || "$direct",
-            $referring_domain: document.referrer ? new URL(document.referrer).hostname : "$direct",
-            $screen_width: screen.width,
-            $screen_height: screen.height,
-            $language: navigator.language,
-            site_lang: root.lang
-          }
+          properties: properties
         })
       }).catch(function () {});
     }

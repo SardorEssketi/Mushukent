@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/analytics/app_analytics.dart';
 import 'core/lifecycle/app_resume.dart';
 import 'core/localization/l10n.dart';
 import 'core/localization/language_controller.dart';
@@ -28,6 +30,7 @@ class _MushukistanAppState extends ConsumerState<MushukistanApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     logStartupStage('Flutter application mounted');
+    unawaited(_trackAppOpened());
     unawaited(
       loadSavedThemeMode().then((mode) {
         if (mounted) {
@@ -50,6 +53,10 @@ class _MushukistanAppState extends ConsumerState<MushukistanApp>
       if (next != null && next.sessionIsStale) {
         unawaited(
             ref.read(authControllerProvider.notifier).revalidateSession());
+        // A return after a long time away counts as a new visit (D1/D7 retention).
+        ref
+            .read(appAnalyticsProvider)
+            .track('app_opened', {'first_open': false});
       }
     });
     ref.listenManual<AppLanguage>(
@@ -68,6 +75,19 @@ class _MushukistanAppState extends ConsumerState<MushukistanApp>
             AppLanguage.fromCode(next);
       },
     );
+  }
+
+  Future<void> _trackAppOpened() async {
+    final analytics = ref.read(appAnalyticsProvider);
+    if (!analytics.enabled) return;
+    try {
+      final installId = await ref.read(installIdStoreProvider).read();
+      final source = kIsWeb ? campaignSource(Uri.base) : null;
+      analytics.track('app_opened', {
+        'first_open': installId.created,
+        if (source != null) 'src': source,
+      });
+    } catch (_) {/* Analytics never affects startup. */}
   }
 
   @override

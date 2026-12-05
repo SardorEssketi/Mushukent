@@ -16,6 +16,7 @@ import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../application/add_observation_controller.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../leaderboards/presentation/screens/leaderboard_screen.dart';
+import '../../../notifications/application/notification_push.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 
 class AddObservationDetailsScreen extends ConsumerStatefulWidget {
@@ -349,6 +350,8 @@ class _AddObservationDetailsScreenState
                         ref.read(postMutationRevisionProvider.notifier).state++;
                         ref.invalidate(profileMeProvider);
                         ref.invalidate(leaderboardProvider);
+                        requestPushPromptAfterSuccess(
+                            ref, PushPromptContext.post);
                         controller.reset();
                         if (context.mounted) {
                           final messenger = ScaffoldMessenger.of(context);

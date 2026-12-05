@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/analytics/app_analytics.dart';
+import '../../../../core/lifecycle/app_resume.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
@@ -17,6 +19,12 @@ import '../forum_strings.dart';
 import 'forum_screen.dart';
 
 enum _TopicAction { edit, delete, pin, unpin, report }
+
+/// Reloads a topic page's data: the topic and its replies.
+void refreshForumTopic(WidgetRef ref, String topicId) {
+  ref.invalidate(forumTopicProvider(topicId));
+  ref.invalidate(forumTopicCommentsProvider(topicId));
+}
 
 /// A Forum topic: full text, photos, author and its replies (comments).
 class ForumTopicDetailScreen extends ConsumerStatefulWidget {
@@ -39,6 +47,31 @@ class ForumTopicDetailScreen extends ConsumerStatefulWidget {
 class _ForumTopicDetailScreenState
     extends ConsumerState<ForumTopicDetailScreen> {
   bool _busy = false;
+  bool _viewRecorded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // One forum_topic_viewed per opened page, once the topic (and its category) has loaded.
+    ref.listenManual<AsyncValue<ForumTopicData>>(
+        forumTopicProvider(widget.topicId), (previous, next) {
+      final topic = next.valueOrNull;
+      if (topic == null || _viewRecorded) return;
+      _viewRecorded = true;
+      ref
+          .read(appAnalyticsProvider)
+          .track('forum_topic_viewed', {'category': topic.category});
+    }, fireImmediately: true);
+  }
+
+  /// Reloads the topic and its replies (pull to refresh, back after a while, a reply push
+  /// for this topic while it is open).
+  Future<void> _refresh() async {
+    refreshForumTopic(ref, widget.topicId);
+    try {
+      await ref.read(forumTopicProvider(widget.topicId).future);
+    } catch (_) {/* The page shows the error state. */}
+  }
 
   void _snack(String text) {
     ScaffoldMessenger.of(context)
@@ -124,6 +157,7 @@ class _ForumTopicDetailScreenState
   Widget build(BuildContext context) {
     final strings = ref.watch(forumStringsProvider);
     final appStrings = ref.watch(appStringsProvider);
+    listenForStaleResume(ref, () => unawaited(_refresh()));
     final topicAsync = ref.watch(forumTopicProvider(widget.topicId));
     final user = ref.watch(currentUserProvider);
     final topic = topicAsync.valueOrNull;
@@ -166,6 +200,7 @@ class _ForumTopicDetailScreenState
           topic: topic,
           strings: strings,
           focusComments: widget.focusComments,
+          onRefresh: _refresh,
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) =>
@@ -190,11 +225,13 @@ class _TopicBody extends ConsumerWidget {
     required this.topic,
     required this.strings,
     required this.focusComments,
+    required this.onRefresh,
   });
 
   final ForumTopicData topic;
   final ForumStrings strings;
   final bool focusComments;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -208,58 +245,62 @@ class _TopicBody extends ConsumerWidget {
     ].join(' · ');
     return AppContentWidth(
       maxWidth: AppWidths.readable,
-      child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [
-              ForumCategoryChip(label: strings.category(topic.category)),
-              if (topic.isPinned)
-                AppBadge(
-                  label: strings.get('pinned'),
-                  icon: Icons.push_pin_outlined,
-                  color: AppPalette.terracottaDark,
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(topic.title, style: theme.textTheme.headlineSmall),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            meta,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          SelectableText(topic.body ?? topic.preview,
-              style: theme.textTheme.bodyLarge),
-          for (final photo in topic.photos) ...[
+      child: RefreshIndicator(
+        onRefresh: onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          children: [
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                ForumCategoryChip(label: strings.category(topic.category)),
+                if (topic.isPinned)
+                  AppBadge(
+                    label: strings.get('pinned'),
+                    icon: Icons.push_pin_outlined,
+                    color: AppPalette.terracottaDark,
+                  ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.md),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: AppRemoteImage(
-                photo.photoUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox(height: 120),
+            Text(topic.title, style: theme.textTheme.headlineSmall),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              meta,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SelectableText(topic.body ?? topic.preview,
+                style: theme.textTheme.bodyLarge),
+            for (final photo in topic.photos) ...[
+              const SizedBox(height: AppSpacing.md),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AppRemoteImage(
+                  photo.photoUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox(height: 120),
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xl),
+            CommentDeepLinkFocus(
+              focus: focusComments,
+              ready: !focusComments ||
+                  !ref.watch(forumTopicCommentsProvider(topic.id)).isLoading,
+              child: ForumTopicCommentsSection(
+                topicId: topic.id,
+                title: strings.get('replies'),
+                inputHint: strings.get('reply_hint'),
+                emptyText: strings.get('replies_empty'),
+                padding: EdgeInsets.zero,
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.xl),
-          CommentDeepLinkFocus(
-            focus: focusComments,
-            ready: !focusComments ||
-                !ref.watch(forumTopicCommentsProvider(topic.id)).isLoading,
-            child: ForumTopicCommentsSection(
-              topicId: topic.id,
-              title: strings.get('replies'),
-              inputHint: strings.get('reply_hint'),
-              emptyText: strings.get('replies_empty'),
-              padding: EdgeInsets.zero,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

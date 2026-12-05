@@ -37,7 +37,9 @@ _PUBLIC_READ_DETAIL = re.compile(
 # upload bucket plus the hourly per-account cap in the forum service.
 _FORUM_TOPIC = re.compile(r"^/forum/topics/[^/]+$")
 # View counting is telemetry: own bucket, so it never competes with real reads.
-_TELEMETRY = re.compile(r"^/views/seen$|^/(posts|lost-pets|adoption-posts)/[^/]+/views$")
+_TELEMETRY = re.compile(
+    r"^/views/seen$|^/(posts|lost-pets|adoption-posts)/[^/]+/views$|^/analytics/events$"
+)
 
 
 @dataclass(frozen=True, slots=True)

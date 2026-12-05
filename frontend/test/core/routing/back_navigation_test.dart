@@ -5,20 +5,32 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mushukistan_frontend/core/analytics/app_analytics.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/navigation/settings_changes_guard.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/core/onboarding/authenticated_onboarding_store.dart';
 import 'package:mushukistan_frontend/core/routing/app_router.dart';
+import 'package:mushukistan_frontend/core/routing/auth_navigation.dart';
 import 'package:mushukistan_frontend/core/theme/theme_controller.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
 import 'package:mushukistan_frontend/features/notifications/application/nearby_alerts.dart';
 import 'package:mushukistan_frontend/features/notifications/application/notification_push.dart';
+import 'package:mushukistan_frontend/features/notifications/data/notification_api.dart';
 
 import '../../support/fakes.dart';
+
+class _RotatingInstallIds extends InstallIdStore {
+  int rotations = 0;
+  @override
+  Future<InstallId> read() async =>
+      const InstallId('3f1c2b8e-9d4a-4c1e-8b7a-2e5f6a7b8c9d', created: false);
+  @override
+  Future<void> rotate() async => rotations++;
+}
 
 class _NoDevicePush extends DevicePushAccess {
   @override
@@ -65,8 +77,11 @@ FakeApiClient _apiClient() {
 }
 
 ProviderContainer _container(AuthRepository repository,
-    {bool autoReconnect = true}) {
+    {bool autoReconnect = true,
+    FakeApiClient? client,
+    List<Override> overrides = const []}) {
   return ProviderContainer(overrides: [
+    ...overrides,
     authRepositoryProvider.overrideWithValue(repository),
     // Without automatic re-checks no reconnect timer outlives a session-unavailable test.
     if (!autoReconnect)
@@ -79,7 +94,7 @@ ProviderContainer _container(AuthRepository repository,
       ),
     googleIdentityTokenProvider
         .overrideWithValue(FakeGoogleIdentityTokenProvider()),
-    apiClientProvider.overrideWithValue(_apiClient()),
+    apiClientProvider.overrideWithValue(client ?? _apiClient()),
     nearbyAlertsAndroidProvider.overrideWithValue(false),
     devicePushAccessProvider.overrideWithValue(_NoDevicePush()),
     authenticatedOnboardingStoreProvider.overrideWithValue(
@@ -406,6 +421,45 @@ void main() {
       expect(android.exits, 0);
     });
 
+    for (final (page, tab) in const [
+      ('/forum/topics/topic-1', '/forum'),
+      ('/posts/post-1', '/feed'),
+    ]) {
+      testWidgets(
+          'REV-01: signing in from $page lands on it over $tab, and Back '
+          'returns to $tab', (tester) async {
+        final android = _AndroidBack(tester);
+        final container = _container(FakeAuthRepository(
+          restoreResult: const SessionRestoreMissing(),
+          loginResult:
+              AuthSession.restored(accessToken: 'access', user: testUser()),
+        ));
+        addTearDown(container.dispose);
+        final router = await _pumpApp(tester, container);
+        await tester.pumpAndSettle();
+        unawaited(router.push(page));
+        await tester.pumpAndSettle();
+        // What Reply or Like does for a guest on that page.
+        unawaited(router.push(authenticationRequiredLocation(Uri.parse(page))));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Login'));
+        await tester.pumpAndSettle();
+        expect(_path(router), '/login');
+
+        await container.read(authControllerProvider.notifier).login(
+            const AuthCredentials(email: 'user@example.com', password: 'pw'));
+        await tester.pumpAndSettle();
+        expect(_visible(router), page);
+        expect(find.byType(NavigationBar), findsNothing,
+            reason: 'the page is pushed over the tab shell');
+
+        await _back(tester);
+        expect(_visible(router), tab);
+        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(android.exits, 0);
+      });
+    }
+
     testWidgets('a real page underneath: Back goes to it, not to the Feed',
         (tester) async {
       final router = await _guestApp(tester);
@@ -699,5 +753,63 @@ void main() {
         });
       }
     }
+  });
+
+  testWidgets('REV-07: signing out starts a new anonymous analytics identity',
+      (tester) async {
+    final installIds = _RotatingInstallIds();
+    final container = _container(
+      FakeAuthRepository(
+        restoreResult: SessionRestoreSuccess(
+          AuthSession.restored(accessToken: 'access', user: testUser()),
+        ),
+      ),
+      overrides: [
+        appAnalyticsProvider.overrideWithValue(AppAnalytics(
+          installIds: installIds,
+          sender: (_, __) async {},
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+    expect(installIds.rotations, 0, reason: 'restoring a session is not a change');
+
+    await container.read(authControllerProvider.notifier).logout();
+    await tester.pumpAndSettle();
+    expect(installIds.rotations, 1);
+  });
+
+  testWidgets(
+      'APP-06: an account change reloads the forum list and forgets the unread '
+      'count of the previous account', (tester) async {
+    final client = _apiClient()
+      ..setHandler(
+          'GET', 'notifications/unread-count', (_) => {'count': 3});
+    final container = _container(
+      FakeAuthRepository(
+        restoreResult: SessionRestoreSuccess(
+          AuthSession.restored(accessToken: 'access', user: testUser()),
+        ),
+      ),
+      client: client,
+    );
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+    await _tapTab(tester, 'Forum');
+    int count(String path) =>
+        client.calls.where((call) => call.path == path).length;
+    final topicLoads = count('forum/topics');
+    await container.read(unreadNotificationCountProvider.future);
+    final unreadLoads = count('notifications/unread-count');
+
+    await container.read(authControllerProvider.notifier).logout();
+    await tester.pumpAndSettle();
+    await container.read(unreadNotificationCountProvider.future);
+
+    expect(count('forum/topics'), greaterThan(topicLoads));
+    expect(count('notifications/unread-count'), unreadLoads + 1);
   });
 }
