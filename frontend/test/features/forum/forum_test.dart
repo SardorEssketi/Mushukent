@@ -154,7 +154,7 @@ Future<GoRouter> _pump(
   return router;
 }
 
-class _InstallIds implements InstallIdStore {
+class _InstallIds extends InstallIdStore {
   @override
   Future<InstallId> read() async =>
       const InstallId('3f1c2b8e-9d4a-4c1e-8b7a-2e5f6a7b8c9d', created: false);

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mushukistan_frontend/core/analytics/app_analytics.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/navigation/settings_changes_guard.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
@@ -20,6 +21,15 @@ import 'package:mushukistan_frontend/features/notifications/application/notifica
 import 'package:mushukistan_frontend/features/notifications/data/notification_api.dart';
 
 import '../../support/fakes.dart';
+
+class _RotatingInstallIds extends InstallIdStore {
+  int rotations = 0;
+  @override
+  Future<InstallId> read() async =>
+      const InstallId('3f1c2b8e-9d4a-4c1e-8b7a-2e5f6a7b8c9d', created: false);
+  @override
+  Future<void> rotate() async => rotations++;
+}
 
 class _NoDevicePush extends DevicePushAccess {
   @override
@@ -66,8 +76,11 @@ FakeApiClient _apiClient() {
 }
 
 ProviderContainer _container(AuthRepository repository,
-    {bool autoReconnect = true, FakeApiClient? client}) {
+    {bool autoReconnect = true,
+    FakeApiClient? client,
+    List<Override> overrides = const []}) {
   return ProviderContainer(overrides: [
+    ...overrides,
     authRepositoryProvider.overrideWithValue(repository),
     // Without automatic re-checks no reconnect timer outlives a session-unavailable test.
     if (!autoReconnect)
@@ -700,6 +713,32 @@ void main() {
         });
       }
     }
+  });
+
+  testWidgets('REV-07: signing out starts a new anonymous analytics identity',
+      (tester) async {
+    final installIds = _RotatingInstallIds();
+    final container = _container(
+      FakeAuthRepository(
+        restoreResult: SessionRestoreSuccess(
+          AuthSession.restored(accessToken: 'access', user: testUser()),
+        ),
+      ),
+      overrides: [
+        appAnalyticsProvider.overrideWithValue(AppAnalytics(
+          installIds: installIds,
+          sender: (_, __) async {},
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+    expect(installIds.rotations, 0, reason: 'restoring a session is not a change');
+
+    await container.read(authControllerProvider.notifier).logout();
+    await tester.pumpAndSettle();
+    expect(installIds.rotations, 1);
   });
 
   testWidgets(

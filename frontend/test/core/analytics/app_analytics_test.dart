@@ -5,7 +5,7 @@ import 'package:mushukistan_frontend/core/analytics/track_on_show.dart';
 import 'package:mushukistan_frontend/core/network/api_error.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FixedInstallIds implements InstallIdStore {
+class _FixedInstallIds extends InstallIdStore {
   @override
   Future<InstallId> read() async =>
       const InstallId('3f1c2b8e-9d4a-4c1e-8b7a-2e5f6a7b8c9d', created: false);
@@ -95,6 +95,19 @@ void main() {
         RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
             .hasMatch(first.value),
         isTrue);
+  });
+
+  test('REV-07: a rotated id is new, kept, and not a first launch', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = PreferencesInstallIdStore();
+    final before = await store.read();
+    await store.rotate();
+    final after = await store.read();
+    expect(after.value, isNot(before.value));
+    expect(after.created, isFalse);
+    final reopened = await PreferencesInstallIdStore().read();
+    expect(reopened.value, after.value);
+    expect(reopened.created, isFalse);
   });
 
   test('a damaged stored id is replaced', () async {

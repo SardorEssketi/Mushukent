@@ -66,6 +66,17 @@ class AppAnalytics {
     });
   }
 
+  /// Starts a new anonymous identity, so events after sign-out are not merged into the account
+  /// that just left (REV-07). Called when the signed-in account changes or signs out.
+  Future<void> resetInstallId() async {
+    if (!enabled) return;
+    try {
+      await _installIds!.rotate();
+    } catch (_) {
+      // Analytics must never affect the app.
+    }
+  }
+
   /// Sends everything queued so far, after any batch already on its way.
   Future<void> flush() => _sending = _sending.then((_) => _drain());
 
@@ -103,9 +114,12 @@ class InstallId {
 
 abstract class InstallIdStore {
   Future<InstallId> read();
+
+  /// Replaces the id with a new random one. Not a first launch: `created` stays false.
+  Future<void> rotate() async {}
 }
 
-class PreferencesInstallIdStore implements InstallIdStore {
+class PreferencesInstallIdStore extends InstallIdStore {
   static const storageKey = 'analytics_install_id';
   Future<InstallId>? _cached;
 
@@ -121,6 +135,14 @@ class PreferencesInstallIdStore implements InstallIdStore {
     final value = newPublicationKey();
     await preferences.setString(storageKey, value);
     return InstallId(value, created: true);
+  }
+
+  @override
+  Future<void> rotate() async {
+    final value = newPublicationKey();
+    _cached = Future.value(InstallId(value, created: false));
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(storageKey, value);
   }
 
   static final _uuid =

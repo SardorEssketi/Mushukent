@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../analytics/app_analytics.dart';
 import '../analytics/track_on_show.dart';
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/adoption_posts/presentation/screens/adoption_post_create_screen.dart';
@@ -672,6 +673,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Viewer-specific: blocks hide topics, and the badge counts this account's inbox.
       ref.invalidate(forumTopicsProvider);
       ref.invalidate(unreadNotificationCountProvider);
+      if (previous?.user != null) {
+        // Signed out or switched: later anonymous events start a new identity (REV-07).
+        unawaited(ref.read(appAnalyticsProvider).resetInstallId());
+      }
     }
     if (previous?.isAuthenticated == true &&
         (authState.phase == AuthPhase.unauthenticated ||
