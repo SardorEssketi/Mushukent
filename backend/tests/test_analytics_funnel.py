@@ -296,7 +296,7 @@ def test_anonymous_events_use_the_install_id(events_client) -> None:
     assert response.status_code == 204
     assert recorder.events() == ["app_opened", "map_opened"]
     for call in [c for c in recorder.calls if c[0] == "capture"]:
-        assert call[2]["distinct_id"] == INSTALL_ID
+        assert call[2]["distinct_id"] == f"install:{INSTALL_ID}"
     assert recorder.captured("app_opened") == [{"first_open": True, "src": "expo"}]
 
 
@@ -362,7 +362,20 @@ def test_an_invalid_token_only_makes_the_batch_anonymous(events_client) -> None:
     )
     assert response.status_code == 204
     (call,) = [c for c in recorder.calls if c[0] == "capture"]
-    assert call[2]["distinct_id"] == INSTALL_ID
+    assert call[2]["distinct_id"] == f"install:{INSTALL_ID}"
+
+
+def test_an_anonymous_caller_cannot_act_as_an_account(events_client) -> None:
+    """REV-02: account ids are public; an install id equal to one stays a separate identity."""
+    client, recorder = events_client
+    account_id = str(_user().id)
+    response = client.post(
+        "/api/v1/analytics/events",
+        json=_batch({"name": "map_opened"}, install_id=account_id),
+    )
+    assert response.status_code == 204
+    distinct_ids = {c[2]["distinct_id"] for c in recorder.calls if c[0] == "capture"}
+    assert distinct_ids == {f"install:{account_id}"}
 
 
 def test_login_links_the_install_id_to_the_account(run_with) -> None:
@@ -373,7 +386,7 @@ def test_login_links_the_install_id_to_the_account(run_with) -> None:
 
     assert recorder.events() == ["$identify", "user_logged_in"]
     (identify,) = recorder.captured("$identify")
-    assert identify == {"$anon_distinct_id": INSTALL_ID}
+    assert identify == {"$anon_distinct_id": f"install:{INSTALL_ID}"}
 
 
 def test_a_malformed_install_id_is_ignored_at_login(run_with) -> None:

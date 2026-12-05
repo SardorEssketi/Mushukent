@@ -4,6 +4,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, 
 from posthog import identify_context, new_context
 from structlog import get_logger
 
+from app.core.analytics import anonymous_distinct_id
 from app.core.dependencies import (
     get_auth_service,
     get_current_active_user,
@@ -44,10 +45,11 @@ def _is_internal_account(request: Request, user: AuthUser) -> bool:
 
 
 def _install_id(request: Request) -> str | None:
-    """The client's random per-installation id (``X-Install-Id``), when it is a valid UUID."""
+    """The anonymous distinct id of the client's installation (``X-Install-Id``, a random UUID),
+    namespaced as in the events route, or None when the header is missing or malformed."""
     headers = getattr(request, "headers", None) or {}
     try:
-        return str(UUID(headers.get("x-install-id", "")))
+        return anonymous_distinct_id(UUID(headers.get("x-install-id", "")))
     except ValueError:
         return None
 

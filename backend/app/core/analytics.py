@@ -14,6 +14,7 @@ from __future__ import annotations
 import atexit
 import time
 from typing import Any
+from uuid import UUID
 
 from structlog import get_logger
 
@@ -23,6 +24,18 @@ from app.core.posthog_logging import configure_posthog_log_export, shutdown_post
 logger = get_logger(__name__)
 
 _FAILURE_LOG_INTERVAL_SECONDS = 60.0
+
+
+ANONYMOUS_ID_PREFIX = "install:"
+
+
+def anonymous_distinct_id(install_id: UUID) -> str:
+    """The PostHog distinct id of an installation before sign-in (ADR-0027).
+
+    Prefixed so it can never equal an account id: account ids are bare UUIDs and appear in the
+    public API, and an unauthenticated caller chooses its install id.
+    """
+    return f"{ANONYMOUS_ID_PREFIX}{install_id}"
 
 
 class SafeAnalyticsClient:

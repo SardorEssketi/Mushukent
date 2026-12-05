@@ -23,6 +23,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
+from app.core.analytics import anonymous_distinct_id
 from app.core.dependencies import get_optional_current_principal
 from app.infrastructure.db.enums import ForumCategory
 
@@ -171,8 +172,9 @@ def capture_client_events(
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     now = datetime.now(UTC)
-    # Signed in: the request context already carries the account id. Anonymous: the install id.
-    distinct_id = None if principal is not None else str(batch.install_id)
+    # Signed in: the request context already carries the account id. Anonymous: the namespaced
+    # install id, which can never be an account id (REV-02).
+    distinct_id = None if principal is not None else anonymous_distinct_id(batch.install_id)
     for event in batch.events:
         properties = clean_properties(event.name, event.properties)
         if properties is None:
