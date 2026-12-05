@@ -132,11 +132,11 @@ class NotificationStrings {
       'deleted_actor': 'Foydalanuvchi',
       'unavailable': 'Bu kontent endi mavjud emas.',
       'permission_context':
-          'Ushbu qurilmada ogohlantirishlar uchun Android bildirishnomalariga ruxsat berasizmi?',
+          'Bu telefonda bildirishnomalarga ruxsat berasizmi?',
       'permission_reason_post':
           'Postingizga kimdir izoh qoldirsa, sizga xabar beramiz.',
       'permission_reason_forum_topic':
-          'Mavzuingizda javob paydo bo‘lsa, sizga xabar beramiz.',
+          'Mavzuingizga kimdir javob yozsa, sizga xabar beramiz.',
       'permission_reason_comment': 'Sizga kimdir javob bersa, xabar beramiz.',
       'allow': 'Davom etish',
       'cancel': 'Bekor qilish',
