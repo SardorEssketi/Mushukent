@@ -1388,6 +1388,25 @@ void main() {
       expect(find.byType(FeedScreen), findsOneWidget);
     });
 
+    testWidgets(
+        'REV-01: accepting continues to a topic over the Forum tab, so Back '
+        'works', (tester) async {
+      final repo = pendingRepo();
+      final container = await start(tester, repo);
+      final router = container.read(appRouterProvider);
+      router.go('/forum/topics/topic-1');
+      await tester.pumpAndSettle();
+      expect(find.text('Accept and continue'), findsOneWidget);
+
+      await tester.tap(find.text('Accept and continue'));
+      await tester.pumpAndSettle();
+      expect(visibleRouteUri(router).path, '/forum/topics/topic-1');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(visibleRouteUri(router).path, '/forum');
+    });
+
     testWidgets('a failed acceptance keeps the screen, explains and can retry',
         (tester) async {
       final repo = pendingRepo(

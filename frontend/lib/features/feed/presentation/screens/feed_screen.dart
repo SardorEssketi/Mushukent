@@ -208,8 +208,14 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     _replaceOnNextPage = false;
     _hasNewPosts = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _scrollController.hasClients) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      if (position.hasContentDimensions) {
         _scrollController.jumpTo(0);
+      } else {
+        // Not laid out yet (a page opened on top in the same frame, as after sign-in): only
+        // the offset needs resetting.
+        position.correctPixels(0);
       }
     });
   }
@@ -255,6 +261,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
 
   void _checkLoadMore() {
     if (!_scrollController.hasClients ||
+        // Not laid out yet (hidden under a page opened in the same frame); scrolling re-checks.
+        !_scrollController.position.hasContentDimensions ||
         _scrollController.position.extentAfter >= 700 ||
         _nextCursor == null ||
         _loadingMore ||

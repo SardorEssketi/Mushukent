@@ -12,6 +12,7 @@ import 'package:mushukistan_frontend/core/network/api_client.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/core/onboarding/authenticated_onboarding_store.dart';
 import 'package:mushukistan_frontend/core/routing/app_router.dart';
+import 'package:mushukistan_frontend/core/routing/auth_navigation.dart';
 import 'package:mushukistan_frontend/core/theme/theme_controller.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
@@ -419,6 +420,45 @@ void main() {
       expect(_path(router), '/feed');
       expect(android.exits, 0);
     });
+
+    for (final (page, tab) in const [
+      ('/forum/topics/topic-1', '/forum'),
+      ('/posts/post-1', '/feed'),
+    ]) {
+      testWidgets(
+          'REV-01: signing in from $page lands on it over $tab, and Back '
+          'returns to $tab', (tester) async {
+        final android = _AndroidBack(tester);
+        final container = _container(FakeAuthRepository(
+          restoreResult: const SessionRestoreMissing(),
+          loginResult:
+              AuthSession.restored(accessToken: 'access', user: testUser()),
+        ));
+        addTearDown(container.dispose);
+        final router = await _pumpApp(tester, container);
+        await tester.pumpAndSettle();
+        unawaited(router.push(page));
+        await tester.pumpAndSettle();
+        // What Reply or Like does for a guest on that page.
+        unawaited(router.push(authenticationRequiredLocation(Uri.parse(page))));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Login'));
+        await tester.pumpAndSettle();
+        expect(_path(router), '/login');
+
+        await container.read(authControllerProvider.notifier).login(
+            const AuthCredentials(email: 'user@example.com', password: 'pw'));
+        await tester.pumpAndSettle();
+        expect(_visible(router), page);
+        expect(find.byType(NavigationBar), findsNothing,
+            reason: 'the page is pushed over the tab shell');
+
+        await _back(tester);
+        expect(_visible(router), tab);
+        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(android.exits, 0);
+      });
+    }
 
     testWidgets('a real page underneath: Back goes to it, not to the Feed',
         (tester) async {

@@ -112,6 +112,30 @@ bool openNotificationDestination(GoRouter router, String destination) {
   return true;
 }
 
+/// Lands a user who just signed in (or accepted updated terms) on [destination] so Back and the
+/// tab bar work: a page outside the tabs (a topic, a post, a profile) is pushed over the tab it
+/// belongs to, as a notification is; a tab page is opened directly (REV-01).
+void landAfterSignIn(GoRouter router, String destination) {
+  final root = _tabRootFor(Uri.parse(destination).path);
+  if (root == null) {
+    router.go(destination);
+    return;
+  }
+  router.go(root);
+  unawaited(router.push<void>(destination));
+}
+
+/// The tab under a page that is not part of the tab shell, or null for a tab page.
+String? _tabRootFor(String path) {
+  if (path == '/forum') return null;
+  for (final root in const ['/feed', '/map', '/add', '/profile']) {
+    if (path == root || path.startsWith('$root/')) return null;
+  }
+  if (path.startsWith('/forum/')) return '/forum';
+  if (path.startsWith('/moderation')) return '/profile';
+  return '/feed';
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
@@ -693,9 +717,35 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
     if (authState.isAuthenticated && isAuthEntryRoute) {
       final destination = validatedPostAuthRedirect(
-        currentUri.queryParameters['redirect'],
+            currentUri.queryParameters['redirect'],
+          ) ??
+          '/feed';
+      // A finished session check (a page opened by its address while the session was being
+      // restored) keeps that address. Only an actual sign-in lands over a tab.
+      final restored = switch (previous?.phase) {
+        null ||
+        AuthPhase.initial ||
+        AuthPhase.restoring ||
+        AuthPhase.sessionUnavailable =>
+          true,
+        _ => false,
+      };
+      if (restored || authState.user?.legalAcceptanceRequired == true) {
+        // For outdated terms the redirect shows them first and keeps the destination.
+        router.go(destination);
+      } else {
+        landAfterSignIn(router, destination);
+      }
+      return;
+    }
+    if (currentUri.path == '/legal-update' &&
+        authState.isAuthenticated &&
+        authState.user?.legalAcceptanceRequired != true) {
+      landAfterSignIn(
+        router,
+        validatedPostAuthRedirect(currentUri.queryParameters['redirect']) ??
+            '/feed',
       );
-      router.go(destination ?? '/feed');
       return;
     }
 
