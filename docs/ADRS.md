@@ -393,7 +393,12 @@ Decisions:
 - **Identity.** Before sign-in the distinct id is a random per-installation UUID kept in shared
   preferences (`install_id`). The app sends it as `X-Install-Id` only on the auth routes that
   create a session (`auth/login`, `auth/google`, `auth/register`, `auth/verify-email`), where the
-  server links it to the account. Signed in, events are attributed to the account.
+  server links it to the account. Signed in, events are attributed to the account. In PostHog the
+  anonymous distinct id is `install:<uuid>`, both in the events route and in the `$anon_distinct_id`
+  sent at sign-in: account ids are bare UUIDs and public in the API, and an unauthenticated caller
+  chooses its install id, so the prefix keeps it from ever acting as an account. When an account
+  signs out (or deletion signs it out) the app replaces the install id with a new one, so later
+  anonymous events are not merged into the account that left.
 - **Client behaviour** (`frontend/lib/core/analytics/app_analytics.dart`): events tracked in one
   turn of the event loop go out as one batch (at most 20); a failed batch is dropped; nothing waits
   on analytics. It is off unless `main.dart` turns it on, so widget tests send nothing. Every
@@ -406,8 +411,9 @@ Decisions:
   `verification_shown`. The worker adds `push_sent` (notification kind) for each delivered push.
   Completion steps stay server-side (`user_registered`, `user_logged_in`, `email_verified`,
   `post_created`, `forum_topic_created`, `comment_created`, `app_active`).
-- **Notification permission** is asked once per account after a first successful cat post, forum
-  topic or comment/reply, with a one-line reason (RET-01), still never at launch.
+- **Notification permission** is asked once per account after a first successful cat post,
+  rehoming post, forum topic or comment/reply, with a one-line reason (RET-01), still never at
+  launch.
 
 Rejected: the PostHog Flutter SDK (it would send the IP address and device data directly and
 needs its own privacy review); `post_create_abandoned` from the client for now (started without

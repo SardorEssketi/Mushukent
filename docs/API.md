@@ -1202,7 +1202,8 @@ Feature: Analytics (client events, ADR-0027)
 --------------------------------------------
 1) POST /api/v1/analytics/events
 - Purpose: product events from the apps, forwarded to PostHog through a whitelist
-- Auth: optional Bearer. Signed in, events are attributed to the account; otherwise to `install_id`.
+- Auth: optional Bearer. Signed in, events are attributed to the account; otherwise to the PostHog
+  distinct id `install:<install_id>` (never a bare UUID, so it cannot be an account id).
   An expired or invalid token only makes the batch anonymous.
 - Request:
   ```json
