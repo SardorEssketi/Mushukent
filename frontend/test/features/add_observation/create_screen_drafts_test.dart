@@ -14,6 +14,7 @@ import 'package:mushukistan_frontend/features/add_observation/application/pet_po
 import 'package:mushukistan_frontend/features/add_observation/presentation/screens/add_observation_screen.dart';
 import 'package:mushukistan_frontend/features/adoption_posts/presentation/screens/adoption_post_create_screen.dart';
 import 'package:mushukistan_frontend/features/lost_pets/presentation/screens/lost_pet_create_screen.dart';
+import 'package:mushukistan_frontend/features/notifications/application/notification_push.dart';
 
 import '../../support/fakes.dart';
 
@@ -244,6 +245,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Feed destination'), findsOneWidget);
+      // REV-03: a rehoming post asks for notifications like a cat post; a Lost Pet post
+      // already asked when its form opened.
+      expect(container.read(pushPromptRequestProvider),
+          t.lost ? isNull : PushPromptContext.adoptionPost);
       final posts = client.calls.where((c) => c.method == 'POST').toList();
       expect(posts, hasLength(1));
       // The consent field is not sent at all.

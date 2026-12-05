@@ -43,7 +43,9 @@ PUBLISH_FAILURES = frozenset(
 )
 FORUM_CATEGORIES = frozenset(category.value for category in ForumCategory)
 # Where the app asked for notification permission.
-PUSH_PROMPT_CONTEXTS = frozenset({"post", "forum_topic", "comment", "lost_pet", "settings"})
+PUSH_PROMPT_CONTEXTS = frozenset(
+    {"post", "adoption_post", "forum_topic", "comment", "lost_pet", "settings"}
+)
 # The screen a guest was on when a sign-in was required (a route section, not the URL).
 AUTH_TRIGGERS = frozenset(
     {"feed", "map", "post", "lost_pet", "adoption_post", "forum", "forum_topic", "profile", "other"}

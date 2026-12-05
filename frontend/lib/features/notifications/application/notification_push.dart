@@ -104,6 +104,7 @@ final pushPermissionGrantsProvider = StateProvider<int>((ref) => 0);
 /// dialog says what the user will be told about (RET-01); never at launch.
 enum PushPromptContext {
   post('post'),
+  adoptionPost('adoption_post'),
   forumTopic('forum_topic'),
   comment('comment'),
   lostPet('lost_pet'),
@@ -114,7 +115,7 @@ enum PushPromptContext {
 
   /// The one-line reason shown above the question, or null for the generic dialog.
   String? reasonKey() => switch (this) {
-        post => 'permission_reason_post',
+        post || adoptionPost => 'permission_reason_post',
         forumTopic => 'permission_reason_forum_topic',
         comment => 'permission_reason_comment',
         lostPet || settings => null,

@@ -225,6 +225,7 @@ def test_client_events_drop_personal_data_and_free_text() -> None:
             {"context": "comment", "accepted": True, "granted": "yes"},
             {"context": "comment", "accepted": True},
         ),
+        ("push_permission_prompted", {"context": "adoption_post"}, {"context": "adoption_post"}),
         ("auth_gate_shown", {"trigger": "/forum/topics/123"}, {}),
         ("sign_up_started", {"method": "google", "email": EMAIL}, {"method": "google"}),
         ("verification_shown", {"email": EMAIL}, {}),
