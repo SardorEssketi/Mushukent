@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import (
     Integer,
     Text,
+    and_,
     cast,
     column,
     delete,
@@ -39,6 +40,7 @@ from app.features.auth.infrastructure.email import AccountDeletionConfirmationSe
 from app.features.auth.infrastructure.tokens import JoseAccountDeletionTokenService
 from app.features.users.application.schemas import BlockedUser, UserProfile, UserPublic, UserUpdate
 from app.features.users.domain.repositories import UserProfileRepository
+from app.infrastructure.analytics_deletion import enqueue_analytics_deletion
 from app.infrastructure.db.models import schema
 from app.infrastructure.db.session import DatabaseSessionManager
 from app.infrastructure.storage.deletion_jobs import enqueue_media_deletions
@@ -49,6 +51,14 @@ logger = get_logger(__name__)
 
 class UserProfileRepositoryFactory(Protocol):
     def __call__(self, session) -> UserProfileRepository: ...
+
+
+def _is_suspended(session, user_id: UUID) -> bool:
+    """A moderator suspended the account (it is inactive but not a deletion tombstone)."""
+    return (
+        session.scalar(select(schema.User.suspended_at).where(schema.User.id == user_id))
+        is not None
+    )
 
 
 class UsersService:
@@ -140,12 +150,16 @@ class UsersService:
             updated = repository.save(current)
             return self._build_self_profile(repository, updated)
 
-    def delete_me(self, user: AuthUser) -> None:
+    def delete_me(self, user: AuthUser, *, allow_suspended: bool = False) -> None:
+        """Delete the account. ``allow_suspended``: the emailed link also works for an account a
+        moderator suspended (SEC-06); the app's own route needs an active session."""
         media_urls: list[str | None] = []
         with self.db_session_manager.session_scope() as session:
             repository = self.repository_factory(session)
             current = repository.get_by_id(user.id)
-            if current is None or not current.is_active:
+            if current is None or not (
+                current.is_active or (allow_suspended and _is_suspended(session, user.id))
+            ):
                 raise api_error(401, "UNAUTHORIZED", "Missing or invalid Authorization header.")
 
             now = datetime.now(UTC)
@@ -371,7 +385,33 @@ class UsersService:
                 .values(handled_by=None)
             )
 
+            # PRIV-01: which contacts this account viewed, and who viewed the contacts on its
+            # lost-pet and rehoming posts, go with the account; feedback text stays, unlinked.
+            reveal = schema.ContactReveal
+            reveal_filters = [reveal.user_id == user.id, reveal.owner_id == user.id]
+            own_lost_pet_ids = [lost_pet.id for lost_pet in lost_pet_rows]
+            own_adoption_ids = [adoption_post.id for adoption_post in adoption_post_rows]
+            if own_lost_pet_ids:
+                reveal_filters.append(
+                    and_(reveal.post_kind == "lost_pet", reveal.post_id.in_(own_lost_pet_ids))
+                )
+            if own_adoption_ids:
+                reveal_filters.append(
+                    and_(reveal.post_kind == "adoption", reveal.post_id.in_(own_adoption_ids))
+                )
+            session.execute(delete(reveal).where(or_(*reveal_filters)))
+            session.execute(
+                update(schema.Feedback)
+                .where(schema.Feedback.user_id == user.id)
+                .values(user_id=None)
+            )
+            # The PostHog person and events are deleted by the worker (PRIV-01).
+            enqueue_analytics_deletion(session, str(user.id))
+
             user_model.email = f"deleted+{user.id}@mushukistan.invalid"
+            # PRIV-01: the Google account link goes too; signing in with that Google account later
+            # creates a new, empty account.
+            user_model.google_subject = None
             user_model.email_verified = False
             user_model.password_hash = None
             user_model.name = None
@@ -385,6 +425,7 @@ class UsersService:
             user_model.accepted_privacy_version = None
             user_model.accepted_legal_at = None
             user_model.is_active = False
+            user_model.suspended_at = None  # a tombstone, no longer a suspension
             user_model.is_moderator = False
             user_model.last_login_at = None
             user_model.last_active_at = None
@@ -413,7 +454,7 @@ class UsersService:
         with self.db_session_manager.session_scope() as session:
             repository = self.repository_factory(session)
             user = repository.get_by_email(normalized_email)
-            if user is None or not user.is_active:
+            if user is None or not (user.is_active or _is_suspended(session, user.id)):
                 return
             token = self.account_deletion_token_service.issue_token(
                 user_id=user.id,
@@ -450,14 +491,14 @@ class UsersService:
                     "INVALID_ACCOUNT_DELETION_TOKEN",
                     "Invalid or expired account deletion token.",
                 )
-            if not user.is_active:
+            if not (user.is_active or _is_suspended(session, user.id)):
                 raise api_error(
                     410,
                     "ACCOUNT_ALREADY_DELETED",
                     "This account is already deleted or inactive.",
                 )
 
-        self.delete_me(user)
+        self.delete_me(user, allow_suspended=True)
 
     @staticmethod
     def _history_photo_urls(snapshot: dict[str, object]) -> list[str]:
