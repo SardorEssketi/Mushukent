@@ -110,6 +110,15 @@ local tests do not depend on production `.env` values. Setting it explicitly in
 PowerShell keeps the test mode visible in the command history and avoids
 surprises when running individual tests.
 
+- Without `RUN_DB_INTEGRATION_TESTS=1` the database tests skip, so a plain local `pytest` can
+  pass with about half the suite unrun. With it set, a missing URL, a missing extension or a
+  database that cannot be reached fails those tests instead of skipping them.
+- CI runs the whole suite against a PostGIS service and fails on any skipped test
+  (`scripts/check_pytest_skips.py` reads the `--junitxml` report). A test that cannot run in CI
+  gets a marker and is deselected with `-m` (today only `live_r2`, the real-bucket R2 smoke
+  test). To reproduce CI locally, set `RUN_DB_INTEGRATION_TESTS=1` and `TEST_DATABASE_URL` to a
+  disposable `*_test` database; on Windows use `127.0.0.1` rather than `localhost`, which tries
+  IPv6 first and can hang when the database listens only on IPv4.
 - Run live database tests sequentially against a single validation database.
 - Do not run multiple live pytest processes against the same validation database at the same time; the cleanup fixtures can deadlock.
 
