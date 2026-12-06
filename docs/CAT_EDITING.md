@@ -10,7 +10,7 @@ Status: implemented on branch `fix/release-readiness` (audit finding F-14).
 
 - `PATCH /cats/{id}`: only the user who created the record (`created_by`) or a moderator. Anyone else gets 403 `FORBIDDEN`. A cat whose creator account was deleted (`created_by` is null) is editable by moderators only.
 - `status` and `merged_into` stay moderator-only, as before, including for the creator.
-- `cover_photo_url` (on create and on update, for everyone including moderators) must point at the platform's own media storage (`MediaStorageService.owns_url`: same host as the configured storage and a known media path). Anything else returns 422 `VALIDATION_ERROR` with `details.cover_photo_url = ["must_be_platform_media_url"]`. Clients that want a cover photo upload the file instead.
+- `cover_photo_url` is not accepted on create or update, for anyone including moderators: 422 `VALIDATION_ERROR` (AZ-01, 2026-12-05). A cover arrives only as an uploaded file. Earlier a URL on our own storage was accepted, which let a cat point at another user's stored photo.
 
 ## Correction to the audit
 

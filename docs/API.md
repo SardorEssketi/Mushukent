@@ -71,7 +71,7 @@ Models in FastAPI should follow these names (examples below). Each endpoint refe
 - AuthRegister, AuthLogin, AuthLoginResponse
 - UserPublic, UserProfile, UserUpdate
 - CatCreate, CatUpdate, CatResponse, CatListItem
-- PostCreateMultipart (for multipart upload), PostCreateJSON (if photo_url already hosted), PostResponse, PostListItem
+- PostCreateMultipart (multipart upload; the only way to create a post with photos), PostResponse, PostListItem
 - FeedResponse
 - CommentCreate, CommentResponse
 - LikeResponse
@@ -396,7 +396,6 @@ Feature: Cats
     "name": "Mittens",
     "status": "unknown",
     "approximate_age_smallyears": 3,
-    "cover_photo_url": "https://r2.example/cats/abc.jpg",
     "canonical_location": {"latitude":41.3, "longitude":69.25}
   }
 - Validation (CatCreate):
@@ -458,10 +457,10 @@ Feature: Cats
 3) PATCH /api/v1/cats/{cat_id}
 - Purpose: Update cat metadata
 - Auth: Bearer required
-- Authorization: only the creator of the cat record or a moderator may update it (others get 403); status and merged_into are moderator-only. cover_photo_url must point at platform media storage (422 otherwise). See docs/CAT_EDITING.md.
+- Authorization: only the creator of the cat record or a moderator may update it (others get 403); status and merged_into are moderator-only. `cover_photo_url` is not accepted (422, AZ-01); a cover arrives only as an uploaded file. See docs/CAT_EDITING.md.
 - Request model: CatUpdate
   Example:
-  {"name":"New Name","status":"healthy","cover_photo_url":"..."}
+  {"name":"New Name","status":"healthy"}
 - Validation: status must be enum
 - Response: updated CatResponse
 - Errors: 401, 403, 404
@@ -491,20 +490,20 @@ Feature: Cats
 Feature: Posts (Observations)
 -----------------------------
 1) POST /api/v1/posts
-- Purpose: Create an observation. Supports multipart upload for image or JSON when photo_url already exists.
+- Purpose: Create an observation. Photos arrive only as multipart uploads.
 - Auth: Bearer required
 - Request options:
   a) multipart/form-data with file:
-  - photo/photos (one to five files) required OR photo_url string
+  - photo/photos (one to five files) required
      - cat_id (uuid) OR new_cat object {name,status,canonical_location}; both are optional. Mobile clients omit cat_id and may send new_cat.name to name the automatically created cat. A newly created cat (named or unnamed) takes `new_cat.canonical_location` when supplied, otherwise the publication `location`; this is the point `GET /cats` uses for map (`bbox`) and nearby discovery.
      - description string (max 2000)
      - kind (`observation` or `needs_help`, defaults to `observation`)
      - status (cat_status, independent metadata when supplied)
      - location / latitude and longitude (optional; when supplied, both coordinates must be valid)
      - is_public boolean
-  b) application/json (if photo already hosted): same fields but photo_url required. `photo_url` (JSON or multipart) must point at our own media storage, like cat `cover_photo_url`; any other URL returns 422 VALIDATION_ERROR with `details.photo_url = ["must_be_platform_media_url"]`. The apps always upload files.
+  `photo_url` is not accepted, as JSON or as a multipart field: 422 VALIDATION_ERROR (AZ-01, 2026-12-05). It let a post reference another user's stored photo, which deleting that post's account then removed from storage. A JSON body cannot carry files, so a JSON create always fails with 400 or 422.
 - Validation rules:
-  - At least one of photo file(s) or photo_url must be provided
+  - At least one photo file must be provided (400 INVALID_PAYLOAD otherwise)
   - observation uploads support up to 5 photos
   - If cat_id provided, must exist
   - If new_cat provided, validate per CatCreate
@@ -1351,4 +1350,5 @@ Change log
 ----------
 - 2026-07-23: Expanded API.md with full examples, validation, Pydantic model names and operational notes.
 - 2026-12-02: Forum (ADR-0026): `/forum/meta`, `/forum/topics`, forum replies as comments, `forum_topic` report and notification targets.
+- 2026-12-05: AZ-01: `POST /posts` no longer accepts `photo_url`; `POST`/`PATCH /cats` no longer accept `cover_photo_url`. Photos and covers arrive only as uploads.
 - 2026-12-04: Client analytics events (ADR-0027): `POST /analytics/events`, `X-Client-Platform`, `X-App-Version`, `X-Install-Id`.

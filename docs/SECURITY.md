@@ -120,8 +120,14 @@ Analytics (PostHog)
   - Images enter only as uploads. `avatar_url` is no longer applied by `PATCH /users/me`
     (accepted and ignored for older clients); the photo changes via `POST`/`DELETE
     /users/me/avatar`.
-  - Where a URL input still exists (post `photo_url`, cat `cover_photo_url`) it must be one of
-    our media URLs, else 422 `must_be_platform_media_url`.
+  - No request accepts a media URL any more (AZ-01, 2026-12-05): post creation refuses
+    `photo_url` and cats refuse `cover_photo_url` (422). Even one of our own URLs was a hole: a
+    post could reference another user's stored photo, and deleting that account queued the
+    photo's deletion.
+  - The media deletion worker deletes nothing a live record still uses
+    (`app/infrastructure/storage/media_references.py`), whoever queued it; such a job closes as
+    `done` with `STILL_REFERENCED`. `scripts/deploy/check-photo-ownership.sh` is a read-only
+    check for records that point at another account's photo.
   - "Ours" is decided in one place, `media_key_for_url` in
     `app/infrastructure/storage/service.py`: same scheme and host as the storage public URL (or
     a relative URL), and a path under the bucket or a media key prefix (`posts/`,

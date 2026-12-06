@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Generic, TypeVar
 from uuid import UUID
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.features.cats.domain.models import CatStatus, GeoPoint
 from app.features.posts.domain.models import (
@@ -114,7 +114,6 @@ class _PostCreateBase(BaseModel):
     status: CatStatus | None = None
     location: GeoPoint | None = None
     is_public: bool = True
-    photo_url: AnyHttpUrl | None = None
 
     @model_validator(mode="after")
     def _validate_payload(self) -> "_PostCreateBase":
@@ -143,12 +142,14 @@ class _PostCreateBase(BaseModel):
         return value
 
 
+# Photos arrive only as uploads. A client-supplied photo_url is refused (extra="forbid"): it let
+# a post reference another user's stored image, which the post's deletion then removed (AZ-01).
 class PostCreateJSONRequest(_PostCreateBase):
-    photo_url: AnyHttpUrl
+    pass
 
 
 class PostCreateMultipartRequest(_PostCreateBase):
-    photo_url: AnyHttpUrl | None = None
+    pass
 
 
 class _PostUpdateBase(BaseModel):
