@@ -487,6 +487,7 @@ def test_r2_put_object_client_error_is_normalized() -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.live_r2
 def test_optional_live_r2_smoke() -> None:
     if not all(
         os.getenv(name)
