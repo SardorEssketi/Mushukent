@@ -21,9 +21,7 @@ from app.infrastructure.db.enums import PostKind
 
 
 def test_observation_kind_defaults_to_observation() -> None:
-    payload = PostCreateJSONRequest.model_validate(
-        {"photo_url": "https://storage.example/cat.jpg", "description": "Seen nearby"}
-    )
+    payload = PostCreateJSONRequest.model_validate({"description": "Seen nearby"})
 
     assert payload.kind == PostKind.OBSERVATION
 
@@ -32,7 +30,6 @@ def test_needs_help_kind_requires_location() -> None:
     with pytest.raises(ValidationError, match="Location is required"):
         PostCreateJSONRequest.model_validate(
             {
-                "photo_url": "https://storage.example/cat.jpg",
                 "kind": "needs_help",
             }
         )
@@ -50,7 +47,6 @@ def test_needs_help_kind_requires_location() -> None:
 )
 def test_needs_help_kind_requires_help_details(request_model, description_fields) -> None:
     base = {
-        "photo_url": "https://storage.example/cat.jpg",
         "kind": "needs_help",
         "location": {"latitude": 41.31, "longitude": 69.28},
     }
@@ -66,7 +62,6 @@ def test_needs_help_kind_requires_help_details(request_model, description_fields
 def test_needs_help_kind_accepts_nonblank_help_details(request_model) -> None:
     payload = request_model.model_validate(
         {
-            "photo_url": "https://storage.example/cat.jpg",
             "kind": "needs_help",
             "location": {"latitude": 41.31, "longitude": 69.28},
             "description": "  Injured paw  ",
@@ -81,9 +76,7 @@ def test_needs_help_kind_accepts_nonblank_help_details(request_model) -> None:
     ids=["missing", "empty", "whitespace"],
 )
 def test_normal_post_allows_optional_location_and_note(description_fields) -> None:
-    payload = PostCreateJSONRequest.model_validate(
-        {"photo_url": "https://storage.example/cat.jpg", **description_fields}
-    )
+    payload = PostCreateJSONRequest.model_validate({**description_fields})
     assert payload.kind == PostKind.OBSERVATION
     assert payload.location is None
     assert payload.description == (None if not description_fields else "")
@@ -106,7 +99,6 @@ def test_create_api_rejects_needs_help_without_details(description_fields) -> No
         response = client.post(
             "/api/v1/posts",
             json={
-                "photo_url": "https://storage.example/cat.jpg",
                 "kind": "needs_help",
                 "location": {"latitude": 41.31, "longitude": 69.28},
                 **description_fields,
@@ -122,14 +114,12 @@ def test_kind_is_constrained_and_tag_contract_is_rejected() -> None:
     with pytest.raises(ValidationError):
         PostCreateJSONRequest.model_validate(
             {
-                "photo_url": "https://storage.example/cat.jpg",
                 "kind": "urgent",
             }
         )
     with pytest.raises(ValidationError):
         PostCreateJSONRequest.model_validate(
             {
-                "photo_url": "https://storage.example/cat.jpg",
                 "tags": ["needs_help"],
             }
         )

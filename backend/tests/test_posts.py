@@ -145,6 +145,22 @@ def _jpeg_bytes(
     return buffer.getvalue()
 
 
+def _with_photo(body: dict[str, object]) -> dict[str, object]:
+    """A post body sent the way the app sends it: multipart with one uploaded photo (AZ-01)."""
+
+    def field(value: object) -> str:
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        if isinstance(value, dict):
+            return json.dumps(value)
+        return str(value)
+
+    return {
+        "data": {key: field(value) for key, value in body.items()},
+        "files": {"photo": ("photo.jpg", _jpeg_bytes(), "image/jpeg")},
+    }
+
+
 def _create_cat(
     db_session_manager: DatabaseSessionManager,
     *,
@@ -353,23 +369,24 @@ def test_create_post_with_new_cat_workflow(client: TestClient, posts_runtime) ->
     response = client.post(
         "/api/v1/posts",
         headers={"Authorization": f"Bearer {token}"},
-        json={
-            "photo_url": "https://storage.example/posts/existing.jpg",
-            "new_cat": {
-                "name": "New Cat",
-                "status": "needs_help",
-                "canonical_location": {"latitude": 41.31, "longitude": 69.26},
-            },
-            "description": "New cat found near the park",
-            "location": {"latitude": 41.31, "longitude": 69.26},
-            "is_public": False,
-        },
+        **_with_photo(
+            {
+                "new_cat": {
+                    "name": "New Cat",
+                    "status": "needs_help",
+                    "canonical_location": {"latitude": 41.31, "longitude": 69.26},
+                },
+                "description": "New cat found near the park",
+                "location": {"latitude": 41.31, "longitude": 69.26},
+                "is_public": False,
+            }
+        ),
     )
 
     assert response.status_code == 201
     payload = response.json()["data"]
     assert payload["description"] == "New cat found near the park"
-    assert "thumb_url" not in payload
+    assert payload["thumb_url"].startswith("https://storage.example/posts/thumbs/")
     assert payload["is_liked_by_me"] is False
 
     with posts_runtime.db_session_manager.session_scope() as session:
@@ -476,14 +493,15 @@ def test_named_new_cat_keeps_explicit_canonical_location(
     response = client.post(
         "/api/v1/posts",
         headers={"Authorization": f"Bearer {token}"},
-        json={
-            "photo_url": "https://storage.example/posts/explicit.jpg",
-            "new_cat": {
-                "name": "Explicit",
-                "canonical_location": {"latitude": 41.2, "longitude": 69.1},
-            },
-            "location": {"latitude": 41.31, "longitude": 69.26},
-        },
+        **_with_photo(
+            {
+                "new_cat": {
+                    "name": "Explicit",
+                    "canonical_location": {"latitude": 41.2, "longitude": 69.1},
+                },
+                "location": {"latitude": 41.31, "longitude": 69.26},
+            }
+        ),
     )
 
     assert response.status_code == 201, response.text
@@ -504,10 +522,11 @@ def test_named_new_cat_without_any_location_stays_unlocated(
     response = client.post(
         "/api/v1/posts",
         headers={"Authorization": f"Bearer {token}"},
-        json={
-            "photo_url": "https://storage.example/posts/no-location.jpg",
-            "new_cat": {"name": "Nowhere"},
-        },
+        **_with_photo(
+            {
+                "new_cat": {"name": "Nowhere"},
+            }
+        ),
     )
 
     assert response.status_code == 201, response.text
@@ -527,11 +546,12 @@ def test_create_observation_without_cat_creates_unknown_cat(
     response = client.post(
         "/api/v1/posts",
         headers={"Authorization": f"Bearer {token}"},
-        json={
-            "photo_url": "https://storage.example/posts/automatic-cat.jpg",
-            "description": "Observation without cat matching",
-            "location": {"latitude": 41.32, "longitude": 69.27},
-        },
+        **_with_photo(
+            {
+                "description": "Observation without cat matching",
+                "location": {"latitude": 41.32, "longitude": 69.27},
+            }
+        ),
     )
 
     assert response.status_code == 201
@@ -627,12 +647,13 @@ def test_invalid_description_and_coordinates(client: TestClient, posts_runtime) 
     response = client.post(
         "/api/v1/posts",
         headers={"Authorization": f"Bearer {token}"},
-        json={
-            "photo_url": "https://storage.example/posts/valid.jpg",
-            "cat_id": str(cat.id),
-            "description": "x" * 2001,
-            "location": {"latitude": 200, "longitude": 69.25},
-        },
+        **_with_photo(
+            {
+                "cat_id": str(cat.id),
+                "description": "x" * 2001,
+                "location": {"latitude": 200, "longitude": 69.25},
+            }
+        ),
     )
     assert response.status_code == 422
 
@@ -712,12 +733,13 @@ def test_cat_association_validation(
         response = client.post(
             "/api/v1/posts",
             headers={"Authorization": f"Bearer {token}"},
-            json={
-                "photo_url": "https://storage.example/posts/valid.jpg",
-                "cat_id": str(cat_id),
-                "description": "Association check",
-                "location": {"latitude": 41.3, "longitude": 69.25},
-            },
+            **_with_photo(
+                {
+                    "cat_id": str(cat_id),
+                    "description": "Association check",
+                    "location": {"latitude": 41.3, "longitude": 69.25},
+                }
+            ),
         )
         assert response.status_code == 404
         assert response.json()["error"]["code"] == "CAT_NOT_FOUND"
@@ -737,13 +759,14 @@ def test_private_post_visibility_and_soft_delete_behavior(
     create_response = client.post(
         "/api/v1/posts",
         headers={"Authorization": f"Bearer {token}"},
-        json={
-            "photo_url": "https://storage.example/posts/private.jpg",
-            "cat_id": str(cat.id),
-            "description": "Private observation",
-            "location": {"latitude": 41.31, "longitude": 69.26},
-            "is_public": False,
-        },
+        **_with_photo(
+            {
+                "cat_id": str(cat.id),
+                "description": "Private observation",
+                "location": {"latitude": 41.31, "longitude": 69.26},
+                "is_public": False,
+            }
+        ),
     )
     assert create_response.status_code == 201
     post_id = UUID(create_response.json()["data"]["id"])
@@ -1587,32 +1610,38 @@ def test_edit_failure_rolls_back_post_and_cat_location(
 @pytest.mark.parametrize(
     "photo_url",
     [
+        # Another user's photo on our own storage: the AZ-01 case.
+        "https://storage.example/posts/original/someone-elses-photo.jpg",
         "https://tracker.example/pixel.jpg",
-        "https://tracker.example/posts/original/pixel.jpg",
-        "https://storage.example/not-a-media-path.jpg",
     ],
 )
-def test_json_post_rejects_a_photo_url_outside_our_storage(
-    client: TestClient, posts_runtime, photo_url: str
+@pytest.mark.parametrize("multipart", [False, True])
+def test_post_creation_refuses_a_photo_url(
+    client: TestClient, posts_runtime, photo_url: str, multipart: bool
 ) -> None:
+    """AZ-01: photos arrive only as uploads. A photo_url (JSON, or multipart with or without
+    files) let a post point at another user's stored image, which deleting that post or account
+    then removed from storage."""
     _, token = _create_user_with_token(
         posts_runtime.db_session_manager,
         posts_runtime.token_service,
         email="external-photo-url@example.com",
     )
+    body = {"photo_url": photo_url, "description": "Borrowed photo"}
 
     response = client.post(
         "/api/v1/posts",
         headers={"Authorization": f"Bearer {token}"},
-        json={"photo_url": photo_url, "description": "External photo"},
+        **(_with_photo(body) if multipart else {"json": body}),
     )
 
     assert response.status_code == 422
     error = response.json()["error"]
     assert error["code"] == "VALIDATION_ERROR"
-    assert error["details"] == {"photo_url": ["must_be_platform_media_url"]}
+    assert [item["loc"] for item in error["details"]] == [["photo_url"]]
+    assert posts_runtime.fake_storage.objects == {}
     with posts_runtime.db_session_manager.session_scope() as session:
         assert (
-            session.scalar(select(schema.Post).where(schema.Post.description == "External photo"))
+            session.scalar(select(schema.Post).where(schema.Post.description == "Borrowed photo"))
             is None
         )

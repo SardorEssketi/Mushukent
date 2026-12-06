@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Generic, TypeVar
 from uuid import UUID
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.features.cats.domain.models import (
     CatDetailRecord,
@@ -112,7 +112,8 @@ class CatCreateRequest(BaseModel):
     name: str | None = Field(default=None, max_length=100)
     status: CatStatus = CatStatus.UNKNOWN
     approximate_age_smallyears: int | None = Field(default=None, ge=0, le=60)
-    cover_photo_url: AnyHttpUrl | None = None
+    # No cover_photo_url: covers arrive only as uploads (AZ-01), so a cat cannot point at another
+    # user's stored image.
     canonical_location: GeoPoint | None = None
 
     @field_validator("canonical_location")
@@ -148,7 +149,6 @@ class CatUpdateRequest(BaseModel):
     name: str | None = Field(default=None, max_length=100)
     status: CatStatus | None = None
     approximate_age_smallyears: int | None = Field(default=None, ge=0, le=60)
-    cover_photo_url: AnyHttpUrl | None = None
     canonical_location: GeoPoint | None = None
     merged_into: UUID | None = None
 
@@ -178,7 +178,6 @@ class CatUpdateRequest(BaseModel):
             self.name is None
             and self.status is None
             and self.approximate_age_smallyears is None
-            and self.cover_photo_url is None
             and self.canonical_location is None
             and self.merged_into is None
         ):

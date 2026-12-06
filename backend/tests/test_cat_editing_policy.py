@@ -66,7 +66,6 @@ def test_other_users_cannot_edit_a_cat_they_did_not_create(client, cats_runtime)
         {"name": "Hacked"},
         {"canonical_location": {"latitude": 41.0, "longitude": 69.0}},
         {"approximate_age_smallyears": 3},
-        {"cover_photo_url": _own_url(cats_runtime, "x.jpg")},
     ):
         response = client.patch(f"{API}/{cat_id}", headers=_headers(other_token), json=payload)
         assert response.status_code == 403, payload
@@ -134,14 +133,15 @@ def test_status_and_merge_remain_moderator_only_even_for_the_creator(client, cat
     )
 
 
-def test_external_cover_photo_urls_are_rejected_for_edit_and_create(client, cats_runtime) -> None:
+def test_cover_photo_urls_are_refused_for_edit_and_create(client, cats_runtime) -> None:
+    """AZ-01: covers arrive only as uploads. A URL, even one on our own storage, could point a
+    public cat at another user's stored image."""
     (owner, owner_token), _, (_, mod_token) = _users(cats_runtime)
     cat_id = _make_cat(cats_runtime, owner.id)
     for url in (
+        _own_url(cats_runtime, "someone-elses.jpg"),
         "http://169.254.169.254/latest/meta-data",
         "https://tracker.example.net/pixel.gif",
-        "https://storage.example.evil.com/mushukistan-media/cats/covers/x.jpg",
-        "https://other.example/mushukistan-media/cats/covers/x.jpg",
     ):
         for token in (owner_token, mod_token):  # the rule applies to moderators too
             response = client.patch(
@@ -153,19 +153,3 @@ def test_external_cover_photo_urls_are_rejected_for_edit_and_create(client, cats
         assert created.status_code == 422, url
     with cats_runtime.db_session_manager.session_scope() as session:
         assert session.get(schema.Cat, cat_id).cover_photo_url is None
-
-
-def test_platform_hosted_cover_photo_urls_are_accepted(client, cats_runtime) -> None:
-    (owner, owner_token), _, _ = _users(cats_runtime)
-    url = _own_url(cats_runtime, "mine.jpg")
-    created = client.post(API, headers=_headers(owner_token), json={"cover_photo_url": url})
-    assert created.status_code == 201
-    assert created.json()["data"]["cover_photo_url"] == url
-    # PATCH accepts the same URL for the owner (the update path only applies uploaded files).
-    cat_id = created.json()["data"]["id"]
-    assert (
-        client.patch(
-            f"{API}/{cat_id}", headers=_headers(owner_token), json={"cover_photo_url": url}
-        ).status_code
-        == 200
-    )
