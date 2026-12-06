@@ -42,6 +42,10 @@ ReportTargetState reportTargetState(ReportData report) {
   return ReportTargetState.visible;
 }
 
+/// A reported account a moderator suspended (not a deleted one) can be restored.
+bool canLiftSuspension(ReportData report) =>
+    report.targetType == 'user' && report.target?.status == 'suspended';
+
 String reportTargetStateLabel(AppStrings strings, ReportTargetState state) =>
     switch (state) {
       ReportTargetState.visible => strings.targetStateVisible,

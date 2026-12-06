@@ -873,6 +873,15 @@ class MushukistanApi {
     return _client.delete('moderation/posts/$postId');
   }
 
+  /// Lifts a moderator suspension (SEC-06); the user's content becomes visible again.
+  Future<void> unsuspendUser(String userId) {
+    return _client.postJson<Object?>(
+      'moderation/users/${Uri.encodeComponent(userId)}/unsuspend',
+      body: const <String, Object?>{},
+      decoder: (_) => null,
+    );
+  }
+
   Future<List<PostHistoryEntry>> getPostHistory(String postId) {
     return _client.get<List<PostHistoryEntry>>(
       'moderation/posts/$postId/history',
