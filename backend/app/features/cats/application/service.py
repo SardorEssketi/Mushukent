@@ -211,6 +211,12 @@ class CatsService:
                 or detail.merged_into is not None
             ):
                 raise api_error(404, "CAT_NOT_FOUND", "Cat not found.")
+            # AZ-02: a cat whose posts are all private, deleted or removed is not public.
+            if not (
+                (viewer is not None and (viewer.is_moderator or viewer.id == detail.created_by))
+                or repository.has_visible_public_post(cat_id, viewer_user_id=viewer_user_id)
+            ):
+                raise api_error(404, "CAT_NOT_FOUND", "Cat not found.")
 
             try:
                 history_page = repository.list_history(
@@ -251,6 +257,7 @@ class CatsService:
                     bbox=bbox,
                     kind=query.kind,
                     viewer_user_id=viewer.id if viewer is not None else None,
+                    viewer_is_moderator=viewer is not None and viewer.is_moderator,
                 )
             except ValueError as exc:
                 raise api_error(

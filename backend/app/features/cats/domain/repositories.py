@@ -65,7 +65,10 @@ class CatRepository(Protocol):
         bbox: tuple[float, float, float, float] | None = None,
         kind: PostKind | None = None,
         viewer_user_id: UUID | None = None,
+        viewer_is_moderator: bool = False,
     ) -> CatListPage: ...
+
+    def has_visible_public_post(self, cat_id: UUID, *, viewer_user_id: UUID | None) -> bool: ...
 
     def list_history(
         self,

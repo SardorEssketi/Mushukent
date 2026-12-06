@@ -406,7 +406,11 @@ class SqlAlchemyPostRepository(PostRepository):
             func.count(schema.Post.id),
             func.count(func.distinct(schema.Post.user_id)),
             func.coalesce(func.sum(schema.Post.like_count), 0),
-        ).where(schema.Post.cat_id == cat_id, schema.Post.deleted_at.is_(None))
+        ).where(
+            schema.Post.cat_id == cat_id,
+            schema.Post.deleted_at.is_(None),
+            schema.Post.is_public.is_(True),  # private posts are not public facts (AZ-02)
+        )
         row = self.session.execute(statement).one()
         first_seen_at, last_seen_at, total_observations, total_contributors, total_likes = row
         stats = CatObservationStats(
