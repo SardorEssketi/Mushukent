@@ -90,6 +90,7 @@ testpaths = ["tests"]
 pythonpath = [".", ".."]
 markers = [
   "integration: tests that require a live PostgreSQL/PostGIS database",
+  "live_r2: smoke test against a real Cloudflare R2 bucket; skips without R2 credentials, CI deselects it",
 ]
 
 [tool.setuptools]

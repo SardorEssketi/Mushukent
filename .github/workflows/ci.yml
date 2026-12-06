@@ -95,7 +95,20 @@ jobs:
           alembic upgrade head
       - name: Pytest (unit, integration, security and configuration regression tests)
         # No --maxfail and no `|| true`: every failure is reported and fails the job.
-        run: pytest -ra --durations=15
+        # The database tests must run against the postgis service above, never skip: the guard
+        # stops the job if the switch is missing, conftest fails (not skips) on a broken database,
+        # and the next step fails on any skip. The live R2 smoke test needs real credentials, so
+        # it is deselected here instead of left to skip.
+        run: |
+          if [ "$RUN_DB_INTEGRATION_TESTS" != "1" ] || [ -z "$TEST_DATABASE_URL" ]; then
+            echo "RUN_DB_INTEGRATION_TESTS=1 and TEST_DATABASE_URL are required in CI" >&2
+            exit 1
+          fi
+          pytest -ra --durations=15 -m "not live_r2" --junitxml=pytest-report.xml
+      - name: No skipped tests
+        # Runs after a failed pytest too, so the report also lists anything that skipped.
+        if: ${{ !cancelled() }}
+        run: python scripts/check_pytest_skips.py pytest-report.xml
 
   frontend-quality:
     name: Flutter analyze and tests

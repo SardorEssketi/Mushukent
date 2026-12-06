@@ -37,7 +37,11 @@ def integration_database_url() -> str:
 
     database_url = _database_url()
     if not database_url:
-        pytest.skip("Set TEST_DATABASE_URL or DATABASE_URL to point at a live test database.")
+        # The live tests were asked for: a missing URL is a broken setup, not a reason to skip.
+        pytest.fail(
+            "RUN_DB_INTEGRATION_TESTS=1 but neither TEST_DATABASE_URL nor DATABASE_URL is set.",
+            pytrace=False,
+        )
 
     # The fixtures below truncate every table: refuse anything that is not clearly a local test DB.
     try:
@@ -62,15 +66,17 @@ def integration_engine(integration_database_url: str) -> Iterator[Engine]:
             }
             missing_extensions = {"postgis", "pgcrypto"} - available_extensions
             if missing_extensions:
-                pytest.skip(
+                pytest.fail(
                     "Required database extensions are missing: "
-                    + ", ".join(sorted(missing_extensions))
+                    + ", ".join(sorted(missing_extensions)),
+                    pytrace=False,
                 )
 
             schema.Base.metadata.create_all(connection)
     except Exception as exc:  # pragma: no cover - exercised only in a live DB environment
+        # Fail, never skip: a skip here would let a run pass with every database test unrun.
         engine.dispose()
-        pytest.skip(f"Live database validation is unavailable: {exc}")
+        pytest.fail(f"Live database setup failed: {exc}", pytrace=False)
 
     try:
         yield engine
