@@ -73,6 +73,26 @@ def main() -> int:
         "PASS" if settings.r2_public_base_url.startswith("https://") else "FAIL",
         "R2_PUBLIC_BASE_URL uses https",
     )
+    trash_ready = bool(
+        settings.r2_trash_bucket.strip()
+        and settings.cloudflare_zone_id.strip()
+        and settings.cloudflare_cache_purge_token.strip()
+    )
+    check(
+        "PASS" if trash_ready else "WARN",
+        "photo trash: R2_TRASH_BUCKET, CLOUDFLARE_ZONE_ID, CLOUDFLARE_CACHE_PURGE_TOKEN set",
+        "" if trash_ready else "removed photos stay public until set (docs/IMAGE_STORAGE.md)",
+    )
+    posthog_delete_ready = bool(
+        settings.posthog_api_host.strip()
+        and settings.posthog_project_id.strip()
+        and settings.posthog_personal_api_key.strip()
+    )
+    check(
+        "PASS" if posthog_delete_ready else "WARN",
+        "PostHog deletion: POSTHOG_API_HOST, POSTHOG_PROJECT_ID, POSTHOG_PERSONAL_API_KEY set",
+        "" if posthog_delete_ready else "account deletions wait for PostHog until set",
+    )
     check(
         (
             "PASS"

@@ -156,11 +156,13 @@ Only URLs are stored in PostgreSQL. Binary image bytes are not stored in DB.
 - New upload writes a new object and updates the DB URL reference.
 - If the DB write fails, the newly uploaded object is deleted best-effort.
 - After an avatar update commits, the prior owned avatar object is deleted best-effort.
+- Photos a post, lost-pet or rehoming edit replaces are queued for the trash in the edit's transaction (below; SEC-04). Forum topics have no photo editing.
 
 10.3 Deletion
-- Standard post soft-delete does not guarantee immediate media removal.
+- When an author deletes a post, lost-pet post, rehoming post or Forum topic, or a moderator removes one (directly or through a report), the same transaction queues its photos and thumbnails in `media_deletion_jobs` with action `trash` (ADR-0028, SEC-04). The worker copies each object to the private trash bucket (`R2_TRASH_BUCKET`), deletes it from the public bucket and purges its URL from the Cloudflare cache, usually within a minute; 7 days later it deletes the trash copy. Copies already saved in a viewer's own browser cache cannot be reached.
+- Until `R2_TRASH_BUCKET` and, in production, `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_CACHE_PURGE_TOKEN` are set, `trash` jobs wait unclaimed and the worker logs `media_trash_not_configured` (at most hourly); those photos stay public meanwhile. Account deletion jobs (action `delete`) do not wait; they also purge the CDN when the purge settings are present.
 - Account deletion records the storage keys of the account's profile, post, lost-pet, adoption/rehoming and Forum topic media in `media_deletion_jobs` in the same transaction, and the notification worker deletes them from R2 with retries (ADR-0025). The request itself makes no R2 call.
-- Before deleting an object the worker checks that no live record still stores its URL (a post, post/lost-pet/rehoming/Forum photo whose publication is not deleted, a cat cover, a user avatar); such a job is closed as `done` with `last_error_code = 'STILL_REFERENCED'` and the object is kept (AZ-01). A failed check is retried like an R2 error; nothing is deleted unchecked.
+- Before deleting an object the worker checks that no live record still stores its URL (a post, post/lost-pet/rehoming/Forum photo whose publication is not deleted, a cat cover, a user avatar); such a job is closed as `done` with `last_error_code = 'STILL_REFERENCED'` and the object is kept (AZ-01). A failed check is retried like an R2 error; nothing is deleted unchecked. `trash` jobs use the same check. A key whose job is `done` is queued again when another record that used it goes.
 - Best-effort cleanup may skip a URL if object storage is not configured, if the URL cannot be mapped to a known storage key, or if the storage provider rejects the delete request.
 - Cleanup accepts absolute URLs only when their origin matches the configured storage public base URL. Encoded traversal and foreign origins are never converted to object keys.
 - Database URL references for hidden/anonymized account-owned content are cleared or replaced with deleted placeholders where required by response contracts.
@@ -232,16 +234,23 @@ Change Log
 
 ## Media deletion jobs (operations)
 
-Account deletion queues its R2 objects in `media_deletion_jobs`; the notification worker deletes
-them (ADR-0025). Per pass: at most 100 objects and 15 s; R2 calls time out after 3 s (connect) and
+Account deletion queues its R2 objects in `media_deletion_jobs` (action `delete`); deleted, removed
+and edited publications queue theirs with action `trash` (ADR-0028); the notification worker runs
+both (ADR-0025). A `trash` job becomes `purge_trash`, due 7 days later, once the object is out of
+the public bucket and the CDN. Per pass: at most 100 objects and 15 s; R2 calls time out after 3 s (connect) and
 5 s (read). Retries at 1 min, 5 min, 30 min, 2 h, 6 h; then `failed`, a `media_deletion_failed`
 event (log and PostHog) and an hourly-at-most ops Telegram summary.
 
 Status (production host, read-only):
 
 ```sh
-echo "SELECT status, count(*), max(attempts), string_agg(DISTINCT last_error_code, ',') FROM media_deletion_jobs GROUP BY status;" | docker exec -i mushukistan-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+echo "SELECT action, status, count(*), max(attempts), string_agg(DISTINCT last_error_code, ',') FROM media_deletion_jobs GROUP BY action, status;" | docker exec -i mushukistan-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
+
+Pending `trash` rows with `attempts = 0` that never move mean the trash bucket or the purge token is
+not configured (see `media_trash_not_configured` in the worker log). Error codes `TrashCopyError`
+(the R2 key cannot write the trash bucket) and `CachePurgeError` (the token, zone ID or Cloudflare)
+point at the setup.
 
 Requeue every failed job (after the cause, e.g. an R2 outage, is fixed; the next pass picks them up):
 

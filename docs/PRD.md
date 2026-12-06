@@ -359,7 +359,10 @@ Moderators shall be able to:
 
 review reports;
 remove content;
-suspend users.
+suspend users, which hides all of their content (posts, comments, Forum topics, lost-pet and rehoming posts, contact numbers) from everyone until the suspension is lifted;
+lift a suspension from the report screen, which makes that content visible again.
+
+Each new report alerts the moderators' Telegram chat at once, without the report text; child-safety reports are marked urgent. Photos of removed content stop being publicly reachable within about a minute and are deleted after 7 days.
 10. Cat Grouping
 MVP
 

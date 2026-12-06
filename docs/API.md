@@ -1299,6 +1299,23 @@ these references, as the Privacy Policy describes ("removes the user as creator/
 where possible"); the removal itself and its timestamps remain. Keeping a pseudonymous tombstone
 reference instead would be a policy change and needs the owner's decision.
 
+7) POST /api/v1/moderation/users/{user_id}/unsuspend
+- Purpose: lift a moderator suspension (SEC-06). The account can sign in again and its content
+  becomes visible again.
+- Auth: Bearer + moderator
+- Request: empty body
+- Response: 204 No Content (also when the account is not suspended)
+- Errors: 401, 403, 404 `USER_NOT_FOUND` (missing or deleted account)
+- In a `user` report's target preview, `status` is `"suspended"` while the account is suspended,
+  so clients show the action only then; a deleted account has `is_active: false` without it.
+
+Suspended accounts (AZ-03): while an account is suspended, its posts, comments, Forum topics,
+lost-pet and rehoming posts are left out of every list and their detail routes answer 404; its
+contact numbers cannot be revealed (404); its leaderboard entry is hidden.
+
+New reports (SEC-05) send an alert to the ops Telegram chat after the response; a repeated open
+report does not.
+
 6) GET /api/v1/moderation/posts/{post_id}/history
 - Purpose: inspect immutable edit/deletion history for one post.
 - Auth: Bearer + moderator required.
@@ -1351,4 +1368,5 @@ Change log
 - 2026-07-23: Expanded API.md with full examples, validation, Pydantic model names and operational notes.
 - 2026-12-02: Forum (ADR-0026): `/forum/meta`, `/forum/topics`, forum replies as comments, `forum_topic` report and notification targets.
 - 2026-12-05: AZ-01: `POST /posts` no longer accepts `photo_url`; `POST`/`PATCH /cats` no longer accept `cover_photo_url`. Photos and covers arrive only as uploads.
+- 2026-12-06: Audit batch 2: `POST /moderation/users/{user_id}/unsuspend`; report target `status: "suspended"`; suspended accounts' content is hidden; a cat with no visible post answers 404 and is not listed (except for its creator and moderators); cat totals count public posts only.
 - 2026-12-04: Client analytics events (ADR-0027): `POST /analytics/events`, `X-Client-Platform`, `X-App-Version`, `X-Install-Id`.
