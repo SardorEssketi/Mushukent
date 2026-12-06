@@ -29,10 +29,15 @@ MEDIA = "https://media.example"
 
 
 class FakeR2:
+    bucket_name = "mushukistan-media"
+
     def __init__(self, failing: set[str] | None = None) -> None:
         self.failing = failing or set()
         self.deleted: list[str] = []
         self.calls = 0
+
+    def public_url(self, key: str) -> str:
+        return f"{MEDIA}/{key}"
 
     def delete(self, key: str) -> None:
         self.calls += 1
@@ -330,3 +335,110 @@ def test_an_undelivered_summary_is_retried(db_session_manager) -> None:
     processor.process(datetime.now(UTC))
     processor.process(datetime.now(UTC))
     assert len(attempts) == 2  # sent once more, then cleared
+
+
+# ------------------------------------------------------------------ AZ-01: still referenced
+
+
+def _user(session, email: str) -> schema.User:
+    user = schema.User(email=email)
+    session.add(user)
+    session.flush()
+    return user
+
+
+def _post(session, user_id, photo_url: str, *, deleted: bool = False) -> schema.Post:
+    cat = schema.Cat(status=schema.CatStatus.UNKNOWN, created_by=user_id)
+    session.add(cat)
+    session.flush()
+    post = schema.Post(
+        cat_id=cat.id,
+        user_id=user_id,
+        photo_url=photo_url,
+        location=WKTElement("POINT(69.25 41.30)", srid=4326),
+        deleted_at=datetime.now(UTC) if deleted else None,
+    )
+    session.add(post)
+    session.flush()
+    return post
+
+
+VICTIM_KEY = "posts/original/victim-photo.jpg"
+
+
+@pytest.mark.parametrize("where", ["post", "post_photo", "cat_cover", "avatar"])
+def test_a_file_another_live_record_uses_is_never_deleted(db_session_manager, where) -> None:
+    url = f"{MEDIA}/{VICTIM_KEY}"
+    with db_session_manager.session_scope() as session:
+        victim = _user(session, f"victim-{where}@example.com")
+        if where == "post":
+            _post(session, victim.id, url)
+        elif where == "post_photo":
+            post = _post(session, victim.id, f"{MEDIA}/posts/original/other.jpg")
+            session.add(schema.PostPhoto(post_id=post.id, photo_url=url, position=0))
+        elif where == "cat_cover":
+            session.add(schema.Cat(status=schema.CatStatus.UNKNOWN, cover_photo_url=url))
+        else:
+            victim.avatar_url = url
+    _enqueue(db_session_manager, [VICTIM_KEY])
+    r2 = FakeR2()
+
+    assert MediaDeletionProcessor(db_session_manager, r2).process(datetime.now(UTC)) == 0
+
+    assert r2.calls == 0
+    job = _jobs(db_session_manager)[VICTIM_KEY]
+    assert (job.status, job.last_error_code) == ("done", "STILL_REFERENCED")
+
+
+def test_a_reference_from_deleted_content_does_not_keep_the_file(db_session_manager) -> None:
+    with db_session_manager.session_scope() as session:
+        user = _user(session, "deleted-content@example.com")
+        _post(session, user.id, f"{MEDIA}/{VICTIM_KEY}", deleted=True)
+        _post(session, user.id, f"{MEDIA}/posts/original/victim-photo.jpg.bak")  # not the key
+    _enqueue(db_session_manager, [VICTIM_KEY])
+    r2 = FakeR2()
+
+    assert MediaDeletionProcessor(db_session_manager, r2).process(datetime.now(UTC)) == 1
+    assert r2.deleted == [VICTIM_KEY]
+
+
+def test_deleting_an_account_that_borrowed_a_photo_keeps_the_original(
+    client: TestClient, users_runtime  # noqa: F811
+) -> None:
+    """AZ-01, end to end: a post created before the fix pointed at another user's photo (in a
+    different spelling of the same URL). Deleting that account queues the key, and the worker
+    keeps the object because the owner's post still uses it."""
+    manager = users_runtime.db_session_manager
+    attacker, token = _create_user_with_token(
+        manager, users_runtime.token_service, email="borrower@example.com"
+    )
+    users_runtime.users_service.media_storage_service = MediaStorageService(storage=FakeR2())
+    with manager.session_scope() as session:
+        owner = _user(session, "photo-owner@example.com")
+        _post(session, owner.id, f"{MEDIA}/{VICTIM_KEY}")
+        _post(session, attacker.id, f"{MEDIA.upper()}/mushukistan-media/{VICTIM_KEY}")
+
+    response = client.delete("/api/v1/users/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 204
+    assert VICTIM_KEY in _jobs(manager)
+
+    r2 = FakeR2()
+    MediaDeletionProcessor(manager, r2).process(datetime.now(UTC))
+    assert VICTIM_KEY not in r2.deleted
+    assert _jobs(manager)[VICTIM_KEY].last_error_code == "STILL_REFERENCED"
+
+
+def test_a_failed_reference_check_retries_and_never_deletes(
+    db_session_manager, monkeypatch
+) -> None:
+    def broken(*args, **kwargs):
+        raise RuntimeError("database hiccup")
+
+    monkeypatch.setattr(deletion_jobs, "has_live_media_reference", broken)
+    _enqueue(db_session_manager, [VICTIM_KEY])
+    r2 = FakeR2()
+
+    assert MediaDeletionProcessor(db_session_manager, r2).process(datetime.now(UTC)) == 0
+    assert r2.calls == 0
+    job = _jobs(db_session_manager)[VICTIM_KEY]
+    assert (job.status, job.last_error_code) == ("pending", "RuntimeError")

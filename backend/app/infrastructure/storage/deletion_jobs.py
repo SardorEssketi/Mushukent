@@ -8,6 +8,10 @@ object, and marks the job ``done``. A failed delete is retried with backoff; aft
 sent to PostHog, and failures are summarised to the ops Telegram chat at most once an hour. A
 worker that dies mid-job leaves a lease that expires, so the job is picked up
 again; deleting a missing object counts as success, so a repeat is harmless.
+
+Before each delete the worker checks that no live record still uses the object
+(``has_live_media_reference``), whoever queued it (AZ-01): such a job is closed as ``done`` with
+``last_error_code = 'STILL_REFERENCED'`` and the object is kept.
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ from structlog import get_logger
 from app.core.storage import ObjectStorage
 from app.infrastructure.db.models import schema
 from app.infrastructure.db.session import DatabaseSessionManager
+from app.infrastructure.storage.media_references import has_live_media_reference
 
 logger = get_logger(__name__)
 
@@ -142,6 +147,16 @@ class MediaDeletionProcessor:
 
     def _delete_one(self, job_id: UUID, key: str) -> int:
         try:
+            with self.manager.session_scope() as session:
+                referenced = has_live_media_reference(session, self.storage, key)
+        except Exception as exc:  # retried like a storage failure; never delete unchecked
+            cause = exc.__cause__ or exc
+            self._fail(job_id, type(cause).__name__)
+            return 0
+        if referenced:
+            self._close_still_referenced(job_id)
+            return 0
+        try:
             self.storage.delete(key)
         except Exception as exc:  # any storage failure is retried; never crash the worker
             cause = exc.__cause__ or exc
@@ -155,6 +170,18 @@ class MediaDeletionProcessor:
                 row.lease_until = None
                 row.last_error_code = None
         return 1
+
+    def _close_still_referenced(self, job_id: UUID) -> None:
+        """Keep an object another live record uses. No new reference can appear later: the API
+        accepts photos only as uploads, and every upload gets a new key."""
+        with self.manager.session_scope() as session:
+            row = session.get(schema.MediaDeletionJob, job_id)
+            if row is not None:
+                row.status = "done"
+                row.completed_at = datetime.now(UTC)
+                row.lease_until = None
+                row.last_error_code = "STILL_REFERENCED"
+        logger.warning("media_deletion_skipped_still_referenced", job_id=str(job_id))
 
     def _fail(self, job_id: UUID, error_code: str) -> None:
         with self.manager.session_scope() as session:
