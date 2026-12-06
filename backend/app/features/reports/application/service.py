@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from structlog import get_logger
 
 from app.core.security import api_error
@@ -15,6 +16,7 @@ from app.features.comments.domain.repositories import CommentRepository
 from app.features.lost_pets.domain.repositories import LostPetRepository
 from app.features.posts.domain.models import PostDetailRecord, post_history_snapshot
 from app.features.posts.domain.repositories import PostRepository
+from app.features.reports.application.alerts import ReportAlerter, reason_category
 from app.features.reports.application.schemas import (
     GenericListResponse,
     ReportCreate,
@@ -36,8 +38,24 @@ from app.features.reports.domain.repositories import ReportRepository
 from app.features.users.domain.repositories import UserProfileRepository
 from app.infrastructure.db.models import schema
 from app.infrastructure.db.session import DatabaseSessionManager
+from app.infrastructure.storage.publication_media import (
+    PUBLICATION_REMOVED,
+    trash_publication_media,
+)
 
 logger = get_logger(__name__)
+
+
+def _is_suspended(session, user_id: UUID) -> bool:
+    return (
+        session.scalar(select(schema.User.suspended_at).where(schema.User.id == user_id))
+        is not None
+    )
+
+
+def _drop_cached_leaderboards(session) -> None:
+    """Cached boards are rebuilt on the next read, with or without the (un)suspended user."""
+    session.execute(delete(schema.LeaderboardCache))
 
 
 class ReportRepositoryFactory(Protocol):
@@ -81,6 +99,8 @@ class ReportsService:
         adoption_post_repository_factory: AdoptionPostRepositoryFactory,
         user_repository_factory: UserProfileRepositoryFactory,
         notification_repository_factory=None,
+        media_storage_service=None,
+        report_alerter: ReportAlerter | None = None,
     ) -> None:
         self.db_session_manager = db_session_manager
         self.report_repository_factory = report_repository_factory
@@ -91,8 +111,34 @@ class ReportsService:
         self.adoption_post_repository_factory = adoption_post_repository_factory
         self.user_repository_factory = user_repository_factory
         self.notification_repository_factory = notification_repository_factory
+        # Removed publications' photos go to the trash (SEC-04); None in tests without storage.
+        self.media_storage_service = media_storage_service
+        # Telegram alert to the ops chat for each new report (SEC-05); None when not configured.
+        self.report_alerter = report_alerter
 
-    def create_report(self, user: AuthUser, payload: ReportCreate) -> ReportResponse:
+    def create_report(
+        self,
+        user: AuthUser,
+        payload: ReportCreate,
+        *,
+        defer: Callable[..., object] | None = None,
+    ) -> ReportResponse:
+        """``defer`` runs the ops alert after the response (FastAPI background task); without it
+        the alert is sent inline. Only a new report alerts, never a repeated one."""
+        response, created = self._create_report(user, payload)
+        if created and self.report_alerter is not None:
+            kwargs = {
+                "report_id": response.id,
+                "target_type": payload.target_type.value,
+                "category": reason_category(payload.reason),
+            }
+            if defer is not None:
+                defer(self.report_alerter.notify, **kwargs)
+            else:
+                self.report_alerter.notify(**kwargs)
+        return response
+
+    def _create_report(self, user: AuthUser, payload: ReportCreate) -> tuple[ReportResponse, bool]:
         with self.db_session_manager.session_scope() as session:
             report_repository = self.report_repository_factory(session)
             target = self._resolve_target(
@@ -115,7 +161,7 @@ class ReportsService:
                     target_type=payload.target_type.value,
                     target_id=str(payload.target_id),
                 )
-                return to_report_response(duplicate, target=target)
+                return to_report_response(duplicate, target=target), False
 
             created = report_repository.create(
                 ReportCreateDraft(
@@ -137,7 +183,7 @@ class ReportsService:
                 target_type=payload.target_type.value,
                 target_id=str(payload.target_id),
             )
-            return to_report_response(created, target=target)
+            return to_report_response(created, target=target), True
 
     def list_reports(
         self,
@@ -276,6 +322,13 @@ class ReportsService:
                         before=post_history_snapshot(post),
                         after={"deleted": True},
                     )
+                    trash_publication_media(
+                        session,
+                        self.media_storage_service,
+                        "post",
+                        target_id,
+                        reason=PUBLICATION_REMOVED,
+                    )
                     stats = post_repository.recalculate_cat_stats(post.cat_id)
                     cat_repository = self.cat_repository_factory(session)
                     cat = cat_repository.get_by_id(post.cat.id)
@@ -325,9 +378,38 @@ class ReportsService:
             if target_user is not None and target_user.is_active:
                 target_user.is_active = False
                 user_repository.save(target_user)
+                # SEC-06: marks the account suspended (not deleted), so a moderator can lift it
+                # and the emailed deletion link still works. Hides the content too (AZ-03).
+                session.execute(
+                    update(schema.User)
+                    .where(schema.User.id == target_id)
+                    .values(suspended_at=datetime.now(UTC))
+                )
+                _drop_cached_leaderboards(session)
+                logger.info("user_suspended", user_id=str(target_id), moderator_id=str(user.id))
             return
 
         raise api_error(400, "INVALID_PAYLOAD", "Unsupported moderation action.")
+
+    def unsuspend_user(self, user_id: UUID, moderator: AuthUser) -> None:
+        """Lift a suspension (SEC-06): the account and all its content come back (AZ-03).
+
+        Idempotent for an active account; a deleted or unknown account is 404.
+        """
+        if not moderator.is_moderator:
+            raise api_error(403, "FORBIDDEN", "You do not have permission to perform this action.")
+        with self.db_session_manager.session_scope() as session:
+            target = session.scalars(
+                select(schema.User).where(schema.User.id == user_id).with_for_update()
+            ).first()
+            if target is None or (not target.is_active and target.suspended_at is None):
+                raise api_error(404, "USER_NOT_FOUND", "User not found.")
+            if target.suspended_at is None:
+                return
+            target.is_active = True
+            target.suspended_at = None
+            _drop_cached_leaderboards(session)
+        logger.info("user_unsuspended", user_id=str(user_id), moderator_id=str(moderator.id))
 
     def _remove_special_publication(
         self, session, user: AuthUser, target_type: ReportTargetType, target_id: UUID
@@ -343,6 +425,13 @@ class ReportsService:
         if current is None or current.deleted_at is not None:
             return
         repository.soft_delete(target_id, datetime.now(UTC), deleted_by_id=user.id)
+        trash_publication_media(
+            session,
+            self.media_storage_service,
+            target_kind,
+            target_id,
+            reason=PUBLICATION_REMOVED,
+        )
         self._notify_publication_removed(
             session, user, owner_id=current.user_id, target_kind=target_kind, target_id=target_id
         )
@@ -357,6 +446,13 @@ class ReportsService:
         topic.deleted_at = datetime.now(UTC)
         topic.deleted_by_id = user.id
         session.flush()
+        trash_publication_media(
+            session,
+            self.media_storage_service,
+            "forum_topic",
+            target_id,
+            reason=PUBLICATION_REMOVED,
+        )
         self._notify_publication_removed(
             session, user, owner_id=topic.user_id, target_kind="forum_topic", target_id=target_id
         )
@@ -507,7 +603,7 @@ class ReportsService:
                 target_type=target_type,
                 title=target_user.name,
                 subtitle=target_user.avatar_url,
-                status=None,
+                status="suspended" if _is_suspended(session, target_user.id) else None,
                 is_public=True,
                 is_active=target_user.is_active,
                 deleted_at=None,

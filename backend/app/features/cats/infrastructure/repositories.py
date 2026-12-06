@@ -86,6 +86,16 @@ class SqlAlchemyCatRepository(CatRepository):
             .lateral("latest_public_post")
         )
 
+    def has_visible_public_post(self, cat_id: UUID, *, viewer_user_id: UUID | None) -> bool:
+        """AZ-02: whether the cat has a post this viewer may see (see ``list_cats``)."""
+        statement = select(schema.Post.id).where(
+            schema.Post.cat_id == cat_id,
+            schema.Post.deleted_at.is_(None),
+            schema.Post.is_public.is_(True),
+        )
+        statement = exclude_blocked(statement, viewer_user_id, schema.Post.user_id)
+        return self.session.scalar(statement.limit(1)) is not None
+
     def create(self, *, cat: CatRecord) -> CatRecord:
         model = schema.Cat(
             id=cat.id,
@@ -216,6 +226,7 @@ class SqlAlchemyCatRepository(CatRepository):
         bbox: tuple[float, float, float, float] | None = None,
         kind: PostKind | None = None,
         viewer_user_id: UUID | None = None,
+        viewer_is_moderator: bool = False,
     ) -> CatListPage:
         map_recent_cutoff = datetime.now(UTC) - timedelta(days=10)
         latest_public_post = self._latest_public_post_lateral(
@@ -311,6 +322,14 @@ class SqlAlchemyCatRepository(CatRepository):
                     )
                 )
         else:
+            # AZ-02: a cat shows only while it has a post this viewer can see (public, not
+            # deleted or removed, author not blocked or suspended). The map branches above
+            # already require one; the owner and moderators still see the cat.
+            if not viewer_is_moderator:
+                visible = latest_public_post.c.id.is_not(None)
+                if viewer_user_id is not None:
+                    visible = or_(visible, schema.Cat.created_by == viewer_user_id)
+                statement = statement.where(visible)
             if filter_by == CatListFilter.RECENTLY_SEEN:
                 sort_key_expr: Any = func.coalesce(
                     schema.Cat.last_seen_at,
@@ -445,6 +464,7 @@ class SqlAlchemyCatRepository(CatRepository):
         ).where(
             schema.Post.cat_id == cat_id,
             schema.Post.deleted_at.is_(None),
+            schema.Post.is_public.is_(True),  # private posts are not public facts (AZ-02)
         )
         first_seen_at, last_seen_at, total_observations, total_contributors, total_likes = (
             self.session.execute(statement).one()

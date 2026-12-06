@@ -170,6 +170,10 @@ class User(UUIDPrimaryKeyMixin, Base):
         default=False,
         server_default=text("false"),
     )
+    # Set while a moderator has suspended the account (SEC-06). A suspended account is also
+    # inactive; an inactive account without it is a deletion tombstone. Suspension hides the
+    # user's content everywhere until it is lifted (AZ-03).
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     registered_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -222,6 +226,11 @@ class User(UUIDPrimaryKeyMixin, Base):
     )
 
     __table_args__ = (
+        Index(
+            "idx_users_suspended",
+            "id",
+            postgresql_where=text("suspended_at IS NOT NULL"),
+        ),
         CheckConstraint(
             "preferred_language IN ('en', 'uz', 'ru')",
             name="preferred_language_supported",
@@ -1351,6 +1360,9 @@ class MediaDeletionJob(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
 
     object_key: Mapped[str] = mapped_column(Text, nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
+    # delete: remove from the public bucket (account deletion). trash: move to the private trash
+    # bucket and purge the CDN (SEC-04), which turns the job into purge_trash 7 days later.
+    action: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'delete'"))
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'pending'"))
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     next_attempt_at: Mapped[datetime] = mapped_column(
@@ -1367,8 +1379,46 @@ class MediaDeletionJob(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
             name="media_deletion_jobs_status_valid",
         ),
         CheckConstraint("attempts >= 0", name="media_deletion_jobs_attempts_valid"),
+        CheckConstraint(
+            "action IN ('delete', 'trash', 'purge_trash')",
+            name="media_deletion_jobs_action_valid",
+        ),
         Index(
             "idx_media_deletion_jobs_due",
+            "next_attempt_at",
+            postgresql_where=text("status IN ('pending', 'deleting')"),
+        ),
+    )
+
+
+class AnalyticsDeletionJob(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """Delete a deleted account's PostHog person and events (PRIV-01).
+
+    Written by account deletion in its own transaction; the notification worker calls the
+    PostHog API with retries. Holds only the pseudonymous distinct id (the account id).
+    """
+
+    __tablename__ = "analytics_deletion_jobs"
+
+    distinct_id: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'pending'"))
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("distinct_id", name="uq_analytics_deletion_jobs_distinct_id"),
+        CheckConstraint(
+            "status IN ('pending', 'deleting', 'done', 'failed')",
+            name="analytics_deletion_jobs_status_valid",
+        ),
+        CheckConstraint("attempts >= 0", name="analytics_deletion_jobs_attempts_valid"),
+        Index(
+            "idx_analytics_deletion_jobs_due",
             "next_attempt_at",
             postgresql_where=text("status IN ('pending', 'deleting')"),
         ),

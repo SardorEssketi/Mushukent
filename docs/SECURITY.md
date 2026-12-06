@@ -128,6 +128,22 @@ Analytics (PostHog)
     (`app/infrastructure/storage/media_references.py`), whoever queued it; such a job closes as
     `done` with `STILL_REFERENCED`. `scripts/deploy/check-photo-ownership.sh` is a read-only
     check for records that point at another account's photo.
+  - Photos of deleted, removed or edited-away publications leave the public bucket and the CDN
+    within about a minute (SEC-04, ADR-0028): they are copied to a private trash bucket, purged
+    from Cloudflare and deleted from the trash after 7 days. The purge token is a Cloudflare API
+    token limited to Zone > Cache Purge on the site's zone; the R2 key needs write access to both
+    buckets.
+- Moderation (SEC-05, SEC-06, AZ-03):
+  - Each new report sends one Telegram message to the ops chat at once: the target type, a
+    category mapped from the app's reason labels (`child_safety` reports are marked URGENT) and
+    the moderation link. No report text, names or ids of people go to Telegram.
+  - A suspended account (`suspended_at` set) cannot sign in, and its posts, comments, Forum
+    topics, lost-pet and rehoming posts and contact phone numbers are hidden from everyone
+    (moderators included, in public lists) until a moderator lifts the suspension
+    (`POST /moderation/users/{id}/unsuspend`). It gets no pushes sent on its behalf. A
+    suspended user can still delete the account through the emailed deletion link.
+  - A cat with no post the viewer may see is hidden from the cat list and detail, except from
+    its creator and moderators (AZ-02).
   - "Ours" is decided in one place, `media_key_for_url` in
     `app/infrastructure/storage/service.py`: same scheme and host as the storage public URL (or
     a relative URL), and a path under the bucket or a media key prefix (`posts/`,

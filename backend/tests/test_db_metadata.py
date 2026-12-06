@@ -43,6 +43,7 @@ def test_metadata_discovers_application_tables() -> None:
         "notification_push_jobs",
         "feedback",
         "media_deletion_jobs",
+        "analytics_deletion_jobs",
         "forum_topics",
         "forum_topic_photos",
     }

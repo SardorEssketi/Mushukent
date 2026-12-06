@@ -419,3 +419,31 @@ Rejected: the PostHog Flutter SDK (it would send the IP address and device data 
 needs its own privacy review); `post_create_abandoned` from the client for now (started without
 created answers the same question); a server-side "first post" flag (PostHog's "first time for
 user" counting covers it).
+
+
+## ADR-0028: Removed publication photos go to a private trash, then are deleted after 7 days
+
+Date: 2026-12-06. Status: accepted (owner approval of audit batch 2, decision E).
+
+Deleting or removing a post, lost-pet post, rehoming post or Forum topic only set `deleted_at`;
+its photos stayed reachable at their public R2 and Cloudflare URLs for anyone who had the link
+(SEC-04). That includes content a moderator removed for child safety.
+
+Decisions:
+
+- The deleting transaction (author delete, moderator removal directly or through a report, and a
+  post, lost-pet or rehoming edit that replaces photos) queues each photo and thumbnail key in
+  `media_deletion_jobs` with action `trash`. The request makes no R2 call (as in ADR-0025).
+- The notification worker copies the object to a private bucket (`R2_TRASH_BUCKET`, no public
+  access), deletes it from the public bucket and purges its URL from the Cloudflare cache. Then the
+  job becomes `purge_trash`, due 7 days later, which deletes the copy. The 7 days allow an
+  accidental removal to be restored by hand (copy back, clear `deleted_at`).
+- In production a trash job is never run without the cache purge: until the trash bucket and
+  `CLOUDFLARE_ZONE_ID`/`CLOUDFLARE_CACHE_PURGE_TOKEN` are configured, trash jobs wait (logged as
+  `media_trash_not_configured`) instead of half-running.
+- Before trashing, the worker checks that no live record still uses the object (AZ-01). Account
+  deletion keeps action `delete` (no trash copy) and also purges the cache when configured.
+
+Rejected: deleting immediately (no way to undo a mistaken removal); a signed-URL or private bucket
+for all media (a larger change to every client and the CDN); keeping files and relying on the
+removed record (the URL stays public).

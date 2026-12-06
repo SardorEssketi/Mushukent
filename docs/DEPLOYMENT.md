@@ -927,3 +927,31 @@ serves `/forum`. Optional backend `.env` settings (defaults shown):
 Topic photos use the existing R2 bucket under the new prefix `forum/` (`forum/original/...`,
 `forum/thumbs/...`); no bucket or CDN change is needed in the repository.
 
+
+## Removed-photo trash, report alerts and PostHog deletion (audit batch 2)
+
+Migration `20261206_0039` (`alembic upgrade head`) must run before the backend and worker that
+use it; take the pre-release backup first. It is additive (one column on `users`, one on
+`media_deletion_jobs`, one new table) plus backfills for accounts deleted earlier (Google link,
+contact views, feedback link, PostHog jobs). Never run its downgrade on a database with pending
+`trash` or analytics jobs: it drops them.
+
+All new backend `.env` settings are optional; the release works without them, and
+`prod_preflight.py` warns (names only) while they are missing.
+
+| Variable | Purpose |
+| --- | --- |
+| `R2_TRASH_BUCKET` | Private R2 bucket (`mushukistan-media-trash`, no public access or custom domain) for photos of deleted, removed and edited-away publications, kept 7 days (ADR-0028). The existing R2 key needs object read and write on it. |
+| `CLOUDFLARE_ZONE_ID` | Zone of the media domain, for the cache purge of removed photos. |
+| `CLOUDFLARE_CACHE_PURGE_TOKEN` | Cloudflare API token limited to Zone > Cache Purge on that zone. Without it (and the two above), trash jobs wait in production and the worker logs `media_trash_not_configured` hourly. |
+| `POSTHOG_API_HOST` | PostHog app host for the person delete API, `https://eu.posthog.com` (not the `eu.i.` ingestion host). |
+| `POSTHOG_PROJECT_ID` | Numeric PostHog project id. |
+| `POSTHOG_PERSONAL_API_KEY` | Personal API key with only the person write scope. Until all three PostHog values are set, deletion jobs wait in `analytics_deletion_jobs`. |
+
+Report alerts (SEC-05) reuse `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OPS_CHAT_ID` (the feedback chat
+when unset) and are off with `OPS_ALERTS_ENABLED=false`. The link in the alert uses
+`PUBLIC_APP_BASE_URL`.
+
+Play Data safety: account deletion now also deletes the account's analytics in PostHog, once the
+PostHog settings above are configured; review the Data safety answer for "data deleted on
+request" before claiming it.

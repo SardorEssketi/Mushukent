@@ -48,6 +48,13 @@ from app.features.lost_pets.domain.repositories import LostPetRepository
 from app.features.posts.application.schemas import GenericListResponse
 from app.infrastructure.db.session import CommitOutcomeUnknownError, DatabaseSessionManager
 from app.infrastructure.publication_operations import PublicationContext
+from app.infrastructure.storage.publication_media import (
+    PUBLICATION_DELETED,
+    PUBLICATION_REMOVED,
+    publication_media_keys,
+    trash_publication_media,
+    trash_replaced_media,
+)
 from app.infrastructure.storage.service import MediaStorageService, UploadPurpose
 
 logger = get_logger(__name__)
@@ -328,6 +335,13 @@ class LostPetsService:
                 current = repository.get_by_id(lost_pet_id, for_update=True)
                 self._require_owner(current, user)
                 assert current is not None
+                media_before = (
+                    publication_media_keys(
+                        session, self.media_storage_service, "lost_pet", lost_pet_id
+                    )
+                    if replacement_photos is not None
+                    else set()
+                )
                 updated = repository.update(
                     lost_pet_id,
                     LostPetUpdateDraft(
@@ -341,6 +355,14 @@ class LostPetsService:
                         updated_at=datetime.now(UTC),
                     ),
                 )
+                if replacement_photos is not None:
+                    trash_replaced_media(
+                        session,
+                        self.media_storage_service,
+                        "lost_pet",
+                        lost_pet_id,
+                        before=media_before,
+                    )
                 return to_lost_pet_response(updated)
         except CommitOutcomeUnknownError as exc:
             raise api_error(
@@ -376,6 +398,13 @@ class LostPetsService:
             if current.deleted_at is not None:
                 return
             repository.soft_delete(lost_pet_id, datetime.now(UTC), deleted_by_id=user.id)
+            trash_publication_media(
+                session,
+                self.media_storage_service,
+                "lost_pet",
+                lost_pet_id,
+                reason=(PUBLICATION_DELETED if current.user_id == user.id else PUBLICATION_REMOVED),
+            )
             if current.user_id != user.id:
                 if self.notification_repository_factory is not None:
                     self.notification_repository_factory(session).create_publication_removed(

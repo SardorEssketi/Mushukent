@@ -45,6 +45,13 @@ from app.features.users.domain.repositories import UserProfileRepository
 from app.infrastructure.db.enums import PostKind
 from app.infrastructure.db.session import CommitOutcomeUnknownError, DatabaseSessionManager
 from app.infrastructure.publication_operations import PublicationContext
+from app.infrastructure.storage.publication_media import (
+    PUBLICATION_DELETED,
+    PUBLICATION_REMOVED,
+    publication_media_keys,
+    trash_publication_media,
+    trash_replaced_media,
+)
 from app.infrastructure.storage.service import MediaStorageService, UploadPurpose
 
 logger = get_logger(__name__)
@@ -275,6 +282,13 @@ class PostsService:
                 before=post_history_snapshot(current),
                 after={"deleted": True, "kind": current.kind.value},
             )
+            trash_publication_media(
+                session,
+                self.media_storage_service,
+                "post",
+                post_id,
+                reason=(PUBLICATION_DELETED if current.user_id == user.id else PUBLICATION_REMOVED),
+            )
 
             stats = post_repository.recalculate_cat_stats(current.cat_id)
             cat = cat_repository.get_by_id(current.cat.id)
@@ -410,7 +424,16 @@ class PostsService:
                 if before == proposed:
                     return to_post_response(current)
 
+                media_before = (
+                    publication_media_keys(session, self.media_storage_service, "post", post_id)
+                    if replacement_photos is not None
+                    else set()
+                )
                 updated = post_repository.update(post_id, draft)
+                if replacement_photos is not None:
+                    trash_replaced_media(
+                        session, self.media_storage_service, "post", post_id, before=media_before
+                    )
                 if location is not None and location != current.location:
                     # DEV-GAP-01: a location added (or set) by an edit locates a
                     # cat that this post created and that still has no location,

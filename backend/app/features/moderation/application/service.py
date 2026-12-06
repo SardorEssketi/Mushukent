@@ -54,6 +54,9 @@ class ModerationService:
     ) -> ReportResponse:
         return self.reports_service.get_report(report_id, user=current_user)
 
+    def unsuspend_user(self, user_id: UUID, *, current_user: AuthUser) -> None:
+        self.reports_service.unsuspend_user(user_id, current_user)
+
     def delete_post(self, post_id: UUID, *, current_user: AuthUser) -> None:
         self.posts_service_factory().delete_post(post_id, current_user)
 

@@ -114,6 +114,58 @@ class _ModerationReportDetailScreenState
     }
   }
 
+  /// Lifts the suspension of the reported account after a confirmation (SEC-06).
+  Future<void> _liftSuspension(ReportData report, AppStrings strings) async {
+    if (_busy || _confirming || !canLiftSuspension(report)) return;
+    final title = report.target?.title?.trim();
+    final subject = title == null || title.isEmpty
+        ? reportTargetTypeLabel(strings, report.targetType)
+        : title;
+    _confirming = true;
+    final bool? confirmed;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.lock_open),
+          title: Text(strings.confirmLiftSuspensionTitle),
+          content: Text(strings.confirmLiftSuspensionBody(subject)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(strings.liftSuspension),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _confirming = false;
+    }
+    if (!mounted || confirmed != true) return;
+
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(mushukistanApiProvider).unsuspendUser(report.targetId);
+      invalidateModerationQueues(ref);
+      ref.invalidate(moderationReportProvider(report.id));
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(strings.suspensionLifted)));
+    } catch (_) {
+      if (mounted) setState(() => _error = strings.couldNotLiftSuspension);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   String _saveErrorMessage(AppStrings strings, MushukistanApiException error) {
     return switch (error.kind) {
       ApiFailureKind.network => strings.decisionNetworkError,
@@ -215,7 +267,21 @@ class _ModerationReportDetailScreenState
               ],
               _ReportSection(report: report, strings: strings),
               const SizedBox(height: AppSpacing.lg),
-              _TargetSection(report: report, strings: strings),
+              _TargetSection(
+                report: report,
+                strings: strings,
+                busy: _busy,
+                onLiftSuspension: canLiftSuspension(report)
+                    ? () => _liftSuspension(report, strings)
+                    : null,
+              ),
+              if (_error != null && report.status != 'open') ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               if (report.status == 'open')
                 _DecisionSection(
@@ -382,10 +448,19 @@ class _ReportSection extends StatelessWidget {
 }
 
 class _TargetSection extends StatelessWidget {
-  const _TargetSection({required this.report, required this.strings});
+  const _TargetSection({
+    required this.report,
+    required this.strings,
+    this.busy = false,
+    this.onLiftSuspension,
+  });
 
   final ReportData report;
   final AppStrings strings;
+  final bool busy;
+
+  /// Set when the reported account is suspended and can be restored.
+  final VoidCallback? onLiftSuspension;
 
   @override
   Widget build(BuildContext context) {
@@ -430,6 +505,14 @@ class _TargetSection extends StatelessWidget {
             if (explanation != null) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(explanation, style: theme.textTheme.bodyMedium),
+            ],
+            if (onLiftSuspension != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton.icon(
+                onPressed: busy ? null : onLiftSuspension,
+                icon: const Icon(Icons.lock_open),
+                label: Text(strings.liftSuspension),
+              ),
             ],
             // Removed content is not re-displayed; its state and time are enough
             // to decide, and post history keeps the moderator audit trail.

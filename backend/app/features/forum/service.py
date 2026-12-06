@@ -35,6 +35,11 @@ from app.features.posts.application.schemas import GenericListResponse
 from app.infrastructure.db.enums import ForumCategory
 from app.infrastructure.db.session import CommitOutcomeUnknownError, DatabaseSessionManager
 from app.infrastructure.publication_operations import PublicationContext
+from app.infrastructure.storage.publication_media import (
+    PUBLICATION_DELETED,
+    PUBLICATION_REMOVED,
+    trash_publication_media,
+)
 from app.infrastructure.storage.service import MediaStorageService, UploadPurpose
 
 logger = get_logger(__name__)
@@ -241,6 +246,13 @@ class ForumService:
             topic.deleted_at = datetime.now(UTC)
             topic.deleted_by_id = user.id
             session.flush()
+            trash_publication_media(
+                session,
+                self.media_storage_service,
+                "forum_topic",
+                topic_id,
+                reason=PUBLICATION_DELETED if is_author else PUBLICATION_REMOVED,
+            )
             if not is_author:
                 if self.notification_repository_factory is not None:
                     self.notification_repository_factory(session).create_publication_removed(

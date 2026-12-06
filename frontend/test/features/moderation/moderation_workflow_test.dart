@@ -551,6 +551,80 @@ void main() {
     expect(find.text('history route target-done'), findsOneWidget);
   });
 
+  group('lifting a suspension (SEC-06)', () {
+    Map<String, Object?> suspendedReport(String id, {String? status}) =>
+        _report(id,
+            status: 'resolved',
+            targetType: 'user',
+            handledBy: 'B1 Moderator',
+            handledAt: '2026-11-05T12:00:00Z',
+            target: {
+              'title': 'B1 Carol',
+              'is_active': false,
+              if (status != null) 'status': status,
+            });
+
+    List<ApiCall> unsuspendCalls(FakeApiClient client) => client.calls
+        .where((call) =>
+            call.method == 'POST' &&
+            call.path == 'moderation/users/target-s1/unsuspend')
+        .toList();
+
+    testWidgets('a suspended account is restored after confirmation',
+        (tester) async {
+      final client = FakeApiClient()
+        ..setHandler('GET', 'moderation/reports/s1',
+            (_) => suspendedReport('s1', status: 'suspended'))
+        ..setHandler(
+            'POST', 'moderation/users/target-s1/unsuspend', (_) => null);
+      await _pump(tester,
+          client: client, initialLocation: '/moderation/reports/s1');
+
+      await tester.tap(find.text('Lift suspension'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lift this suspension?'), findsOneWidget);
+      expect(find.textContaining('B1 Carol will be able to use the account'),
+          findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(unsuspendCalls(client), isEmpty);
+
+      await tester.tap(find.text('Lift suspension'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Lift suspension'));
+      await tester.pumpAndSettle();
+      expect(unsuspendCalls(client), hasLength(1));
+      expect(find.text('Suspension lifted.'), findsOneWidget);
+    });
+
+    testWidgets('a deleted account offers no restore', (tester) async {
+      final client = FakeApiClient()
+        ..setHandler(
+            'GET', 'moderation/reports/s1', (_) => suspendedReport('s1'));
+      await _pump(tester,
+          client: client, initialLocation: '/moderation/reports/s1');
+      expect(find.text('Lift suspension'), findsNothing);
+    });
+
+    testWidgets('a failure is shown and nothing else changes', (tester) async {
+      final client = FakeApiClient()
+        ..setHandler('GET', 'moderation/reports/s1',
+            (_) => suspendedReport('s1', status: 'suspended'))
+        ..setHandler('POST', 'moderation/users/target-s1/unsuspend',
+            (_) => throw _network);
+      await _pump(tester,
+          client: client, initialLocation: '/moderation/reports/s1');
+
+      await tester.tap(find.text('Lift suspension'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Lift suspension'));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not lift the suspension. Try again.'),
+          findsOneWidget);
+      expect(find.text('Suspension lifted.'), findsNothing);
+    });
+  });
+
   for (final (language, open, post, visible, raw) in [
     (AppLanguage.russian, 'Открыта', 'Пост', 'Виден', 'post'),
     (AppLanguage.uzbek, 'Ochiq', 'Post', 'Koʻrinadi', 'unknown'),

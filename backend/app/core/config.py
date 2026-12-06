@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     # Analytics are optional by default. Set POSTHOG_REQUIRED=true to fail startup instead when
     # PostHog is not configured or cannot be initialised.
     posthog_required: bool = Field(default=False, alias="POSTHOG_REQUIRED")
+    # Deleting a deleted account's PostHog person and events (PRIV-01). The personal API key needs
+    # only the person:write scope; the host is the app host (https://eu.posthog.com), not the
+    # ingestion host. Optional: until all three are set, the jobs wait.
+    posthog_api_host: str = Field(default="", alias="POSTHOG_API_HOST")
+    posthog_project_id: str = Field(default="", alias="POSTHOG_PROJECT_ID")
+    posthog_personal_api_key: str = Field(default="", alias="POSTHOG_PERSONAL_API_KEY")
     # Comma-separated account ids (UUIDs) of team, QA and test accounts. They are marked
     # $internal_or_test_user in PostHog so the test-account filter excludes them. Keep the list
     # in the server's .env only (the repository is public).
@@ -195,6 +201,12 @@ class Settings(BaseSettings):
     r2_secret_access_key: str = Field(default="", alias="R2_SECRET_ACCESS_KEY")
     r2_bucket: str = Field(default="mushukistan-media", alias="R2_BUCKET")
     r2_public_base_url: str = Field(default="", alias="R2_PUBLIC_BASE_URL")
+    # Deleted and removed publication photos (SEC-04, ADR-0028): moved to this private bucket,
+    # purged from the Cloudflare cache, then deleted for good after 7 days. Optional: until both
+    # are set, those jobs wait in media_deletion_jobs and the worker logs a warning.
+    r2_trash_bucket: str = Field(default="", alias="R2_TRASH_BUCKET")
+    cloudflare_zone_id: str = Field(default="", alias="CLOUDFLARE_ZONE_ID")
+    cloudflare_cache_purge_token: str = Field(default="", alias="CLOUDFLARE_CACHE_PURGE_TOKEN")
     media_storage_root: str = Field(default=".data/media", alias="MEDIA_STORAGE_ROOT")
 
     @field_validator("forum_chat_url", mode="after")

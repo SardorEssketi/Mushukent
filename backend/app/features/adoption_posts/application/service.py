@@ -47,6 +47,13 @@ from app.features.contact_reveal.service import (
 from app.features.posts.application.schemas import GenericListResponse
 from app.infrastructure.db.session import CommitOutcomeUnknownError, DatabaseSessionManager
 from app.infrastructure.publication_operations import PublicationContext
+from app.infrastructure.storage.publication_media import (
+    PUBLICATION_DELETED,
+    PUBLICATION_REMOVED,
+    publication_media_keys,
+    trash_publication_media,
+    trash_replaced_media,
+)
 from app.infrastructure.storage.service import MediaStorageService, UploadPurpose
 
 logger = get_logger(__name__)
@@ -308,6 +315,13 @@ class AdoptionPostsService:
                 repository = self.repository_factory(session)
                 current = repository.get_by_id(adoption_post_id, for_update=True)
                 self._require_owner(current, user)
+                media_before = (
+                    publication_media_keys(
+                        session, self.media_storage_service, "adoption_post", adoption_post_id
+                    )
+                    if replacement_photos is not None
+                    else set()
+                )
                 updated = repository.update(
                     adoption_post_id,
                     AdoptionPostUpdateDraft(
@@ -319,6 +333,14 @@ class AdoptionPostsService:
                         updated_at=datetime.now(UTC),
                     ),
                 )
+                if replacement_photos is not None:
+                    trash_replaced_media(
+                        session,
+                        self.media_storage_service,
+                        "adoption_post",
+                        adoption_post_id,
+                        before=media_before,
+                    )
                 return to_adoption_post_response(updated)
         except CommitOutcomeUnknownError as exc:
             raise api_error(
@@ -352,6 +374,13 @@ class AdoptionPostsService:
             if current.deleted_at is not None:
                 return
             repository.soft_delete(adoption_post_id, datetime.now(UTC), deleted_by_id=user.id)
+            trash_publication_media(
+                session,
+                self.media_storage_service,
+                "adoption_post",
+                adoption_post_id,
+                reason=(PUBLICATION_DELETED if current.user_id == user.id else PUBLICATION_REMOVED),
+            )
             if current.user_id != user.id:
                 if self.notification_repository_factory is not None:
                     self.notification_repository_factory(session).create_publication_removed(

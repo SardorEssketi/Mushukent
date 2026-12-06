@@ -2932,6 +2932,39 @@ class AppStrings {
           '“$title” will be removed from normal visibility, and the report will be marked resolved.',
       };
 
+  String get liftSuspension => switch (this) {
+        _UzbekStrings() => 'Blokdan chiqarish',
+        _RussianStrings() => 'Снять блокировку',
+        _ => 'Lift suspension',
+      };
+
+  String get confirmLiftSuspensionTitle => switch (this) {
+        _UzbekStrings() => 'Akkaunt blokdan chiqarilsinmi?',
+        _RussianStrings() => 'Снять блокировку с аккаунта?',
+        _ => 'Lift this suspension?',
+      };
+
+  String confirmLiftSuspensionBody(String name) => switch (this) {
+        _UzbekStrings() =>
+          '$name yana akkauntdan foydalana oladi, uning postlari, izohlari va kontaktlari yana koʻrinadi.',
+        _RussianStrings() =>
+          '$name снова сможет пользоваться аккаунтом, а его публикации, комментарии и контакты снова станут видны.',
+        _ =>
+          '$name will be able to use the account again, and their posts, comments and contacts become visible again.',
+      };
+
+  String get suspensionLifted => switch (this) {
+        _UzbekStrings() => 'Akkaunt blokdan chiqarildi.',
+        _RussianStrings() => 'Блокировка снята.',
+        _ => 'Suspension lifted.',
+      };
+
+  String get couldNotLiftSuspension => switch (this) {
+        _UzbekStrings() => 'Blokdan chiqarib boʻlmadi. Qayta urinib koʻring.',
+        _RussianStrings() => 'Не удалось снять блокировку. Попробуйте ещё раз.',
+        _ => 'Could not lift the suspension. Try again.',
+      };
+
   String get confirmSuspendTitle => switch (this) {
         _UzbekStrings() => 'Bu akkaunt bloklansinmi?',
         _RussianStrings() => 'Заблокировать этот аккаунт?',
@@ -2940,11 +2973,11 @@ class AppStrings {
 
   String confirmSuspendBody(String name) => switch (this) {
         _UzbekStrings() =>
-          '$name endi akkauntdan foydalana olmaydi va shikoyat hal qilingan deb belgilanadi.',
+          '$name endi akkauntdan foydalana olmaydi, uning postlari, izohlari va kontaktlari blok olib tashlanmaguncha yashiriladi. Shikoyat hal qilingan deb belgilanadi.',
         _RussianStrings() =>
-          '$name больше не сможет пользоваться аккаунтом, а жалоба будет отмечена как решённая.',
+          '$name больше не сможет пользоваться аккаунтом, а его публикации, комментарии и контакты будут скрыты, пока блокировку не снимут. Жалоба будет отмечена как решённая.',
         _ =>
-          '$name will no longer be able to use the account, and the report will be marked resolved.',
+          '$name will no longer be able to use the account, and their posts, comments and contacts are hidden until the suspension is lifted. The report will be marked resolved.',
       };
 
   String get confirmRemove => switch (this) {

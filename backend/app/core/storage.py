@@ -20,6 +20,14 @@ class StorageOperationError(StorageError):
     """Raised when a storage backend operation fails."""
 
 
+class TrashCopyError(StorageOperationError):
+    """The copy into the media trash bucket failed (SEC-04)."""
+
+
+class CachePurgeError(StorageOperationError):
+    """The CDN did not confirm a cache purge (SEC-04)."""
+
+
 @dataclass(slots=True)
 class StoredObject:
     key: str
@@ -47,3 +55,19 @@ class ObjectStorage(Protocol):
     def exists(self, key: str) -> bool: ...
 
     def public_url(self, key: str) -> str: ...
+
+
+class MediaTrash(Protocol):
+    """The private trash bucket for removed publication photos (SEC-04, ADR-0028)."""
+
+    def copy_in(self, key: str) -> bool:
+        """Copy the public object ``key`` into the trash. False when the public object is gone."""
+        ...
+
+    def delete(self, key: str) -> None: ...
+
+
+class CachePurger(Protocol):
+    """Removes URLs from the CDN cache in front of the media bucket."""
+
+    def purge(self, urls: list[str]) -> None: ...
