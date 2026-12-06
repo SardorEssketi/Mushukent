@@ -45,6 +45,7 @@ from app.features.places.application.service import PlacesService
 from app.features.places.infrastructure.repositories import SqlAlchemyPlaceRepository
 from app.features.posts.application.service import PostsService
 from app.features.posts.infrastructure.repositories import SqlAlchemyPostRepository
+from app.features.reports.application.alerts import build_report_alerter
 from app.features.reports.application.service import ReportsService
 from app.features.reports.infrastructure.repositories import SqlAlchemyReportRepository
 from app.features.users.application.service import UsersService
@@ -213,6 +214,12 @@ def _reports_service(request: Request) -> ReportsService:
         adoption_post_repository_factory=SqlAlchemyAdoptionPostRepository,
         user_repository_factory=SqlAlchemyUserProfileRepository,
         notification_repository_factory=NotificationRepository,
+        media_storage_service=(
+            MediaStorageService(storage=container.object_storage)
+            if container.object_storage is not None
+            else None
+        ),
+        report_alerter=build_report_alerter(container.settings),
     )
 
 

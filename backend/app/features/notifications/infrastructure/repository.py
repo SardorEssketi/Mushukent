@@ -10,7 +10,7 @@ from uuid import UUID
 from cryptography.fernet import Fernet
 from geoalchemy2 import Geography
 from geoalchemy2.elements import WKTElement
-from sqlalchemy import and_, cast, func, or_, select, update
+from sqlalchemy import and_, cast, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
@@ -248,6 +248,10 @@ class NotificationRepository:
         Comment/reply notifications carry the actor; nearby lost-pet alerts have no actor, so
         the lost pet's owner is checked instead. Filtering in SQL keeps pagination and the
         unread count consistent, and unblocking makes the notifications visible again.
+
+        A comment or reply notification whose comment was deleted is hidden (BE-04); one about a
+        deleted publication stays and opens the "content unavailable" state (PRD). The actor
+        filter also hides a suspended actor's notifications until the suspension is lifted.
         """
         owner = aliased(schema.LostPet)
         statement = statement.outerjoin(
@@ -257,6 +261,18 @@ class NotificationRepository:
                 owner.id == schema.Notification.target_id,
             ),
         ).where(schema.Notification.recipient_id == user_id)
+        comment = schema.Comment
+        statement = statement.where(
+            or_(
+                schema.Notification.comment_id.is_(None),
+                exists(
+                    select(1).where(
+                        comment.id == schema.Notification.comment_id,
+                        comment.deleted_at.is_(None),
+                    )
+                ),
+            )
+        )
         statement = exclude_blocked(statement, user_id, schema.Notification.actor_id)
         return exclude_blocked(statement, user_id, owner.user_id)
 

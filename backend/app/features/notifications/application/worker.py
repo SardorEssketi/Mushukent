@@ -22,10 +22,15 @@ from app.features.notifications.infrastructure.repository import (
     NEARBY_RADIUS_METERS,
     NotificationRepository,
 )
+from app.infrastructure.analytics_deletion import (
+    AnalyticsDeletionProcessor,
+    build_person_deleter,
+)
 from app.infrastructure.db.models import schema
 from app.infrastructure.db.session import DatabaseSessionManager
 from app.infrastructure.repositories.blocking import users_are_blocked
 from app.infrastructure.storage.deletion_jobs import R2_CLIENT_CONFIG, MediaDeletionProcessor
+from app.infrastructure.storage.media_trash import build_cache_purger, build_media_trash
 from app.infrastructure.storage.r2 import build_object_storage
 
 logger = get_logger(__name__)
@@ -114,12 +119,15 @@ class NotificationWorker:
         sender: FcmSender,
         media_deletions: MediaDeletionProcessor | None = None,
         capture: Callable[..., None] | None = None,
+        analytics_deletions: AnalyticsDeletionProcessor | None = None,
     ) -> None:
         self.manager = manager
         self.settings = settings
         self.sender = sender
         # Deletes R2 objects recorded by account deletion (ADR-0025), on the same loop.
         self.media_deletions = media_deletions
+        # Deletes deleted accounts' PostHog persons (PRIV-01), or None until configured.
+        self.analytics_deletions = analytics_deletions
         # PostHog capture (``_build_capture``), or None when analytics is not configured.
         self.capture = capture
         self.cipher = Fernet(settings.push_token_encryption_key.encode())
@@ -323,6 +331,16 @@ class NotificationWorker:
             # Re-check at delivery time: a block created after the event was queued cancels it.
             if users_are_blocked(session, notification.actor_id, job.recipient_id):
                 return False
+            # BE-04: a comment deleted before delivery sends nothing; AZ-03: nor does a comment
+            # from an author suspended since.
+            if notification.comment_id is not None:
+                comment = session.get(schema.Comment, notification.comment_id)
+                if comment is None or comment.deleted_at is not None:
+                    return False
+            if notification.actor_id is not None:
+                actor = session.get(schema.User, notification.actor_id)
+                if actor is not None and actor.suspended_at is not None:
+                    return False
             target_model = {
                 "post": schema.Post,
                 "lost_pet": schema.LostPet,
@@ -539,6 +557,11 @@ class NotificationWorker:
                     self.media_deletions.process(datetime.now(UTC), self.stop_event)
                 except Exception:
                     logger.exception("media_deletion_pass_failed")
+            if self.analytics_deletions is not None and not self.stop_event.is_set():
+                try:
+                    self.analytics_deletions.process(datetime.now(UTC), self.stop_event)
+                except Exception:
+                    logger.exception("analytics_deletion_pass_failed")
             self.stop_event.wait(POLL_SECONDS)  # wakes at once on SIGTERM
         logger.info("notification_worker_stopped")
 
@@ -588,17 +611,36 @@ def main() -> None:
     manager = DatabaseSessionManager(settings.database_url)
     storage = build_object_storage(settings, client_config=R2_CLIENT_CONFIG)
     capture = _build_capture(settings)
+    alert = _build_ops_alert(settings)
     media_deletions = (
         MediaDeletionProcessor(
             manager,
             storage,
             capture=capture,
-            alert=_build_ops_alert(settings),
+            alert=alert,
+            trash=build_media_trash(settings, storage),
+            purger=build_cache_purger(settings),
+            require_purge=settings.is_production_like,
         )
         if storage is not None
         else None
     )
-    worker = NotificationWorker(manager, settings, sender, media_deletions, capture=capture)
+    person_deleter = build_person_deleter(settings)
+    if person_deleter is None:
+        logger.warning("analytics_deletion_not_configured")
+    analytics_deletions = (
+        AnalyticsDeletionProcessor(manager, person_deleter, alert=alert)
+        if person_deleter is not None
+        else None
+    )
+    worker = NotificationWorker(
+        manager,
+        settings,
+        sender,
+        media_deletions,
+        capture=capture,
+        analytics_deletions=analytics_deletions,
+    )
     worker.install_signal_handlers()
     worker.run_forever()
 

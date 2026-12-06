@@ -49,6 +49,8 @@ class SqlAlchemyLeaderboardRepository(LeaderboardRepository):
             )
             .select_from(visible_posts)
             .join(schema.User, schema.User.id == visible_posts.c.user_id)
+            # Suspended accounts are hidden everywhere (AZ-03); deleted ones have no posts left.
+            .where(schema.User.is_active.is_(True))
             .group_by(
                 schema.User.id,
                 schema.User.name,

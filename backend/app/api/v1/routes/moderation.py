@@ -87,3 +87,17 @@ def get_post_history(
     moderation_service: ModerationService = Depends(get_moderation_service),
 ) -> ApiSuccess[list[PostHistoryEntryResponse]]:
     return ApiSuccess(data=moderation_service.get_post_history(post_id, current_user=current_user))
+
+
+@router.post(
+    "/users/{user_id}/unsuspend",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def unsuspend_user(
+    user_id: UUID,
+    current_user: AuthUser = Depends(require_moderator),
+    moderation_service: ModerationService = Depends(get_moderation_service),
+):
+    """Lift a suspension (SEC-06); the user's content becomes visible again (AZ-03)."""
+    moderation_service.unsuspend_user(user_id, current_user=current_user)
+    return None

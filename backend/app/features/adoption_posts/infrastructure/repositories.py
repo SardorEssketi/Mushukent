@@ -19,7 +19,11 @@ from app.features.adoption_posts.domain.models import (
 )
 from app.features.posts.domain.models import PostAuthorSummary
 from app.infrastructure.db.models import schema
-from app.infrastructure.repositories.blocking import exclude_blocked, users_are_blocked
+from app.infrastructure.repositories.blocking import (
+    exclude_blocked,
+    user_is_suspended,
+    users_are_blocked,
+)
 from app.infrastructure.repositories.comment_visibility import visible_comment_counts
 
 
@@ -207,6 +211,8 @@ class SqlAlchemyAdoptionPostRepository:
             raise PermissionError("Owners cannot contact themselves through this flow.")
         if users_are_blocked(self.session, post.user_id, contacting_user_id):
             return False
+        if user_is_suspended(self.session, post.user_id):
+            return False  # AZ-03
         now = datetime.now(UTC)
         self.session.add(
             schema.AdoptionContactEvent(
