@@ -19,7 +19,9 @@ import '../../features/add_observation/application/add_observation_controller.da
 import '../../features/auth/presentation/screens/auth_gate_screen.dart';
 import '../../features/auth/presentation/screens/auth_required_screen.dart';
 import '../../features/auth/presentation/screens/session_unavailable_screen.dart';
+import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/reset_password_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/verify_email_screen.dart';
 import '../../features/feed/presentation/screens/feed_screen.dart';
@@ -94,6 +96,8 @@ const _gateLocations = <String>{
   '/login',
   '/register',
   '/verify-email',
+  '/forgot-password',
+  '/reset-password',
 };
 
 /// Opens [destination] (a notification target, optionally with a query) so Back has somewhere
@@ -238,7 +242,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           }
           return null;
         case AuthPhase.authenticated:
-          if (isAuthEntryRoute || location == '/verify-email') {
+          // A signed-in user has no use for "forgot password"; a reset link stays reachable.
+          if (isAuthEntryRoute ||
+              location == '/verify-email' ||
+              location == '/forgot-password') {
             return validatedPostAuthRedirect(
                   state.uri.queryParameters['redirect'],
                 ) ??
@@ -310,6 +317,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) =>
             const BackToFeedScope(child: RegisterScreen()),
+      ),
+      // Password reset (RET-03). No transition, like the other auth pages (APP-03).
+      GoRoute(
+        path: '/forgot-password',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: BackToFeedScope(
+            child: ForgotPasswordScreen(
+              initialEmail: state.extra is String ? state.extra as String : null,
+            ),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: BackToFeedScope(
+            child: ResetPasswordScreen(token: state.uri.queryParameters['token']),
+          ),
+        ),
       ),
       GoRoute(
         path: '/legal/terms',
@@ -713,7 +743,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     // delegate's configuration, which includes pushed pages.
     final currentUri = visibleRouteUri(router);
     final isAuthEntryRoute = _isAuthenticationEntryRoute(currentUri.path) ||
-        currentUri.path == '/verify-email';
+        currentUri.path == '/verify-email' ||
+        currentUri.path == '/forgot-password';
 
     if (authState.isAuthenticated && isAuthEntryRoute) {
       final destination = validatedPostAuthRedirect(

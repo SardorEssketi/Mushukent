@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/widgets/empty_screen.dart';
 import '../../application/auth_controller.dart';
 
@@ -37,7 +38,8 @@ class AuthGateScreen extends ConsumerWidget {
                   const Icon(Icons.pets, size: 64),
                   const SizedBox(height: 24),
                   Text(
-                    authState.message ?? strings.sessionCheckFailed,
+                    ref.watch(authMessageStringsProvider).notice(authState.notice) ??
+                        strings.sessionCheckFailed,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),

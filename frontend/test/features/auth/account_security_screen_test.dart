@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
 import 'package:mushukistan_frontend/core/network/api_error.dart';
+import 'package:mushukistan_frontend/core/storage/token_store_provider.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/profile/presentation/screens/account_security_screen.dart';
 
@@ -19,6 +20,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         apiClientProvider.overrideWithValue(client),
+        tokenStoreProvider.overrideWithValue(FakeAuthTokenStore()),
         currentUserProvider
             .overrideWithValue(testUser(email: 'google-only@example.com')),
       ],
@@ -45,6 +47,8 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         apiClientProvider.overrideWithValue(client),
+        tokenStoreProvider
+            .overrideWithValue(FakeAuthTokenStore('access-a', 'refresh-a')),
         currentUserProvider.overrideWithValue(
           testUser(email: 'password-user@example.com'),
         ),
@@ -77,8 +81,11 @@ void main() {
     await tester.ensureVisible(find.text('Save password'));
     await tester.tap(find.text('Save password'));
     await tester.pumpAndSettle();
-    expect(client.calls.where((call) => call.path == 'auth/change-password'),
-        hasLength(1));
+    final changes =
+        client.calls.where((call) => call.path == 'auth/change-password');
+    expect(changes, hasLength(1));
+    // AZ-06: this device's session is kept, every other one is signed out.
+    expect((changes.single.body as Map)['refresh_token'], 'refresh-a');
   });
 
   testWidgets('wrong current password is reported without mentioning email',
@@ -103,6 +110,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         apiClientProvider.overrideWithValue(client),
+        tokenStoreProvider.overrideWithValue(FakeAuthTokenStore()),
         appLanguageProvider.overrideWith((ref) => AppLanguage.russian),
         currentUserProvider
             .overrideWithValue(testUser(email: 'password-user@example.com')),
@@ -150,6 +158,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         apiClientProvider.overrideWithValue(client),
+        tokenStoreProvider.overrideWithValue(FakeAuthTokenStore()),
         currentUserProvider
             .overrideWithValue(testUser(email: 'password-user@example.com')),
       ],

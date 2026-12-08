@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../support/auth_text.dart';
+import 'package:mushukistan_frontend/features/auth/domain/auth_notice.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mushukistan_frontend/core/network/api_error.dart';
@@ -295,7 +297,7 @@ void main() {
       await h.controller.restoreSession(force: true);
 
       expect(h.controller.state.phase, AuthPhase.unauthenticated);
-      expect(h.controller.state.message, contains('expired'));
+      expect(authText(h.controller.state), contains('expired'));
       expect(await h.tokens.read(), isNull);
       expect(await h.tokens.readRefreshToken(), isNull);
       h.dispose();
@@ -497,12 +499,12 @@ void main() {
 
   group('state classification', () {
     test('only unauthenticated means signed out', () {
-      expect(AuthState.sessionUnavailable(message: 'x').phase,
+      expect(AuthState.sessionUnavailable(notice: const AuthNotice(AuthNoticeCode.sessionCheckFailed)).phase,
           AuthPhase.sessionUnavailable);
-      expect(AuthState.sessionUnavailable(message: 'x').hasUnconfirmedSession,
+      expect(AuthState.sessionUnavailable(notice: const AuthNotice(AuthNoticeCode.sessionCheckFailed)).hasUnconfirmedSession,
           isTrue);
       expect(
-          AuthState.sessionUnavailable(message: 'x').isAuthenticated, isFalse);
+          AuthState.sessionUnavailable(notice: const AuthNotice(AuthNoticeCode.sessionCheckFailed)).isAuthenticated, isFalse);
       expect(AuthState.unauthenticated().hasUnconfirmedSession, isFalse);
       expect(
           AuthState.authenticated(testUser()).hasUnconfirmedSession, isFalse);

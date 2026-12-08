@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/brand_header.dart';
 import '../../../../core/localization/account_security_strings.dart';
@@ -184,7 +185,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     if (authState.hasError) ...[
                       const SizedBox(height: 8),
                       Text(
-                        authState.message!,
+                        ref.watch(authMessageStringsProvider).notice(authState.notice) ?? '',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),
