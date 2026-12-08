@@ -330,6 +330,11 @@ def _rate_limit_key_and_limit(
     is_telemetry_endpoint = method == "POST" and bool(_TELEMETRY.match(relative))
     is_forum_edit_endpoint = method == "PATCH" and bool(_FORUM_TOPIC.match(relative))
 
+    if method == "POST" and path == f"{api_prefix}/auth/password-reset-requests":
+        return (
+            f"password_reset:ip:{_client_ip(request, settings)}",
+            settings.rate_limit_password_reset_per_minute,
+        )
     if is_auth_endpoint or is_account_deletion_endpoint:
         return f"auth:ip:{_client_ip(request, settings)}", settings.rate_limit_auth_per_minute
 

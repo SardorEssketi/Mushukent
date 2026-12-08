@@ -277,13 +277,34 @@ class SqlAlchemyAuthUserRepository(AuthUserRepository):
         if models:
             self.session.flush()
 
-    def delete_password_reset_tokens(self, user_id: UUID, before: datetime | None = None) -> None:
-        statement = delete(schema.PasswordResetToken).where(
-            schema.PasswordResetToken.user_id == user_id
+    def delete_password_reset_tokens(self, user_id: UUID) -> None:
+        self.session.execute(
+            delete(schema.PasswordResetToken).where(schema.PasswordResetToken.user_id == user_id)
         )
-        if before is not None:
-            statement = statement.where(schema.PasswordResetToken.created_at < before)
-        self.session.execute(statement)
+
+    def delete_password_reset_tokens_created_before(self, before: datetime) -> None:
+        self.session.execute(
+            delete(schema.PasswordResetToken).where(schema.PasswordResetToken.created_at < before)
+        )
+
+    def user_has_content(self, user_id: UUID) -> bool:
+        owned = (
+            (schema.Post, schema.Post.user_id),
+            (schema.Comment, schema.Comment.user_id),
+            (schema.ForumTopic, schema.ForumTopic.user_id),
+            (schema.LostPet, schema.LostPet.user_id),
+            (schema.AdoptionPost, schema.AdoptionPost.user_id),
+            (schema.Cat, schema.Cat.created_by),
+            (schema.Like, schema.Like.user_id),
+            (schema.SavedPost, schema.SavedPost.user_id),
+            (schema.Report, schema.Report.reporter_id),
+            (schema.Feedback, schema.Feedback.user_id),
+            (schema.PublicationOperation, schema.PublicationOperation.user_id),
+        )
+        for model, column in owned:
+            if self.session.scalar(select(select(model).where(column == user_id).exists())):
+                return True
+        return False
 
     @staticmethod
     def _to_domain(model: schema.User) -> AuthUser:

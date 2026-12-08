@@ -93,6 +93,12 @@ class AuthUserRepository(Protocol):
 
     def consume_password_reset_tokens(self, user_id: UUID, used_at: datetime) -> None: ...
 
-    def delete_password_reset_tokens(self, user_id: UUID, before: datetime | None = None) -> None:
-        """Delete the user's reset rows created before ``before`` (all rows when None)."""
+    def delete_password_reset_tokens(self, user_id: UUID) -> None: ...
+
+    def delete_password_reset_tokens_created_before(self, before: datetime) -> None:
+        """Delete every account's reset rows older than ``before`` (24-hour retention)."""
+        ...
+
+    def user_has_content(self, user_id: UUID) -> bool:
+        """Whether the account authored, liked, saved, reported or sent anything."""
         ...

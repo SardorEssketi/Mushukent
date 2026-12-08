@@ -83,6 +83,18 @@ class Settings(BaseSettings):
         alias="ACCOUNT_DELETION_TOKEN_EXP_HOURS",
     )
     public_app_base_url: str = Field(default="", alias="PUBLIC_APP_BASE_URL")
+    # Password reset (RET-03, ADR-0029): link lifetime, per-account limits and a global daily
+    # cap on reset emails (the Resend free plan allows 100 emails a day in total).
+    password_reset_token_exp_minutes: int = Field(
+        default=60, ge=5, alias="PASSWORD_RESET_TOKEN_EXP_MINUTES"
+    )
+    password_reset_max_per_hour: int = Field(default=3, ge=1, alias="PASSWORD_RESET_MAX_PER_HOUR")
+    password_reset_min_interval_seconds: int = Field(
+        default=60, ge=0, alias="PASSWORD_RESET_MIN_INTERVAL_SECONDS"
+    )
+    password_reset_daily_email_cap: int = Field(
+        default=30, ge=0, alias="PASSWORD_RESET_DAILY_EMAIL_CAP"
+    )
     resend_api_key: str = Field(default="", alias="RESEND_API_KEY")
     resend_from_email: str = Field(
         default="noreply@mushukistan.uz",
@@ -118,6 +130,11 @@ class Settings(BaseSettings):
 
     rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
     rate_limit_auth_per_minute: int = Field(default=10, alias="RATE_LIMIT_AUTH_PER_MINUTE")
+    # POST /auth/password-reset-requests: its own, smaller per-IP bucket (each request may send
+    # an email to someone else's address).
+    rate_limit_password_reset_per_minute: int = Field(
+        default=3, ge=1, alias="RATE_LIMIT_PASSWORD_RESET_PER_MINUTE"
+    )
     rate_limit_anon_per_minute: int = Field(default=30, alias="RATE_LIMIT_ANON_PER_MINUTE")
     rate_limit_public_read_per_minute: int = Field(
         default=180,

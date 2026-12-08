@@ -26,6 +26,7 @@ def _worker(monkeypatch) -> NotificationWorker:
     )
     monkeypatch.setattr(w, "enqueue_due_followups", lambda now: 0)
     monkeypatch.setattr(w, "enqueue_inactivity", lambda now: 0)
+    monkeypatch.setattr(w, "delete_stale_password_resets", lambda now: 0)
     return w
 
 
@@ -105,3 +106,20 @@ def test_ops_alert_follows_the_api_rule() -> None:
     assert worker_module._build_ops_alert(Settings(ops_alerts_enabled=False, **base)) is None
     assert worker_module._build_ops_alert(Settings(ops_alerts_enabled=True)) is None
     assert callable(worker_module._build_ops_alert(Settings(ops_alerts_enabled=True, **base)))
+
+
+def test_a_failing_reset_cleanup_does_not_hold_back_pushes(monkeypatch) -> None:
+    w = _worker(monkeypatch)
+
+    def broken_cleanup(now):
+        raise RuntimeError("database hiccup")
+
+    def drain(now):
+        w.request_stop()
+        return 0
+
+    drained: list[int] = []
+    monkeypatch.setattr(w, "delete_stale_password_resets", broken_cleanup)
+    monkeypatch.setattr(w, "drain", lambda now: drained.append(1) or drain(now))
+    w.run_forever()
+    assert drained == [1]

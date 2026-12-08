@@ -345,6 +345,11 @@ class UsersService:
                 .values(revoked_at=now)
             )
             session.execute(
+                delete(schema.PasswordResetToken).where(
+                    schema.PasswordResetToken.user_id == user.id
+                )
+            )
+            session.execute(
                 update(schema.Notification)
                 .where(schema.Notification.actor_id == user.id)
                 .values(actor_id=None)

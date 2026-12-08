@@ -1,6 +1,15 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Body,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from posthog import identify_context, new_context
 from structlog import get_logger
 
@@ -19,6 +28,10 @@ from app.features.auth.application.schemas import (
     GoogleLoginRequest,
     LegalAcceptRequest,
     LogoutRequest,
+    PasswordResetConfirmData,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
+    PasswordResetRequestData,
     RefreshTokenRequest,
     ResendVerificationRequest,
     ResendVerificationResponse,
@@ -134,7 +147,11 @@ def change_password(
     auth_service: AuthService = Depends(get_auth_service),
 ) -> Response:
     auth_service.change_password(
-        user.id, payload.current_password, payload.new_password, payload.confirm_password
+        user.id,
+        payload.current_password,
+        payload.new_password,
+        payload.confirm_password,
+        refresh_token=payload.refresh_token,
     )
     posthog_client = getattr(request.app.state, "posthog_client", None)
     if posthog_client is not None:
@@ -314,11 +331,58 @@ def verify_email(
     payload: VerifyEmailRequest,
     auth_service: AuthService = Depends(get_auth_service),
 ) -> VerifyEmailResponse:
-    user = auth_service.verify_email(payload.token)
-    _identify_authenticated_user(request, user, event="email_verified")
+    result = auth_service.verify_email(payload.token, payload.password)
+    _identify_authenticated_user(request, result.user, event="email_verified")
+    session = result.session
+    if session is None:
+        return ApiSuccess(data=VerifyEmailData(verified=True, email=result.user.email))
+    _identify_authenticated_user(
+        request,
+        session.user,
+        event="user_logged_in",
+        properties={"login_method": "verification"},
+    )
     return ApiSuccess(
         data=VerifyEmailData(
             verified=True,
-            email=user.email,
+            email=session.user.email,
+            access_token=session.access_token,
+            refresh_token=session.refresh_token,
+            token_type=session.token_type,
+            expires_in=session.expires_in,
+            user=UserPublic.from_auth_user(session.user),
         )
     )
+
+
+@router.post(
+    "/password-reset-requests",
+    response_model=ApiSuccess[PasswordResetRequestData],
+    response_model_exclude_none=True,
+)
+def request_password_reset(
+    payload: PasswordResetRequest,
+    background_tasks: BackgroundTasks,
+    auth_service: AuthService = Depends(get_auth_service),
+) -> ApiSuccess[PasswordResetRequestData]:
+    """The same answer for every address; the email goes out after the response."""
+    result = auth_service.request_password_reset(payload.email)
+    if result.email is not None:
+        background_tasks.add_task(auth_service.deliver_password_reset, result)
+    return ApiSuccess(data=PasswordResetRequestData(dev_reset_token=result.dev_reset_token))
+
+
+@router.post(
+    "/password-reset-confirmations",
+    response_model=ApiSuccess[PasswordResetConfirmData],
+)
+def confirm_password_reset(
+    request: Request,
+    payload: PasswordResetConfirmRequest,
+    auth_service: AuthService = Depends(get_auth_service),
+) -> ApiSuccess[PasswordResetConfirmData]:
+    user = auth_service.confirm_password_reset(
+        payload.token, payload.new_password, payload.confirm_password
+    )
+    _identify_authenticated_user(request, user, event="password_reset_completed")
+    return ApiSuccess(data=PasswordResetConfirmData(email=user.email))

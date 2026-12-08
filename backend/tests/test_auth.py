@@ -223,6 +223,19 @@ class InMemoryAuthUserRepository:
             if session.user_id == user_id:
                 session.revoked_at = revoked_at
 
+    def revoke_user_refresh_sessions_except(
+        self, user_id: UUID, keep_token_hash: str | None, revoked_at: datetime
+    ) -> None:
+        for session in self.refresh_sessions.values():
+            if session.user_id == user_id and session.token_hash != keep_token_hash:
+                session.revoked_at = revoked_at
+
+    def delete_password_reset_tokens(self, user_id: UUID) -> None:
+        return None
+
+    def user_has_content(self, user_id: UUID) -> bool:
+        return False
+
 
 class InMemorySessionManager:
     @contextmanager
@@ -973,7 +986,7 @@ def test_password_registration_requires_verification_then_allows_login(
     assert excinfo.value.detail["error"]["code"] == "EMAIL_NOT_VERIFIED"
 
     assert registration.dev_verification_token is not None
-    service.verify_email(registration.dev_verification_token)
+    service.verify_email(registration.dev_verification_token, "StrongPass123")
     password_login = service.authenticate_with_password(
         "PASSWORD-USER@example.com", "StrongPass123"
     )
@@ -997,7 +1010,7 @@ def test_verified_password_account_and_google_login_use_the_same_user(
         accept_privacy=True,
     )
     assert registration.dev_verification_token is not None
-    service.verify_email(registration.dev_verification_token)
+    service.verify_email(registration.dev_verification_token, "Password123")
 
     google_login = service.authenticate_with_google_id_token("google-id-token")
     password_login = service.authenticate_with_password("google-user@gmail.com", "Password123")
@@ -1045,7 +1058,7 @@ def test_both_methods_refresh_and_logout_use_the_same_session_system(
         accept_terms=True,
         accept_privacy=True,
     )
-    service.verify_email(registered.dev_verification_token)
+    service.verify_email(registered.dev_verification_token, "Password123")
     google_login = service.authenticate_with_google_id_token("google-id-token")
     password_login = service.authenticate_with_password("google-user@gmail.com", "Password123")
 
@@ -1311,15 +1324,22 @@ def test_register_login_logout_flow(client: TestClient, auth_runtime) -> None:
     assert login_response.status_code == 401
     assert login_response.json()["error"]["code"] == "EMAIL_NOT_VERIFIED"
 
+    verification_token = register_payload["data"]["dev_verification_token"]
+    without_password = client.post("/api/v1/auth/verify-email", json={"token": verification_token})
+    assert without_password.status_code == 422
+    assert without_password.json()["error"]["code"] == "PASSWORD_REQUIRED"
     verify_response = client.post(
         "/api/v1/auth/verify-email",
-        json={"token": register_payload["data"]["dev_verification_token"]},
+        json={"token": verification_token, "password": password},
     )
     assert verify_response.status_code == 200
-    assert verify_response.json()["data"]["verified"] is True
+    verified = verify_response.json()["data"]
+    assert verified["verified"] is True
+    assert verified["user"]["email"] == email
+    assert verified["access_token"] and verified["refresh_token"]
     replayed_verification = client.post(
         "/api/v1/auth/verify-email",
-        json={"token": register_payload["data"]["dev_verification_token"]},
+        json={"token": verification_token, "password": password},
     )
     assert replayed_verification.status_code == 200
     assert replayed_verification.json()["data"]["verified"] is True
@@ -1362,7 +1382,7 @@ def test_logout_does_not_revoke_another_users_refresh_session(
             accept_terms=True,
             accept_privacy=True,
         )
-        auth_service.verify_email(registered.dev_verification_token)
+        auth_service.verify_email(registered.dev_verification_token, "StrongPass123")
         response = client.post(
             "/api/v1/auth/login",
             json={"email": email, "password": "StrongPass123"},
@@ -1416,7 +1436,7 @@ def test_refresh_endpoint_renews_refresh_session_and_new_access_token_works(
 
     verify_response = client.post(
         "/api/v1/auth/verify-email",
-        json={"token": verification_token},
+        json={"token": verification_token, "password": password},
     )
     assert verify_response.status_code == 200
 
@@ -1670,7 +1690,7 @@ def test_password_account_google_login_links_same_verified_gmail_account(
         accept_terms=True,
         accept_privacy=True,
     )
-    auth_service.verify_email(registered.dev_verification_token)
+    auth_service.verify_email(registered.dev_verification_token, "Password123")
     google_attempt = client.post("/api/v1/auth/google", json={"id_token": "google-upper-token"})
     assert google_attempt.status_code == 200
     user_id = google_attempt.json()["data"]["user"]["id"]
@@ -1703,7 +1723,7 @@ def test_simultaneous_google_link_for_two_subjects_keeps_only_one_identity(
         accept_terms=True,
         accept_privacy=True,
     )
-    auth_service.verify_email(registered.dev_verification_token)
+    auth_service.verify_email(registered.dev_verification_token, "Password123")
 
     def authenticate(token: str) -> str:
         try:
@@ -1766,7 +1786,7 @@ def test_google_subject_remains_authoritative_when_claim_email_matches_another_u
         accept_terms=True,
         accept_privacy=True,
     )
-    auth_service.verify_email(other.dev_verification_token)
+    auth_service.verify_email(other.dev_verification_token, "OtherPassword123")
 
     login = client.post(
         "/api/v1/auth/google",
@@ -2224,7 +2244,7 @@ def test_google_collision_requires_password_and_preserves_account(
     registered = service.register(
         email, "Original123", "Original Name", accept_terms=True, accept_privacy=True
     )
-    service.verify_email(registered.dev_verification_token)
+    service.verify_email(registered.dev_verification_token, "Original123")
     payload = {"id_token": token}
     required = client.post("/api/v1/auth/google", json=payload)
     assert required.status_code == 409
@@ -2236,7 +2256,8 @@ def test_google_collision_requires_password_and_preserves_account(
         original_hash = saved.password_hash
         accepted_at = saved.accepted_legal_at
         assert saved.google_subject is None
-        assert session.scalars(select(schema.AuthRefreshSession)).all() == []
+        # Only the session from verifying with the password; the refused attempts added none.
+        assert len(session.scalars(select(schema.AuthRefreshSession)).all()) == 1
     confirmed = client.post("/api/v1/auth/google", json={**payload, "password": "Original123"})
     assert confirmed.status_code == 200
     assert confirmed.json()["data"]["user"]["id"] == str(registered.user.id)
@@ -2256,12 +2277,12 @@ def test_google_collision_requires_password_and_preserves_account(
 @pytest.mark.parametrize(
     ("email", "token"),
     [
-        ("google-user@gmail.com", "google-id-token"),
-        ("workspace-user@workspace.example", "google-workspace-token"),
         ("google-user@example.com", "google-external-token"),
     ],
 )
-def test_pending_password_account_is_never_claimed_by_google(client, auth_runtime, email, token):
+def test_pending_password_account_is_not_claimed_by_a_non_authoritative_google_email(
+    client, auth_runtime, email, token
+):
     _, service = auth_runtime
     registered = service.register(
         email, "Original123", "Pending User", accept_terms=True, accept_privacy=True
@@ -2291,7 +2312,7 @@ def test_pending_password_account_is_never_claimed_by_google(client, auth_runtim
         ).json()["error"]["code"]
         == "EMAIL_NOT_VERIFIED"
     )
-    service.verify_email(registered.dev_verification_token)
+    service.verify_email(registered.dev_verification_token, "Original123")
     result = service.authenticate_with_google_id_token(token, password="Original123")
     assert result.user.id == registered.user.id
 
@@ -2324,7 +2345,7 @@ def test_change_password_requires_current_password_and_preserves_google(client, 
     registered = service.register(
         "google-user@gmail.com", "Original123", "User", accept_terms=True, accept_privacy=True
     )
-    service.verify_email(registered.dev_verification_token)
+    service.verify_email(registered.dev_verification_token, "Original123")
     login = service.authenticate_with_google_id_token("google-id-token")
     headers = {"Authorization": f"Bearer {login.access_token}"}
     payload = {
@@ -2396,7 +2417,7 @@ def test_concurrent_password_confirmations_do_not_overwrite_subject(auth_runtime
         accept_terms=True,
         accept_privacy=True,
     )
-    service.verify_email(registered.dev_verification_token)
+    service.verify_email(registered.dev_verification_token, "Original123")
     barrier = Barrier(2)
 
     class RacingRepository(SqlAlchemyAuthUserRepository):

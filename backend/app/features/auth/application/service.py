@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
@@ -27,7 +27,10 @@ from app.features.auth.application.schemas import (
 )
 from app.features.auth.domain.models import AuthUser
 from app.features.auth.domain.repositories import AuthUserRepository
-from app.features.auth.infrastructure.email import EmailVerificationSender
+from app.features.auth.infrastructure.email import (
+    EmailVerificationSender,
+    PasswordResetSender,
+)
 from app.features.auth.infrastructure.tokens import JoseEmailVerificationTokenService
 from app.infrastructure.db.session import DatabaseSessionManager
 
@@ -48,6 +51,28 @@ class AuthSessionResult:
     # True only when this sign-in created the account (Google sign-up); analytics uses it to
     # tell a registration from a returning login.
     created: bool = False
+
+
+@dataclass(slots=True)
+class VerifyEmailResult:
+    user: AuthUser
+    # Set when the account has a password: verification needed it and signs the user in.
+    session: AuthSessionResult | None = None
+
+
+@dataclass(slots=True)
+class PasswordResetRequestResult:
+    """What to email after the response; nothing to send when ``email`` is None."""
+
+    email: str | None = None
+    # None with an email set: the account has no password, send the "sign in with Google" note.
+    token: str | None = None
+    language: str | None = None
+    dev_reset_token: str | None = None
+
+
+# The day (UTC) for which the reset email cap was already logged, so it is logged once a day.
+_reset_cap_logged_on: date | None = None
 
 
 @dataclass(slots=True)
@@ -75,6 +100,7 @@ class AuthService(AuthenticationService):
         self.access_token_service = access_token_service
         self.email_verification_token_service = JoseEmailVerificationTokenService(settings)
         self.email_verification_sender = EmailVerificationSender(settings)
+        self.password_reset_sender = PasswordResetSender(settings)
         self.google_token_verifier = google_token_verifier
         self.repository_factory = repository_factory
 
@@ -198,7 +224,15 @@ class AuthService(AuthenticationService):
             self._emit_verification_link(user.email, token, user.preferred_language)
             return token if self._is_dev_verification_flow else None
 
-    def verify_email(self, token: str) -> AuthUser:
+    def verify_email(self, token: str, password: str | None = None) -> VerifyEmailResult:
+        """Verify the address of the token (AZ-04, owner decision Q8).
+
+        An account with a password must give it: a wrong or missing password leaves the account
+        unverified, so a person who clicks a link they did not ask for cannot finish someone
+        else's registration. With the right password the user is signed in. An account without a
+        password (Google-created) is verified by the token alone and gets no session: the email
+        link must not become a sign-in link.
+        """
         claims = self.email_verification_token_service.decode_token(token)
         with self.db_session_manager.session_scope() as session:
             repository = self.repository_factory(session)
@@ -211,12 +245,24 @@ class AuthService(AuthenticationService):
                     "INVALID_VERIFICATION_TOKEN",
                     "Invalid or expired verification token.",
                 )
-            if user.email_verified:
-                return user
-            verified = repository.mark_email_verified(user.id)
-            if verified is None:
-                raise api_error(404, "USER_NOT_FOUND", "User not found.")
-            return verified
+            if user.password_hash is None:
+                if not user.email_verified:
+                    user = repository.mark_email_verified(user.id) or user
+                return VerifyEmailResult(user=user)
+            if password is None:
+                raise api_error(
+                    422,
+                    "PASSWORD_REQUIRED",
+                    "Enter your password to finish verification.",
+                    details={"password": ["required"]},
+                )
+            if not self.password_hasher.verify_password(password, user.password_hash):
+                raise api_error(401, "INVALID_CREDENTIALS", "Invalid email or password.")
+            if not user.email_verified:
+                user = repository.mark_email_verified(user.id) or user
+            user = repository.update_last_login_at(user.id, datetime.now(UTC)) or user
+            principal = self._principal_from_user(user)
+        return VerifyEmailResult(user=user, session=self._issue_session(user, principal))
 
     def authenticate_with_google_id_token(
         self,
@@ -311,11 +357,19 @@ class AuthService(AuthenticationService):
                         # A verified Google email is not proof of historical account ownership.
                         # Only already-verified consumer Gmail addresses can skip the password.
                         if not user.email_verified:
+                            if self._may_claim_unverified_account(user, claims, repository):
+                                return self._claim_unverified_account(
+                                    repository,
+                                    user,
+                                    claims,
+                                    accept_terms=accept_terms,
+                                    accept_privacy=accept_privacy,
+                                )
                             raise api_error(
                                 409,
                                 "GOOGLE_ACCOUNT_UNVERIFIED",
                                 "Sign in with email and password to finish email verification "
-                                "first. If you did not create this account, contact support.",
+                                "first, or reset your password.",
                             )
                         if not self._is_consumer_gmail_address(normalized_email):
                             if user.password_hash is None:
@@ -383,6 +437,61 @@ class AuthService(AuthenticationService):
         result.created = created
         return result
 
+    def _may_claim_unverified_account(
+        self, user: AuthUser, claims: GoogleIdTokenClaims, repository: AuthUserRepository
+    ) -> bool:
+        """AZ-04 (ADR-0029): an unverified password registration that never signed in and owns
+        nothing may be taken over by the Gmail or Workspace owner of its address."""
+        return (
+            self._is_google_email_authoritative(claims)
+            and user.is_active
+            and not user.email_verified
+            and user.google_subject is None
+            and user.password_hash is not None
+            and user.last_login_at is None
+            and not repository.user_has_content(user.id)
+        )
+
+    def _claim_unverified_account(
+        self,
+        repository: AuthUserRepository,
+        user: AuthUser,
+        claims: GoogleIdTokenClaims,
+        *,
+        accept_terms: bool,
+        accept_privacy: bool,
+    ) -> AuthSessionResult:
+        # Called inside the caller's transaction with the user row locked.
+        self._validate_legal_acceptance(accept_terms=accept_terms, accept_privacy=accept_privacy)
+        now = datetime.now(UTC)
+        user.google_subject = claims.sub
+        user.legacy_google_unbound = False
+        user.password_hash = None  # the password someone else chose stops working
+        user.email_verified = True
+        if claims.name:
+            user.name = claims.name
+        user.accepted_terms_version = CURRENT_TERMS_VERSION
+        user.accepted_privacy_version = CURRENT_PRIVACY_VERSION
+        user.accepted_legal_at = now
+        user = repository.save(user)
+        repository.delete_password_reset_tokens(user.id)
+        repository.revoke_user_refresh_sessions(user.id, now)
+        user = repository.update_last_login_at(user.id, now) or user
+        logger.info("unverified_account_claimed", user_id=str(user.id))
+        principal = self._principal_from_user(user)
+        refresh_token = self._generate_refresh_token()
+        repository.create_refresh_session(
+            user_id=user.id,
+            token_hash=self._hash_refresh_token(refresh_token),
+            expires_at=now + timedelta(days=self.settings.refresh_session_exp_days),
+        )
+        return AuthSessionResult(
+            user=user,
+            access_token=self.access_token_service.issue_access_token(principal),
+            refresh_token=refresh_token,
+            expires_in=self.settings.jwt_access_token_exp_minutes * 60,
+        )
+
     def accept_legal(
         self,
         user_id: UUID,
@@ -438,8 +547,18 @@ class AuthService(AuthenticationService):
             }
 
     def change_password(
-        self, user_id: UUID, current_password: str, new_password: str, confirmation: str
+        self,
+        user_id: UUID,
+        current_password: str,
+        new_password: str,
+        confirmation: str,
+        refresh_token: str | None = None,
     ) -> None:
+        """Replace the password and sign out every other device (AZ-06).
+
+        The session of ``refresh_token`` stays signed in when it belongs to the user; without a
+        token (older apps) every session is revoked, so the caller signs in again.
+        """
         self._validate_new_password(new_password, confirmation)
         with self.db_session_manager.session_scope() as session:
             repository = self.repository_factory(session)
@@ -452,6 +571,137 @@ class AuthService(AuthenticationService):
                 raise api_error(401, "INVALID_CREDENTIALS", "Invalid current password.")
             user.password_hash = self.password_hasher.hash_password(new_password)
             repository.save(user)
+            keep_hash = None
+            if isinstance(refresh_token, str) and refresh_token.strip():
+                current = repository.get_refresh_session_by_hash(
+                    self._hash_refresh_token(refresh_token.strip())
+                )
+                if current is not None and current.user_id == user.id:
+                    keep_hash = current.token_hash
+            repository.revoke_user_refresh_sessions_except(user.id, keep_hash, datetime.now(UTC))
+            repository.delete_password_reset_tokens(user.id)
+
+    def request_password_reset(self, email: str) -> PasswordResetRequestResult:
+        """Record a reset for the one active account with this address (RET-03, ADR-0029).
+
+        Never raises for an unknown, inactive or throttled address: the route answers the same in
+        every case and sends the email after the response. A Google-only account gets a note to
+        sign in with Google instead of a link (owner decision Q3).
+        """
+        global _reset_cap_logged_on
+        normalized_email = self._normalize_email(email)
+        now = datetime.now(UTC)
+        nothing = PasswordResetRequestResult()
+        with self.db_session_manager.session_scope() as session:
+            repository = self.repository_factory(session)
+            repository.delete_password_reset_tokens_created_before(now - timedelta(hours=24))
+            matching_users = repository.get_users_by_email(normalized_email)
+            if len(matching_users) != 1 or not matching_users[0].is_active:
+                return nothing
+            # The row lock makes concurrent requests for one account take turns at the limits.
+            user = repository.get_by_id_for_update(matching_users[0].id)
+            if user is None or not user.is_active:
+                return nothing
+            hour_count = repository.count_password_reset_tokens_since(
+                user.id, now - timedelta(hours=1)
+            )
+            if hour_count >= self.settings.password_reset_max_per_hour:
+                return nothing
+            latest = repository.latest_password_reset_token_at(user.id)
+            if latest is not None and now - latest < timedelta(
+                seconds=self.settings.password_reset_min_interval_seconds
+            ):
+                return nothing
+            day_start = datetime(now.year, now.month, now.day, tzinfo=UTC)
+            if (
+                repository.count_all_password_reset_tokens_since(day_start)
+                >= self.settings.password_reset_daily_email_cap
+            ):
+                if _reset_cap_logged_on != day_start.date():
+                    _reset_cap_logged_on = day_start.date()
+                    logger.warning("password_reset_daily_cap_reached")
+                return nothing
+
+            if user.password_hash is None:
+                # Never usable: the row only counts toward the limits and the daily cap.
+                repository.create_password_reset_token(
+                    user_id=user.id,
+                    token_hash=self._hash_refresh_token(secrets.token_urlsafe(32)),
+                    created_at=now,
+                    expires_at=now,
+                    used_at=now,
+                )
+                return PasswordResetRequestResult(
+                    email=user.email, token=None, language=user.preferred_language
+                )
+            token = secrets.token_urlsafe(32)
+            repository.create_password_reset_token(
+                user_id=user.id,
+                token_hash=self._hash_refresh_token(token),
+                created_at=now,
+                expires_at=now + timedelta(minutes=self.settings.password_reset_token_exp_minutes),
+            )
+            return PasswordResetRequestResult(
+                email=user.email,
+                token=token,
+                language=user.preferred_language,
+                dev_reset_token=token if self._is_dev_verification_flow else None,
+            )
+
+    def deliver_password_reset(self, result: PasswordResetRequestResult) -> None:
+        """Send the email recorded by ``request_password_reset``; runs after the response."""
+        if result.email is None:
+            return
+        email_domain = result.email.rsplit("@", 1)[-1]
+        try:
+            if result.token is None:
+                self.password_reset_sender.send_google_only_email(
+                    email=result.email, language=result.language
+                )
+            else:
+                self.password_reset_sender.send_reset_email(
+                    email=result.email, token=result.token, language=result.language
+                )
+        except Exception as exc:  # the caller already has its answer
+            logger.warning(
+                "password_reset_email_failed",
+                email_domain=email_domain,
+                error_type=type(exc).__name__,
+            )
+            return
+        logger.info(
+            "password_reset_email_sent",
+            email_domain=email_domain,
+            google_only=result.token is None,
+        )
+
+    def confirm_password_reset(self, token: str, new_password: str, confirmation: str) -> AuthUser:
+        """Set a new password with a reset link (RET-03).
+
+        The address is then verified (the mailbox is proven), every device is signed out and
+        every outstanding link of the account stops working.
+        """
+        self._validate_new_password(new_password, confirmation)
+        invalid = api_error(401, "INVALID_RESET_TOKEN", "Invalid or expired reset link.")
+        token = token.strip()
+        if not token:
+            raise invalid
+        now = datetime.now(UTC)
+        with self.db_session_manager.session_scope() as session:
+            repository = self.repository_factory(session)
+            record = repository.get_password_reset_token_for_update(self._hash_refresh_token(token))
+            if record is None or record.used_at is not None or record.expires_at <= now:
+                raise invalid
+            user = repository.get_by_id_for_update(record.user_id)
+            if user is None or not user.is_active or user.password_hash is None:
+                raise invalid
+            user.password_hash = self.password_hasher.hash_password(new_password)
+            user.email_verified = True
+            user = repository.save(user)
+            repository.consume_password_reset_tokens(user.id, now)
+            repository.revoke_user_refresh_sessions(user.id, now)
+            logger.info("password_reset_completed", user_id=str(user.id))
+            return user
 
     @classmethod
     def _validate_new_password(cls, password: str, confirmation: str) -> None:

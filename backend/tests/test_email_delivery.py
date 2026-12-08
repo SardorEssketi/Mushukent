@@ -14,6 +14,7 @@ from app.features.auth.infrastructure.email import (
     RESEND_USER_AGENT,
     AccountDeletionConfirmationSender,
     EmailVerificationSender,
+    PasswordResetSender,
 )
 
 
@@ -238,3 +239,72 @@ def test_production_settings_require_resend_api_key() -> None:
 def test_production_settings_require_google_oauth_client_id() -> None:
     with pytest.raises(ValueError, match="GOOGLE_OAUTH_CLIENT_ID"):
         _production_settings(GOOGLE_OAUTH_CLIENT_ID="")
+
+
+def _capture_resend(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
+    sent: list[dict[str, object]] = []
+
+    def fake_urlopen(resend_request, timeout: int):
+        sent.append(json.loads(resend_request.data.decode("utf-8")))
+        return StubResponse()
+
+    monkeypatch.setattr(email_module.request, "urlopen", fake_urlopen)
+    return sent
+
+
+@pytest.mark.parametrize(
+    ("language", "subject", "button", "expires"),
+    [
+        ("ru", "Сброс пароля Mushukistan", "Задать новый пароль", "Ссылка действительна 1 час."),
+        ("uz", "Mushukistan parolini tiklash", "Yangi parol oʻrnatish", "Havola 1 soat"),
+        ("en", "Reset your Mushukistan password", "Set a new password", "expires in 1 hour."),
+    ],
+)
+def test_password_reset_email_has_the_link_in_the_account_language(
+    monkeypatch: pytest.MonkeyPatch, language: str, subject: str, button: str, expires: str
+) -> None:
+    sent = _capture_resend(monkeypatch)
+    token = "reset/token+with="
+    PasswordResetSender(_production_settings()).send_reset_email(
+        email="user@example.com", token=token, language=language
+    )
+    payload = sent[0]
+    assert payload["subject"] == subject
+    expected_url = "https://mushukistan.uz/reset-password?token=" + quote(token, safe="")
+    anchors = AnchorCollector()
+    anchors.feed(payload["html"])
+    assert [label for _, label in anchors.anchors] == [button, expected_url]
+    assert all(href == expected_url for href, _ in anchors.anchors)
+    assert expected_url in payload["text"] and expires in payload["text"]
+    assert "‘" not in payload["text"]  # new Uzbek text uses U+02BB, not U+2018
+
+
+@pytest.mark.parametrize(
+    ("language", "label"),
+    [
+        ("ru", "Продолжить с Google"),
+        ("uz", "Google bilan davom etish"),
+        ("en", "Continue with Google"),
+    ],
+)
+def test_google_only_reset_email_has_no_link(
+    monkeypatch: pytest.MonkeyPatch, language: str, label: str
+) -> None:
+    sent = _capture_resend(monkeypatch)
+    PasswordResetSender(_production_settings()).send_google_only_email(
+        email="user@gmail.com", language=language
+    )
+    payload = sent[0]
+    anchors = AnchorCollector()
+    anchors.feed(payload["html"])
+    assert anchors.anchors == []
+    assert "http" not in payload["text"]
+    assert label in payload["text"] and label in payload["html"]
+
+
+def test_reset_emails_are_not_sent_in_development(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = _capture_resend(monkeypatch)
+    sender = PasswordResetSender(_production_settings(APP_ENV="development"))
+    sender.send_reset_email(email="user@example.com", token="t")
+    sender.send_google_only_email(email="user@example.com")
+    assert sent == []

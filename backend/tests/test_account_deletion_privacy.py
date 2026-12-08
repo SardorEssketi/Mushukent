@@ -242,3 +242,24 @@ def test_the_deleter_needs_all_three_settings() -> None:
         )
         is not None
     )
+
+
+def test_account_deletion_removes_password_reset_records(
+    client: TestClient, users_runtime  # noqa: F811
+) -> None:
+    manager = users_runtime.db_session_manager
+    leaving, token = _create_user_with_token(
+        manager, users_runtime.token_service, email="reset-leaving@example.com"
+    )
+    with manager.session_scope() as session:
+        session.add(
+            schema.PasswordResetToken(
+                user_id=leaving.id,
+                token_hash="reset-hash",
+                expires_at=datetime.now(UTC) + timedelta(hours=1),
+            )
+        )
+    response = client.delete("/api/v1/users/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 204, response.text
+    with manager.session_scope() as session:
+        assert session.scalars(select(schema.PasswordResetToken)).all() == []

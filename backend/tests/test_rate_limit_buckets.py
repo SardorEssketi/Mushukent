@@ -163,3 +163,15 @@ def test_forum_writes_use_the_upload_and_forum_edit_buckets(settings) -> None:
         assert _rate_limit_key_and_limit(_request(method, path), settings)[0] == (
             "anon:ip:203.0.113.10"
         )
+
+
+def test_password_reset_requests_have_their_own_smaller_per_ip_bucket(settings) -> None:
+    key, limit = _rate_limit_key_and_limit(
+        _request("POST", "/api/v1/auth/password-reset-requests"), settings
+    )
+    assert key == "password_reset:ip:203.0.113.10"
+    assert limit == 3
+    # Confirming a reset stays in the shared auth bucket.
+    assert _rate_limit_key_and_limit(
+        _request("POST", "/api/v1/auth/password-reset-confirmations"), settings
+    ) == ("auth:ip:203.0.113.10", 10)
