@@ -91,8 +91,12 @@ The `/leaderboards` link still works.
   - "Continue with Google" button
   - simple "or continue with email" divider
   - email and password inputs
+  - "Forgot password?" link under the password (opens Reset Password with the typed email,
+    passed in memory, never in the URL)
   - login button
   - link to Register screen
+  - after a password reset: the email is filled in and an info line says the password changed
+    and every device was signed out (in an Android browser: "sign in to the app")
 - Interactions:
   - submit via button or keyboard action.
   - disable button while request pending.
@@ -136,19 +140,46 @@ The `/leaderboards` link still works.
 
 5.4 Verify Email Screen
 - Purpose: complete email confirmation before allowing password login.
-- Layout:
+- Layout (after sign-up, no link):
   - confirmation title
   - explanatory copy using the pending email address
   - resend verification action
-  - in development only, a quick verify action when a development token is available
-  - link back to Login
+  - in development only, "Verify now" when a development token is available; it opens the
+    same page an email link opens
+  - link back to Login and "Forgot password?"
+- Layout (opened from the email link):
+  - the address from the link, a password field, "Verify and sign in" and "Forgot password?"
+  - the page first tries the link alone; only an account with a password is asked for it
+    (`PASSWORD_REQUIRED`). The right password verifies and signs in; a wrong one shows the
+    error and leaves the account unverified.
+  - an account created with Google is verified by the link alone: "Email verified. Sign in
+    with Google." and a Continue to login button.
 - Interactions:
   - resend verification email
   - resend action starts a 60-second cooldown before it can be pressed again.
-  - submit local development verification token
 - Edge cases:
-  - expired token -> show failure and allow resend
-  - already verified account -> route to Login with success message
+  - expired token -> show failure with Retry and Back to login
+  - already verified account with the link -> the password signs in
+
+5.4a Forgot Password Screen (`/forgot-password`)
+- Purpose: request a reset link (RET-03).
+- Layout: title "Reset password", email field, "Send link", Back to login.
+- After sending, always the same line ("If an account uses this address, we sent an email
+  with a link...") whether or not the address has an account; the button shows "Send again in
+  N s" for 60 seconds. A 429 shows the wait time from `Retry-After` and disables the button
+  for that long.
+- A signed-in user is sent to the Feed.
+
+5.4b Reset Password Screen (`/reset-password?token=...`)
+- Purpose: set a new password from the emailed link.
+- On open the token moves into memory and the address bar shows `/reset-password` without
+  the token (no extra history entry).
+- Layout: title "New password", new password and confirmation (8-128 characters, must
+  match), "Save password".
+- Success: Login with the email filled in and the "password changed, signed out everywhere"
+  line; a tab that was signed in is signed out.
+- A used, expired or missing token: "This link is invalid or has expired. Request a new
+  one." and "Request a new link" (opens Forgot Password).
 
 5.5 Account Security Screen
 - Purpose: let a signed-in user review their email state and manage a Mushukistan password.
@@ -579,6 +610,7 @@ Required screens:
 - Login
 - Register
 - Verify Email
+- Forgot Password / Reset Password
 - Map
 - Create Entry
 - Cat Post / Cat Needs Help Form

@@ -167,23 +167,62 @@ Feature: Authentication
   - Clients shall disable the resend action for 60 seconds after each resend request to prevent duplicate email bursts.
 
 4) POST /api/v1/auth/verify-email
-- Purpose: Confirm a password account's email address.
+- Purpose: Confirm an account's email address; for a password account also sign in.
 - Auth: none
 - Request:
-  {"token":"<verification-token>"}
+  {"token":"<verification-token>","password":"<account password>"}
+  `password` (1-128 chars) is required for an account with a password and ignored otherwise.
 - Response model: VerifyEmailResponse (200)
-  Example response:
+  Password account (signed in; the fields after `email` are the same as login):
   {
     "success": true,
     "data": {
       "verified": true,
-      "email": "user@example.com"
+      "email": "user@example.com",
+      "access_token": "<jwt>",
+      "refresh_token": "<opaque-refresh-token>",
+      "token_type": "Bearer",
+      "expires_in": 3600,
+      "user": {"id":"uuid","email":"user@example.com","name":"Sardor","preferred_language":"ru","is_moderator":false}
     }
   }
+  Account without a password (created with Google): only `verified` and `email`; no session.
 - Errors:
   - 401 INVALID_VERIFICATION_TOKEN
+  - 401 INVALID_CREDENTIALS (wrong password; the account stays unverified)
   - 404 USER_NOT_FOUND
-- Notes: The default expiry is 24 hours. A valid token can be replayed until expiry; repeat verification is idempotent and creates no session. Tokens are not strictly single-use.
+  - 422 PASSWORD_REQUIRED (password account without `password`; the app then asks for it)
+- Notes: The default expiry is 24 hours. A valid token can be replayed until expiry; with the
+  password a replay signs in again. Tokens are not strictly single-use. Rate limit: 10 req/min per IP.
+
+4a) POST /api/v1/auth/password-reset-requests
+- Purpose: Email a password reset link (RET-03, `AUTH.md` section 2.6).
+- Auth: none
+- Request: {"email":"user@example.com"} (no other fields)
+- Response (200), the same for every address, known or not, throttled or not:
+  {"success": true, "data": {"accepted": true}}
+  Development and test only: `data.dev_reset_token` carries the token and no email is sent.
+- Errors: 422 VALIDATION_ERROR (malformed body), 429 RATE_LIMIT_EXCEEDED with Retry-After.
+- Limits: 3 req/min per IP (`RATE_LIMIT_PASSWORD_RESET_PER_MINUTE`); per account 3 links an
+  hour, 1 minute apart; 30 reset emails a day for the whole service. Over a per-account or
+  daily limit the answer is still the success body above, and no email is sent.
+- Notes: The email is sent after the response. An account without a password gets a "sign in
+  with Google" email without a link. The link is `<PUBLIC_APP_BASE_URL>/reset-password?token=...`,
+  valid once for 60 minutes (`PASSWORD_RESET_TOKEN_EXP_MINUTES`).
+
+4b) POST /api/v1/auth/password-reset-confirmations
+- Purpose: Set a new password with a reset token.
+- Auth: none
+- Request: {"token":"<reset-token>","new_password":"...","confirm_password":"..."}
+- Response (200): {"success": true, "data": {"email": "user@example.com"}}
+  No session is returned: every refresh session of the account is revoked, and the user signs
+  in with the new password. The email is returned so the app can fill in Login.
+- Errors:
+  - 401 INVALID_RESET_TOKEN (unknown, used or expired token; inactive account; account
+    without a password)
+  - 422 VALIDATION_ERROR (password policy, `confirm_password` mismatch)
+- Notes: Success also marks the email verified and uses up every other open link of the
+  account. Rate limit: 10 req/min per IP.
 
 5) POST /api/v1/auth/google
 - Purpose: Login via Google id_token
@@ -203,8 +242,12 @@ Feature: Authentication
     Retry this endpoint with the same id_token and optional `password` (1-128 chars).
     The backend revalidates the token and password; a wrong password returns 401
     INVALID_CREDENTIALS. No account ID or email supplied by Flutter selects a target.
-  - Unverified existing accounts return GOOGLE_ACCOUNT_UNVERIFIED without mutation.
-    Finish normal email/password verification first; unknown pending accounts need support.
+  - An unverified password account that never signed in and owns no content is taken over
+    by the owner of an authoritative Google email (Gmail/Googlemail or hosted Workspace):
+    the password is cleared, the sub bound, the email verified, and the response is a
+    session (`AUTH.md` section 2.4, ADR-0029). Legal acceptance is required.
+  - Other unverified accounts return 409 GOOGLE_ACCOUNT_UNVERIFIED without mutation; the
+    owner of the address can reset the password (4a), which also verifies it.
   - Unbound passwordless external legacy rows, different bound subjects, and
     ambiguous matches fail closed with GOOGLE_IDENTITY_CONFLICT.
   - New external non-hosted emails remain locally unverified; Google login by sub
@@ -215,7 +258,9 @@ Account Security (authenticated)
 - GET /api/v1/auth/methods returns has_password, google_connected, email_verified.
   Current UI displays only email state and Change password when applicable.
 - POST /api/v1/auth/change-password requires current_password, new_password,
-  confirm_password. Success: 204. Existing sessions follow the current MVP policy.
+  confirm_password, and accepts the caller's own `refresh_token`. Success: 204. Every other
+  refresh session of the user is revoked (AZ-06); the session of the given refresh token is
+  kept when it belongs to the user. Open password reset links are deleted.
 - /auth/set-password and /auth/connect-google are removed (404). Old clients
   must update. There is no add-password, unlink, or password-removal operation.
 

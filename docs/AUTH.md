@@ -36,8 +36,17 @@ MVP constraints:
 2.3 Email Verification
 - Client submits verification token received through email delivery.
 - Backend validates token signature, issuer, audience, expiration, and token type.
-- Backend marks the matching user as `email_verified = true`.
-- Verification tokens expire after 24 hours by default. Replay before expiry is idempotent and does not issue a session or change other account data; tokens are not strictly single-use.
+- An account with a password must also send that password (AZ-04, owner decision 2026-12-06).
+  Without it the answer is 422 `PASSWORD_REQUIRED`; a wrong password is 401
+  `INVALID_CREDENTIALS` and the account stays unverified. A person who opens a link they did not
+  ask for therefore cannot finish someone else's registration.
+- With the right password the backend marks the user `email_verified = true`, records the
+  sign-in and returns a session (the same tokens as login), so the user is signed in at once.
+- An account without a password (created with Google) is verified by the token alone and gets
+  no session: an emailed link never becomes a sign-in link. The app then says "sign in with
+  Google".
+- Verification tokens expire after 24 hours by default. Replay before expiry with the password
+  signs in again; tokens are not strictly single-use.
 - Development flow may expose the verification token in API responses for local testing; production must deliver the token by email provider only. Verification tokens are not logged.
 
 2.4 Google OAuth Login
@@ -58,13 +67,20 @@ MVP constraints:
   Mushukistan password in the same Google login request. The client asks once
   inside sign-in and reuses the token only in memory for that attempt. Every
   retry verifies the Google token again. Later Google sign-ins use sub directly.
-- An unverified account is never automatically claimed, verified, or cleared by
-  Google. Finish password login/email verification first, then retry Google.
-  A person who did not create the pending account must contact support. This
-  accepts a registration-squatting availability risk rather than data exposure.
-  email_verified is a mailbox-status flag, not pending-registration provenance.
-  The schema does not guarantee that unverified rows own no data; unverified
-  bound Google accounts can already use the app. The flag cannot authorize reclaiming data.
+- An unverified password account is claimed by Google only when all of these hold
+  (AZ-04, ADR-0029): the Google email is authoritative (Gmail/Googlemail or a hosted
+  Workspace domain), the account is active, unverified, has no bound sub, has a password,
+  has never signed in (`last_login_at` is null) and owns no content (posts, comments, forum
+  topics, lost-pet and adoption posts, cats it created, likes, saved posts, reports,
+  feedback, publication operations). The claim binds the sub, clears the password someone
+  else chose, marks the email verified, takes the Google name, records the legal
+  acceptance sent with the request, deletes reset links, revokes refresh sessions, logs
+  `unverified_account_claimed` (no personal data) and signs the user in, all in one
+  transaction.
+- Any other unverified account is not claimed: Google answers 409
+  `GOOGLE_ACCOUNT_UNVERIFIED` ("finish email verification first, or reset your
+  password"). A password reset (section 2.6) also verifies the address, so the mailbox
+  owner can always recover it.
 - Passwordless legacy Gmail/Googlemail rows with verified email follow the same
   bounded Gmail rule. External legacy rows without a bound sub need support;
   current ownership of a reassigned address does not prove historical ownership.
@@ -82,6 +98,34 @@ MVP constraints:
   for revocation without storing the renewed credentials.
 - Backend revokes the matching refresh session only when it belongs to the authenticated user, or all active refresh sessions for that user when no token is provided.
 - Access-token blacklist remains out of MVP scope.
+
+2.6 Password Reset (RET-03, owner decisions 2026-12-06)
+- `POST /auth/password-reset-requests` with an email always answers the same success body,
+  whether or not an account uses the address; the email is sent after the response
+  (background task), so the answer time does not tell either.
+- A link is created only for exactly one active account with that normalized email, and
+  only within the limits: 3 per account per hour, 1 minute apart, and 30 reset emails per
+  day for the whole service (counted from midnight UTC; the first refusal of the day logs
+  `password_reset_daily_cap_reached`). The request route is also limited to 3 per minute
+  per IP. A refused request still gets the same answer.
+- An account without a password (Google-only) gets an email that says to sign in with
+  Google; no link is created and no password can be set that way.
+- The link (`/reset-password?token=...` on the web app) carries a random token
+  (`secrets.token_urlsafe(32)`); only its SHA-256 hash is stored
+  (`password_reset_tokens`). It works once and expires after 60 minutes. The web page
+  moves the token out of the address bar into memory as soon as it opens.
+- `POST /auth/password-reset-confirmations` with the token and the new password twice
+  checks the password policy (section 7.3), then sets the password, marks the email
+  verified, uses up every open link of the account, revokes every refresh session (all
+  devices sign out) and logs `password_reset_completed`. A used, expired or unknown token,
+  an inactive account, or an account without a password gets 401 `INVALID_RESET_TOKEN`.
+- The app then opens Login with the email filled in and says that every device was signed
+  out. Already issued access tokens stay valid until they expire (section 2.5).
+- Reset records are deleted 24 hours after they were created (by the next request and by
+  the notification worker) and when the account is deleted.
+- Development (`APP_ENV` `development`/`test`) returns `dev_reset_token` in the answer and
+  sends no email; production never returns it. Tokens and passwords are never logged;
+  email logs name only the email domain.
 
 3. JWT Strategy
 ---------------
@@ -200,12 +244,15 @@ bounded retry after an integrity violation. A locked read refreshes ORM state.
 - Add password and manual Google connection are removed from UI and backend.
   /auth/set-password and /auth/connect-google now return 404. Old clients must
   update for these actions and for inline collision confirmation.
-- Google-only users continue using Google. No password recovery feature is
-  claimed; a separate password reset design remains outside this change.
+- Google-only users continue using Google. Password reset (section 2.6) never sets
+  a password on a Google-only account.
 - legacy_google_unbound stays as historical schema metadata, is cleared on
   binding, and grants no authority. Removing the column would needlessly add a migration.
-- Password changes retain the existing session policy. Account Security shows
-  email verification, Change password when applicable, and Log out.
+- A password change signs out every other device (AZ-06): the client sends its own
+  refresh token with the request and the backend revokes every other refresh session of
+  the user, and deletes open reset links. Without a matching refresh token all sessions
+  are revoked. Account Security shows email verification, Change password when
+  applicable, and Log out.
 
 8. Account Lifecycle
 --------------------
@@ -237,7 +284,8 @@ bounded retry after an integrity violation. A locked read refreshes ORM state.
 
 9. Security Controls Specific to Auth
 -------------------------------------
-- Rate limit auth endpoints (10 req/min per IP).
+- Rate limit auth endpoints (10 req/min per IP); password reset requests have their own
+  bucket (3 req/min per IP) and the per-account and daily limits of section 2.6.
 - Generic login error messages to avoid account enumeration.
 - Use HTTPS in production only.
 - Rotate JWT signing secret manually when needed.
@@ -253,10 +301,11 @@ This document aligns to these endpoint families in `API.md`:
 - `POST /api/v1/auth/logout`
 - `GET /api/v1/auth/methods`
 - `POST /api/v1/auth/change-password`
+- `POST /api/v1/auth/password-reset-requests`
+- `POST /api/v1/auth/password-reset-confirmations`
 
 11. Out of Scope for MVP
 ------------------------
-- Password reset via email
 - MFA
 - Access-token revocation blacklist (refresh-session revocation is implemented)
 - Single sign-on beyond Google
@@ -264,7 +313,6 @@ This document aligns to these endpoint families in `API.md`:
 
 12. Future Evolution (Post-MVP)
 -------------------------------
-- Add password reset flow.
 - Add MFA for moderators.
 - Add audit table for auth events.
 - Move to asymmetric JWT signing and automated key rotation.
@@ -272,6 +320,9 @@ This document aligns to these endpoint families in `API.md`:
 Change Log
 ----------
 - 2026-07-23: Initial MVP auth architecture document.
+- 2026-12-08: Password reset by email (2.6); verification needs the password and signs in
+  (2.3); Google may claim a never-used unverified account (2.4, ADR-0029); a password
+  change signs out the other devices (7.4).
 
 
 Compatibility and session audit (2026-09-27)

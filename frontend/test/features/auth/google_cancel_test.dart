@@ -2,6 +2,7 @@
 // raw SDK text ("[16] Cancelled by user."), keeps what was typed and creates
 // no session; real failures get a localized message.
 import 'package:flutter/material.dart';
+import '../../support/auth_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -95,7 +96,7 @@ void main() {
       final state = container.read(authControllerProvider);
       expect(state.isAuthenticated, isFalse);
       expect(state.hasError, isFalse);
-      expect(state.message, isNull);
+      expect(authText(state), isNull);
       expect(repository.lastGoogleIdToken, isNull);
     });
 
@@ -146,7 +147,7 @@ void main() {
           throwsA(isA<GoogleSignInFlowException>()),
         );
         final state = container.read(authControllerProvider);
-        expect(state.message, expected, reason: '$failure');
+        expect(authText(state), expected, reason: '$failure');
         expect(state.isAuthenticated, isFalse);
       }
     });
@@ -158,7 +159,7 @@ void main() {
       await expectLater(
           container.read(authControllerProvider.notifier).loginWithGoogle(),
           throwsA(isA<GoogleSignInFlowException>()));
-      final message = container.read(authControllerProvider).message!;
+      final message = authText(container.read(authControllerProvider))!;
       expect(message, isNot(contains('[16]')));
       expect(message, isNot(contains('Cancelled by user')));
     });

@@ -3,10 +3,14 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.features.auth.domain.models import AuthRefreshSession, AuthUser
+from app.features.auth.domain.models import (
+    AuthPasswordResetToken,
+    AuthRefreshSession,
+    AuthUser,
+)
 from app.features.auth.domain.repositories import AuthUserRepository
 from app.infrastructure.db.models import schema
 
@@ -187,6 +191,121 @@ class SqlAlchemyAuthUserRepository(AuthUserRepository):
         if models:
             self.session.flush()
 
+    def revoke_user_refresh_sessions_except(
+        self, user_id: UUID, keep_token_hash: str | None, revoked_at: datetime
+    ) -> None:
+        statement = select(schema.AuthRefreshSession).where(
+            schema.AuthRefreshSession.user_id == user_id,
+            schema.AuthRefreshSession.revoked_at.is_(None),
+        )
+        if keep_token_hash is not None:
+            statement = statement.where(schema.AuthRefreshSession.token_hash != keep_token_hash)
+        models = self.session.scalars(statement).all()
+        for model in models:
+            model.revoked_at = revoked_at
+        if models:
+            self.session.flush()
+
+    def create_password_reset_token(
+        self,
+        *,
+        user_id: UUID,
+        token_hash: str,
+        created_at: datetime,
+        expires_at: datetime,
+        used_at: datetime | None = None,
+    ) -> AuthPasswordResetToken:
+        model = schema.PasswordResetToken(
+            user_id=user_id,
+            token_hash=token_hash,
+            created_at=created_at,
+            expires_at=expires_at,
+            used_at=used_at,
+        )
+        self.session.add(model)
+        self.session.flush()
+        return self._reset_to_domain(model)
+
+    def count_password_reset_tokens_since(self, user_id: UUID, since: datetime) -> int:
+        return int(
+            self.session.scalar(
+                select(func.count())
+                .select_from(schema.PasswordResetToken)
+                .where(
+                    schema.PasswordResetToken.user_id == user_id,
+                    schema.PasswordResetToken.created_at >= since,
+                )
+            )
+            or 0
+        )
+
+    def count_all_password_reset_tokens_since(self, since: datetime) -> int:
+        return int(
+            self.session.scalar(
+                select(func.count())
+                .select_from(schema.PasswordResetToken)
+                .where(schema.PasswordResetToken.created_at >= since)
+            )
+            or 0
+        )
+
+    def latest_password_reset_token_at(self, user_id: UUID) -> datetime | None:
+        return self.session.scalar(
+            select(func.max(schema.PasswordResetToken.created_at)).where(
+                schema.PasswordResetToken.user_id == user_id
+            )
+        )
+
+    def get_password_reset_token_for_update(self, token_hash: str) -> AuthPasswordResetToken | None:
+        model = self.session.scalar(
+            select(schema.PasswordResetToken)
+            .where(schema.PasswordResetToken.token_hash == token_hash)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return self._reset_to_domain(model) if model is not None else None
+
+    def consume_password_reset_tokens(self, user_id: UUID, used_at: datetime) -> None:
+        models = self.session.scalars(
+            select(schema.PasswordResetToken).where(
+                schema.PasswordResetToken.user_id == user_id,
+                schema.PasswordResetToken.used_at.is_(None),
+            )
+        ).all()
+        for model in models:
+            model.used_at = used_at
+        if models:
+            self.session.flush()
+
+    def delete_password_reset_tokens(self, user_id: UUID) -> None:
+        self.session.execute(
+            delete(schema.PasswordResetToken).where(schema.PasswordResetToken.user_id == user_id)
+        )
+
+    def delete_password_reset_tokens_created_before(self, before: datetime) -> None:
+        self.session.execute(
+            delete(schema.PasswordResetToken).where(schema.PasswordResetToken.created_at < before)
+        )
+
+    def user_has_content(self, user_id: UUID) -> bool:
+        owned = (
+            (schema.Post, schema.Post.user_id),
+            (schema.Comment, schema.Comment.user_id),
+            (schema.ForumTopic, schema.ForumTopic.user_id),
+            (schema.LostPet, schema.LostPet.user_id),
+            (schema.AdoptionPost, schema.AdoptionPost.user_id),
+            (schema.Cat, schema.Cat.created_by),
+            (schema.Like, schema.Like.user_id),
+            (schema.SavedPost, schema.SavedPost.user_id),
+            (schema.Report, schema.Report.reporter_id),
+            (schema.Feedback, schema.Feedback.user_id),
+            (schema.PublicationOperation, schema.PublicationOperation.user_id),
+        )
+        for model, column in owned:
+            if self.session.scalar(select(select(model).where(column == user_id).exists())):
+                return True
+        return False
+
     @staticmethod
     def _to_domain(model: schema.User) -> AuthUser:
         return AuthUser(
@@ -221,5 +340,16 @@ class SqlAlchemyAuthUserRepository(AuthUserRepository):
             expires_at=model.expires_at,
             revoked_at=model.revoked_at,
             last_used_at=model.last_used_at,
+            created_at=model.created_at,
+        )
+
+    @staticmethod
+    def _reset_to_domain(model: schema.PasswordResetToken) -> AuthPasswordResetToken:
+        return AuthPasswordResetToken(
+            id=model.id,
+            user_id=model.user_id,
+            token_hash=model.token_hash,
+            expires_at=model.expires_at,
+            used_at=model.used_at,
             created_at=model.created_at,
         )

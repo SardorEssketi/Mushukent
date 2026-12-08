@@ -125,12 +125,18 @@ Users shall be able to:
 
 register using email;
 sign in using Google;
+reset a forgotten password by an emailed link (the link works once, for one hour, and signs
+out every device);
 manage their profile;
 choose a preferred app language after email verification and sign-in.
 
 Email registration shall require a non-empty display name.
 
 Email verification resend controls shall use a visible cooldown before the user can request another verification email.
+
+Finishing email verification for an account with a password shall ask for that password and
+then sign the user in. Auth messages (sign-up, login, verification, reset) shall be shown in
+the app language from the server's error code, not the server's English text.
 
 Supported MVP languages:
 

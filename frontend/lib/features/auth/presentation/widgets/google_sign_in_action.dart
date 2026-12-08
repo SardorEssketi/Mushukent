@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../application/auth_controller.dart';
 import '../../infrastructure/google_sign_in_service.dart';
@@ -123,7 +124,11 @@ class _ConfirmPasswordState extends ConsumerState<_ConfirmPassword> {
           );
       if (mounted) Navigator.of(context).pop();
     } on MushukistanApiException catch (error) {
-      if (mounted) setState(() => _error = error.userMessage);
+      if (mounted) {
+        setState(
+          () => _error = ref.read(authMessageStringsProvider).apiError(error),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

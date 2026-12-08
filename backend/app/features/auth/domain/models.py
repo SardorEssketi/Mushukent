@@ -38,3 +38,13 @@ class AuthRefreshSession:
     revoked_at: datetime | None = None
     last_used_at: datetime | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+
+@dataclass(slots=True)
+class AuthPasswordResetToken:
+    id: UUID
+    user_id: UUID
+    token_hash: str
+    expires_at: datetime
+    used_at: datetime | None = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))

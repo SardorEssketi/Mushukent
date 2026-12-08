@@ -262,6 +262,16 @@ class NotificationWorker:
                 preference.last_inactivity_cycle_at = last_active_at
         return count
 
+    def delete_stale_password_resets(self, now: datetime) -> int:
+        """Password reset records are kept for 24 hours (ADR-0029, privacy policy)."""
+        with self.manager.session_scope() as session:
+            result = session.execute(
+                delete(schema.PasswordResetToken).where(
+                    schema.PasswordResetToken.created_at < now - timedelta(hours=24)
+                )
+            )
+            return int(result.rowcount or 0)
+
     def _claim(self, now: datetime, batch_size: int = CLAIM_BATCH_SIZE) -> list[UUID]:
         with self.manager.session_scope() as session:
             session.execute(
@@ -549,6 +559,11 @@ class NotificationWorker:
                     self.enqueue_due_followups(now)
                     self.enqueue_inactivity(now)
                     last_scheduled = now
+                    # Its own try: a cleanup failure must not hold back pushes.
+                    try:
+                        self.delete_stale_password_resets(now)
+                    except Exception:
+                        logger.exception("password_reset_cleanup_failed")
                 self.drain(now)
             except Exception:
                 logger.exception("notification_worker_pass_failed")

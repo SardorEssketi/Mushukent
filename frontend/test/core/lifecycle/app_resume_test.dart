@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../support/auth_text.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,7 +126,7 @@ void main() {
       );
       await controller.revalidateSession();
       expect(controller.state.phase, AuthPhase.unauthenticated);
-      expect(controller.state.message, contains('expired'));
+      expect(authText(controller.state), contains('expired'));
     });
 
     test('a temporary network failure keeps the user signed in', () async {

@@ -37,6 +37,7 @@ def test_metadata_discovers_application_tables() -> None:
         "places",
         "place_category_links",
         "auth_refresh_sessions",
+        "password_reset_tokens",
         "notification_preferences",
         "notifications",
         "notification_devices",

@@ -10,6 +10,7 @@ import '../../../core/storage/token_store_provider.dart';
 import '../../../core/storage/token_store.dart';
 import '../../../core/startup/startup_log.dart';
 import '../domain/auth_models.dart';
+import '../domain/auth_notice.dart';
 import '../domain/auth_repository.dart';
 import '../infrastructure/auth_repository_impl.dart';
 import '../infrastructure/google_sign_in_service.dart';
@@ -42,10 +43,10 @@ class AuthState {
   const AuthState._({
     required this.phase,
     this.user,
-    this.message,
+    this.notice,
     this.fieldErrors = const <String, String>{},
     this.retryable = false,
-    this.messageIsError = false,
+    this.prefillEmail,
     this.pendingVerificationEmail,
     this.devVerificationToken,
     this.reconnecting = false,
@@ -54,10 +55,14 @@ class AuthState {
 
   final AuthPhase phase;
   final MushukistanUser? user;
-  final String? message;
+
+  /// What to tell the user, as a code: screens localize it (`AuthMessageStrings`).
+  final AuthNotice? notice;
   final Map<String, String> fieldErrors;
   final bool retryable;
-  final bool messageIsError;
+
+  /// An address for Login to fill in (after a password reset). Never put in a URL.
+  final String? prefillEmail;
   final String? pendingVerificationEmail;
   final String? devVerificationToken;
 
@@ -79,23 +84,25 @@ class AuthState {
   bool get hasUnconfirmedSession => phase == AuthPhase.sessionUnavailable;
   bool get isBusy =>
       phase == AuthPhase.restoring || phase == AuthPhase.authenticating;
-  bool get hasError =>
-      messageIsError && message != null && message!.trim().isNotEmpty;
+  bool get hasError => notice != null && notice!.isError && !notice!.isEmpty;
+
+  /// A notice that is not an error (for example "password changed").
+  bool get hasInfo => notice != null && !notice!.isError && !notice!.isEmpty;
   factory AuthState.initial() => const AuthState._(phase: AuthPhase.initial);
 
   factory AuthState.restoring() =>
       const AuthState._(phase: AuthPhase.restoring);
 
   factory AuthState.unauthenticated({
-    String? message,
+    AuthNotice? notice,
     Map<String, String> fieldErrors = const <String, String>{},
-    bool messageIsError = true,
+    String? prefillEmail,
   }) {
     return AuthState._(
       phase: AuthPhase.unauthenticated,
-      message: message,
+      notice: notice,
       fieldErrors: fieldErrors,
-      messageIsError: messageIsError,
+      prefillEmail: prefillEmail,
     );
   }
 
@@ -104,14 +111,12 @@ class AuthState {
 
   factory AuthState.verificationRequired({
     required String email,
-    String? message,
+    AuthNotice? notice,
     String? devVerificationToken,
-    bool messageIsError = false,
   }) {
     return AuthState._(
       phase: AuthPhase.verificationRequired,
-      message: message,
-      messageIsError: messageIsError,
+      notice: notice,
       pendingVerificationEmail: email,
       devVerificationToken: devVerificationToken,
     );
@@ -122,14 +127,14 @@ class AuthState {
   }
 
   factory AuthState.sessionUnavailable({
-    required String message,
+    required AuthNotice notice,
     bool retryable = true,
     bool reconnecting = false,
     DateTime? busyUntil,
   }) {
     return AuthState._(
       phase: AuthPhase.sessionUnavailable,
-      message: message,
+      notice: notice,
       retryable: retryable,
       reconnecting: reconnecting,
       busyUntil: busyUntil,
@@ -137,14 +142,13 @@ class AuthState {
   }
 
   factory AuthState.failure({
-    required String message,
+    required AuthNotice notice,
     bool retryable = true,
   }) {
     return AuthState._(
       phase: AuthPhase.failure,
-      message: message,
+      notice: notice,
       retryable: retryable,
-      messageIsError: true,
     );
   }
 }
@@ -285,10 +289,10 @@ class AuthController extends StateNotifier<AuthState> {
         if (session.user.id == userId) {
           state = AuthState.authenticated(session.user);
         }
-      case SessionRestoreInvalid(:final message):
+      case SessionRestoreInvalid():
         logStartupStage('Session revalidation: credentials rejected');
         _cancelReconnect();
-        state = AuthState.unauthenticated(message: message);
+        state = AuthState.unauthenticated(notice: _invalidSessionNotice(result));
       case SessionRestoreMissing():
       case SessionRestoreFailure():
         // Missing: credentials changed underneath (another login or a logout elsewhere), which
@@ -342,7 +346,7 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   void _enterSessionUnavailable(
-    String message,
+    AuthNotice notice,
     bool retryable, {
     bool busy = false,
     Duration? retryAfter,
@@ -353,7 +357,7 @@ class AuthController extends StateNotifier<AuthState> {
       _busyUntil = null;
     }
     state = AuthState.sessionUnavailable(
-      message: message,
+      notice: notice,
       retryable: retryable,
       busyUntil: _busyUntil,
     );
@@ -367,7 +371,7 @@ class AuthController extends StateNotifier<AuthState> {
     // flashing the startup spinner, and never drops back to guest UI in between.
     state = wasUnavailable
         ? AuthState.sessionUnavailable(
-            message: state.message ?? 'Session check failed.',
+            notice: state.notice ?? _sessionCheckFailed,
             retryable: state.retryable,
             reconnecting: true,
           )
@@ -379,7 +383,8 @@ class AuthController extends StateNotifier<AuthState> {
       if (epoch != _authEpoch) return;
       logStartupStage('Authentication restore timed out; session kept');
       _enterSessionUnavailable(
-          'Session check timed out. Please try again.', true);
+          const AuthNotice(AuthNoticeCode.sessionCheckTimedOut, isError: true),
+          true);
       return;
     } catch (_) {
       if (epoch != _authEpoch) return;
@@ -389,7 +394,7 @@ class AuthController extends StateNotifier<AuthState> {
       if (epoch != _authEpoch) return;
       if (stored == true) {
         logStartupStage('Authentication restore failed; session kept');
-        _enterSessionUnavailable('Session check failed.', true);
+        _enterSessionUnavailable(_sessionCheckFailed, true);
         return;
       }
       _cancelReconnect();
@@ -400,7 +405,7 @@ class AuthController extends StateNotifier<AuthState> {
       }
       logStartupStage('Authentication restore failed; retry offered');
       state = AuthState.failure(
-        message: 'Session check failed.',
+        notice: _sessionCheckFailed,
         retryable: true,
       );
       return;
@@ -412,13 +417,12 @@ class AuthController extends StateNotifier<AuthState> {
         _cancelReconnect();
         state = AuthState.unauthenticated();
         break;
-      case SessionRestoreInvalid(:final message):
+      case SessionRestoreInvalid():
         logStartupStage('Authentication restore cleared invalid session');
         _cancelReconnect();
-        state = AuthState.unauthenticated(message: message);
+        state = AuthState.unauthenticated(notice: _invalidSessionNotice(result));
         break;
       case SessionRestoreFailure(
-          :final message,
           :final retryable,
           :final busy,
           :final retryAfter,
@@ -427,7 +431,7 @@ class AuthController extends StateNotifier<AuthState> {
             ? 'Authentication restore: server busy; session kept'
             : 'Authentication restore unavailable; session kept');
         _enterSessionUnavailable(
-          message,
+          _sessionCheckFailed,
           retryable,
           busy: busy,
           retryAfter: retryAfter,
@@ -502,12 +506,11 @@ class AuthController extends StateNotifier<AuthState> {
       if (error.code == 'EMAIL_NOT_VERIFIED') {
         state = AuthState.verificationRequired(
           email: credentials.email.trim(),
-          message: error.userMessage,
-          messageIsError: true,
+          notice: AuthNotice.fromApi(error),
         );
       } else {
         state = AuthState.unauthenticated(
-          message: error.userMessage,
+          notice: AuthNotice.fromApi(error),
           fieldErrors: _fieldErrorsFromDetails(error.details),
         );
       }
@@ -521,14 +524,12 @@ class AuthController extends StateNotifier<AuthState> {
       final verification = await _repository.register(credentials);
       state = AuthState.verificationRequired(
         email: verification.email,
-        message:
-            'If an account can be registered with this email, check your inbox '
-            'for next steps. If you already have an account, sign in.',
+        notice: const AuthNotice(AuthNoticeCode.registered),
         devVerificationToken: verification.devVerificationToken,
       );
     } on MushukistanApiException catch (error) {
       state = AuthState.unauthenticated(
-        message: error.userMessage,
+        notice: AuthNotice.fromApi(error),
         fieldErrors: _fieldErrorsFromDetails(error.details),
       );
       rethrow;
@@ -536,7 +537,7 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   /// [describeFailure] turns a Google flow failure into the localized message
-  /// shown on Login; without it a neutral English text is used. Cancelling the
+  /// shown on Login; without it the failure's own notice code is used. Cancelling the
   /// Google sheet is not an error: it leaves no message (and clears an old one).
   Future<void> loginWithGoogle({
     Future<void> Function(String token)? onPasswordRequired,
@@ -553,13 +554,15 @@ class AuthController extends StateNotifier<AuthState> {
         state = AuthState.unauthenticated();
         return;
       }
+      final described = describeFailure?.call(error.failure);
       state = AuthState.unauthenticated(
-        message: describeFailure?.call(error.failure) ??
-            _defaultGoogleFailureMessage(error.failure),
+        notice: described != null
+            ? AuthNotice.localized(described)
+            : _googleFailureNotice(error.failure),
       );
       rethrow;
     } on MushukistanApiException catch (error) {
-      state = AuthState.unauthenticated(message: error.userMessage);
+      state = AuthState.unauthenticated(notice: AuthNotice.fromApi(error));
       if (error.code == 'GOOGLE_PASSWORD_REQUIRED' &&
           onPasswordRequired != null) {
         await onPasswordRequired(idToken);
@@ -583,7 +586,7 @@ class AuthController extends StateNotifier<AuthState> {
       state = AuthState.authenticated(session.user);
     } on MushukistanApiException catch (error) {
       if (epoch != _authEpoch) return;
-      state = AuthState.unauthenticated(message: error.userMessage);
+      state = AuthState.unauthenticated(notice: AuthNotice.fromApi(error));
       rethrow;
     }
   }
@@ -594,7 +597,7 @@ class AuthController extends StateNotifier<AuthState> {
         : state.pendingVerificationEmail;
     if (targetEmail == null || targetEmail.isEmpty) {
       state = AuthState.unauthenticated(
-        message: 'Email is required.',
+        notice: const AuthNotice(AuthNoticeCode.emailRequired, isError: true),
       );
       return;
     }
@@ -603,33 +606,74 @@ class AuthController extends StateNotifier<AuthState> {
       final verification = await _repository.resendVerification(targetEmail);
       state = AuthState.verificationRequired(
         email: verification.email,
-        message:
-            'If an unverified account uses this address, check your inbox for '
-            'a verification link.',
+        notice: const AuthNotice(AuthNoticeCode.verificationResent),
         devVerificationToken: verification.devVerificationToken,
       );
     } on MushukistanApiException catch (error) {
       state = AuthState.verificationRequired(
         email: targetEmail,
-        message: error.userMessage,
+        notice: AuthNotice.fromApi(error),
         devVerificationToken: state.devVerificationToken,
-        messageIsError: true,
       );
       rethrow;
     }
   }
 
-  Future<void> verifyEmail(String token) async {
-    try {
-      await _repository.verifyEmail(token);
-      state = AuthState.unauthenticated(
-        message: 'Email verified. You can sign in now.',
-        messageIsError: false,
+  /// Verifies the address of an email link (AZ-04). An account with a password must give it and
+  /// is then signed in; a Google-created account is verified by the token alone and is told to
+  /// sign in with Google. Errors are thrown to the verify page, which shows them itself.
+  Future<EmailVerificationOutcome> verifyEmail(String token,
+      {String? password}) async {
+    if (_logoutInFlight != null) {
+      throw const MushukistanApiException(
+        kind: ApiFailureKind.unknown,
+        code: 'SESSION_CHANGED',
+        message: 'Session changed.',
       );
-    } on MushukistanApiException catch (error) {
-      state = AuthState.unauthenticated(message: error.userMessage);
-      rethrow;
     }
+    _authEpoch++;
+    _cancelReconnect();
+    final epoch = _authEpoch;
+    final result = await _repository.verifyEmail(token, password: password);
+    final session = result.session;
+    if (epoch != _authEpoch) return EmailVerificationOutcome.verified;
+    if (session != null) {
+      state = AuthState.authenticated(session.user);
+      return EmailVerificationOutcome.signedIn;
+    }
+    state = AuthState.unauthenticated(
+      notice: const AuthNotice(AuthNoticeCode.emailVerifiedUseGoogle),
+    );
+    return EmailVerificationOutcome.verified;
+  }
+
+  /// Asks for a reset link. The server answers the same for every address, so the result is
+  /// always the "check your inbox" notice; errors (rate limit, network) are thrown.
+  Future<String?> requestPasswordReset(String email) async {
+    return _repository.requestPasswordReset(email.trim());
+  }
+
+  /// Sets a new password with a reset link. The server signs out every device, so credentials
+  /// stored here (a signed-in web tab) are cleared, and Login opens with the address filled in.
+  Future<void> confirmPasswordReset(
+      String token, String newPassword, String confirmPassword) async {
+    final email = await _repository.confirmPasswordReset(
+      token,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+    );
+    _authEpoch++;
+    _cancelReconnect();
+    try {
+      await _repository.clearLocalSession();
+    } catch (_) {
+      // The server already revoked these credentials; a failed local delete only means the
+      // next request is answered 401.
+    }
+    state = AuthState.unauthenticated(
+      notice: const AuthNotice(AuthNoticeCode.passwordResetDone),
+      prefillEmail: email,
+    );
   }
 
   Future<void> logout() {
@@ -695,9 +739,20 @@ class AuthController extends StateNotifier<AuthState> {
     state = AuthState.unauthenticated();
   }
 
+  /// Shows an already localized [message] on Login (an empty one clears the notice).
   void showUnauthenticatedMessage(String message) {
-    state = AuthState.unauthenticated(message: message);
+    state = AuthState.unauthenticated(notice: AuthNotice.localized(message));
   }
+
+  static const AuthNotice _sessionCheckFailed =
+      AuthNotice(AuthNoticeCode.sessionCheckFailed, isError: true);
+
+  AuthNotice _invalidSessionNotice(SessionRestoreInvalid result) => AuthNotice(
+        result.accountDisabled
+            ? AuthNoticeCode.accountDisabled
+            : AuthNoticeCode.sessionExpired,
+        isError: true,
+      );
 
   Map<String, String> _fieldErrorsFromDetails(Object? details) {
     if (details is! Map) {
@@ -730,10 +785,15 @@ class AuthController extends StateNotifier<AuthState> {
   }
 }
 
-String _defaultGoogleFailureMessage(GoogleSignInFailure failure) =>
-    switch (failure) {
-      GoogleSignInFailure.notConfigured =>
-        'Google sign-in is not configured for this build.',
-      GoogleSignInFailure.unavailable => 'Google sign-in is unavailable.',
-      _ => 'Google sign-in failed.',
-    };
+/// How a verification link ended: signed in (account with a password) or only verified
+/// (Google-created account, which signs in with Google).
+enum EmailVerificationOutcome { signedIn, verified }
+
+AuthNotice _googleFailureNotice(GoogleSignInFailure failure) => AuthNotice(
+      switch (failure) {
+        GoogleSignInFailure.notConfigured => AuthNoticeCode.googleNotConfigured,
+        GoogleSignInFailure.unavailable => AuthNoticeCode.googleUnavailable,
+        _ => AuthNoticeCode.googleFailed,
+      },
+      isError: true,
+    );

@@ -11,9 +11,22 @@ final class SessionRestoreMissing extends SessionRestoreResult {
 final class SessionRestoreInvalid extends SessionRestoreResult {
   const SessionRestoreInvalid({
     required this.message,
+    this.accountDisabled = false,
   });
 
+  /// For logs only; the user sees a localized notice.
   final String message;
+
+  /// The server refused the session because the account is disabled.
+  final bool accountDisabled;
+}
+
+/// The answer to a verification link: a session when the password finished it (AZ-04).
+class EmailVerificationResult {
+  const EmailVerificationResult({required this.email, this.session});
+
+  final String email;
+  final AuthSession? session;
 }
 
 final class SessionRestoreFailure extends SessionRestoreResult {
@@ -48,7 +61,22 @@ abstract interface class AuthRepository {
   Future<AuthSession> loginWithGoogleIdToken(String idToken,
       {String? password, String? preferredLanguage});
   Future<VerificationRequirement> resendVerification(String email);
-  Future<void> verifyEmail(String token);
+
+  /// Accounts with a password must send it; the answer then carries a session (stored here).
+  Future<EmailVerificationResult> verifyEmail(String token, {String? password});
+
+  /// Asks for a reset link; returns the development token, if the server sent one.
+  Future<String?> requestPasswordReset(String email);
+
+  /// Sets a new password with a reset link; returns the account's email for Login.
+  Future<String> confirmPasswordReset(
+    String token, {
+    required String newPassword,
+    required String confirmPassword,
+  });
+
+  /// Deletes stored credentials without calling the server (they were revoked there already).
+  Future<void> clearLocalSession();
   Future<MushukistanUser> fetchCurrentUser();
 
   /// Records the user's explicit acceptance of the named (current) document versions.

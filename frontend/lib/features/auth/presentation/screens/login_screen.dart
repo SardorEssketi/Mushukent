@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
@@ -27,6 +28,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // After a password reset Login opens with the account's address filled in.
+    final prefill = ref.read(authControllerProvider).prefillEmail;
+    if (prefill != null && prefill.isNotEmpty) {
+      _emailController.text = prefill;
+    }
+  }
 
   @override
   void dispose() {
@@ -54,6 +65,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
     final strings = ref.watch(appStringsProvider);
+    final messages = ref.watch(authMessageStringsProvider);
     final isLoading = authState.isBusy;
     final redirect = GoRouterState.of(context).uri.queryParameters['redirect'];
 
@@ -138,13 +150,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             validator: (value) =>
                                 _validatePassword(value, strings),
                           ),
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: TextButton(
+                              key: const ValueKey('login-forgot-password'),
+                              onPressed: isLoading
+                                  ? null
+                                  : () => context.go(
+                                        '/forgot-password',
+                                        // In memory only: never in the address bar.
+                                        extra: _emailController.text.trim(),
+                                      ),
+                              child: Text(messages.forgotPassword),
+                            ),
+                          ),
                           if (authState.hasError) ...[
-                            const SizedBox(height: AppSpacing.lg),
+                            const SizedBox(height: AppSpacing.sm),
                             Text(
-                              authState.message!,
+                              messages.notice(authState.notice)!,
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.error,
                               ),
+                            ),
+                          ] else if (authState.hasInfo) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              messages.notice(authState.notice)!,
+                              key: const ValueKey('login-info-notice'),
                             ),
                           ],
                           const SizedBox(height: AppSpacing.lg),

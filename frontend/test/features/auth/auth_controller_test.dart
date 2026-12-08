@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../support/auth_text.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mushukistan_frontend/core/storage/token_store.dart';
@@ -71,7 +72,7 @@ void main() {
     await settle();
 
     expect(controller.state.phase, AuthPhase.unauthenticated);
-    expect(controller.state.message, contains('expired'));
+    expect(authText(controller.state), contains('expired'));
   });
 
   test(
@@ -100,7 +101,7 @@ void main() {
     await settle();
 
     expect(controller.state.phase, AuthPhase.failure);
-    expect(controller.state.message, 'Session check failed.');
+    expect(authText(controller.state), 'Session check failed.');
     expect(controller.state.retryable, isTrue);
   });
 
@@ -116,7 +117,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 10));
 
     expect(controller.state.phase, AuthPhase.sessionUnavailable);
-    expect(controller.state.message, contains('timed out'));
+    expect(authText(controller.state), contains('timed out'));
     expect(controller.state.retryable, isTrue);
     controller.dispose();
   });
@@ -158,7 +159,7 @@ void main() {
     );
 
     expect(controller.state.phase, AuthPhase.unauthenticated);
-    expect(controller.state.message, 'Email or password is incorrect.');
+    expect(authText(controller.state), 'Email or password is incorrect.');
   });
 
   test('logout clears the authenticated state', () async {
@@ -303,7 +304,7 @@ void main() {
     expect(controller.state.pendingVerificationEmail, isNull);
   });
 
-  test('verify email failure returns to unauthenticated with message',
+  test('verify email failure is thrown to the page and leaves the state',
       () async {
     final repo = FakeAuthRepository();
     repo.verifyEmailError = const MushukistanApiException(
@@ -320,9 +321,9 @@ void main() {
       throwsA(isA<MushukistanApiException>()),
     );
 
+    // The verify page shows the error itself; the session state is left as it was.
     expect(controller.state.phase, AuthPhase.unauthenticated);
-    expect(
-        controller.state.message, 'Verification link is invalid or expired.');
+    expect(controller.state.notice, isNull);
   });
 
   test('google login success transitions to authenticated', () async {
@@ -393,7 +394,7 @@ void main() {
     );
 
     expect(controller.state.phase, AuthPhase.unauthenticated);
-    expect(controller.state.message,
+    expect(authText(controller.state),
         'Review the Terms of Service and Privacy Policy to continue.');
     expect(google.calls, 1);
   });
@@ -418,8 +419,82 @@ void main() {
 
     expect(controller.state.phase, AuthPhase.unauthenticated);
     expect(
-      controller.state.message,
+      authText(controller.state),
       'Google sign-in is not configured for this build.',
     );
+  });
+
+  test('verifying with the password signs in', () async {
+    final repo = FakeAuthRepository();
+    repo.verifySession = AuthSession.restored(
+      accessToken: 'access-verify',
+      user: testUser(email: 'user@example.com'),
+    );
+    final controller = AuthController(repo, FakeGoogleIdentityTokenProvider());
+    await settle();
+
+    final outcome =
+        await controller.verifyEmail('token', password: 'Secret-pass1');
+
+    expect(outcome, EmailVerificationOutcome.signedIn);
+    expect(controller.state.isAuthenticated, isTrue);
+    expect(repo.lastVerifyPassword, 'Secret-pass1');
+  });
+
+  test('a token-only verification asks to sign in with Google', () async {
+    final repo = FakeAuthRepository();
+    final controller = AuthController(repo, FakeGoogleIdentityTokenProvider());
+    await settle();
+
+    final outcome = await controller.verifyEmail('token');
+
+    expect(outcome, EmailVerificationOutcome.verified);
+    expect(controller.state.phase, AuthPhase.unauthenticated);
+    expect(authText(controller.state), 'Email verified. Sign in with Google.');
+  });
+
+  test('a password reset signs a signed-in tab out and prefills Login', () async {
+    final repo = FakeAuthRepository(
+      restoreResult: SessionRestoreSuccess(AuthSession.restored(
+        accessToken: 'access-a',
+        user: testUser(),
+      )),
+    );
+    repo.confirmResetEmail = 'reset@example.com';
+    final controller = AuthController(repo, FakeGoogleIdentityTokenProvider());
+    await settle();
+    expect(controller.state.isAuthenticated, isTrue);
+
+    await controller.confirmPasswordReset('reset-token', 'New-pass-123', 'New-pass-123');
+
+    expect(repo.lastResetToken, 'reset-token');
+    expect(repo.clearLocalSessionCalls, 1);
+    expect(controller.state.phase, AuthPhase.unauthenticated);
+    expect(controller.state.prefillEmail, 'reset@example.com');
+    expect(controller.state.hasInfo, isTrue);
+  });
+
+  test('a failed reset leaves the session alone', () async {
+    final repo = FakeAuthRepository(
+      restoreResult: SessionRestoreSuccess(AuthSession.restored(
+        accessToken: 'access-a',
+        user: testUser(),
+      )),
+    );
+    repo.confirmResetError = const MushukistanApiException(
+      kind: ApiFailureKind.unauthorized,
+      statusCode: 401,
+      code: 'INVALID_RESET_TOKEN',
+      message: 'invalid',
+    );
+    final controller = AuthController(repo, FakeGoogleIdentityTokenProvider());
+    await settle();
+
+    await expectLater(
+      controller.confirmPasswordReset('bad', 'New-pass-123', 'New-pass-123'),
+      throwsA(isA<MushukistanApiException>()),
+    );
+    expect(repo.clearLocalSessionCalls, 0);
+    expect(controller.state.isAuthenticated, isTrue);
   });
 }

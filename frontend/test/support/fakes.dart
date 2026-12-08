@@ -326,12 +326,58 @@ class FakeAuthRepository implements AuthRepository {
         );
   }
 
+  /// When set, a verification with a password signs in with this session.
+  AuthSession? verifySession;
+  String? lastVerifyPassword;
+  String? lastPasswordResetEmail;
+  Object? passwordResetError;
+  String? lastResetToken;
+  String? lastResetPassword;
+  Object? confirmResetError;
+  String confirmResetEmail = 'reset@example.com';
+  int clearLocalSessionCalls = 0;
+
   @override
-  Future<void> verifyEmail(String token) async {
+  Future<EmailVerificationResult> verifyEmail(String token,
+      {String? password}) async {
     lastVerifyEmailToken = token;
+    lastVerifyPassword = password;
     if (verifyEmailError != null) {
       throw verifyEmailError!;
     }
+    final session = password == null ? null : verifySession;
+    return EmailVerificationResult(
+      email: session?.user.email ?? '',
+      session: session,
+    );
+  }
+
+  @override
+  Future<String?> requestPasswordReset(String email) async {
+    lastPasswordResetEmail = email;
+    if (passwordResetError != null) {
+      throw passwordResetError!;
+    }
+    return null;
+  }
+
+  @override
+  Future<String> confirmPasswordReset(
+    String token, {
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    lastResetToken = token;
+    lastResetPassword = newPassword;
+    if (confirmResetError != null) {
+      throw confirmResetError!;
+    }
+    return confirmResetEmail;
+  }
+
+  @override
+  Future<void> clearLocalSession() async {
+    clearLocalSessionCalls += 1;
   }
 
   @override

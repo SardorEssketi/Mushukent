@@ -86,6 +86,28 @@ class _NewPasswordFields(BaseModel):
 
 class ChangePasswordRequest(_NewPasswordFields):
     current_password: str = Field(min_length=1, max_length=128)
+    # The caller's own refresh token: that session stays signed in, every other one is revoked
+    # (AZ-06). Older apps send none and are signed out everywhere.
+    refresh_token: str | None = Field(default=None, max_length=512)
+
+
+class PasswordResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+
+class PasswordResetRequestData(BaseModel):
+    accepted: bool = True
+    dev_reset_token: str | None = None
+
+
+class PasswordResetConfirmRequest(_NewPasswordFields):
+    token: str = Field(min_length=1, max_length=512)
+
+
+class PasswordResetConfirmData(BaseModel):
+    email: EmailStr
 
 
 class UserPublic(BaseModel):
@@ -150,6 +172,8 @@ class VerificationTokenData(BaseModel):
 
 class VerifyEmailRequest(BaseModel):
     token: str = Field(min_length=1)
+    # Required for an account with a password (AZ-04); a Google-created account sends none.
+    password: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class ResendVerificationRequest(BaseModel):
@@ -159,6 +183,12 @@ class ResendVerificationRequest(BaseModel):
 class VerifyEmailData(BaseModel):
     verified: bool = True
     email: EmailStr
+    # A session when the password finished the verification (absent for Google-created accounts).
+    access_token: str | None = None
+    refresh_token: str | None = None
+    token_type: str | None = None
+    expires_in: int | None = None
+    user: UserPublic | None = None
 
 
 class GoogleLoginResponseData(AuthLoginData):

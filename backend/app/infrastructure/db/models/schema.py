@@ -271,6 +271,32 @@ class AuthRefreshSession(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
 
 
+class PasswordResetToken(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """One password reset email (RET-03, ADR-0029): the SHA-256 of a single-use token.
+
+    A Google-only account's "sign in with Google" email gets a row that is never usable
+    (``used_at = created_at``), so the daily email cap counts rows. Deleted on account deletion
+    and after 24 hours.
+    """
+
+    __tablename__ = "password_reset_tokens"
+
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    token_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_password_reset_tokens_token_hash"),
+        Index("idx_password_reset_tokens_user_created", "user_id", text("created_at DESC")),
+        Index("idx_password_reset_tokens_created", "created_at"),
+    )
+
+
 class Cat(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __tablename__ = "cats"
 

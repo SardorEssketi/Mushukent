@@ -1079,9 +1079,50 @@ void main() {
     container.read(appRouterProvider).go('/verify-email?token=email-token');
     await tester.pumpAndSettle();
 
+    // A token-only answer is an account without a password (created with Google).
     expect(repo.lastVerifyEmailToken, 'email-token');
-    expect(find.text('Email verified. You can sign in now.'), findsOneWidget);
+    expect(repo.lastVerifyPassword, isNull);
+    expect(find.text('Email verified. Sign in with Google.'), findsOneWidget);
     expect(find.text('Continue to login'), findsOneWidget);
+  });
+
+  testWidgets(
+      'verification link of a password account asks for the password and signs in',
+      (tester) async {
+    final repo = FakeAuthRepository(
+      restoreResult: const SessionRestoreMissing(),
+    );
+    repo.verifyEmailError = const MushukistanApiException(
+      kind: ApiFailureKind.validation,
+      statusCode: 422,
+      code: 'PASSWORD_REQUIRED',
+      message: 'Enter your password to confirm this email.',
+    );
+    repo.verifySession = AuthSession.restored(
+      accessToken: 'access-verify',
+      user: testUser(email: 'user@example.com'),
+    );
+    final container = _containerWithRepo(repo);
+    addTearDown(container.dispose);
+
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+
+    container.read(appRouterProvider).go('/verify-email?token=email-token');
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('verify-password')), findsOneWidget);
+    expect(container.read(authControllerProvider).isAuthenticated, isFalse);
+
+    repo.verifyEmailError = null;
+    await tester.enterText(
+        find.byKey(const ValueKey('verify-password')), 'Secret-pass1');
+    await tester.tap(find.byKey(const ValueKey('verify-submit')));
+    await tester.pumpAndSettle();
+
+    expect(repo.lastVerifyPassword, 'Secret-pass1');
+    expect(container.read(authControllerProvider).isAuthenticated, isTrue);
+    expect(find.byKey(const ValueKey('verify-password')), findsNothing);
   });
 
   testWidgets('email verification deep link survives session restore',
@@ -1103,7 +1144,7 @@ void main() {
     repo.restoreCompleter!.complete(const SessionRestoreMissing());
     await tester.pumpAndSettle();
 
-    expect(find.text('Email verified. You can sign in now.'), findsOneWidget);
+    expect(find.text('Email verified. Sign in with Google.'), findsOneWidget);
   });
 
   testWidgets('authenticated shell renders the current user and logs out',
@@ -1828,6 +1869,210 @@ void main() {
       expect(path(container), '/profile');
       expect(repo.restoreCalls, 1,
           reason: 'no background polling while signed in');
+    });
+  });
+
+  group('password reset (RET-03)', () {
+    String location(ProviderContainer container) => container
+        .read(appRouterProvider)
+        .routeInformationProvider
+        .value
+        .uri
+        .toString();
+
+    testWidgets('Login links to the reset page with the typed address',
+        (tester) async {
+      final repo = FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      );
+      final container = _containerWithRepo(repo);
+      addTearDown(container.dispose);
+
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/login');
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byType(TextFormField).first, 'user@example.com');
+      await tester.tap(find.byKey(const ValueKey('login-forgot-password')));
+      await tester.pumpAndSettle();
+
+      // The address is handed over in memory, never in the URL.
+      expect(location(container), '/forgot-password');
+      expect(find.text('Reset password'), findsOneWidget);
+      final field = tester.widget<TextFormField>(
+          find.byKey(const ValueKey('forgot-email')));
+      expect(field.controller!.text, 'user@example.com');
+    });
+
+    testWidgets('a request shows the neutral answer and a 60 s cooldown',
+        (tester) async {
+      final repo = FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      );
+      final container = _containerWithRepo(repo);
+      addTearDown(container.dispose);
+
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/forgot-password');
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('forgot-email')), ' user@example.com ');
+      await tester.tap(find.byKey(const ValueKey('forgot-submit')));
+      await tester.pump();
+
+      expect(repo.lastPasswordResetEmail, 'user@example.com');
+      expect(find.byKey(const ValueKey('forgot-sent')), findsOneWidget);
+      expect(find.text('Send again in 60 s'), findsOneWidget);
+      final button = tester
+          .widget<FilledButton>(find.byKey(const ValueKey('forgot-submit')));
+      expect(button.onPressed, isNull);
+
+      await tester.pump(const Duration(seconds: 60));
+      expect(find.text('Send link'), findsOneWidget);
+    });
+
+    testWidgets('a rate-limited request shows the wait time', (tester) async {
+      final repo = FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      );
+      repo.passwordResetError = const MushukistanApiException(
+        kind: ApiFailureKind.unknown,
+        statusCode: 429,
+        code: 'RATE_LIMITED',
+        message: 'Too many requests.',
+        retryAfter: Duration(seconds: 42),
+      );
+      final container = _containerWithRepo(repo);
+      addTearDown(container.dispose);
+
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/forgot-password');
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('forgot-email')), 'user@example.com');
+      await tester.tap(find.byKey(const ValueKey('forgot-submit')));
+      await tester.pump();
+
+      expect(find.text('Too many attempts. Try again in 42 s.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('forgot-sent')), findsNothing);
+      expect(find.text('Send again in 42 s'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 42));
+    });
+
+    testWidgets(
+        'a reset link drops its token from the address, sets the password '
+        'and opens Login with the address', (tester) async {
+      final repo = FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      );
+      repo.confirmResetEmail = 'reset@example.com';
+      final container = _containerWithRepo(repo);
+      addTearDown(container.dispose);
+
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/reset-password?token=reset-abc');
+      await tester.pumpAndSettle();
+
+      expect(location(container), '/reset-password');
+      expect(find.text('New password'), findsWidgets);
+
+      await tester.enterText(
+          find.byKey(const ValueKey('reset-password')), 'New-pass-123');
+      await tester.enterText(
+          find.byKey(const ValueKey('reset-confirm')), 'New-pass-123');
+      await tester.tap(find.byKey(const ValueKey('reset-submit')));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastResetToken, 'reset-abc');
+      expect(repo.lastResetPassword, 'New-pass-123');
+      expect(repo.clearLocalSessionCalls, 1);
+      expect(location(container), '/login');
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(
+        find.text('Password changed. Sign in with your new password.\n'
+            'You have been signed out on all devices.'),
+        findsOneWidget,
+      );
+      final email = tester.widget<TextFormField>(find.byType(TextFormField).first);
+      expect(email.controller!.text, 'reset@example.com');
+    });
+
+    testWidgets('mismatched passwords are not sent', (tester) async {
+      final repo = FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      );
+      final container = _containerWithRepo(repo);
+      addTearDown(container.dispose);
+
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/reset-password?token=reset-abc');
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('reset-password')), 'New-pass-123');
+      await tester.enterText(
+          find.byKey(const ValueKey('reset-confirm')), 'Other-pass-123');
+      await tester.tap(find.byKey(const ValueKey('reset-submit')));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastResetToken, isNull);
+      expect(location(container), '/reset-password');
+    });
+
+    testWidgets('a used or expired link offers a new one', (tester) async {
+      final repo = FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      );
+      repo.confirmResetError = const MushukistanApiException(
+        kind: ApiFailureKind.unauthorized,
+        statusCode: 401,
+        code: 'INVALID_RESET_TOKEN',
+        message: 'This link is invalid or has expired.',
+      );
+      final container = _containerWithRepo(repo);
+      addTearDown(container.dispose);
+
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/reset-password?token=old');
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('reset-password')), 'New-pass-123');
+      await tester.enterText(
+          find.byKey(const ValueKey('reset-confirm')), 'New-pass-123');
+      await tester.tap(find.byKey(const ValueKey('reset-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('reset-invalid')), findsOneWidget);
+      await tester.tap(find.text('Request a new link'));
+      await tester.pumpAndSettle();
+      expect(location(container), '/forgot-password');
+    });
+
+    testWidgets('the reset page without a link token says the link is invalid',
+        (tester) async {
+      final repo = FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      );
+      final container = _containerWithRepo(repo);
+      addTearDown(container.dispose);
+
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/reset-password');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('reset-invalid')), findsOneWidget);
+      expect(find.byKey(const ValueKey('reset-submit')), findsNothing);
     });
   });
 }

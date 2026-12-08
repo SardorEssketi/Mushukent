@@ -72,13 +72,71 @@ class MushukistanAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> verifyEmail(String token) async {
-    await _apiClient.postJson<Object?>(
+  Future<EmailVerificationResult> verifyEmail(String token,
+      {String? password}) async {
+    final revision = _sessionRevision;
+    final result = await _apiClient.postJson<EmailVerificationResult>(
       'auth/verify-email',
       authenticated: false,
-      body: <String, Object?>{'token': token},
-      decoder: (_) => null,
+      body: <String, Object?>{
+        'token': token,
+        if (password != null) 'password': password,
+      },
+      decoder: (json) {
+        final map = json is Map ? json : const <String, Object?>{};
+        final email = map['email'];
+        return EmailVerificationResult(
+          email: email is String ? email : '',
+          session: map['access_token'] is String ? AuthSession.fromJson(json) : null,
+        );
+      },
     );
+    final session = result.session;
+    if (session != null) {
+      await _persistSession(session, revision);
+    }
+    return result;
+  }
+
+  @override
+  Future<String?> requestPasswordReset(String email) async {
+    return _apiClient.postJson<String?>(
+      'auth/password-reset-requests',
+      authenticated: false,
+      body: <String, Object?>{'email': email},
+      decoder: (json) {
+        final token = json is Map ? json['dev_reset_token'] : null;
+        return token is String && token.isNotEmpty ? token : null;
+      },
+    );
+  }
+
+  @override
+  Future<String> confirmPasswordReset(
+    String token, {
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    return _apiClient.postJson<String>(
+      'auth/password-reset-confirmations',
+      authenticated: false,
+      body: <String, Object?>{
+        'token': token,
+        'new_password': newPassword,
+        'confirm_password': confirmPassword,
+      },
+      decoder: (json) {
+        final email = json is Map ? json['email'] : null;
+        return email is String ? email : '';
+      },
+    );
+  }
+
+  @override
+  Future<void> clearLocalSession() async {
+    final guarded = _tokenStore is GuardedAuthTokenStore ? _tokenStore : null;
+    guarded?.invalidatePendingWrites();
+    await _tokenStore.delete();
   }
 
   @override
@@ -164,13 +222,17 @@ class MushukistanAuthRepository implements AuthRepository {
               await _deleteIfRevision(revision);
               return SessionRestoreInvalid(
                 message: _restoreInvalidMessage(refreshError),
+                accountDisabled: refreshError.code == 'ACCOUNT_DISABLED',
               );
             }
             return _restoreFailure(refreshError);
           }
         } else {
           await _deleteIfRevision(revision);
-          return SessionRestoreInvalid(message: _restoreInvalidMessage(error));
+          return SessionRestoreInvalid(
+            message: _restoreInvalidMessage(error),
+            accountDisabled: error.code == 'ACCOUNT_DISABLED',
+          );
         }
       }
       return _restoreFailure(error);

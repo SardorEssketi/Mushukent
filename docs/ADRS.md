@@ -447,3 +447,41 @@ Decisions:
 Rejected: deleting immediately (no way to undo a mistaken removal); a signed-URL or private bucket
 for all media (a larger change to every client and the CDN); keeping files and relying on the
 removed record (the URL stays public).
+
+
+## ADR-0029: Password reset by single-use emailed token; Google may claim a never-used unverified account
+
+Date: 2026-12-08. Status: accepted (owner decisions for audit batch 3, 2026-12-06).
+
+A user who forgot the password had no way back in (RET-03, E2E-02). And anyone could register a
+stranger's address with a password; until the mailbox owner verified it, that address was
+blocked for them: Google sign-in refused unverified accounts, and only support could help
+(registration squatting, AZ-04). Verifying needed only the emailed link, so an owner who clicked
+a link they had not asked for finished the squatter's registration.
+
+Decisions:
+
+- **Password reset.** A reset request always gets the same answer and the email is sent after
+  the response. The link carries a random token; only its SHA-256 is stored, in a new table
+  `password_reset_tokens`. It works once, for 60 minutes. Limits: 3 per account per hour, 1
+  minute apart, 3 requests per minute per IP, 30 reset emails a day for the whole service (the
+  Resend free plan allows 100 emails a day, shared with verification). A Google-only account
+  gets a "sign in with Google" email; a reset never sets a password on it. A successful reset
+  verifies the email and signs out every device. Records are deleted after 24 hours.
+- **Verification needs the password.** Verifying a password account needs its password; with
+  it the user is signed in. A Google-created account is verified by the link alone and gets no
+  session, so an emailed link never signs anyone in.
+- **Google may claim a never-used unverified account.** The owner of an authoritative Google
+  email (Gmail/Googlemail, hosted Workspace) takes over an unverified password account with that
+  address when it has never signed in and owns no content. The password is cleared, sessions
+  and reset links are deleted, and the claim is logged without personal data. This reverses the
+  earlier rule "an unverified account is never claimed by Google" only for accounts with
+  nothing to take over. Others still answer `GOOGLE_ACCOUNT_UNVERIFIED`; the owner can reset
+  the password, which also verifies the address.
+- **A password change signs out the other devices** (AZ-06): the caller's own refresh session is
+  kept, every other one is revoked.
+
+Rejected: a reset by signed JWT without a table (no single use, no per-account limits); a
+6-digit code (needs attempt limits per code and more UI); expiring old unverified accounts (Q9:
+left as they are); letting Google take over accounts with content or a past sign-in (the email
+flag is not proof that the earlier activity was the Google owner's).
