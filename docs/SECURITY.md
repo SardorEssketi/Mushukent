@@ -65,6 +65,11 @@ MVP baseline limits:
 - Public read endpoints used for Feed, Map, places, lost pets and leaderboards: 180 req/min per IP or authenticated token.
 - Authenticated endpoints: 60 req/min per user.
 - Auth endpoints and upload endpoints: 10 req/min per IP/user.
+- Password reset requests: 3 req/min per IP (`RATE_LIMIT_PASSWORD_RESET_PER_MINUTE`), plus
+  per-account limits in the service (3 links an hour, 1 minute apart) and a service-wide
+  cap of 30 reset emails a day (`PASSWORD_RESET_DAILY_EMAIL_CAP`) that keeps the email
+  provider's daily quota for verification emails. Over a service limit the answer is the
+  usual success body, so a limit tells nothing about the address (`AUTH.md` section 2.6).
 - Upload classification covers every multipart image route, including post create/edit, lost-pet, adoption/rehoming, cat, and avatar uploads.
 - CORS preflight requests are not counted against user-facing request buckets.
 
@@ -192,6 +197,13 @@ Analytics (PostHog)
 8.2 Sensitive Data Redaction
 - Never log passwords, token values, or full secret material.
 - Avoid logging full personal payloads when not needed.
+- Password reset: tokens are random (`secrets.token_urlsafe(32)`), stored only as SHA-256,
+  single use, 60 minutes. Reset logs (`password_reset_email_sent`/`_failed`,
+  `password_reset_completed`, `password_reset_daily_cap_reached`,
+  `unverified_account_claimed`) carry no email address, token or IP; email logs name the
+  email domain only. The web page removes the token from the address bar on open; Nginx
+  access logs do not record query strings. A CDN in front of the site may log full URLs
+  (not verified).
 
 8.3 Audit Expectations (MVP)
 - At minimum, moderation actions should be traceable by user id and timestamp.

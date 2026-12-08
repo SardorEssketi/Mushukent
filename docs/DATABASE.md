@@ -589,6 +589,7 @@ Data retention policy
   the bounded linking and password-confirmation policy in AUTH.md under row locks.
 - legacy_google_unbound is historical metadata, not an authorization rule.
 - Account deletion anonymizes/deactivates the account and hides/anonymizes user-owned content according to `docs/legal/ACCOUNT_DELETION_POLICY.md`.
+- Password reset records (`password_reset_tokens`) are kept for at most 24 hours.
 - The repository includes `backend/scripts/cleanup_retention.py` for optional cleanup of some soft-deleted records, but production scheduling has not been verified.
 - Do not publish a guaranteed automatic deletion period until production cleanup scheduling and backup retention are verified.
 - Backups are not configured in the verified repository. If backups are enabled later, backup retention and deletion schedules must be documented before production release.
@@ -627,6 +628,35 @@ Notifications (migration `20261007_0025`)
 - `users.suspended_at TIMESTAMPTZ NULL` (migration `20261206_0039`): set when a moderator suspends the account (with `is_active = false`), cleared on unsuspend and on account deletion. Distinguishes a suspension from a deletion tombstone. A partial index `idx_users_suspended` covers the suspended rows. The migration backfills `now()` for inactive accounts that are not deletion tombstones.
 - `analytics_deletion_jobs` (migration `20261206_0039`): one row per PostHog distinct id to delete (`UNIQUE(distinct_id)`; the account id, no other data), with status (`pending`/`deleting`/`done`/`failed`), attempts, due time, lease, completion time and last error code. Written in the account-deletion transaction; the notification worker calls PostHog's person bulk delete with `delete_events`, retries at 5 min, 30 min, 2 h, 6 h, 12 h, 24 h and 24 h (eight attempts), then marks `failed` and sends an ops alert without the id. Jobs wait while `POSTHOG_API_HOST`, `POSTHOG_PROJECT_ID` or `POSTHOG_PERSONAL_API_KEY` is unset. Requeue failed jobs with `UPDATE analytics_deletion_jobs SET status='pending', attempts=0, next_attempt_at=now(), lease_until=NULL WHERE status='failed';`.
 - Account deletion (PRIV-01, migration `20261206_0039` backfills earlier deletions): also clears `users.google_subject` (the Google account can sign up again), deletes `contact_reveals` the account made and those of its own lost-pet and rehoming posts, unlinks its `feedback` (the text stays, without the author) and queues its `analytics_deletion_jobs` row.
+
+Password reset (migration `20261208_0040`, ADR-0029)
+-----------------------------------------------------
+```sql
+CREATE TABLE password_reset_tokens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ NULL,
+    CONSTRAINT uq_password_reset_tokens_token_hash UNIQUE (token_hash)
+);
+CREATE INDEX idx_password_reset_tokens_user_created
+    ON password_reset_tokens (user_id, created_at DESC);
+CREATE INDEX idx_password_reset_tokens_created ON password_reset_tokens (created_at);
+```
+
+- One row per reset email (`AUTH.md` section 2.6). `token_hash` is the SHA-256 of the emailed
+  token; the token itself is never stored. A link works once (`used_at`) and until `expires_at`
+  (60 minutes). A successful reset sets `used_at` on every open row of the account.
+- A Google-only account that asks for a reset gets a "sign in with Google" email and a row that
+  is never usable (`used_at = expires_at = created_at`), so the per-account limits and the daily
+  email cap count every reset email.
+- Retention: rows are deleted 24 hours after `created_at` (by the next reset request and by the
+  notification worker every minute), on account deletion, on a password change, and when Google
+  claims the account. The rows hold no email address or IP.
+- Additive table: a backend rollback needs no downgrade. The downgrade (local and test databases
+  only) drops the table. Covered by `backend/tests/test_password_reset_migration.py`.
 
 Forum (migration `20261202_0038`, ADR-0026)
 --------------------------------------------
