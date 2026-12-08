@@ -78,6 +78,7 @@ ignore = ["B008", "UP037", "UP046"]
 "tests/test_account_deletion_privacy.py" = ["F811"]
 "tests/test_report_alerts.py" = ["F811"]
 "tests/test_privacy_moderation_migration.py" = ["F811"]
+"tests/test_password_reset_migration.py" = ["F811"]
 
 [tool.mypy]
 python_version = "3.13"
