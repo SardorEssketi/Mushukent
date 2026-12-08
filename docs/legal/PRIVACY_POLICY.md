@@ -156,6 +156,8 @@ Data may be processed outside the user's country by service providers such as Di
 
 Mushukistan uses authentication, rate limiting, image validation, EXIF stripping, structured storage, and access controls to protect the service and user data. No system can be guaranteed completely secure.
 
+If you ask to reset your password, we email you a link that works once and expires after one hour; we keep a record that a reset was requested (time and whether it was used) for up to 24 hours, then delete it.
+
 ## 12. Changes to this Privacy Policy
 
 Mushukistan may update this Privacy Policy when the service, legal requirements, or operational practices change. If changes are material, Mushukistan should provide notice in the app or require renewed acceptance where appropriate.
