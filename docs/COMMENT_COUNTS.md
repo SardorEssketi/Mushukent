@@ -63,6 +63,15 @@ author or moderator delete, report action, account deletion, all locking the top
 the comment row) and is not returned by the API. A new reply also sets `last_activity_at`, which
 is not lowered when a reply is deleted.
 
+## Profile comment counter (E2E-09)
+
+The `comment_count` of a profile (`/users/me`, `/users/{id}`) is the number of comments the same
+viewer gets from `GET /users/{id}/comments`: both use one statement
+(`SqlAlchemyCommentRepository._user_comments_statement`). Comments on deleted posts, deleted
+topics, non-public content (for others) or content of an account the viewer blocked are left out
+of both. Before, the counter counted every comment that was not deleted, so it could say 2 over an
+empty list.
+
 ## Query cost (measured locally)
 
 On a disposable local PostGIS 15 container (`postgis/postgis:15-3.4`) seeded with 50,000 posts,

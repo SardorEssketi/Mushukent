@@ -653,6 +653,8 @@ Feature: Posts (Observations)
 - Response: GenericListResponse[CommentResponse]
 - Pydantic: CommentResponse
 - Privacy: returns 403 ACTIVITY_PRIVATE when the target user has disabled public activity viewing, except for the owner and moderators.
+- Forum replies carry `forum_topic_title` (the topic's title) so they can be found in "My comments"; it is null on other comments and in every other comment list.
+- The profile's `comment_count` (`/users/me`, `/users/{id}`) is the number of items this list returns to the same viewer (E2E-09; `docs/COMMENT_COUNTS.md`).
 
 6) GET /api/v1/cats/{cat_id}/posts
 - Purpose: list posts for a cat (history)
@@ -1185,9 +1187,11 @@ direction, are hidden and interactions answer 404 like a missing topic.
   empty or an `https://` link); it is `null` when the setting is empty and the client hides the
   chat card. Category labels are localized in the client.
 
-2) GET /api/v1/forum/topics?category=&limit=&cursor=
+2) GET /api/v1/forum/topics?category=&mine=&limit=&cursor=
 - Auth: optional (a token applies the viewer's blocks)
 - Query: `category` one of the five keys (422 otherwise), `limit` 1-50 (default 20), opaque `cursor`
+- `mine=true`: only the viewer's own topics in every category (or the given one), same order and
+  cursor; blocks do not hide them; 401 without a token (UX-01, the "Forum" tab of "My posts").
 - Order: pinned topics first, then `last_activity_at` desc, then id desc. A reply moves its topic
   up, so a topic can move between pages while a reader pages through the list.
 - Response: GenericListResponse[ForumTopicListItem]: `id`, `category`, `title`, `preview` (first
