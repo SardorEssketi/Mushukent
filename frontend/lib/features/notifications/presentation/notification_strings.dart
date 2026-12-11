@@ -32,6 +32,9 @@ class NotificationStrings {
       'forum_comment': 'replied in your Forum topic',
       'forum_reply': 'replied to your comment in the Forum',
       'deleted_actor': 'Someone',
+      'forum_titled': 'New reply from {actor} in «{title}»',
+      'comment_titled': 'New comment from {actor} on «{title}»',
+      'reply_titled': 'New reply from {actor} to your comment',
       'unavailable': 'This content is no longer available.',
       'permission_context':
           'Allow Android notifications to receive these alerts on this device?',
@@ -39,7 +42,8 @@ class NotificationStrings {
           "We'll let you know when someone comments on your post.",
       'permission_reason_forum_topic':
           "We'll let you know when someone replies in your topic.",
-      'permission_reason_comment': "We'll let you know when someone replies to you.",
+      'permission_reason_comment':
+          "We'll let you know when someone replies to you.",
       'allow': 'Continue',
       'cancel': 'Cancel',
       'open_android_settings': 'Open Android settings',
@@ -93,6 +97,9 @@ class NotificationStrings {
       'forum_comment': 'ответил(а) в вашей теме на форуме',
       'forum_reply': 'ответил(а) на ваш комментарий на форуме',
       'deleted_actor': 'Пользователь',
+      'forum_titled': 'Новый ответ от {actor} в теме «{title}»',
+      'comment_titled': 'Новый комментарий от {actor} к «{title}»',
+      'reply_titled': 'Новый ответ от {actor} на ваш комментарий',
       'unavailable': 'Публикация или комментарий больше недоступны.',
       'permission_context': 'Разрешить уведомления на этом телефоне?',
       'permission_reason_post':
@@ -154,9 +161,11 @@ class NotificationStrings {
       'forum_comment': 'forumdagi mavzuingizga javob yozdi',
       'forum_reply': 'forumdagi izohingizga javob berdi',
       'deleted_actor': 'Foydalanuvchi',
+      'forum_titled': '{actor} «{title}» mavzusida javob yozdi',
+      'comment_titled': '{actor} «{title}» postiga izoh yozdi',
+      'reply_titled': '{actor} izohingizga javob yozdi',
       'unavailable': 'Bu kontent endi mavjud emas.',
-      'permission_context':
-          'Bu telefonda bildirishnomalarga ruxsat berasizmi?',
+      'permission_context': 'Bu telefonda bildirishnomalarga ruxsat berasizmi?',
       'permission_reason_post':
           'Postingizga kimdir izoh qoldirsa, sizga xabar beramiz.',
       'permission_reason_forum_topic':
@@ -221,9 +230,26 @@ class NotificationStrings {
     final actor = entry.actorName?.trim().isNotEmpty == true
         ? entry.actorName!
         : get('deleted_actor');
+    // UX-02: with the target's name the row says where ("Новый ответ от … в теме «…»").
+    final title = entry.targetTitle?.trim();
+    if (title != null && title.isNotEmpty) {
+      final key = entry.targetKind == 'forum_topic'
+          ? 'forum_titled'
+          : entry.kind == 'reply'
+              ? 'reply_titled'
+              : 'comment_titled';
+      return get(key).replaceAll('{actor}', actor).replaceAll('{title}', title);
+    }
     // Forum replies have their own wording (ADR-0026); the kind stays the same.
     final key =
         entry.targetKind == 'forum_topic' ? 'forum_${entry.kind}' : entry.kind;
     return '$actor ${get(key)}';
+  }
+
+  /// The quoted start of the comment or reply, for the row's second line (UX-02).
+  String? quote(NotificationEntry entry) {
+    final text = entry.snippet?.trim();
+    if (text == null || text.isEmpty) return null;
+    return language == 'en' ? '“$text”' : '«$text»';
   }
 }

@@ -237,9 +237,25 @@ class _NotificationCenterScreenState
                       ? const TextStyle(fontWeight: FontWeight.bold)
                       : null,
                 ),
-                subtitle: Text(
-                  '${MaterialLocalizations.of(context).formatMediumDate(entry.createdAt.toLocal())} '
-                  '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(entry.createdAt.toLocal()))}',
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (copy.quote(entry) case final quote?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 2),
+                        child: Text(
+                          quote,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface),
+                        ),
+                      ),
+                    Text(
+                      '${MaterialLocalizations.of(context).formatMediumDate(entry.createdAt.toLocal())} '
+                      '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(entry.createdAt.toLocal()))}',
+                    ),
+                  ],
                 ),
                 trailing: entry.readAt == null
                     ? Icon(Icons.circle,

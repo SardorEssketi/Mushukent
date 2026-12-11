@@ -219,6 +219,58 @@ void main() {
     expect(find.byKey(const ValueKey('removed-title')), findsNothing);
   });
 
+  testWidgets('a row names the topic and quotes the reply (UX-02)',
+      (tester) async {
+    final client = _NotificationClient(item: {
+      'id': '11111111-1111-1111-1111-111111111111',
+      'kind': 'comment',
+      'actor_name': 'Aziz',
+      'target_kind': 'forum_topic',
+      'target_id': '22222222-2222-2222-2222-222222222222',
+      'comment_id': '33333333-3333-3333-3333-333333333333',
+      'created_at': '2026-10-07T12:00:00Z',
+      'target_title': 'Кот чихает третий день',
+      'snippet': 'Попробуйте увлажнитель',
+    });
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        notificationApiProvider.overrideWithValue(NotificationApi(client)),
+        appLanguageProvider.overrideWith((ref) => AppLanguage.russian),
+      ],
+      child: const MaterialApp(home: NotificationCenterScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Новый ответ от Aziz в теме «Кот чихает третий день»'),
+        findsOneWidget);
+    expect(find.text('«Попробуйте увлажнитель»'), findsOneWidget);
+  });
+
+  test('titled wording per kind, and the old wording without a title', () {
+    NotificationEntry entry(String kind, String target, {String? title}) =>
+        NotificationEntry(
+          id: 'n',
+          kind: kind,
+          targetKind: target,
+          targetId: 't',
+          createdAt: DateTime.utc(2026, 10, 7),
+          actorName: 'Aziz',
+          targetTitle: title,
+          snippet: 'Hi',
+        );
+    const en = NotificationStrings('en');
+    const uz = NotificationStrings('uz');
+    expect(en.forEntry(entry('comment', 'post', title: 'Murka')),
+        'New comment from Aziz on «Murka»');
+    expect(en.forEntry(entry('reply', 'lost_pet', title: 'Rex')),
+        'New reply from Aziz to your comment');
+    expect(uz.forEntry(entry('reply', 'forum_topic', title: 'Savol')),
+        'Aziz «Savol» mavzusida javob yozdi');
+    expect(en.forEntry(entry('comment', 'post')), 'Aziz commented on your post');
+    expect(entry('comment', 'post').markedRead(DateTime.utc(2026)).snippet,
+        'Hi');
+    expect(en.quote(entry('comment', 'post')), '“Hi”');
+  });
+
   testWidgets('the empty inbox says what will appear there', (tester) async {
     final client = _NotificationClient(empty: true);
     await tester.pumpWidget(ProviderScope(

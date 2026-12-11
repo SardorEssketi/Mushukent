@@ -477,8 +477,9 @@ The `/leaderboards` link still works.
   The same in-memory draft and publication id as the other create flows; an
   uncertain outcome offers «Проверить статус публикации». After publishing the new topic opens.
 - Edit topic (`/forum/topics/:id/edit`): section, title and text; photos cannot be changed.
-- Notifications: a reply in your topic reads «… ответил(а) в вашей теме на форуме»; a reply to
-  your comment there «… ответил(а) на ваш комментарий на форуме». Both open the topic at its replies.
+- Notifications: a reply in your topic, or to your comment there, reads «Новый ответ от … в теме
+  «…»» (UX-02); while the topic's title is unknown, the older «… ответил(а) в вашей теме на
+  форуме» / «… ответил(а) на ваш комментарий на форуме». Both open the topic at its replies.
   Their push keeps its title and names the topic in the body: «В теме «…»», uz «… mavzusida», en
   «In «…»», the title cut to 60 characters with «…» (PLAN_BATCH3B 0.1). The reply text is never
   in the push.
@@ -722,6 +723,7 @@ Required screens:
 Notifications
 -------------
 - The authenticated Feed app bar contains a bell with an unread badge. The inbox lists newest first, shows unread state and time, supports load more, and has an explicit Mark all as read action.
+- Each comment or reply row says where it happened (UX-02): «Новый ответ от {имя} в теме «{тема}»», «Новый комментарий от {имя} к «{кличка или имя кошки}»», «Новый ответ от {имя} на ваш комментарий»; under it the first 120 characters of the comment in quotes (two lines at most), then the date. When the target is gone or unnamed, the row keeps the older wording without a title and without the quote.
 - The Notification Center is the inbox only; its app bar has no settings gear. Preferences belong under Profile -> Settings -> Notifications.
 - An empty inbox says what will appear there: replies to the user's posts and comments, lost pets nearby and messages from moderators.
 - A «Модератор удалил …» notice opens a sheet (QA P9): the removed item's name (topic title, pet or cat name), «Модератор удалил эту публикацию, потому что она нарушает правила.», «Причина: …» when the moderator chose one, and «Правила», which opens the public Community Guidelines page in an in-app browser view. The moderator is never named. Tapping a removal push opens the inbox with this sheet.
