@@ -128,7 +128,11 @@ class _ForumTopicCreateScreenState
     if (draft.submitting || _picking || draft.completedUnavailable) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _error = null);
-    final created = await _draft.submit(
+    // Read before the await: the screen may be gone when publishing ends (APP-01). The topic is
+    // then published anyway; the draft is cleared and the lists refreshed.
+    final draftController = _draft;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final created = await draftController.submit(
       describeError: (MushukistanApiException error) => forumPublicationError(
         strings,
         (error) => publicationErrorMessage(appStrings, error),
@@ -137,9 +141,10 @@ class _ForumTopicCreateScreenState
       fallbackError: strings.get('save_failed'),
     );
     if (created == null) return;
-    _draft.reset();
-    ref.read(postMutationRevisionProvider.notifier).state++;
-    requestPushPromptAfterSuccess(ref, PushPromptContext.forumTopic);
+    draftController.reset();
+    container.read(postMutationRevisionProvider.notifier).state++;
+    container.read(pushPromptRequestProvider.notifier).state =
+        PushPromptContext.forumTopic;
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     context.pushReplacement('/forum/topics/${created.id}');

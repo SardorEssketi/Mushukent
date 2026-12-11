@@ -692,10 +692,17 @@ class _CommentsContentState extends State<_CommentsContent> {
     }
 
     final parentCommentId = _replyingTo?.id;
+    // Read before the await (APP-01): the page may be closed while the comment is sent.
+    final container = ProviderScope.containerOf(context, listen: false);
     widget.setSubmitting(true);
     widget.setError(null);
     try {
       final created = await widget.onSubmit(content, parentCommentId);
+      if (!mounted) {
+        // Sent after the page was left: the comment exists, so lists that count it refresh.
+        container.read(postMutationRevisionProvider.notifier).state++;
+        return;
+      }
       widget.controller.clear();
       unawaited(widget.thread.addCreated(created));
       widget.onMutation();
@@ -708,13 +715,14 @@ class _CommentsContentState extends State<_CommentsContent> {
         });
       }
     } catch (error) {
+      if (!mounted) return;
       widget.setError(
         error is MushukistanApiException
             ? widget.strings.apiError(error)
             : widget.strings.couldNotSaveChanges,
       );
     } finally {
-      widget.setSubmitting(false);
+      if (mounted) widget.setSubmitting(false);
     }
   }
 
