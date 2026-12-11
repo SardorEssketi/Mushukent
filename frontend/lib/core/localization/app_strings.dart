@@ -1937,6 +1937,14 @@ class AppStrings {
         _ => '$count ${count == 1 ? 'post' : 'posts'}',
       };
 
+  /// The word under a post counter: "post" / "posts"; Russian "пост / поста / постов" (QA P11).
+  /// Uzbek keeps "postlar", which reads as a heading after any number.
+  String postCountLabel(int count) => switch (this) {
+        _UzbekStrings() => observations,
+        _RussianStrings() => _russianPlural(count, 'пост', 'поста', 'постов'),
+        _ => count == 1 ? 'post' : 'posts',
+      };
+
   /// "1 like", "2 likes"; Russian "1 лайк / 2 лайка / 5 лайков"; Uzbek
   /// "5 ta layk".
   String likeCount(int count) => switch (this) {

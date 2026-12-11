@@ -451,7 +451,7 @@ The `/leaderboards` link still works.
 - Purpose: manage personal profile and view contribution stats.
 - Layout:
   - shared profile summary surface with large avatar, display name, short bio, and secondary owner-only email, phone, and Telegram details.
-  - compact stats: posts, likes received, comments. Posts and Comments open their existing activity screens and carry a small open-arrow icon so they read as tappable; Likes received is static.
+  - compact stats: posts, likes received, comments. Posts and Comments open their existing activity screens and carry a small open-arrow icon so they read as tappable; Likes received is static. The posts label agrees with the number ("1 пост", "3 поста", "5 постов"; "1 post").
   - Your activity section: My cat posts, My Cat needs help posts, My lost pets and My rehoming posts.
   - Saved posts in its own card directly below Your activity (other users' Cat posts saved from the ⋮ menu; private list, newest saved first, route `/profile/saved-posts`).
   - Resources and account section: adoption guidance, Settings, and Feedback (Beta badge; see 5.17.3).

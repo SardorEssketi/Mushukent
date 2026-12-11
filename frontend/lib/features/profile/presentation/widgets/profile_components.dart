@@ -116,7 +116,7 @@ class ProfileSummaryCard extends StatelessWidget {
                 Expanded(
                   child: _ProfileStat(
                     value: observationCount,
-                    label: strings.observations,
+                    label: strings.postCountLabel(observationCount),
                     onTap: onObservationsTap,
                   ),
                 ),
