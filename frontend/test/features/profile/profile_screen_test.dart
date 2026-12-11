@@ -106,7 +106,7 @@ void main() {
     expect(find.text('45'), findsOneWidget);
     expect(find.text('17'), findsOneWidget);
     // One entry opens all of the user's own posts, one tab per type.
-    expect(find.text('Your activities'), findsOneWidget);
+    expect(find.text('Your posts and listings'), findsOneWidget);
     expect(
         find.byKey(const ValueKey('profile-my-activity-row')), findsOneWidget);
     for (final old in [

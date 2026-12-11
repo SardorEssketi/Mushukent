@@ -160,7 +160,7 @@ void main() {
                 of: find.byType(CustomScrollView),
                 matching: find.byType(Scrollable))
             .first);
-    expect(find.text('Lost Pet'), findsOneWidget);
+    expect(find.text('Lost pet'), findsOneWidget);
     expect(find.text('View on map'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Rehome Luna'), 350,
         scrollable: find

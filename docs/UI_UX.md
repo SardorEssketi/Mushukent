@@ -568,13 +568,13 @@ The `/leaderboards` link still works.
   - compact stats: posts, likes received, comments. Posts and Comments open their existing activity screens and carry a small open-arrow icon so they read as tappable; Likes received is static. The comments number is the number of comments the list shows (E2E-09); a forum reply in that list says «Форум: «тема»» before its date. The posts label agrees with the number ("1 пост", "3 поста", "5 постов"; "1 post").
   - Your activity section: My cat posts, My Cat needs help posts, My lost pets, My rehoming posts
     and My forum topics (tab «Форум», `?tab=forum`; UX-01).
-    Its row opens `/profile/activity` with one tab per list; opened without `?tab=`, the screen
+    Its row («Ваши посты и объявления» / "Your posts and listings") opens `/profile/activity` with one tab per list; opened without `?tab=`, the screen
     moves to the first tab that has something in it (one-item checks of the five lists; QA P25). A
     `?tab=` link keeps the tab it names.
   - Saved posts in its own card directly below Your activity (other users' Cat posts saved from the ⋮ menu; private list, newest saved first, route `/profile/saved-posts`).
   - Resources and account section: adoption guidance, Settings, and Feedback (Beta badge; see 5.17.3).
   - moderator-only Moderation reports section.
-  - app bar: «Поддержать приложение» / "Support the app" / «Ilovani qoʻllab-quvvatlash» (formerly "Donate to author", which read as the user's own account, UX-16; icon only on compact screens), Edit Profile, and a direct Logout button (icon only on compact screens; there is no overflow menu).
+  - app bar: «Поддержать приложение» / "Support the app" / «Ilovani qoʻllab-quvvatlash» (formerly "Donate to author", which read as the user's own account, UX-16; icon only on compact screens), Edit Profile, and a direct «Выйти» / "Log out" button (icon only on compact screens; there is no overflow menu).
   - donation dialog identifies Sardor Muxtorov as the recipient and shows the existing support card number as selectable text with a copy action.
   - one column on phones; on wide screens, summary and actions sit side by side in a centered layout bounded by AppWidths.wide.
 - Interactions:

@@ -220,7 +220,7 @@ void main() {
         _lost('samarkand', {'latitude': 39.65, 'longitude': 66.96}),
         _lost('just-outside', {'latitude': 41.1799, 'longitude': 69.2}),
       ]);
-      expect(find.text('Lost Pet'), findsWidgets);
+      expect(find.text('Lost pet'), findsWidgets);
       expect(find.byKey(const ValueKey('lost-pet-view-on-map')), findsNothing);
       expect(find.text('View on map'), findsNothing);
       expect(tester.takeException(), isNull);

@@ -32,7 +32,7 @@ void main() {
     expect(find.text('Password'), findsNothing);
     expect(find.text('Add password (optional)'), findsNothing);
     expect(find.text('Google'), findsNothing);
-    expect(find.text('Logout'), findsOneWidget);
+    expect(find.text('Log out'), findsOneWidget);
   });
 
   testWidgets('password account shows email security and change form',

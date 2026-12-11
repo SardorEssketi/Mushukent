@@ -1364,7 +1364,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('profile-logout')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Logout'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
     await tester.pumpAndSettle();
 
     expect(
@@ -1687,7 +1687,7 @@ void main() {
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Logout'));
+      await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
       expect(repo.logoutCalled, isTrue);
       expect(find.text('Accept and continue'), findsNothing);

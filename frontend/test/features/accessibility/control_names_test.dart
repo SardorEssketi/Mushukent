@@ -375,7 +375,7 @@ void main() {
       expect(find.byTooltip('Settings'), findsNothing);
       final logout = find.byKey(const ValueKey('profile-logout'));
       expect(logout, findsOneWidget);
-      expect(find.descendant(of: logout, matching: find.text('Logout')),
+      expect(find.descendant(of: logout, matching: find.text('Log out')),
           findsOneWidget);
       expect(
           tester
@@ -398,7 +398,7 @@ void main() {
       expect(card, findsOneWidget);
       expect(find.descendant(of: card, matching: find.text('Saved posts')),
           findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text('Your activities')),
+      expect(find.descendant(of: card, matching: find.text('Your posts and listings')),
           findsNothing);
       expect(find.text('Saved posts'), findsOneWidget);
     });
@@ -408,7 +408,7 @@ void main() {
       await mountProfile(tester, width: 390);
       final logout = find.byKey(const ValueKey('profile-logout'));
       expect(logout, findsOneWidget);
-      expect(tester.widget<IconButton>(logout).tooltip, 'Logout');
+      expect(tester.widget<IconButton>(logout).tooltip, 'Log out');
       expect(find.byTooltip('Profile actions'), findsNothing);
     });
 
@@ -426,7 +426,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('profile-logout')));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
-          of: find.byType(AlertDialog), matching: find.text('Logout')));
+          of: find.byType(AlertDialog), matching: find.text('Log out')));
       await tester.pumpAndSettle();
       expect(auth.logoutCalled, isTrue);
       expect(find.text('Feed destination'), findsOneWidget);

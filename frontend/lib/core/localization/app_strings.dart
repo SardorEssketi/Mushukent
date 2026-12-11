@@ -236,7 +236,7 @@ class AppStrings {
   String get yourActivities => switch (this) {
         _UzbekStrings() => 'Faoliyatlaringiz',
         _RussianStrings() => 'Ваши посты и объявления',
-        _ => 'Your activities',
+        _ => 'Your posts and listings',
       };
 
   String get activityTabCats => switch (this) {
@@ -1324,7 +1324,7 @@ class AppStrings {
     return switch (this) {
       _UzbekStrings() => 'Yo‘qolgan jonivor',
       _RussianStrings() => 'Потерянный питомец',
-      _ => 'Lost Pet',
+      _ => 'Lost pet',
     };
   }
 
@@ -4641,7 +4641,7 @@ class _EnglishStrings extends AppStrings {
           observations: 'posts',
           settings: 'Settings',
           editProfile: 'Edit profile',
-          logout: 'Logout',
+          logout: 'Log out',
           confirmLogoutTitle: 'Log out?',
           confirmLogoutMessage:
               'You will need to sign in again to continue using your account.',

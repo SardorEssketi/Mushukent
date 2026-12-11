@@ -97,14 +97,14 @@ void main() {
     await _mount(tester, FakeApiClient());
     expect(find.text('Cat post'), findsOneWidget);
     expect(find.text('Cat needs help'), findsOneWidget);
-    expect(find.text('Lost Pet'), findsOneWidget);
+    expect(find.text('Lost pet'), findsOneWidget);
     expect(find.text('Find a new home'), findsOneWidget);
     expect(
         find.text('Choose the kind of cat help or update you want to share.'),
         findsOneWidget);
     final first = tester.getTopLeft(find.text('Cat post'));
     final second = tester.getTopLeft(find.text('Cat needs help'));
-    final third = tester.getTopLeft(find.text('Lost Pet'));
+    final third = tester.getTopLeft(find.text('Lost pet'));
     expect((first.dy - second.dy).abs(), lessThan(2));
     expect(second.dx, greaterThan(first.dx));
     expect(third.dy, greaterThan(first.dy));
@@ -201,7 +201,7 @@ void main() {
     final client = FakeApiClient();
     client.setHandler('GET', 'users/me', (_) => _profile(phone: '12345'));
     await _mount(tester, client);
-    await tester.tap(find.text('Lost Pet'));
+    await tester.tap(find.text('Lost pet'));
     await tester.pumpAndSettle();
     expect(
         find.text(AppStrings.forLanguage(AppLanguage.english)
@@ -228,7 +228,7 @@ void main() {
     client.setHandler(
         'GET', 'users/me', (_) => _profile(phone: '+998 90 123 4567'));
     final (_, router) = await _mount(tester, client);
-    await tester.tap(find.text('Lost Pet'));
+    await tester.tap(find.text('Lost pet'));
     await tester.pumpAndSettle();
     expect(find.text('Lost Pet form'), findsOneWidget);
     router.go('/add');

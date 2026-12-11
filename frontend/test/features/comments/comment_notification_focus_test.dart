@@ -207,7 +207,7 @@ void _expectDiscussionInView(WidgetTester tester) {
 void main() {
   for (final (name, path) in [
     ('ordinary post', '/posts/$_postId'),
-    ('Lost Pet', '/lost-pets/$_petId'),
+    ('Lost pet', '/lost-pets/$_petId'),
     ('Adoption', '/adoption-posts/$_adoptionId'),
   ]) {
     testWidgets('$name: waits for a delayed discussion, then shows it',
