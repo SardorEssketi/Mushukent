@@ -17,6 +17,7 @@ import '../../application/auth_controller.dart';
 import '../../domain/auth_models.dart';
 import '../widgets/google_sign_in_action.dart';
 import '../widgets/legal_consent_text.dart';
+import '../../../../core/localization/language_picker_button.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -85,7 +86,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final redirect = GoRouterState.of(context).uri.queryParameters['redirect'];
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.createAccount)),
+      appBar: AppBar(
+        title: Text(strings.createAccount),
+        actions: const [LanguagePickerButton()],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),

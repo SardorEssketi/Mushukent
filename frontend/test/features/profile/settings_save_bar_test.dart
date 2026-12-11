@@ -108,7 +108,7 @@ void main() {
 
   testWidgets('language and privacy changes also show Save', (tester) async {
     await _pump(tester);
-    await tester.tap(find.text('Russian'));
+    await tester.tap(find.text('Русский'));
     await tester.pumpAndSettle();
     expect(find.byKey(_saveBar), findsOneWidget);
     await tester.tap(find.text('English'));

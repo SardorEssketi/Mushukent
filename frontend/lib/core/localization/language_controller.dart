@@ -6,13 +6,19 @@ const _languageStorageKey = 'mushukistan_app_language';
 
 enum AppLanguage {
   english('en', 'English'),
-  uzbek('uz', 'Uzbek'),
-  russian('ru', 'Russian');
+  uzbek('uz', 'Oʻzbekcha'),
+  russian('ru', 'Русский');
 
   const AppLanguage(this.code, this.label);
 
   final String code;
+
+  /// The language's own name, the same in every interface language, so someone who switched by
+  /// mistake can find their way back (QA P24).
   final String label;
+
+  /// The order in which pickers list the languages.
+  static const pickerOrder = [russian, uzbek, english];
 
   Locale get locale => Locale(code);
 

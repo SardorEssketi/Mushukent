@@ -2368,29 +2368,8 @@ class AppStrings {
     };
   }
 
-  String get englishLanguage {
-    return switch (this) {
-      _UzbekStrings() => 'Inglizcha',
-      _RussianStrings() => 'Английский',
-      _ => 'English',
-    };
-  }
 
-  String get uzbekLanguage {
-    return switch (this) {
-      _UzbekStrings() => 'Oʻzbekcha',
-      _RussianStrings() => 'Узбекский',
-      _ => 'Uzbek',
-    };
-  }
 
-  String get russianLanguage {
-    return switch (this) {
-      _UzbekStrings() => 'Ruscha',
-      _RussianStrings() => 'Русский',
-      _ => 'Russian',
-    };
-  }
 
   String get confirmingEmail {
     return switch (this) {

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mushukistan_frontend/core/analytics/app_analytics.dart';
+import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/navigation/settings_changes_guard.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
@@ -886,4 +887,24 @@ void main() {
       expect(_path(router), '/feed');
     });
   }
+  // QA: guests have no Settings page; the Feed header lets them pick a language, listed by its own name.
+  testWidgets('guest picks the interface language in the Feed header',
+      (tester) async {
+    final container = _container(
+      FakeAuthRepository(restoreResult: const SessionRestoreMissing()),
+    );
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('guest-language')));
+    await tester.pumpAndSettle();
+    expect(find.text('Русский'), findsOneWidget);
+    expect(find.text('Oʻzbekcha'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+
+    await tester.tap(find.text('Oʻzbekcha'));
+    await tester.pumpAndSettle();
+    expect(container.read(appLanguageProvider), AppLanguage.uzbek);
+  });
 }

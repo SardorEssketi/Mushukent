@@ -15,6 +15,7 @@ import '../../application/auth_controller.dart';
 import '../../domain/auth_models.dart';
 import '../widgets/google_sign_in_action.dart';
 import '../widgets/legal_consent_text.dart';
+import '../../../../core/localization/language_picker_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -70,7 +71,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final redirect = GoRouterState.of(context).uri.queryParameters['redirect'];
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.welcomeBack)),
+      appBar: AppBar(
+        title: Text(strings.welcomeBack),
+        actions: const [LanguagePickerButton()],
+      ),
       body: Center(
         child: AppContentWidth(
           maxWidth: 440,

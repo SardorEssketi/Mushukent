@@ -25,6 +25,7 @@ import '../../application/feed_intro.dart';
 import '../widgets/feed_card_menu.dart';
 import '../widgets/feed_card_parts.dart';
 import '../widgets/seen_on_screen.dart';
+import '../../../../core/localization/language_picker_button.dart';
 
 final feedModeProvider = StateProvider<String>((ref) => 'recent');
 
@@ -493,6 +494,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                 if (authenticated) const NotificationBell(),
                 if (!authenticated && sessionResolving)
                   const _FeedHeaderSessionPending(),
+                // Guests have no Settings page: the language switch lives here.
+                if (!authenticated && !sessionResolving && !sessionUnconfirmed)
+                  const LanguagePickerButton(),
                 if (!authenticated && !sessionResolving && !sessionUnconfirmed)
                   TextButton(
                     onPressed: () => context.push('/login'),

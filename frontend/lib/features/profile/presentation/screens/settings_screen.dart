@@ -245,21 +245,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 },
                 child: Column(
                   children: [
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: AppLanguage.english,
-                      title: Text(strings.englishLanguage),
-                    ),
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: AppLanguage.uzbek,
-                      title: Text(strings.uzbekLanguage),
-                    ),
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: AppLanguage.russian,
-                      title: Text(strings.russianLanguage),
-                    ),
+                    for (final language in AppLanguage.pickerOrder)
+                      RadioListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: language,
+                        title: Text(language.label),
+                      ),
                   ],
                 ),
               ),
