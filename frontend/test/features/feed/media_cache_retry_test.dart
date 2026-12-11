@@ -23,14 +23,14 @@ void main() {
     ));
 
     final original = tester.widget<Image>(find.byType(Image).first);
-    expect((original.image as NetworkImage).url, mediaUrl);
+    expect(_url(original.image), mediaUrl);
 
     final retry = original.errorBuilder!(
       tester.element(find.byType(Image).first),
       Exception('stale cached response'),
       StackTrace.empty,
     ) as Image;
-    final retryUri = Uri.parse((retry.image as NetworkImage).url);
+    final retryUri = Uri.parse(_url(retry.image));
     expect(retryUri.origin + retryUri.path, mediaUrl);
     expect(retryUri.queryParameters['_retry'], isNotEmpty);
     expect(
@@ -57,9 +57,7 @@ void main() {
       Exception('stale cached response'),
       StackTrace.empty,
     ) as Image;
-    expect(
-        Uri.parse((retry.image as NetworkImage).url).queryParameters['_retry'],
-        isNotEmpty);
+    expect(Uri.parse(_url(retry.image)).queryParameters['_retry'], isNotEmpty);
     expect(
       retry.errorBuilder!(
         tester.element(find.byType(Image).first),
@@ -83,7 +81,7 @@ void main() {
       Exception('cached failure'),
       StackTrace.empty,
     ) as Image;
-    final retryUrl = (retry.image as NetworkImage).url;
+    final retryUrl = _url(retry.image);
     final retryUri = Uri.parse(retryUrl);
 
     expect(retryUrl,
@@ -92,3 +90,10 @@ void main() {
     expect(retryUri.fragment, 'preview');
   });
 }
+
+/// The address behind an image, through the decode-size wrapper (APP-04).
+String _url(ImageProvider provider) => switch (provider) {
+      ResizeImage(:final imageProvider) => _url(imageProvider),
+      NetworkImage(:final url) => url,
+      _ => throw StateError('Not a network image: $provider'),
+    };
