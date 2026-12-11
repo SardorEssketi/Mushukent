@@ -504,9 +504,6 @@ The `/leaderboards` link still works.
   public page `/community-guidelines` in an in-app browser view, the browser if that is not
   available, and a snackbar if neither opens):
   - a short subtitle;
-  - the card «Общий чат кошатников в Telegram» when the server sends a chat link
-    (`GET /forum/meta`, setting `FORUM_CHAT_URL`); tapping it opens Telegram outside the app; if no
-    app can open it a snackbar says so. No link, no card;
   - horizontal category chips: «Все», «Здоровье и ветеринары», «Питание и уход», «Поведение и
     воспитание», «Уличные кошки», «О Мушукистане»; right after «Все», a «Без ответов» toggle (UX-07)
     that combines with the selected category: topics nobody but their author has answered, newest
@@ -514,6 +511,11 @@ The `/leaderboards` link still works.
   - topics: pinned first, then by last activity. Each item shows the category chip, a pinned badge,
     the title, a two-line preview, the author, the reply count («Пока без ответов» when none) and
     the relative time; the first photo as a thumbnail. "Load more" continues the cursor list.
+  - the card «Общий чат кошатников в Telegram» when the server sends a chat link
+    (`GET /forum/meta`, setting `FORUM_CHAT_URL`), placed after the first three topics (after the
+    last one when there are fewer, under the empty state when there are none), so the topics are
+    seen before the way out of the app (UX-06). Tapping it opens Telegram outside the app; if no
+    app can open it a snackbar says so. It is announced as its own link button. No link, no card;
   - the list reloads when the user comes back to the Forum tab and it is more than 30 seconds old,
     and on a tap on the Forum tab while on it (which also scrolls to the top); pull to refresh
     works as before. The old topics stay on screen until the new page arrives; pages loaded with

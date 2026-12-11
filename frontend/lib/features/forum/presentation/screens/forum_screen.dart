@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -35,7 +36,8 @@ final forumLinkLauncherProvider = Provider<Future<bool> Function(Uri)>((ref) {
 /// The clock used for relative times; overridden in tests.
 final forumClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// Forum tab (ADR-0026): Telegram chat card, category filter, topics.
+/// Forum tab (ADR-0026): category filter, topics, and the Telegram chat card after the first
+/// three topics (UX-06).
 /// QA P17: the "New topic" button steps aside while the list scrolls down, so it no longer covers
 /// the last topic, and comes back on the way up.
 final _forumFabVisibleProvider = StateProvider.autoDispose<bool>((ref) => true);
@@ -177,10 +179,6 @@ class ForumScreen extends ConsumerWidget {
                       style: theme.textTheme.bodyMedium
                           ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
-                    if (chatUrl != null) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      ForumChatCard(url: chatUrl),
-                    ],
                     const SizedBox(height: AppSpacing.md),
                   ]),
                 ),
@@ -189,7 +187,7 @@ class ForumScreen extends ConsumerWidget {
                 ),
                 ...topicsAsync.when(
                   data: (list) => _topicSlivers(context, ref, list, strings,
-                      category: category, listKey: listKey),
+                      category: category, listKey: listKey, chatUrl: chatUrl),
                   loading: () => const [
                     SliverFillRemaining(
                       hasScrollBody: false,
@@ -230,6 +228,7 @@ class ForumScreen extends ConsumerWidget {
     ForumStrings strings, {
     required String? category,
     required String listKey,
+    required String? chatUrl,
   }) {
     if (list.items.isEmpty) {
       final unanswered = ref.read(forumUnansweredFilterProvider);
@@ -237,36 +236,58 @@ class ForumScreen extends ConsumerWidget {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: AppStatePanel(
-            icon:
-                unanswered ? Icons.check_circle_outline : Icons.forum_outlined,
-            title: strings.get(unanswered
-                ? 'unanswered_empty'
-                : category == null
-                    ? 'empty_all'
-                    : 'empty_category'),
-            action: FilledButton.icon(
-              onPressed: () => _createTopic(context, ref),
-              icon: const Icon(Icons.edit_outlined),
-              label: Text(strings.get('create')),
-            ),
+          child: Column(
+            children: [
+              Expanded(
+                child: AppStatePanel(
+                  icon: unanswered
+                      ? Icons.check_circle_outline
+                      : Icons.forum_outlined,
+                  title: strings.get(unanswered
+                      ? 'unanswered_empty'
+                      : category == null
+                          ? 'empty_all'
+                          : 'empty_category'),
+                  action: FilledButton.icon(
+                    onPressed: () => _createTopic(context, ref),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(strings.get('create')),
+                  ),
+                ),
+              ),
+              if (chatUrl != null)
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  child: ForumChatCard(url: chatUrl),
+                ),
+            ],
           ),
         ),
       ];
     }
     final now = ref.watch(forumClockProvider)();
+    // UX-06: the Telegram chat comes after the first topics, not before them, so the Forum
+    // is seen before the way out of the app.
+    final chatIndex =
+        chatUrl == null ? null : min(_chatCardAfter, list.items.length);
     return [
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
         sliver: SliverList.separated(
-          itemCount: list.items.length,
+          itemCount: list.items.length + (chatIndex == null ? 0 : 1),
           separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
-          itemBuilder: (context, index) => ForumTopicTile(
-            topic: list.items[index],
-            strings: strings,
-            now: now,
-          ),
+          itemBuilder: (context, index) {
+            if (index == chatIndex) return ForumChatCard(url: chatUrl!);
+            final topicIndex =
+                chatIndex != null && index > chatIndex ? index - 1 : index;
+            return ForumTopicTile(
+              topic: list.items[topicIndex],
+              strings: strings,
+              now: now,
+            );
+          },
         ),
       ),
       if (list.hasMore || list.loadMoreError != null)
@@ -289,6 +310,9 @@ class ForumScreen extends ConsumerWidget {
     ];
   }
 }
+
+/// How many topics the Telegram chat card follows (UX-06); fewer topics put it last.
+const _chatCardAfter = 3;
 
 /// "Cat lovers chat on Telegram": opens the external chat (ADR-0026).
 class ForumChatCard extends ConsumerWidget {
@@ -316,6 +340,8 @@ class ForumChatCard extends ConsumerWidget {
     final strings = ref.watch(forumStringsProvider);
     final theme = Theme.of(context);
     return Semantics(
+      // E2E-18: its own node, never merged with the text around it.
+      container: true,
       button: true,
       link: true,
       child: AppCard(

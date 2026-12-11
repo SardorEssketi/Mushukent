@@ -413,7 +413,34 @@ void main() {
       expect(data.flagsCollection.isButton, isTrue);
       expect(data.flagsCollection.isLink, isTrue);
       expect(data.label, contains('Cat lovers chat on Telegram'));
+      // E2E-18: its own node, not merged with the Forum subtitle above it.
+      expect(data.label, isNot(contains('Ask other cat people')));
       handle.dispose();
+    });
+
+    testWidgets('comes after the first three topics, not above them (UX-06)',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(
+          tester,
+          _container(_client(topics: [
+            for (var i = 1; i <= 5; i++) _topic('t$i', title: 'Topic $i'),
+          ])));
+      final card = tester.getRect(find.byType(ForumChatCard)).top;
+      expect(tester.getRect(find.text('Topic 3')).top, lessThan(card));
+      expect(tester.getRect(find.text('Topic 4')).top, greaterThan(card));
+    });
+
+    testWidgets('comes last when there are fewer topics', (tester) async {
+      await _pump(
+          tester,
+          _container(_client(topics: [
+            _topic('t1', title: 'Topic 1'),
+          ])));
+      expect(tester.getRect(find.text('Topic 1')).top,
+          lessThan(tester.getRect(find.byType(ForumChatCard)).top));
     });
   });
 
