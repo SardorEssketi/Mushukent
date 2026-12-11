@@ -684,7 +684,10 @@ The `/leaderboards` link still works.
   - optional metadata field (text)
   - submit button
 - Interactions:
-  - submit report -> success toast
+  - submit report -> confirmation page «Жалоба отправлена.» with «Вернуться» (back to the page the
+    report was sent from: the topic, post, comment thread or profile) and «Лента» (the Feed root)
+    (UX-08). A report page opened by its address has only «Лента». Android Back returns to the
+    content without sending the report again.
 - Edge cases:
   - already reported recently -> show duplicate warning.
 

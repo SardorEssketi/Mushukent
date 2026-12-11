@@ -87,17 +87,37 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
     }
 
     if (_submitted) {
+      // UX-08: the user goes back to where they reported from (a topic, a post, a profile);
+      // the Feed stays as a second choice. The Feed button opens the Feed root, not the
+      // reported content. A report page opened by its address has only the Feed.
+      final canGoBack = context.canPop();
+      final feedButton = canGoBack
+          ? TextButton(
+              onPressed: () => context.go('/feed'),
+              child: Text(strings.feed),
+            )
+          : FilledButton(
+              onPressed: () => context.go('/feed'),
+              child: Text(strings.feed),
+            );
       return Scaffold(
         appBar: AppBar(title: Text(strings.reportContent)),
         body: AppStatePanel(
           icon: Icons.check_circle_outline,
           title: strings.reportSubmitted,
-          // The button is named Feed, so it opens the Feed root instead of
-          // going back to the reported content (Back still does that).
-          action: FilledButton(
-            onPressed: () => context.go('/feed'),
-            child: Text(strings.feed),
-          ),
+          action: canGoBack
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FilledButton(
+                      onPressed: () => context.pop(),
+                      child: Text(strings.reportGoBack),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    feedButton,
+                  ],
+                )
+              : feedButton,
         ),
       );
     }

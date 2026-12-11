@@ -3653,6 +3653,15 @@ class AppStrings {
     };
   }
 
+  /// After a report: back to the page it was sent from (UX-08).
+  String get reportGoBack {
+    return switch (this) {
+      _UzbekStrings() => 'Orqaga qaytish',
+      _RussianStrings() => 'Вернуться',
+      _ => 'Go back',
+    };
+  }
+
   String get submitReport {
     return switch (this) {
       _UzbekStrings() => 'Shikoyatni yuborish',

@@ -1,5 +1,6 @@
 // AUTH-206: the report confirmation's Feed button opens the Feed root, not
 // the reported content; Back keeps its usual behavior.
+// UX-08: "Go back" returns to the page the report was sent from.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     await _report(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Feed'));
+    await tester.tap(find.widgetWithText(TextButton, 'Feed'));
     await tester.pumpAndSettle();
     expect(find.text('Feed root'), findsOneWidget);
     expect(find.text('Reported post detail'), findsNothing);
@@ -122,7 +123,7 @@ void main() {
       await tester.tap(find.text('Feed root'));
       await tester.pumpAndSettle();
       await _report(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Feed'));
+      await tester.tap(find.widgetWithText(TextButton, 'Feed'));
       await tester.pumpAndSettle();
       expect(find.text('Feed root'), findsOneWidget);
       expect(find.text('Reported post detail'), findsNothing);
@@ -135,11 +136,42 @@ void main() {
     final (client, router) =
         await _mount(tester, initialLocation: '/posts/$_postId');
     await _report(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Feed'));
+    await tester.tap(find.widgetWithText(TextButton, 'Feed'));
     await tester.pumpAndSettle();
     expect(find.text('Feed root'), findsOneWidget);
     expect(router.canPop(), isFalse);
     expect(_reportPosts(client), 1);
+  });
+
+  testWidgets('Go back returns to the reported content without resubmitting',
+      (tester) async {
+    final (client, router) = await _mount(tester, initialLocation: '/feed');
+    await tester.tap(find.text('Feed root'));
+    await tester.pumpAndSettle();
+    await _report(tester);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Go back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reported post detail'), findsOneWidget);
+    expect(router.canPop(), isTrue);
+    expect(_reportPosts(client), 1);
+  });
+
+  testWidgets('a report page opened by its address offers only the Feed',
+      (tester) async {
+    await _mount(tester,
+        initialLocation: Uri(path: '/report', queryParameters: {
+          'type': 'post',
+          'id': _postId,
+        }).toString());
+    await tester.tap(find.text('Spam'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Submit report'));
+    await tester.pumpAndSettle();
+    expect(find.text('Go back'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Feed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Feed root'), findsOneWidget);
   });
 
   testWidgets(
