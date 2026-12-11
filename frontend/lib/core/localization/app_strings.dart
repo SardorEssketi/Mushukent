@@ -2728,7 +2728,7 @@ class AppStrings {
       _UzbekStrings() =>
         'Siz bu foydalanuvchining eʼlonlari va izohlarini koʻrmaysiz, u ham sizniki bilan muloqot qila olmaydi va sizga bildirishnoma yubora olmaydi. Blokdan chiqarish: Sozlamalar > Bloklangan foydalanuvchilar.',
       _RussianStrings() =>
-        'Вы не будете видеть публикации и комментарии этого пользователя, а он не сможет взаимодействовать с вашим контентом и отправлять вам уведомления. Разблокировать можно в Настройки > Заблокированные пользователи.',
+        'Вы не будете видеть публикации и комментарии этого пользователя, а он не сможет взаимодействовать с вашим контентом и отправлять вам уведомления. Разблокировать можно в «Настройки» → «Заблокированные пользователи».',
       _ =>
         'You will no longer see this user\'s posts or comments, and they cannot interact with your content or send you notifications. You can unblock them in Settings > Blocked users.',
     };
