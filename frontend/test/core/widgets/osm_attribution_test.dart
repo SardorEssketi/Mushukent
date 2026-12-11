@@ -47,17 +47,17 @@ void main() {
   });
 
   testWidgets('the info button is named in the app language', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('ru'),
-      supportedLocales: const [Locale('en'), Locale('ru')],
+    await tester.pumpWidget(const MaterialApp(
+      locale: Locale('ru'),
+      supportedLocales: [Locale('en'), Locale('ru')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: Scaffold(
         body: SizedBox(
           width: 400,
           height: 400,
           child: FlutterMap(
-            options: const MapOptions(),
-            children: const [OsmAttribution()],
+            options: MapOptions(),
+            children: [OsmAttribution()],
           ),
         ),
       ),
