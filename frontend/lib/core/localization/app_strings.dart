@@ -3948,6 +3948,28 @@ class AppStrings {
     };
   }
 
+  // --- Not-found page (QA W2, E2E-13) ---------------------------------------------------------
+
+  String get pageNotFoundTitle => switch (this) {
+        _UzbekStrings() => 'Sahifa topilmadi',
+        _RussianStrings() => 'Страница не найдена',
+        _ => 'Page not found',
+      };
+
+  String get pageNotFoundBody => switch (this) {
+        _UzbekStrings() =>
+          'Havola eskirgan yoki notoʻgʻri boʻlishi mumkin. Lentaga qayting.',
+        _RussianStrings() =>
+          'Возможно, ссылка устарела или в ней ошибка. Вернитесь в ленту.',
+        _ => 'The link may be outdated or mistyped. Go back to the Feed.',
+      };
+
+  String get openFeed => switch (this) {
+        _UzbekStrings() => 'Lentaga oʻtish',
+        _RussianStrings() => 'Открыть ленту',
+        _ => 'Open the Feed',
+      };
+
   static AppStrings forLanguage(AppLanguage language) {
     return switch (language) {
       AppLanguage.uzbek => const _UzbekStrings(),

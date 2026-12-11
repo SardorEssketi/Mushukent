@@ -856,4 +856,20 @@ void main() {
       expect(_stack(router), ['/feed']);
     });
   });
+  // QA W2 / E2E-13: an unknown address explains itself and leads back to the Feed.
+  for (final signedIn in [false, true]) {
+    testWidgets('unknown address (${signedIn ? 'signed in' : 'guest'}) offers the Feed',
+        (tester) async {
+      final router =
+          signedIn ? await _signedInApp(tester) : await _guestApp(tester);
+      router.go('/no-such-page');
+      await tester.pumpAndSettle();
+      expect(find.text('Page not found'), findsOneWidget);
+      expect(find.text('This page is not available.'), findsNothing);
+
+      await tester.tap(find.text('Open the Feed'));
+      await tester.pumpAndSettle();
+      expect(_path(router), '/feed');
+    });
+  }
 }

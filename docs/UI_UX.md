@@ -63,6 +63,8 @@ The `/leaderboards` link still works.
   inside the app they pop as usual.
 - Web: a page opened over a tab shows its own address in the address bar, so refresh, a copied
   link and browser Back work on it.
+- An unknown address shows a localized "page not found" page with a button and a back arrow to
+  the Feed.
 
 4.3 Create Flow
 - User taps Add.

@@ -61,6 +61,7 @@ import '../../features/profile/presentation/screens/user_activity_screen.dart';
 import '../network/mushukistan_api.dart';
 import '../navigation/back_to_feed_scope.dart';
 import '../navigation/detail_page_scope.dart';
+import '../navigation/not_found_screen.dart';
 import '../navigation/settings_changes_guard.dart';
 import '../startup/startup_log.dart';
 import '../widgets/app_shell_scaffold.dart';
@@ -244,11 +245,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return null;
       }
     },
-    errorBuilder: (context, state) {
-      return const Scaffold(
-        body: Center(child: Text('This page is not available.')),
-      );
-    },
+    errorBuilder: (context, state) => const NotFoundScreen(),
     routes: [
       GoRoute(
         path: '/auth-gate',
