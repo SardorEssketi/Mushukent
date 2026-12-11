@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
@@ -1067,6 +1068,70 @@ void main() {
 
   // QA P1: the Feed's welcome card pushes Register over the Feed tab; sign-up must still end on
   // "check your email" instead of leaving the filled form on screen.
+  // "Check your email" from every way into sign-up (QA P1 follow-up): Register opened directly,
+  // with a return address, from the Login link and from the sign-in gate of a protected page.
+  for (final (name, open) in <(String, Future<void> Function(WidgetTester, GoRouter))>[
+    ('Register opened directly', (tester, router) async => router.go('/register')),
+    (
+      'Register with a return address',
+      (tester, router) async => router.go('/register?redirect=%2Fforum%2Fnew')
+    ),
+    (
+      'the Login screen link',
+      (tester, router) async {
+        router.go('/login');
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        final link = find.text('Create an account');
+        await tester.ensureVisible(link);
+        await tester.tap(link);
+      }
+    ),
+    (
+      'the sign-in gate of a protected page',
+      (tester, router) async {
+        router.go('/auth-required?redirect=%2Fadd');
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Create account'));
+      }
+    ),
+  ]) {
+    testWidgets('sign-up from $name ends on "check your email"',
+        (tester) async {
+      final repo = FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+        registerResult:
+            const VerificationRequirement(email: 'user@example.com'),
+      );
+      final container = _containerWithRepo(repo);
+      addTearDown(container.dispose);
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      final router = container.read(appRouterProvider);
+      await open(tester, router);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Join Mushukistan'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField).at(0), 'Sardor');
+      await tester.enterText(
+          find.byType(TextFormField).at(1), 'user@example.com');
+      await tester.enterText(find.byType(TextFormField).at(2), 'password1');
+      await tester.tap(find.byType(Checkbox).at(0));
+      await tester.pump();
+      final registerButton = find.widgetWithText(FilledButton, 'Register');
+      await tester.ensureVisible(registerButton);
+      await tester.tap(registerButton);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(repo.registerCalls, 1);
+      expect(find.text('Confirm your email'), findsOneWidget);
+      expect(visibleRouteUri(router).path, '/verify-email');
+    });
+  }
+
   testWidgets('registration from a pushed Register page opens verify email',
       (tester) async {
     final repo = FakeAuthRepository(
