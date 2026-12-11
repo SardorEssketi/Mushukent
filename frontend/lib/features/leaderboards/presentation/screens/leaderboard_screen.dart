@@ -7,6 +7,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/app_remote_image.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
 
 final leaderboardTypeProvider = StateProvider<String>((ref) => 'most_active');
 final leaderboardPeriodProvider = StateProvider<String>((ref) => 'month');
@@ -35,15 +36,15 @@ class LeaderboardScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       // Opened from the Feed header as a pushed page: a back button, no title
-      // (the hero below already names the page).
-      appBar: context.canPop()
-          ? AppBar(
-              backgroundColor: Colors.transparent,
-              surfaceTintColor: Colors.transparent,
-            )
-          : null,
+      // (the hero below already names the page). Opened by its address, the
+      // arrow leads to the Feed (E2E-04).
+      appBar: AppBar(
+        leading: const DetailBackButton(),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+      ),
       body: SafeArea(
-        top: !context.canPop(),
+        top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

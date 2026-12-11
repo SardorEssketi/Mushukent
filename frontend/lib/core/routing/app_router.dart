@@ -60,6 +60,7 @@ import '../../features/profile/presentation/screens/saved_posts_screen.dart';
 import '../../features/profile/presentation/screens/user_activity_screen.dart';
 import '../network/mushukistan_api.dart';
 import '../navigation/back_to_feed_scope.dart';
+import '../navigation/detail_page_scope.dart';
 import '../navigation/settings_changes_guard.dart';
 import '../startup/startup_log.dart';
 import '../widgets/app_shell_scaffold.dart';
@@ -120,24 +121,13 @@ bool openNotificationDestination(GoRouter router, String destination) {
 /// tab bar work: a page outside the tabs (a topic, a post, a profile) is pushed over the tab it
 /// belongs to, as a notification is; a tab page is opened directly (REV-01).
 void landAfterSignIn(GoRouter router, String destination) {
-  final root = _tabRootFor(Uri.parse(destination).path);
+  final root = tabRootFor(Uri.parse(destination).path);
   if (root == null) {
     router.go(destination);
     return;
   }
   router.go(root);
   unawaited(router.push<void>(destination));
-}
-
-/// The tab under a page that is not part of the tab shell, or null for a tab page.
-String? _tabRootFor(String path) {
-  if (path == '/forum') return null;
-  for (final root in const ['/feed', '/map', '/add', '/profile']) {
-    if (path == root || path.startsWith('$root/')) return null;
-  }
-  if (path.startsWith('/forum/')) return '/forum';
-  if (path.startsWith('/moderation')) return '/profile';
-  return '/feed';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -567,7 +557,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/notifications',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const NotificationCenterScreen(),
+        builder: (context, state) =>
+            const DetailPageScope(child: NotificationCenterScreen()),
         routes: [
           GoRoute(
             path: 'settings',
@@ -579,17 +570,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/users/:userId',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) {
-          return PublicProfileScreen(
-              userId: state.pathParameters['userId'] ?? '');
+          return DetailPageScope(
+            child: PublicProfileScreen(
+                userId: state.pathParameters['userId'] ?? ''),
+          );
         },
       ),
       GoRoute(
         path: '/users/:userId/observations',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) {
-          return UserPostsScreen(
-            userId: state.pathParameters['userId'] ?? '',
-            isCurrentUser: false,
+          return DetailPageScope(
+            child: UserPostsScreen(
+              userId: state.pathParameters['userId'] ?? '',
+              isCurrentUser: false,
+            ),
           );
         },
       ),
@@ -597,9 +592,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/users/:userId/comments',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) {
-          return UserCommentsScreen(
-            userId: state.pathParameters['userId'] ?? '',
-            isCurrentUser: false,
+          return DetailPageScope(
+            child: UserCommentsScreen(
+              userId: state.pathParameters['userId'] ?? '',
+              isCurrentUser: false,
+            ),
           );
         },
       ),
@@ -608,7 +605,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/leaderboards',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const LeaderboardScreen(),
+        builder: (context, state) =>
+            const DetailPageScope(child: LeaderboardScreen()),
       ),
       GoRoute(
         path: '/forum/new',
@@ -622,9 +620,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/forum/topics/:topicId',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => ForumTopicDetailScreen(
-          topicId: state.pathParameters['topicId'] ?? '',
-          focusComments: state.uri.queryParameters['comments'] == '1',
+        builder: (context, state) => DetailPageScope(
+          child: ForumTopicDetailScreen(
+            topicId: state.pathParameters['topicId'] ?? '',
+            focusComments: state.uri.queryParameters['comments'] == '1',
+          ),
         ),
       ),
       GoRoute(
@@ -637,9 +637,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/posts/:postId',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => PostDetailScreen(
-          postId: state.pathParameters['postId'] ?? '',
-          focusComments: state.uri.queryParameters['comments'] == '1',
+        builder: (context, state) => DetailPageScope(
+          child: PostDetailScreen(
+            postId: state.pathParameters['postId'] ?? '',
+            focusComments: state.uri.queryParameters['comments'] == '1',
+          ),
         ),
       ),
       GoRoute(
@@ -651,9 +653,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/lost-pets/:lostPetId',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => LostPetDetailScreen(
-          lostPetId: state.pathParameters['lostPetId'] ?? '',
-          focusComments: state.uri.queryParameters['comments'] == '1',
+        builder: (context, state) => DetailPageScope(
+          child: LostPetDetailScreen(
+            lostPetId: state.pathParameters['lostPetId'] ?? '',
+            focusComments: state.uri.queryParameters['comments'] == '1',
+          ),
         ),
       ),
       GoRoute(
@@ -666,9 +670,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/adoption-posts/:adoptionPostId',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => AdoptionPostDetailScreen(
-          adoptionPostId: state.pathParameters['adoptionPostId'] ?? '',
-          focusComments: state.uri.queryParameters['comments'] == '1',
+        builder: (context, state) => DetailPageScope(
+          child: AdoptionPostDetailScreen(
+            adoptionPostId: state.pathParameters['adoptionPostId'] ?? '',
+            focusComments: state.uri.queryParameters['comments'] == '1',
+          ),
         ),
       ),
       GoRoute(
@@ -690,7 +696,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/moderation/reports',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const ModerationReportsScreen(),
+        builder: (context, state) =>
+            const DetailPageScope(child: ModerationReportsScreen()),
       ),
       GoRoute(
         path: '/moderation/reports/:reportId',

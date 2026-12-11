@@ -17,6 +17,7 @@ import '../../../comments/presentation/screens/comments_screen.dart';
 import '../../application/forum_providers.dart';
 import '../forum_strings.dart';
 import 'forum_screen.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
 
 enum _TopicAction { edit, delete, pin, unpin, report }
 
@@ -175,6 +176,7 @@ class _ForumTopicDetailScreenState
 
     return Scaffold(
       appBar: AppBar(
+        leading: const DetailBackButton(),
         title: Text(topic == null
             ? strings.get('title')
             : strings.category(topic.category)),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:go_router/go_router.dart';
 
 import 'app.dart';
 import 'core/analytics/app_analytics.dart';
@@ -15,6 +16,9 @@ Future<void> main() async {
     WidgetsFlutterBinding.ensureInitialized();
     await AndroidPushConfiguration.initialize();
     usePathUrlStrategy();
+    // Pages opened over a tab (a topic from the Forum list) show their own address on the web,
+    // so a refresh, a copied link and browser Back work on them (QA W1, E2E-05).
+    GoRouter.optionURLReflectsImperativeAPIs = true;
     final environment = AppEnvironment.fromBuildEnvironment();
     logStartupStage('Configuration initialized');
     runApp(

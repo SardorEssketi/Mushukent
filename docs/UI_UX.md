@@ -56,6 +56,13 @@ The `/leaderboards` link still works.
 - Default landing tab: Feed
 - User can switch between main tabs anytime; creation workflows hide bottom navigation until the user finishes or backs out.
 - Deep links to posts open details screens and preserve back stack.
+- Pages outside the tabs (topic, post, lost pet, rehoming post, public profile and its lists,
+  inbox, Leaders, moderation queue) opened by their address (a shared link, a bookmark, a refresh)
+  have nothing underneath: their back arrow and Android Back open the tab they belong to (Forum
+  for topics, Profile for moderation, Feed otherwise) instead of leaving the app. Opened from
+  inside the app they pop as usual.
+- Web: a page opened over a tab shows its own address in the address bar, so refresh, a copied
+  link and browser Back work on it.
 
 4.3 Create Flow
 - User taps Add.

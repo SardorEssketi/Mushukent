@@ -19,6 +19,7 @@ import '../../../feed/presentation/widgets/feed_card_parts.dart';
 import '../../../posts/application/post_view_recorder.dart';
 import '../../../posts/presentation/widgets/publication_detail_parts.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
 
 final lostPetDetailProvider = FutureProvider.autoDispose
     .family<LostPetData, String>((ref, lostPetId) async {
@@ -308,6 +309,7 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const DetailBackButton(),
         title: Text(strings.lostPet),
         actions: [
           if (loaded != null)

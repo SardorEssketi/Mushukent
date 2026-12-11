@@ -812,4 +812,48 @@ void main() {
     expect(count('forum/topics'), greaterThan(topicLoads));
     expect(count('notifications/unread-count'), unreadLoads + 1);
   });
+  // E2E-04: a page opened by its address (a shared link, a bookmark, a refresh) is the only page;
+  // its back arrow and system Back lead to the tab it belongs to instead of out of the app.
+  group('pages opened by their address', () {
+    for (final (route, tab) in [
+      ('/forum/topics/topic-1', '/forum'),
+      ('/users/user-1', '/feed'),
+      ('/leaderboards', '/feed'),
+      ('/notifications', '/feed'),
+    ]) {
+      testWidgets('$route: the back arrow opens $tab', (tester) async {
+        final router = await _signedInApp(tester);
+        router.go(route);
+        await tester.pumpAndSettle();
+        expect(_stack(router), [route]);
+
+        await tester.tap(find.byType(BackButtonIcon));
+        await tester.pumpAndSettle();
+        expect(_path(router), tab);
+        expect(find.byType(NavigationBar), findsOneWidget);
+      });
+
+      testWidgets('$route: system Back opens $tab', (tester) async {
+        final android = _AndroidBack(tester);
+        final router = await _signedInApp(tester);
+        router.go(route);
+        await tester.pumpAndSettle();
+
+        await _back(tester);
+        expect(_path(router), tab);
+        expect(android.exits, 0);
+      });
+    }
+
+    testWidgets('opened over a tab, the back arrow pops as before', (tester) async {
+      final router = await _signedInApp(tester);
+      unawaited(router.push('/users/user-1'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      expect(_visible(router), '/feed');
+      expect(_stack(router), ['/feed']);
+    });
+  });
 }

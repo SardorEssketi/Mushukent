@@ -18,6 +18,7 @@ import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../feed/presentation/widgets/feed_card_parts.dart';
 import '../../../posts/application/post_view_recorder.dart';
 import '../../../posts/presentation/widgets/publication_detail_parts.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
 
 final adoptionPostDetailProvider = FutureProvider.autoDispose
     .family<AdoptionPostData, String>((ref, adoptionPostId) async {
@@ -296,6 +297,7 @@ class _AdoptionPostDetailScreenState
 
     return Scaffold(
       appBar: AppBar(
+        leading: const DetailBackButton(),
         title: Text(strings.adoption),
         actions: [
           if (loaded != null)

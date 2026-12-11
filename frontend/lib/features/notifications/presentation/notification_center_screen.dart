@@ -9,6 +9,7 @@ import '../../../core/network/mushukistan_api.dart';
 import '../../../core/widgets/app_surface.dart';
 import '../data/notification_api.dart';
 import 'notification_strings.dart';
+import '../../../core/navigation/detail_page_scope.dart';
 
 String? notificationTargetPath(String kind, String id) {
   if (!RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id)) return null;
@@ -195,6 +196,7 @@ class _NotificationCenterScreenState
     final copy = ref.watch(notificationStringsProvider);
     return Scaffold(
       appBar: AppBar(
+        leading: const DetailBackButton(),
         title: Text(copy.get('title')),
       ),
       body: RefreshIndicator(

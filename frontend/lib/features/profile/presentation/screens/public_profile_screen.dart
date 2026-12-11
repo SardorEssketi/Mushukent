@@ -12,6 +12,7 @@ import '../../../auth/application/auth_controller.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../application/blocking.dart';
 import '../widgets/profile_components.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
 
 class PublicProfileBundle {
   const PublicProfileBundle({
@@ -88,6 +89,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const DetailBackButton(),
         title: Text(strings.profile),
         actions: [
           if (profile != null)

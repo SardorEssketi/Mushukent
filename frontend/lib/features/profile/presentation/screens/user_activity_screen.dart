@@ -8,6 +8,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../auth/application/auth_controller.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
 
 /// Which of a user's posts a [UserPostsScreen] lists.
 ///
@@ -212,7 +213,10 @@ class _UserPostsScreenState extends ConsumerState<UserPostsScreen> {
     );
     if (widget.embedded) return body;
     return Scaffold(
-      appBar: AppBar(title: Text(_title(strings))),
+      appBar: AppBar(
+        leading: const DetailBackButton(),
+        title: Text(_title(strings)),
+      ),
       body: body,
     );
   }
@@ -235,6 +239,7 @@ class UserCommentsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const DetailBackButton(),
         title: Text(isCurrentUser ? strings.myComments : strings.userComments),
       ),
       body: commentsAsync.when(
