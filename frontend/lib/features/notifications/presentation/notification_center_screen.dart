@@ -69,6 +69,10 @@ class _NotificationCenterScreenState
   /// started earlier can tell that its answer is out of date.
   int _listVersion = 0;
   bool _revalidating = false;
+
+  /// The notification being opened: its row shows a spinner and further taps are ignored
+  /// until the target has loaded or failed (APP-09: no double open, visible progress).
+  String? _openingId;
   late String? _pendingOpen = widget.openNotificationId;
 
   @override
@@ -144,6 +148,16 @@ class _NotificationCenterScreenState
   }
 
   Future<void> _open(NotificationEntry entry) async {
+    if (_openingId != null) return;
+    setState(() => _openingId = entry.id);
+    try {
+      await _openTarget(entry);
+    } finally {
+      if (mounted) setState(() => _openingId = null);
+    }
+  }
+
+  Future<void> _openTarget(NotificationEntry entry) async {
     final api = ref.read(notificationApiProvider);
     try {
       await api.markRead(entry.id);
@@ -158,7 +172,10 @@ class _NotificationCenterScreenState
     }
     // The removed publication is gone: the notice explains why and links the rules (QA P9).
     if (entry.kind == 'publication_removed') {
-      if (mounted) await showRemovalNoticeSheet(context, entry);
+      if (!mounted) return;
+      // Nothing more loads: stop the row's spinner while the sheet is open.
+      setState(() => _openingId = null);
+      await showRemovalNoticeSheet(context, entry);
       return;
     }
     final path = notificationTargetPath(entry.targetKind, entry.targetId);
@@ -257,10 +274,16 @@ class _NotificationCenterScreenState
                     ),
                   ],
                 ),
-                trailing: entry.readAt == null
-                    ? Icon(Icons.circle,
-                        size: 10, color: Theme.of(context).colorScheme.primary)
-                    : null,
+                trailing: _openingId == entry.id
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : entry.readAt == null
+                        ? Icon(Icons.circle,
+                            size: 10,
+                            color: Theme.of(context).colorScheme.primary)
+                        : null,
                 onTap: () => _open(entry),
               ),
             if (_loaded && _items.isEmpty)

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +22,10 @@ class _NotificationClient extends Fake implements MushukistanApiClient {
   final requestedPaths = <String>[];
   bool markedAll = false;
   bool markedOne = false;
+  int markReadCalls = 0;
+
+  /// Holds "mark read" until completed, to keep a tapped row in its opening state.
+  Completer<void>? markReadGate;
 
   @override
   Future<T> get<T>(
@@ -72,7 +78,11 @@ class _NotificationClient extends Fake implements MushukistanApiClient {
     Map<String, String>? headers,
   }) async {
     if (path == 'notifications/read-all') markedAll = true;
-    if (path.endsWith('/read')) markedOne = true;
+    if (path.endsWith('/read')) {
+      markReadCalls++;
+      await markReadGate?.future;
+      markedOne = true;
+    }
     return decoder(null);
   }
 }
@@ -265,9 +275,10 @@ void main() {
         'New reply from Aziz to your comment');
     expect(uz.forEntry(entry('reply', 'forum_topic', title: 'Savol')),
         'Aziz «Savol» mavzusida javob yozdi');
-    expect(en.forEntry(entry('comment', 'post')), 'Aziz commented on your post');
-    expect(entry('comment', 'post').markedRead(DateTime.utc(2026)).snippet,
-        'Hi');
+    expect(
+        en.forEntry(entry('comment', 'post')), 'Aziz commented on your post');
+    expect(
+        entry('comment', 'post').markedRead(DateTime.utc(2026)).snippet, 'Hi');
     expect(en.quote(entry('comment', 'post')), '“Hi”');
   });
 
@@ -314,6 +325,36 @@ void main() {
         isEmpty);
     expect(find.text('This content is no longer available.'), findsNothing);
     expect(find.byType(NotificationCenterScreen), findsOneWidget);
+  });
+
+  testWidgets('a tapped row shows progress and ignores a second tap (APP-09)',
+      (tester) async {
+    final client = _NotificationClient()..markReadGate = Completer<void>();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        notificationApiProvider.overrideWithValue(NotificationApi(client)),
+        mushukistanApiProvider
+            .overrideWithValue(MushukistanApi(client: client)),
+      ],
+      child: const MaterialApp(home: NotificationCenterScreen()),
+    ));
+    await tester.pumpAndSettle();
+    final row = find.byType(ListTile);
+    await tester.tap(row);
+    await tester.pump();
+    expect(
+      find.descendant(
+          of: row, matching: find.byType(CircularProgressIndicator)),
+      findsOneWidget,
+    );
+    await tester.tap(row);
+    await tester.pump();
+    expect(client.markReadCalls, 1);
+    client.markReadGate!.complete();
+    await tester.pumpAndSettle();
+    // The fake has no lost pet, so the target is reported as unavailable.
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(client.markReadCalls, 1);
   });
 
   testWidgets('bell hides zero and bounds large unread counts', (tester) async {
