@@ -3927,6 +3927,15 @@ class AppStrings {
     };
   }
 
+  /// Confirmation before a found / rehomed post is reopened (QA P23).
+  String get reopenPublicationMessage => switch (this) {
+        _UzbekStrings() =>
+          'Eʼlon yana tasmada paydo boʻladi va siz bilan yana bogʻlanishlari mumkin.',
+        _RussianStrings() =>
+          'Объявление снова появится в ленте, и с вами снова смогут связаться.',
+        _ => 'The post will appear in the Feed again and people will be able to contact you.',
+      };
+
   /// Moderator removal dialog (QA P9).
   String get removalReasonTitle => switch (this) {
         _UzbekStrings() => 'Olib tashlash sababi',

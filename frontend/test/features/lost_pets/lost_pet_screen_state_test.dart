@@ -115,9 +115,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(resolved, isTrue);
     expect(container.read(resolvedLostPetIdsProvider), contains('pet-1'));
-    await tester.scrollUntilVisible(find.text('Reopen search'), 250,
-        scrollable: find.byType(Scrollable).first);
+    // QA P23: no reopen button at the bottom; it is in the post menu and asks first.
+    expect(find.widgetWithText(OutlinedButton, 'Reopen search'), findsNothing);
+    await tester.tap(find.byTooltip('Post actions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reopen search'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(resolved, isTrue);
+    await tester.tap(find.widgetWithText(FilledButton, 'Reopen search'));
     await tester.pumpAndSettle();
     expect(resolved, isFalse);
     expect(

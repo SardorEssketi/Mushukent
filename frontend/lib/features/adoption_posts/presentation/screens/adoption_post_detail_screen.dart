@@ -91,6 +91,27 @@ class _AdoptionPostDetailScreenState
       );
       if (confirmed != true || !mounted) return;
     }
+    if (!resolving) {
+      // QA P23: reopening puts the post back in the Feed and the contact buttons back.
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(strings.reopenRehoming),
+          content: Text(strings.reopenPublicationMessage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(strings.reopenRehoming),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
     setState(() => _statusInFlight = true);
     try {
       final updated =
@@ -306,6 +327,14 @@ class _AdoptionPostDetailScreenState
                     label: strings.editAdoptionPost,
                     icon: Icons.edit_outlined,
                   ),
+                  // QA P23: reopening sits in this menu, away from the bottom of the screen
+                  // where a stray tap used to reopen it, and asks first.
+                  if (loaded.isResolved)
+                    PublicationMenuEntry(
+                      value: _AdoptionDetailAction.reopen,
+                      label: strings.reopenRehoming,
+                      icon: Icons.replay_outlined,
+                    ),
                   PublicationMenuEntry(
                     value: _AdoptionDetailAction.delete,
                     label: strings.deleteAdoptionPost,
@@ -331,6 +360,7 @@ class _AdoptionPostDetailScreenState
               onSelected: (action) => switch (action) {
                 _AdoptionDetailAction.report => _report(loaded),
                 _AdoptionDetailAction.edit => _editPost(loaded),
+                _AdoptionDetailAction.reopen => _setResolution(loaded, strings),
                 _AdoptionDetailAction.delete =>
                   _deletePost(context, strings, loaded),
               },
@@ -433,23 +463,15 @@ class _AdoptionPostDetailScreenState
                   ),
                 ),
               ],
-              if (isOwner) ...[
+              if (isOwner && !post.isResolved) ...[
                 const SizedBox(height: AppSpacing.md),
-                post.isResolved
-                    ? OutlinedButton.icon(
-                        onPressed: _statusInFlight
-                            ? null
-                            : () => _setResolution(post, strings),
-                        icon: const Icon(Icons.replay_outlined),
-                        label: Text(strings.reopenRehoming),
-                      )
-                    : FilledButton.tonalIcon(
-                        onPressed: _statusInFlight
-                            ? null
-                            : () => _setResolution(post, strings),
-                        icon: const Icon(Icons.check_circle_outline),
-                        label: Text(strings.markRehomed),
-                      ),
+                FilledButton.tonalIcon(
+                  onPressed: _statusInFlight
+                      ? null
+                      : () => _setResolution(post, strings),
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: Text(strings.markRehomed),
+                ),
               ],
               const SizedBox(height: AppSpacing.lg),
               PublicationEngagementBar(
@@ -499,4 +521,4 @@ class _AdoptionPostDetailScreenState
   }
 }
 
-enum _AdoptionDetailAction { report, edit, delete }
+enum _AdoptionDetailAction { report, edit, reopen, delete }

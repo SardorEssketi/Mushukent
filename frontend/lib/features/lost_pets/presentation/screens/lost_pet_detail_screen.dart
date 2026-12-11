@@ -38,7 +38,7 @@ final lostPetDetailProvider = FutureProvider.autoDispose
   }
 });
 
-enum _LostPetDetailAction { report, edit, delete }
+enum _LostPetDetailAction { report, edit, reopen, delete }
 
 class LostPetDetailScreen extends ConsumerStatefulWidget {
   const LostPetDetailScreen(
@@ -84,6 +84,27 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(strings.markLostPetFound),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    if (!resolving) {
+      // QA P23: reopening puts the post back in the Feed and the contact buttons back.
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(strings.reopenLostPet),
+          content: Text(strings.reopenPublicationMessage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(strings.reopenLostPet),
             ),
           ],
         ),
@@ -315,6 +336,14 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
                     label: strings.editLostPet,
                     icon: Icons.edit_outlined,
                   ),
+                  // QA P23: reopening sits in this menu, away from the bottom of the screen
+                  // where a stray tap used to reopen it, and asks first.
+                  if (loaded.isResolved)
+                    PublicationMenuEntry(
+                      value: _LostPetDetailAction.reopen,
+                      label: strings.reopenLostPet,
+                      icon: Icons.replay_outlined,
+                    ),
                   PublicationMenuEntry(
                     value: _LostPetDetailAction.delete,
                     label: strings.deleteLostPet,
@@ -340,6 +369,7 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
               onSelected: (action) => switch (action) {
                 _LostPetDetailAction.report => _report(loaded),
                 _LostPetDetailAction.edit => _editLostPet(loaded),
+                _LostPetDetailAction.reopen => _setResolution(loaded, strings),
                 _LostPetDetailAction.delete =>
                   _deleteLostPet(context, strings, loaded),
               },
@@ -443,26 +473,18 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
                   ),
                 ],
               ],
-              if (isOwner) ...[
+              if (isOwner && !lostPet.isResolved) ...[
                 const SizedBox(height: AppSpacing.md),
-                lostPet.isResolved
-                    ? OutlinedButton.icon(
-                        onPressed: _statusInFlight
-                            ? null
-                            : () => _setResolution(lostPet, strings),
-                        icon: const Icon(Icons.replay_outlined),
-                        label: Text(strings.reopenLostPet),
-                      )
-                    : FilledButton.tonalIcon(
-                        onPressed: _statusInFlight
-                            ? null
-                            : () => _setResolution(lostPet, strings),
-                        icon: Icon(
-                          Icons.check_circle_outline,
-                          color: colors.onSecondaryContainer,
-                        ),
-                        label: Text(strings.markLostPetFound),
-                      ),
+                FilledButton.tonalIcon(
+                  onPressed: _statusInFlight
+                      ? null
+                      : () => _setResolution(lostPet, strings),
+                  icon: Icon(
+                    Icons.check_circle_outline,
+                    color: colors.onSecondaryContainer,
+                  ),
+                  label: Text(strings.markLostPetFound),
+                ),
               ],
               const SizedBox(height: AppSpacing.lg),
               PublicationEngagementBar(
