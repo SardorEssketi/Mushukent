@@ -1522,7 +1522,8 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
           likeCount: result.likeCount,
         );
       }
-      ref.invalidate(feedPostsProvider);
+      // The card and [postLikeOverridesProvider] already hold the result, so the Feed is not
+      // reloaded (APP-07); only the counters that depend on likes are.
       ref.invalidate(profileMeProvider);
       ref.invalidate(leaderboardProvider);
     } on MushukistanApiException catch (error) {

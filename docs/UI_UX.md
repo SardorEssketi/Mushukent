@@ -435,7 +435,7 @@ The `/leaderboards` link still works.
   - long descriptions are limited to three lines with localized Read more / Show less controls that expand inline.
 - Interactions:
   - tapping a card opens the matching ordinary-post, Lost Pet, or Adoption/Rehoming detail.
-  - ordinary-post likes update optimistically, reconcile with the API, and restore the prior state on failure; guests use the authentication flow.
+  - ordinary-post likes update optimistically, reconcile with the API, and restore the prior state on failure; guests use the authentication flow. A like in the Feed or on the post page does not reload the Feed or the page: the shared like state carries the result to both, and only the profile and leaderboard counters are refreshed (APP-07).
   - pull to refresh replaces the loaded pages with a fresh first page.
   - coming back to the app after 5 minutes or more away revalidates the Feed (and an open post, Lost Pet or rehoming page, the Forum, the inbox and the Map); after 30 minutes or more the session is also re-checked. Time away is the longer of a monotonic and a wall-clock measurement, so time the device spent asleep counts; a wall clock moved back is ignored (APP-05).
   - scrolling near the bottom requests the next server cursor; items append with identity/type deduplication. Filter and Popular period changes start a new page sequence.

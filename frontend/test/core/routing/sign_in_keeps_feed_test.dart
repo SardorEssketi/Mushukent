@@ -188,6 +188,37 @@ void main() {
     expect(find.text('Liked'), findsOneWidget);
   });
 
+  testWidgets('a signed-in like does not reload the Feed (APP-07)',
+      (tester) async {
+    final (container, _, client) = await _guestOnFeed(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Login'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byType(TextFormField).first, 'user@example.com');
+    await tester.enterText(find.byType(TextFormField).last, 'password1');
+    await tester.tap(find.widgetWithText(FilledButton, 'Login'));
+    await tester.pumpAndSettle();
+    expect(container.read(authControllerProvider).isAuthenticated, isTrue);
+    await tester.scrollUntilVisible(find.text('Cat p12'), 400,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    int feedLoads() =>
+        client.calls.where((c) => c.method == 'GET' && c.path == 'feed').length;
+    final loadsBefore = feedLoads();
+
+    await tester.tap(find.descendant(
+        of: _card('p12'), matching: find.byIcon(Icons.favorite_outline)));
+    await tester.pumpAndSettle();
+
+    expect(
+        find.descendant(
+            of: _card('p12'), matching: find.byIcon(Icons.favorite)),
+        findsOneWidget);
+    expect(find.descendant(of: _card('p12'), matching: find.text('4')),
+        findsOneWidget);
+    expect(feedLoads(), loadsBefore);
+  });
+
   testWidgets('a like older than ten minutes is not applied', (tester) async {
     final (container, _, client) = await _guestOnFeed(tester);
     container.read(pendingLikeProvider.notifier).state = PendingLike(

@@ -144,6 +144,10 @@ void main() {
   testWidgets('like toggles through the existing endpoint', (tester) async {
     final (client, _) = await _mount(tester, viewerId: 'viewer-1');
     expect(find.text('3'), findsOneWidget);
+    int pageLoads() => client.calls
+        .where((call) => call.method == 'GET' && call.path == 'posts/post-1')
+        .length;
+    final loadsBefore = pageLoads();
     await tester.tap(find.byTooltip('Like'));
     await tester.pumpAndSettle();
     expect(
@@ -152,6 +156,8 @@ void main() {
         hasLength(1));
     expect(find.text('4'), findsOneWidget);
     expect(find.byTooltip('Unlike'), findsOneWidget);
+    // The result is shown without reloading the page (APP-07).
+    expect(pageLoads(), loadsBefore);
   });
 
   testWidgets('comments shortcut scrolls to the discussion', (tester) async {

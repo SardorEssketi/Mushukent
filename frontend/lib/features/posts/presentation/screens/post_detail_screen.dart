@@ -175,8 +175,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         );
       }
 
-      ref.invalidate(postDetailProvider(widget.postId));
-      ref.invalidate(feedPostsProvider);
+      // The page and [postLikeOverridesProvider] already hold the result, so neither this page
+      // nor the Feed is reloaded (APP-07); only the counters that depend on likes are.
       ref.invalidate(profileMeProvider);
       ref.invalidate(leaderboardProvider);
     } on MushukistanApiException catch (error) {
