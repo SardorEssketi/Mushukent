@@ -4255,6 +4255,13 @@ class AppStrings {
     };
   }
 
+  /// A like asked for before signing in, applied after it (PLAN_BATCH3B 0.4, text 0.5).
+  String get likeApplied => switch (this) {
+        _UzbekStrings() => 'Layk bosildi',
+        _RussianStrings() => 'Лайк поставлен',
+        _ => 'Liked',
+      };
+
   /// The gate's text for what the guest was about to do (PLAN_BATCH3B 0.4, texts 0.5).
   String signInRequiredFor(AuthGateReason? reason) => switch (reason) {
         null => signInRequiredMessage,

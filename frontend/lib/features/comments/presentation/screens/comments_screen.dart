@@ -14,6 +14,7 @@ import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../notifications/application/notification_push.dart';
+import '../../application/pending_reply.dart';
 import '../../application/comment_thread_controller.dart';
 
 typedef CommentThreadProvider = AutoDisposeAsyncNotifierProviderFamily<
@@ -261,6 +262,12 @@ class _ForumTopicCommentsSectionState
       isAuthenticated: isAuthenticated,
       onAuthenticationRequired: (reason) =>
           requestAuthentication(context, reason: reason),
+      onReplyIntent: (parentCommentId) => rememberPendingReply(
+          ref, 'forum_topic:${widget.topicId}', parentCommentId),
+      pendingReply: pendingReplyFor(ref, 'forum_topic:${widget.topicId}',
+          authenticated: isAuthenticated),
+      onPendingReplyHandled: () =>
+          ref.read(pendingReplyProvider.notifier).state = null,
       fieldGateReason: AuthGateReason.reply,
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
@@ -313,6 +320,12 @@ class _PostCommentsSectionState extends ConsumerState<PostCommentsSection> {
       isAuthenticated: isAuthenticated,
       onAuthenticationRequired: (reason) =>
           requestAuthentication(context, reason: reason),
+      onReplyIntent: (parentCommentId) =>
+          rememberPendingReply(ref, 'post:${widget.postId}', parentCommentId),
+      pendingReply: pendingReplyFor(ref, 'post:${widget.postId}',
+          authenticated: isAuthenticated),
+      onPendingReplyHandled: () =>
+          ref.read(pendingReplyProvider.notifier).state = null,
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: widget.now,
@@ -368,6 +381,12 @@ class _LostPetCommentsSectionState
       isAuthenticated: isAuthenticated,
       onAuthenticationRequired: (reason) =>
           requestAuthentication(context, reason: reason),
+      onReplyIntent: (parentCommentId) => rememberPendingReply(
+          ref, 'lost_pet:${widget.lostPetId}', parentCommentId),
+      pendingReply: pendingReplyFor(ref, 'lost_pet:${widget.lostPetId}',
+          authenticated: isAuthenticated),
+      onPendingReplyHandled: () =>
+          ref.read(pendingReplyProvider.notifier).state = null,
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: null,
@@ -425,6 +444,13 @@ class _AdoptionPostCommentsSectionState
       isAuthenticated: isAuthenticated,
       onAuthenticationRequired: (reason) =>
           requestAuthentication(context, reason: reason),
+      onReplyIntent: (parentCommentId) => rememberPendingReply(
+          ref, 'adoption_post:${widget.adoptionPostId}', parentCommentId),
+      pendingReply: pendingReplyFor(
+          ref, 'adoption_post:${widget.adoptionPostId}',
+          authenticated: isAuthenticated),
+      onPendingReplyHandled: () =>
+          ref.read(pendingReplyProvider.notifier).state = null,
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: null,
@@ -453,6 +479,9 @@ class _CommentsContent extends StatefulWidget {
     required this.isAuthenticated,
     required this.onAuthenticationRequired,
     this.fieldGateReason = AuthGateReason.comment,
+    this.onReplyIntent,
+    this.pendingReply,
+    this.onPendingReplyHandled,
     required this.onEdit,
     required this.onDelete,
     required this.now,
@@ -487,6 +516,13 @@ class _CommentsContent extends StatefulWidget {
 
   /// The gate's reason for the composer: a forum topic is answered, a post is commented.
   final AuthGateReason fieldGateReason;
+
+  /// Records what the guest started (a comment, or a reply to [parentCommentId]) before the gate.
+  final void Function(String? parentCommentId)? onReplyIntent;
+
+  /// Started before signing in, to reopen now; cleared through [onPendingReplyHandled].
+  final PendingReply? pendingReply;
+  final VoidCallback? onPendingReplyHandled;
   final Future<CommentData> Function(String commentId, String content) onEdit;
   final Future<void> Function(String commentId) onDelete;
   final DateTime? now;
@@ -508,6 +544,39 @@ class _CommentsContent extends StatefulWidget {
 
 class _CommentsContentState extends State<_CommentsContent> {
   CommentData? _replyingTo;
+  final FocusNode _composerFocus = FocusNode();
+  bool _reopenScheduled = false;
+
+  @override
+  void dispose() {
+    _composerFocus.dispose();
+    super.dispose();
+  }
+
+  /// After sign-in, reopens what the guest started (PLAN_BATCH3B §8): the same reply target,
+  /// the field focused and in view. Nothing is sent.
+  void _reopenPendingReply(CommentThread thread) {
+    final pending = widget.pendingReply;
+    if (pending == null || _reopenScheduled || !widget.isAuthenticated) return;
+    _reopenScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _reopenScheduled = false;
+      if (!mounted) return;
+      final parentId = pending.parentCommentId;
+      final parent = parentId == null
+          ? null
+          : thread.items.where((comment) => comment.id == parentId).firstOrNull;
+      setState(() => _replyingTo = parent);
+      widget.onPendingReplyHandled?.call();
+      _composerFocus.requestFocus();
+      final composer = _composerFocus.context;
+      if (composer != null) {
+        Scrollable.ensureVisible(composer,
+            alignment: 0.5, duration: const Duration(milliseconds: 300));
+      }
+    });
+  }
+
   final Set<String> _expiredEditCommentIds = <String>{};
   String? _busyCommentId;
 
@@ -613,6 +682,7 @@ class _CommentsContentState extends State<_CommentsContent> {
 
   Future<void> _submit() async {
     if (!widget.isAuthenticated) {
+      widget.onReplyIntent?.call(_replyingTo?.id);
       widget.onAuthenticationRequired(widget.fieldGateReason);
       return;
     }
@@ -655,6 +725,7 @@ class _CommentsContentState extends State<_CommentsContent> {
     return widget.commentsAsync.when(
       skipError: true,
       data: (thread) {
+        _reopenPendingReply(thread);
         final visibleComments = thread.items;
         final roots = _buildCommentTree(visibleComments);
         final content = Column(
@@ -735,10 +806,14 @@ class _CommentsContentState extends State<_CommentsContent> {
                       child: TextField(
                         controller: widget.controller,
                         readOnly: !widget.isAuthenticated,
+                        focusNode: _composerFocus,
                         onTap: widget.isAuthenticated
                             ? null
-                            : () => widget.onAuthenticationRequired(
-                                widget.fieldGateReason),
+                            : () {
+                                widget.onReplyIntent?.call(null);
+                                widget.onAuthenticationRequired(
+                                    widget.fieldGateReason);
+                              },
                         minLines: 1,
                         maxLines: 5,
                         maxLength: 1000,
@@ -811,6 +886,7 @@ class _CommentsContentState extends State<_CommentsContent> {
                   onDelete: _deleteComment,
                   onReply: (comment) {
                     if (!widget.isAuthenticated) {
+                      widget.onReplyIntent?.call(comment.id);
                       widget.onAuthenticationRequired(AuthGateReason.reply);
                       return;
                     }

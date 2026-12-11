@@ -71,8 +71,33 @@ Uri visibleRouteUri(GoRouter router) {
   final configuration = router.routerDelegate.currentConfiguration;
   final declared = router.routeInformationProvider.value.uri;
   if (configuration.isEmpty) return declared;
+  // A pushed page keeps its whole address, query included: a Login pushed over a post keeps its
+  // `redirect`, a post opened at its comments keeps `?comments=1` (PLAN_BATCH3B §8).
+  final top = configuration.matches.last;
+  if (top is ImperativeRouteMatch) return top.matches.uri;
   final visiblePath = configuration.last.matchedLocation;
   return visiblePath == declared.path ? declared : Uri(path: visiblePath);
+}
+
+/// The page under a pushed page on top (a Login opened over a post), or null when the top page
+/// was not pushed.
+Uri? pageUnderPushedTop(GoRouter router) {
+  final configuration = router.routerDelegate.currentConfiguration;
+  final matches = configuration.matches;
+  if (matches.length < 2 || matches.last is! ImperativeRouteMatch) return null;
+  final below = matches[matches.length - 2];
+  return below is ImperativeRouteMatch ? below.matches.uri : configuration.uri;
+}
+
+/// Opens Login or Register from the sign-in gate. Over a page the gate replaces itself, so the
+/// page (and its tab) stays underneath; opened by an address there is nothing under it.
+void openAuthEntryFromGate(BuildContext context, String location) {
+  final router = GoRouter.of(context);
+  if (router.canPop()) {
+    router.pushReplacement(location);
+  } else {
+    router.go(location);
+  }
 }
 
 String authEntryLocation(String path, String? redirect) {

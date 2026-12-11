@@ -69,9 +69,7 @@ FakeApiClient _apiClient() {
               'categories': ['health'],
               'chat_url': null,
             })
-    ..setHandler(
-        'GET',
-        'forum/topics',
+    ..setHandler('GET', 'forum/topics',
         (_) => {'items': <Object?>[], 'next_cursor': null, 'limit': 20})
     ..setHandler('GET', 'leaderboards/most_active', (_) => <Object?>[]);
   return client;
@@ -438,6 +436,9 @@ void main() {
         addTearDown(container.dispose);
         final router = await _pumpApp(tester, container);
         await tester.pumpAndSettle();
+        // Opened from its own tab, as in the app.
+        router.go(tab);
+        await tester.pumpAndSettle();
         unawaited(router.push(page));
         await tester.pumpAndSettle();
         // What Reply or Like does for a guest on that page.
@@ -445,7 +446,9 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Login'));
         await tester.pumpAndSettle();
-        expect(_path(router), '/login');
+        // PLAN_BATCH3B 0.4: Login replaces the gate over the page; the page stays underneath.
+        expect(_visible(router), '/login');
+        expect(_path(router), tab);
 
         await container.read(authControllerProvider.notifier).login(
             const AuthCredentials(email: 'user@example.com', password: 'pw'));
@@ -775,7 +778,8 @@ void main() {
     addTearDown(container.dispose);
     await _pumpApp(tester, container);
     await tester.pumpAndSettle();
-    expect(installIds.rotations, 0, reason: 'restoring a session is not a change');
+    expect(installIds.rotations, 0,
+        reason: 'restoring a session is not a change');
 
     await container.read(authControllerProvider.notifier).logout();
     await tester.pumpAndSettle();
@@ -786,8 +790,7 @@ void main() {
       'APP-06: an account change reloads the forum list and forgets the unread '
       'count of the previous account', (tester) async {
     final client = _apiClient()
-      ..setHandler(
-          'GET', 'notifications/unread-count', (_) => {'count': 3});
+      ..setHandler('GET', 'notifications/unread-count', (_) => {'count': 3});
     final container = _container(
       FakeAuthRepository(
         restoreResult: SessionRestoreSuccess(
@@ -846,7 +849,8 @@ void main() {
       });
     }
 
-    testWidgets('opened over a tab, the back arrow pops as before', (tester) async {
+    testWidgets('opened over a tab, the back arrow pops as before',
+        (tester) async {
       final router = await _signedInApp(tester);
       unawaited(router.push('/users/user-1'));
       await tester.pumpAndSettle();
@@ -859,7 +863,8 @@ void main() {
   });
   // QA W2 / E2E-13: an unknown address explains itself and leads back to the Feed.
   for (final signedIn in [false, true]) {
-    testWidgets('unknown address (${signedIn ? 'signed in' : 'guest'}) offers the Feed',
+    testWidgets(
+        'unknown address (${signedIn ? 'signed in' : 'guest'}) offers the Feed',
         (tester) async {
       final router =
           signedIn ? await _signedInApp(tester) : await _guestApp(tester);

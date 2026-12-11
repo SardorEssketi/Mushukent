@@ -23,6 +23,7 @@ import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../profile/presentation/screens/user_activity_screen.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
 import '../../../moderation/presentation/widgets/removal_reason.dart';
+import '../../../feed/application/pending_like.dart';
 
 final postDetailProvider =
     FutureProvider.autoDispose.family<PostDetail, String>((ref, postId) async {
@@ -133,6 +134,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       return;
     }
     if (!ref.read(authControllerProvider).isAuthenticated) {
+      rememberPendingLike(ref, post.id, _likeCountOverride ?? post.likeCount);
       requestAuthentication(context, reason: AuthGateReason.like);
       return;
     }

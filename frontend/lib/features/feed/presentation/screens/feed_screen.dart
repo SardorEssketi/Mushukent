@@ -26,6 +26,7 @@ import '../widgets/feed_card_menu.dart';
 import '../widgets/feed_card_parts.dart';
 import '../widgets/seen_on_screen.dart';
 import '../../../../core/localization/language_picker_button.dart';
+import '../../application/pending_like.dart';
 
 final feedModeProvider = StateProvider<String>((ref) => 'recent');
 
@@ -166,6 +167,10 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   bool _pageError = false;
   Object? _pageErrorObject;
   bool _replaceOnNextPage = false;
+
+  /// A guest signed in over the Feed: the next first page only refreshes the viewer's view of
+  /// the posts already shown (liked, saved), so the list and its position stay (PLAN_BATCH3B 0.4).
+  bool _mergeNextFirstPage = false;
   bool _hasNewPosts = false;
   bool _resumeCheckInFlight = false;
 
@@ -221,7 +226,42 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     });
   }
 
+  /// Signed in over a guest view of the same list: keep it instead of starting over.
+  bool _signedInOverGuestView(String key) {
+    const guest = 'guest';
+    return _firstPage != null &&
+        _activeKey.endsWith(':$guest') &&
+        !key.endsWith(':$guest') &&
+        key.startsWith(
+            _activeKey.substring(0, _activeKey.length - guest.length));
+  }
+
+  void _adoptSignedInViewer(String key) {
+    _activeKey = key;
+    _mergeNextFirstPage = true;
+    _hasNewPosts = false;
+  }
+
   void _acceptFirstPage(ApiPage<FeedItem> page) {
+    final shown = _firstPage;
+    if (_mergeNextFirstPage && shown != null) {
+      _mergeNextFirstPage = false;
+      final fresh = {
+        for (final item in page.items) '${item.itemType}:${item.id}': item,
+      };
+      FeedItem update(FeedItem item) =>
+          fresh['${item.itemType}:${item.id}'] ?? item;
+      _firstPage = ApiPage(
+        items: [for (final item in shown.items) update(item)],
+        nextCursor: shown.nextCursor,
+        limit: shown.limit,
+      );
+      for (var index = 0; index < _laterItems.length; index++) {
+        _laterItems[index] = update(_laterItems[index]);
+      }
+      _observedFirstPage = page;
+      return;
+    }
     if (_replaceOnNextPage || !_samePageIdentity(_firstPage, page)) {
       _laterItems.clear();
       _requestedCursors.clear();
@@ -441,7 +481,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     final pageAsync = ref.watch(feedPostsProvider);
     final strings = ref.watch(appStringsProvider);
 
-    if (_activeKey != key) _resetForView(key);
+    if (_activeKey != key) {
+      if (_signedInOverGuestView(key)) {
+        _adoptSignedInViewer(key);
+      } else {
+        _resetForView(key);
+      }
+    }
     // An error keeps the provider's previous value, which may belong to the
     // category shown before the filter changed: never adopt it. Data already
     // accepted for this view stays in _firstPage, so a failed refresh of the
@@ -1438,6 +1484,8 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
   Future<void> _toggleLike() async {
     if (_submittingLike) return;
     if (!ref.read(authControllerProvider).isAuthenticated) {
+      // Applied after sign-in, and the Feed stays where it is (PLAN_BATCH3B 0.4).
+      rememberPendingLike(ref, widget.post.id, _likeCount);
       requestAuthentication(context, reason: AuthGateReason.like);
       return;
     }

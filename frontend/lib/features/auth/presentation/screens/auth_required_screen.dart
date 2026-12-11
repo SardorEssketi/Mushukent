@@ -66,14 +66,16 @@ class AuthRequiredScreen extends ConsumerWidget {
                     const Center(child: CircularProgressIndicator())
                   else ...[
                     FilledButton(
-                      onPressed: () => context.go(
+                      onPressed: () => openAuthEntryFromGate(
+                        context,
                         authEntryLocation('/login', redirect),
                       ),
                       child: Text(strings.login),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     OutlinedButton(
-                      onPressed: () => context.go(
+                      onPressed: () => openAuthEntryFromGate(
+                        context,
                         authEntryLocation('/register', redirect),
                       ),
                       child: Text(strings.createAccount),

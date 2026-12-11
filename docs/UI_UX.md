@@ -98,6 +98,16 @@ The `/leaderboards` link still works.
 - Interaction:
   - public routes remain usable without waiting for session restoration;
   - after successful authentication, return to the intended protected route when safe.
+  - finishing the action after sign-in (PLAN_BATCH3B 0.4, §8): the gate opens Login or Create
+    account over the page the guest was on, so the tab underneath stays as it was. After
+    signing in the app goes back to that page: the Feed keeps its scroll position and loaded
+    posts (only the viewer's liked and saved marks are refreshed). A like the guest tapped is
+    then applied, with «Лайк поставлен» (an "already liked" answer counts as done). A comment or
+    reply the guest started reopens the field, focused, with the same reply target; nothing is
+    sent. Contacts are not revealed by themselves: the Contact button is there to tap. These
+    intents live in memory for 10 minutes and are dropped when an account signs out or another
+    signs in. A sign-up that needs email verification continues in a new tab and does not
+    replay them.
 - Edge cases:
   - expired access token with refresh/session token -> silently refresh before routing.
   - invalid refresh/session token -> clear auth state and continue as guest.

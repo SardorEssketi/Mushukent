@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../analytics/app_analytics.dart';
 import '../analytics/track_on_show.dart';
+import '../../features/comments/application/pending_reply.dart';
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/adoption_posts/presentation/screens/adoption_post_create_screen.dart';
 import '../../features/adoption_posts/presentation/screens/adoption_post_detail_screen.dart';
@@ -24,6 +25,7 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/reset_password_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/verify_email_screen.dart';
+import '../../features/feed/application/pending_like.dart';
 import '../../features/feed/presentation/screens/feed_screen.dart';
 import '../../features/forum/application/forum_providers.dart';
 import '../../features/forum/presentation/screens/forum_screen.dart';
@@ -65,6 +67,7 @@ import '../navigation/not_found_screen.dart';
 import '../navigation/settings_changes_guard.dart';
 import '../startup/startup_log.dart';
 import '../widgets/app_shell_scaffold.dart';
+import '../localization/app_strings.dart';
 import 'auth_navigation.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -755,6 +758,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (previous?.user != null) {
         // Signed out or switched: later anonymous events start a new identity (REV-07).
         unawaited(ref.read(appAnalyticsProvider).resetInstallId());
+        // A like asked for by someone else is not this account's.
+        ref.read(pendingLikeProvider.notifier).state = null;
+        ref.read(pendingReplyProvider.notifier).state = null;
       }
     }
     if (previous?.isAuthenticated == true &&
@@ -798,9 +804,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (restored || authState.user?.legalAcceptanceRequired == true) {
         // For outdated terms the redirect shows them first and keeps the destination.
         router.go(destination);
+        return;
+      }
+      // The gate opened Login over the page the guest was on: go back to it as it was, so the
+      // Feed keeps its position and a post its scroll (PLAN_BATCH3B 0.4). After this frame:
+      // the sign-in that triggered this listener is still finishing on the Login page.
+      final under = pageUnderPushedTop(router);
+      if (under != null && under.path == Uri.parse(destination).path) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (router.canPop()) router.pop();
+        });
       } else {
         landAfterSignIn(router, destination);
       }
+      unawaited(replayPendingLike(ref, onLiked: () {
+        final context = _rootNavigatorKey.currentContext;
+        if (context == null) return;
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+              content: Text(ref.read(appStringsProvider).likeApplied)));
+      }));
       return;
     }
     if (currentUri.path == '/legal-update' &&
