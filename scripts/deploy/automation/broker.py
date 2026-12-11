@@ -13,6 +13,10 @@ Installed root-owned as /usr/local/lib/mushukistan-deploy/broker. The restricted
     verify-public.sh (never scripts from the uploaded archive);
   * replaces only the Nginx container, and rolls it back automatically only when the
     approval includes auto-rollback;
+  * for a `release` approval (one owner signature per release plan): accepts the plan, the source
+    artifact and the backend image only if their SHA-256 values equal the signed ones, stages and
+    verifies the source like a web release, then runs the TRUSTED release.sh end to end (backup,
+    migrations, switch, verification, automatic code rollback);
   * logs every security-relevant action (no secrets) to an append-only audit log.
 
 Design and threat model: docs/DEPLOYMENT_AUTOMATION.md. Standard library only.
@@ -56,7 +60,13 @@ SAFE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 PRIVATE_FILES = (".env", "docker-compose.notification-release.yml")
 STAGE_MARKER = ".deploy-approval"
 # Files the server creates in a release directory; an uploaded archive must never provide them.
-SERVER_MANAGED = (*PRIVATE_FILES, STAGE_MARKER, "PREVIOUS_STATE.txt")
+RELEASE_MARKER = ".release-plan"
+SERVER_MANAGED = (*PRIVATE_FILES, STAGE_MARKER, "PREVIOUS_STATE.txt", RELEASE_MARKER, "PREVIOUS_STATE.json",
+                  "RELEASE_PLAN.json", "RELEASE_RECORD.json", "ROLLBACK.md")
+PLAN_KEYS = {"format", "release", "commit", "environment", "scope", "artifact_sha256", "image_sha256",
+             "main_dart_js_sha256", "alembic_from", "alembic_to", "migrations", "non_additive",
+             "env_required", "bootstrap", "base", "created_at"}
+B64_RE = re.compile(r"^[A-Za-z0-9+/=]{1,20000}$")
 # Everything else in a staged release must be byte-identical (modulo CRLF) to the approved commit.
 BUILD_PREFIXES = ("frontend/build/web/", "website/dist/")
 PACKAGER_FILES = ("RELEASE_COMMIT.txt", "RELEASE_MANIFEST.txt")
@@ -110,10 +120,15 @@ class Config:
     upload_idle_timeout: int = 120
     upload_max_seconds: int = 1800
     nginx_wait_tries: int = 30
+    # one-command releases (scripts/release/release.sh installed by install-server.sh)
+    release_script: str = "/usr/local/lib/mushukistan-deploy/release.sh"
+    max_image_mb: int = 400
+    release_timeout: int = 3600
     extra_env: dict = field(default_factory=dict)  # tests only; never read from the config file
 
     INT_KEYS = ("max_ttl_minutes", "max_artifact_mb", "max_unpacked_mb", "max_members", "nginx_wait_tries",
-                "max_source_mb", "min_free_mb", "command_timeout", "upload_idle_timeout", "upload_max_seconds")
+                "max_source_mb", "min_free_mb", "command_timeout", "upload_idle_timeout", "upload_max_seconds",
+                "max_image_mb", "release_timeout")
 
     @classmethod
     def load(cls, path: str) -> "Config":
@@ -240,7 +255,7 @@ class Broker:
                 shutil.rmtree(p, ignore_errors=True)
         for rec_path in self.approvals_dir.glob("*.json"):
             rec = json.loads(rec_path.read_text())
-            if rec.get("status") in ("activating", "rolling-back"):
+            if rec.get("status") in ("activating", "rolling-back"):  # release.sh records its own state
                 rec["status"] = "interrupted"
                 rec.setdefault("events", []).append(
                     {"at": schema.format_time(self.now()), "event": "interrupted while " + rec.get("step", "?")})
@@ -509,7 +524,8 @@ class Broker:
             return 0
         rec["release"] = doc["release"]
         self._write_record(rec)
-        scope = ",".join(doc["operations"])
+        scope = (",".join(doc["operations"]) if "operations" in doc else
+                 f"plan {doc['plan_sha256'][:12]}" + (" NON-ADDITIVE" if doc["non_additive"] else ""))
         self.audit("submit-approval", "ok", approval_id=doc["approval_id"], release=doc["release"],
                    detail=f"{doc['type']} ops={scope} expires={doc['expires_at']}")
         self.out(f"approval {doc['approval_id']} accepted: {doc['type']} {doc['release']} [{scope}] until {doc['expires_at']}")
@@ -533,11 +549,11 @@ class Broker:
         except schema.ApprovalError:
             return False
 
-    def approval_for_release(self, release: str) -> tuple[dict, dict]:
+    def approval_for_release(self, release: str, kinds: tuple[str, ...] = ("web-release", "release")) -> tuple[dict, dict]:
         matches = []
         for path in self.approvals_dir.glob("*.json"):
             rec = json.loads(path.read_text())
-            if rec.get("release") != release or rec["type"] != "web-release" or rec["status"] != "active":
+            if rec.get("release") != release or rec["type"] not in kinds or rec["status"] != "active":
                 continue
             if self._expired(rec):
                 # An expired approval is unusable, so it must not block a fresh one for the same release.
@@ -549,7 +565,8 @@ class Broker:
             raise Refused(f"no active owner approval for {release}; submit the signed approval first")
         if len(matches) > 1:
             raise Refused(f"{len(matches)} active approvals name {release}; cancel all but one")
-        return self.valid_approval(matches[0], "web-release")
+        kind = json.loads(self._record_path(matches[0]).read_text())["type"]
+        return self.valid_approval(matches[0], kind)
 
     def upload_chunks(self):
         """Yield the client's bytes until EOF. Raises Refused when nothing arrives for
@@ -580,15 +597,60 @@ class Broker:
     def cmd_upload(self, release: str) -> int:
         schema.validate_release_name(release)
         rec, doc = self.approval_for_release(release)
-        final = self.artifacts_dir / f"{release}.tar.gz"
-        if final.exists() and self.sha256_file(final) == doc["artifact_sha256"]:
-            self.out("artifact already uploaded and verified")
+        return self._receive(rec, release, f"{release}.tar.gz", doc["artifact_sha256"], self.cfg.max_artifact_mb, "upload")
+
+    def cmd_upload_image(self, release: str) -> int:
+        schema.validate_release_name(release)
+        rec, doc = self.approval_for_release(release, ("release",))
+        if not doc["image_sha256"]:
+            raise Refused("this release approval has no backend image")
+        return self._receive(rec, release, f"{release}.image.tar.gz", doc["image_sha256"], self.cfg.max_image_mb,
+                             "upload-image")
+
+    def cmd_upload_plan(self, release: str) -> int:
+        schema.validate_release_name(release)
+        rec, doc = self.approval_for_release(release, ("release",))
+        raw = self.stdin.read(65537)
+        if len(raw) > 65536:
+            raise Refused("plan too large")
+        raw = raw.rstrip(b"\n")
+        if hashlib.sha256(raw).hexdigest() != doc["plan_sha256"]:
+            raise Refused("plan SHA-256 does not match the approved plan; nothing stored")
+        self.check_plan(raw, doc)
+        path = self.artifacts_dir / f"{release}.plan.json"
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(raw)
+        self.step(rec, "upload-plan", "ok")
+        self.audit("upload-plan", "ok", approval_id=doc["approval_id"], release=release)
+        self.out(f"plan {doc['plan_sha256'][:12]} accepted for {release}")
+        return 0
+
+    def check_plan(self, raw: bytes, doc: dict) -> dict:
+        """The plan must be canonical and agree with every field the owner signed."""
+        try:
+            plan = json.loads(raw.decode("ascii"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise Refused("plan is not ASCII JSON") from None
+        if not isinstance(plan, dict) or set(plan) != PLAN_KEYS or schema.canonical_bytes(plan) != raw:
+            raise Refused("plan is not a canonical release plan")
+        for key in ("release", "commit", "artifact_sha256", "image_sha256", "non_additive"):
+            if plan[key] != doc[key]:
+                raise Refused(f"plan {key} differs from the approval")
+        if plan["environment"] != self.cfg.environment:
+            raise Refused("plan is for a different environment")
+        return plan
+
+    def _receive(self, rec: dict, release: str, name: str, want_sha: str, limit_mb: int, verb: str) -> int:
+        final = self.artifacts_dir / name
+        if final.exists() and self.sha256_file(final) == want_sha:
+            self.out(f"{name} already uploaded and verified")
             for _ in self.upload_chunks():   # drain the client's copy without buffering it
                 pass
             return 0
-        self.require_free_space(str(self.artifacts_dir), self.cfg.min_free_mb + self.cfg.max_artifact_mb)
-        limit = self.cfg.max_artifact_mb * 1024 * 1024
-        partial = self.artifacts_dir / f"{release}.tar.gz.partial"
+        self.require_free_space(str(self.artifacts_dir), self.cfg.min_free_mb + limit_mb)
+        limit = limit_mb * 1024 * 1024
+        partial = self.artifacts_dir / f"{name}.partial"
         h = hashlib.sha256()
         size = 0
         try:
@@ -598,24 +660,24 @@ class Broker:
                     for chunk in self.upload_chunks():
                         size += len(chunk)
                         if size > limit:
-                            raise Refused(f"artifact exceeds {self.cfg.max_artifact_mb} MB")
+                            raise Refused(f"{name} exceeds {limit_mb} MB")
                         h.update(chunk)
                         fh.write(chunk)
                 except Refused as exc:
-                    self.step(rec, "upload", "interrupted")
+                    self.step(rec, verb, "interrupted")
                     raise Refused(f"{exc} after {size} bytes; partial upload deleted, nothing staged") from None
-            if h.hexdigest() != doc["artifact_sha256"]:
+            if h.hexdigest() != want_sha:
                 rec["upload_failures"] = rec.get("upload_failures", 0) + 1
                 if rec["upload_failures"] >= 3:
                     rec["status"] = "failed"
-                self.step(rec, "upload", "hash-mismatch")
+                self.step(rec, verb, "hash-mismatch")
                 raise Refused(f"artifact SHA-256 {h.hexdigest()} ({size} bytes) does not match the approved "
-                              f"{doc['artifact_sha256']}; partial upload deleted")
+                              f"{want_sha}; partial upload deleted")
             os.replace(partial, final)
         finally:
             partial.unlink(missing_ok=True)
-        self.step(rec, "upload", "ok")
-        self.audit("upload", "ok", approval_id=rec["approval_id"], release=release, detail=f"{size} bytes, sha256 verified")
+        self.step(rec, verb, "ok")
+        self.audit(verb, "ok", approval_id=rec["approval_id"], release=release, detail=f"{size} bytes, sha256 verified")
         self.out(f"uploaded {size} bytes; SHA-256 matches the approval")
         return 0
 
@@ -991,17 +1053,131 @@ class Broker:
         self.out("RESULT: ROLLED BACK" if ok else "RESULT: ROLLBACK FAILED - inspect production immediately")
         return 0 if ok else 1
 
+    # ---- one-command releases ---------------------------------------------------
+    def cmd_release_dry_run(self) -> int:
+        """Read-only: the trusted release.sh checks a plan against production and changes nothing."""
+        raw = self.stdin.read(65537)
+        try:
+            req = json.loads(raw)
+            if not isinstance(req, dict) or set(req) != {"plan_b64", "template_b64"}:
+                raise ValueError("expected exactly plan_b64 and template_b64")
+            if not all(isinstance(v, str) and B64_RE.fullmatch(v) for v in req.values()):
+                raise ValueError("values must be base64")
+            plan = base64.b64decode(req["plan_b64"], validate=True)
+            base64.b64decode(req["template_b64"], validate=True)
+        except (ValueError, TypeError) as exc:
+            raise Refused(f"malformed dry-run request: {exc}") from None
+        if len(raw) > 65536 or len(plan) > 16384:
+            raise Refused("dry-run request too large")
+        rc, _ = self.run([self.cfg.bash, self.cfg.release_script, "dry-run", "--plan-b64", req["plan_b64"],
+                          "--template-b64", req["template_b64"]], timeout=300)
+        return rc
+
+    def stage_release(self, rec: dict, doc: dict, plan_raw: bytes) -> Path:
+        release = doc["release"]
+        rel = Path(self.cfg.rel_root) / release
+        marker = rel / STAGE_MARKER
+        if rel.exists() or rel.is_symlink():
+            if not (marker.is_file() and marker.read_text().strip() == doc["approval_id"]):
+                raise Refused(f"{rel} exists but was not staged by approval {doc['approval_id']}; refusing to reuse it")
+            self.out(f"release directory already staged and verified by this approval: {rel}")
+            return rel
+        archive = self.artifacts_dir / f"{release}.tar.gz"
+        if not archive.is_file() or self.sha256_file(archive) != doc["artifact_sha256"]:
+            raise Refused("artifact missing or no longer matches the approved SHA-256")
+        self.require_free_space(self.cfg.rel_root, self.cfg.min_free_mb)
+        self.safe_extract(archive, release)
+        marker.write_text(doc["approval_id"] + "\n")
+        try:
+            commit_file = rel / "RELEASE_COMMIT.txt"
+            if not commit_file.is_file() or commit_file.read_text().strip() != doc["commit"]:
+                raise Refused("RELEASE_COMMIT.txt does not match the approved commit")
+            self.verify_source(rel, doc["commit"])
+        except Refused as exc:
+            shutil.rmtree(rel, ignore_errors=True)   # never leave an unverified directory behind
+            if not isinstance(exc, SourceUnavailable):
+                rec["status"] = "failed"
+            self.step(rec, "stage", "source-unavailable" if isinstance(exc, SourceUnavailable) else "verification-failed")
+            raise
+        (rel / RELEASE_MARKER).write_text(doc["plan_sha256"] + "\n")
+        self.step(rec, "stage", "ok")
+        self.audit("stage", "ok", approval_id=doc["approval_id"], release=release)
+        return rel
+
+    def cmd_release(self, approval_id: str) -> int:
+        rec, doc = self.valid_approval(approval_id, "release")
+        release = doc["release"]
+        plan_path = self.artifacts_dir / f"{release}.plan.json"
+        if not plan_path.is_file():
+            raise Refused("the plan has not been uploaded (upload-plan)")
+        plan_raw = plan_path.read_bytes()
+        if hashlib.sha256(plan_raw).hexdigest() != doc["plan_sha256"]:
+            raise Refused("stored plan no longer matches the approval")
+        self.check_plan(plan_raw, doc)
+        image = self.artifacts_dir / f"{release}.image.tar.gz"
+        if doc["image_sha256"] and (not image.is_file() or self.sha256_file(image) != doc["image_sha256"]):
+            raise Refused("backend image missing or not the approved one (upload-image)")
+        self.out(f"== release {release} ({doc['commit'][:7]}), plan {doc['plan_sha256'][:12]}, approval {approval_id}"
+                 + (" [NON-ADDITIVE migrations approved]" if doc["non_additive"] else ""))
+        rel = self.stage_release(rec, doc, plan_raw)
+        rec["status"], rec["step"] = "activating", "release"
+        self._write_record(rec)
+        self.audit("release", "started", approval_id=approval_id, release=release)
+        argv = [self.cfg.bash, self.cfg.release_script, "run", "--plan", str(plan_path), "--plan-id", doc["plan_sha256"],
+                "--artifact", str(self.artifacts_dir / f"{release}.tar.gz"), "--staged", str(rel)]
+        if doc["image_sha256"]:
+            argv += ["--image", str(image)]
+        saved = dict(self.cfg.extra_env)
+        self.cfg.extra_env.update({"RELEASE_FOREGROUND": "1", "RELEASE_APPROVAL_ID": approval_id,
+                                   "TLS_CHECK_SCRIPT": self.cfg.tls_check_script, "CURL_BIN": self.cfg.curl})
+        try:
+            rc, lines = self.run(argv, timeout=self.cfg.release_timeout)
+        finally:
+            self.cfg.extra_env = saved
+        result = next((l.split("RESULT:", 1)[1].strip() for l in reversed(lines) if l.startswith("RESULT:")), "NO RESULT")
+        if result.startswith("FAILED BEFORE SWITCH: preflight"):
+            rec["status"] = "active"      # nothing changed and no backup was taken: the approval stays usable
+        else:
+            rec["status"] = "consumed" if rc == 0 else "failed"
+        rec.pop("step", None)
+        self.step(rec, "release", "ok" if rc == 0 else f"exit {rc}")
+        self.audit("release", "ok" if rc == 0 else "failed", approval_id=approval_id, release=release, detail=result)
+        record = rel / "RELEASE_RECORD.json"
+        if record.is_file():
+            self.out("RECORD-BEGIN")
+            self.out(record.read_text())
+            self.out("RECORD-END")
+        return rc
+
+    def cmd_release_rollback(self, approval_id: str) -> int:
+        rec, doc = self.valid_approval(approval_id, "release-rollback")
+        release = doc["release"]
+        current = Path(self.cfg.rel_root) / "current"
+        if not current.is_symlink() or os.readlink(current) != str(Path(self.cfg.rel_root) / release):
+            raise Refused(f"the approval rolls back {release}, but it is not the current release")
+        rec["status"], rec["step"] = "rolling-back", "release-rollback"
+        self._write_record(rec)
+        self.audit("release-rollback", "started", approval_id=approval_id, release=release)
+        rc, _ = self.run([self.cfg.bash, self.cfg.release_script, "rollback", "--release", release])
+        rec["status"] = "consumed"
+        rec.pop("step", None)
+        self.step(rec, "release-rollback", "ok" if rc == 0 else f"exit {rc}")
+        self.audit("release-rollback", "ok" if rc == 0 else "failed", approval_id=approval_id, release=release)
+        return rc
+
     # ---- dispatch ----------------------------------------------------------------
     def dispatch(self, verb: str, args: list[str]) -> int:
         read_only = {"status": self.cmd_status, "health": self.cmd_health, "tls": self.cmd_tls,
-                     "approvals": self.cmd_approvals}
+                     "approvals": self.cmd_approvals, "release-dry-run": self.cmd_release_dry_run}
         if verb in read_only and not args:
             return read_only[verb]()
         if verb == "history" and len(args) == 1 and args[0].isdigit():
             return self.cmd_history(min(int(args[0]), 200))
         changing = {"submit-approval": (0, self.cmd_submit_approval), "upload": (1, self.cmd_upload),
                     "deploy": (1, self.cmd_deploy), "rollback": (1, self.cmd_rollback),
-                    "cancel": (1, self.cmd_cancel)}
+                    "cancel": (1, self.cmd_cancel), "upload-plan": (1, self.cmd_upload_plan),
+                    "upload-image": (1, self.cmd_upload_image), "release": (1, self.cmd_release),
+                    "release-rollback": (1, self.cmd_release_rollback)}
         if verb not in changing or len(args) != changing[verb][0]:
             raise Refused("unknown command or wrong arguments")
         self.lock()
@@ -1045,7 +1221,7 @@ def main(argv: list[str]) -> int:
         assert_trusted(CONFIG_PATH)
         cfg = Config.load(CONFIG_PATH)
         for path in (cfg.allowed_signers, cfg.activate_script, cfg.backup_script, cfg.verify_script,
-                     cfg.docker, cfg.ssh_keygen, cfg.bash, cfg.curl,
+                     cfg.release_script, cfg.docker, cfg.ssh_keygen, cfg.bash, cfg.curl,
                      cfg.tls_check_script, os.path.join(os.path.dirname(cfg.activate_script), "approval-token.sh")):
             assert_trusted(path)
         broker = Broker(cfg, out=out, origin=origin)

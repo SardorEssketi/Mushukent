@@ -7,9 +7,13 @@ against a root-owned allowed_signers file, so the deployment identity can submit
 approval but can never create or alter one.
 
 Document types:
-  web-release   stage / backup / activate / auto-rollback of one exact web artifact
-  web-rollback  roll Nginx back FROM the named (currently active) release
-  revocation    cancel a previously issued approval
+  web-release      stage / backup / activate / auto-rollback of one exact web artifact
+  web-rollback     roll Nginx back FROM the named (currently active) release
+  release          run one exact release plan end to end (scripts/release/release.sh): binds the
+                   plan's SHA-256, the source/web artifact, the backend image and the
+                   non-additive-migration flag, so one owner signature covers the whole release
+  release-rollback roll the code back FROM the named release while it is current (never the database)
+  revocation       cancel a previously issued approval
 """
 from __future__ import annotations
 
@@ -38,6 +42,10 @@ FIELDS = {
                      "operations", "issued_at", "expires_at"},
     "revocation": {"version", "type", "approval_id", "environment", "revokes",
                    "issued_at", "expires_at"},
+    "release": {"version", "type", "approval_id", "environment", "release", "commit", "plan_sha256",
+                "artifact_sha256", "image_sha256", "non_additive", "issued_at", "expires_at"},
+    "release-rollback": {"version", "type", "approval_id", "environment", "release", "operations",
+                         "issued_at", "expires_at"},
 }
 
 
@@ -121,10 +129,23 @@ def parse_document(raw: bytes) -> dict:
             raise ApprovalError("activate requires backup")
         if "auto-rollback" in ops and "activate" not in ops:
             raise ApprovalError("auto-rollback requires activate")
-    elif kind == "web-rollback":
+    elif kind == "release":
+        name = validate_release_name(doc["release"])
+        if not isinstance(doc["commit"], str) or not COMMIT_RE.fullmatch(doc["commit"]):
+            raise ApprovalError("commit must be a full 40-character SHA")
+        if RELEASE_RE.fullmatch(name).group("sha7") != doc["commit"][:7]:
+            raise ApprovalError("release name does not match the commit")
+        for key in ("plan_sha256", "artifact_sha256"):
+            if not isinstance(doc[key], str) or not SHA256_RE.fullmatch(doc[key]):
+                raise ApprovalError(f"{key} must be 64 lowercase hex characters")
+        if not isinstance(doc["image_sha256"], str) or (doc["image_sha256"] and not SHA256_RE.fullmatch(doc["image_sha256"])):
+            raise ApprovalError("image_sha256 must be empty (no backend) or 64 lowercase hex characters")
+        if not isinstance(doc["non_additive"], bool):
+            raise ApprovalError("non_additive must be true or false")
+    elif kind in ("web-rollback", "release-rollback"):
         validate_release_name(doc["release"])
         if doc["operations"] != ["rollback"]:
-            raise ApprovalError('web-rollback operations must be exactly ["rollback"]')
+            raise ApprovalError(f'{kind} operations must be exactly ["rollback"]')
     else:
         validate_approval_id(doc["revokes"])
         if doc["revokes"] == doc["approval_id"]:
@@ -177,6 +198,34 @@ def new_revocation_document(*, approval_id: str, environment: str, revokes: str,
     doc = {
         "version": VERSION, "type": "revocation", "approval_id": approval_id,
         "environment": environment, "revokes": revokes,
+        "issued_at": format_time(issued_at),
+        "expires_at": format_time(issued_at + timedelta(minutes=ttl_minutes)),
+    }
+    parse_document(canonical_bytes(doc))
+    return doc
+
+
+def new_full_release_document(*, approval_id: str, environment: str, release: str, commit: str, plan_sha256: str,
+                              artifact_sha256: str, image_sha256: str, non_additive: bool, issued_at: datetime,
+                              ttl_minutes: int) -> dict:
+    from datetime import timedelta
+    doc = {
+        "version": VERSION, "type": "release", "approval_id": approval_id, "environment": environment,
+        "release": release, "commit": commit, "plan_sha256": plan_sha256, "artifact_sha256": artifact_sha256,
+        "image_sha256": image_sha256, "non_additive": non_additive,
+        "issued_at": format_time(issued_at),
+        "expires_at": format_time(issued_at + timedelta(minutes=ttl_minutes)),
+    }
+    parse_document(canonical_bytes(doc))
+    return doc
+
+
+def new_release_rollback_document(*, approval_id: str, environment: str, release: str,
+                                  issued_at: datetime, ttl_minutes: int) -> dict:
+    from datetime import timedelta
+    doc = {
+        "version": VERSION, "type": "release-rollback", "approval_id": approval_id,
+        "environment": environment, "release": release, "operations": ["rollback"],
         "issued_at": format_time(issued_at),
         "expires_at": format_time(issued_at + timedelta(minutes=ttl_minutes)),
     }
