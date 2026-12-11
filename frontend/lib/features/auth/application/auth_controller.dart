@@ -292,7 +292,8 @@ class AuthController extends StateNotifier<AuthState> {
       case SessionRestoreInvalid():
         logStartupStage('Session revalidation: credentials rejected');
         _cancelReconnect();
-        state = AuthState.unauthenticated(notice: _invalidSessionNotice(result));
+        state =
+            AuthState.unauthenticated(notice: _invalidSessionNotice(result));
       case SessionRestoreMissing():
       case SessionRestoreFailure():
         // Missing: credentials changed underneath (another login or a logout elsewhere), which
@@ -420,7 +421,8 @@ class AuthController extends StateNotifier<AuthState> {
       case SessionRestoreInvalid():
         logStartupStage('Authentication restore cleared invalid session');
         _cancelReconnect();
-        state = AuthState.unauthenticated(notice: _invalidSessionNotice(result));
+        state =
+            AuthState.unauthenticated(notice: _invalidSessionNotice(result));
         break;
       case SessionRestoreFailure(
           :final retryable,
@@ -515,6 +517,11 @@ class AuthController extends StateNotifier<AuthState> {
         );
       }
       rethrow;
+    } catch (_) {
+      // APP-08: anything else (a parse or storage failure) must not leave the form busy.
+      if (epoch != _authEpoch) rethrow;
+      state = AuthState.unauthenticated(notice: _unexpectedFailure);
+      rethrow;
     }
   }
 
@@ -532,6 +539,9 @@ class AuthController extends StateNotifier<AuthState> {
         notice: AuthNotice.fromApi(error),
         fieldErrors: _fieldErrorsFromDetails(error.details),
       );
+      rethrow;
+    } catch (_) {
+      state = AuthState.unauthenticated(notice: _unexpectedFailure);
       rethrow;
     }
   }
@@ -569,6 +579,17 @@ class AuthController extends StateNotifier<AuthState> {
         return;
       }
       rethrow;
+    } catch (_) {
+      // Unless the ID-token sign-in already said what went wrong.
+      if (state.phase == AuthPhase.authenticating) {
+        final described = describeFailure?.call(GoogleSignInFailure.failed);
+        state = AuthState.unauthenticated(
+          notice: described != null
+              ? AuthNotice.localized(described)
+              : _googleFailureNotice(GoogleSignInFailure.failed),
+        );
+      }
+      rethrow;
     }
   }
 
@@ -587,6 +608,10 @@ class AuthController extends StateNotifier<AuthState> {
     } on MushukistanApiException catch (error) {
       if (epoch != _authEpoch) return;
       state = AuthState.unauthenticated(notice: AuthNotice.fromApi(error));
+      rethrow;
+    } catch (_) {
+      if (epoch != _authEpoch) rethrow;
+      state = AuthState.unauthenticated(notice: _unexpectedFailure);
       rethrow;
     }
   }
@@ -746,6 +771,10 @@ class AuthController extends StateNotifier<AuthState> {
 
   static const AuthNotice _sessionCheckFailed =
       AuthNotice(AuthNoticeCode.sessionCheckFailed, isError: true);
+
+  /// A failure that is not an API answer: shown as the generic "something went wrong".
+  static const AuthNotice _unexpectedFailure =
+      AuthNotice(AuthNoticeCode.apiError, isError: true);
 
   AuthNotice _invalidSessionNotice(SessionRestoreInvalid result) => AuthNotice(
         result.accountSuspended

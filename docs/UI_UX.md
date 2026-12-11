@@ -131,6 +131,9 @@ The `/leaderboards` link still works.
 - Interactions:
   - submit via button or keyboard action.
   - disable button while request pending.
+  - every failure ends the pending state (APP-08): an unexpected error that is not a server
+    answer shows the generic "Something went wrong. Try again." line and enables the form
+    again; the same holds for Register and "Continue with Google".
 - Validation:
   - email format check,
   - password required.
