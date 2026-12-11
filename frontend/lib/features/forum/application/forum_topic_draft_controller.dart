@@ -165,13 +165,19 @@ class ForumTopicDraftController extends StateNotifier<ForumTopicDraftState> {
 
 /// Error text for a failed topic publication: the forum's own rate-limit copy,
 /// otherwise the shared publication wording.
+///
+/// The hourly cap says when the next topic can be published, from the server's
+/// `Retry-After` (UX-14); without it, "try again later".
 String forumPublicationError(
   ForumStrings forum,
   String Function(MushukistanApiException) shared,
-  MushukistanApiException error,
-) {
+  MushukistanApiException error, {
+  DateTime Function() now = DateTime.now,
+}) {
   if (error.code == 'FORUM_TOPIC_RATE_LIMITED') {
-    return forum.get('rate_limited');
+    final wait = error.serverRetryAfter;
+    if (wait == null) return forum.get('rate_limited');
+    return forum.rateLimitedUntil(now().add(wait));
   }
   return shared(error);
 }

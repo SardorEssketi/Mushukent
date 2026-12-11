@@ -535,6 +535,10 @@ The `/leaderboards` link still works.
   130 из 120 символов. Сократите, чтобы опубликовать.» instead of cutting the end (QA P12, E2E-22).
   The same in-memory draft and publication id as the other create flows; an
   uncertain outcome offers «Проверить статус публикации». After publishing the new topic opens.
+  Over the hourly topic cap the form says when the next topic can be published, from the server's
+  `Retry-After`: «За последний час вы создали много тем. Следующую тему можно будет опубликовать в
+  14:35.» (local time, rounded up to the minute; UX-14). Without that header it says «Попробуйте
+  позже». Automatic retries and countdowns elsewhere still wait at most 5 minutes.
 - Edit topic (`/forum/topics/:id/edit`): section, title and text; photos cannot be changed. If the topic fails to load (offline, server error), the page says why and offers «Повторить»; a deleted topic says it is no longer available.
 - Notifications: a reply in your topic, or to your comment there, reads «Новый ответ от … в теме
   «…»» (UX-02); while the topic's title is unknown, the older «… ответил(а) в вашей теме на

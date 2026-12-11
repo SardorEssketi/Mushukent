@@ -265,6 +265,26 @@ class ForumStrings {
     }
   }
 
+  /// The hourly topic cap with the time the next topic can be published (UX-14). The time is
+  /// local, rounded up to the next minute.
+  String rateLimitedUntil(DateTime at) {
+    var local = at.toLocal();
+    if (local.second > 0 || local.millisecond > 0 || local.microsecond > 0) {
+      local = DateTime(
+          local.year, local.month, local.day, local.hour, local.minute + 1);
+    }
+    final time = '${local.hour.toString().padLeft(2, '0')}:'
+        '${local.minute.toString().padLeft(2, '0')}';
+    return switch (language) {
+      'ru' =>
+        'За последний час вы создали много тем. Следующую тему можно будет опубликовать в $time.',
+      'uz' =>
+        'Soʻnggi bir soatda koʻp mavzu yaratdingiz. Keyingi mavzuni soat $time da eʼlon qilishingiz mumkin.',
+      _ =>
+        'You have created many topics in the last hour. You can publish the next one at $time.',
+    };
+  }
+
   /// Short relative time for list items: "just now", "5 min", "3 h", "2 d",
   /// then the date.
   String relativeTime(DateTime time, DateTime now) {

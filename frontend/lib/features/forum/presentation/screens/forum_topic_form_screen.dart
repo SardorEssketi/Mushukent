@@ -21,6 +21,7 @@ import '../../../notifications/application/notification_push.dart';
 import '../../application/forum_providers.dart';
 import '../../application/forum_topic_draft_controller.dart';
 import '../forum_strings.dart';
+import 'forum_screen.dart' show forumClockProvider;
 
 /// Picks images for a new topic; overridden in tests.
 /// [picked] is how many the picker returned, so the form can say when some did not fit (QA P12).
@@ -126,6 +127,7 @@ class _ForumTopicCreateScreenState
     final strings = ref.read(forumStringsProvider);
     final appStrings = ref.read(appStringsProvider);
     final draft = ref.read(forumTopicDraftProvider);
+    final clock = ref.read(forumClockProvider);
     if (draft.submitting || _picking || draft.completedUnavailable) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _error = null);
@@ -138,6 +140,7 @@ class _ForumTopicCreateScreenState
         strings,
         (error) => publicationErrorMessage(appStrings, error),
         error,
+        now: clock,
       ),
       fallbackError: strings.get('save_failed'),
     );

@@ -566,6 +566,37 @@ void main() {
       expect(
           find.textContaining('many topics in the last hour'), findsOneWidget);
     });
+
+    testWidgets('the limit message says when the next topic can be published',
+        (tester) async {
+      final client = _client()
+        ..setHandler('POST', 'forum/topics', (_) {
+          throw const MushukistanApiException(
+            kind: ApiFailureKind.unknown,
+            code: 'FORUM_TOPIC_RATE_LIMITED',
+            message: 'Too many',
+            statusCode: 429,
+            retryAfter: Duration(minutes: 41, seconds: 20),
+          );
+        });
+      await _pump(tester, _container(client), initial: '/forum/new');
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Street cats').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextFormField, 'Title'), 'T');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Text'), 'B');
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+      // 12:00 UTC + 41 min 20 s, rounded up to the next minute, in local time (UX-14).
+      final at = _now.add(const Duration(minutes: 42)).toLocal();
+      final time = '${at.hour.toString().padLeft(2, '0')}:'
+          '${at.minute.toString().padLeft(2, '0')}';
+      expect(
+          find.text('You have created many topics in the last hour. '
+              'You can publish the next one at $time.'),
+          findsOneWidget);
+    });
   });
 
   group('topic page', () {
