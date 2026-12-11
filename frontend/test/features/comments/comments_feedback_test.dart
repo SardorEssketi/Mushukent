@@ -224,6 +224,9 @@ void main() {
       });
 
       await _pumpComments(tester, client: client, comment: _comment());
+      // APP-09: the menu is announced as the comment's, not the post's.
+      expect(find.byTooltip('Comment actions'), findsOneWidget);
+      expect(find.byTooltip('Post actions'), findsNothing);
       await _openEdit(tester, 'Edited comment');
 
       expect(find.text('Comment updated'), findsOneWidget);

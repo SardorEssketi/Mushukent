@@ -750,6 +750,8 @@ The `/leaderboards` link still works.
 - Provide text alternatives for icons.
   The photo gallery arrows on post, lost-pet and rehoming pages are named «Предыдущее фото» /
   «Следующее фото» (QA P21).
+  A comment's ⋮ menu is named «Действия с комментарием» / "Comment actions" / «Izoh amallari»,
+  not the post menu's name.
 - Russian text field counters name the real count («Остался 91 символ»): the app replaces the one
   wrong string in Flutter's Russian bundle, which said «Остался 1 символ» for 21, 31 ... 91.
 - Support dynamic text scaling without layout breakage.

@@ -363,6 +363,12 @@ class AppStrings {
         _ => 'Post actions',
       };
 
+  String get commentActions => switch (this) {
+        _UzbekStrings() => 'Izoh amallari',
+        _RussianStrings() => 'Действия с комментарием',
+        _ => 'Comment actions',
+      };
+
   String get savePost => switch (this) {
         _UzbekStrings() => 'Saqlash',
         _RussianStrings() => 'Сохранить',

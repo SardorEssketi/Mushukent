@@ -1240,7 +1240,7 @@ class _CommentBubble extends StatelessWidget {
               ),
               PopupMenuButton<String>(
                 enabled: !busy,
-                tooltip: strings.postActions,
+                tooltip: strings.commentActions,
                 onSelected: (value) {
                   if (value == 'edit') onEdit();
                   if (value == 'delete') onDelete();
