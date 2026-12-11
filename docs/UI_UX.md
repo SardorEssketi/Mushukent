@@ -588,7 +588,7 @@ The `/leaderboards` link still works.
   - same identity and stats surface as the self profile, with name, avatar, short public bio, posts, likes received, and comments. No email, phone, Telegram, language, or account internals appear.
   - Recent posts shows up to four current Feed post cards and a See all action to the existing posts screen; comments open from the stat. Signed-in viewers load the preview with their session, so like and saved state on those cards are their own and a blocked pair sees no posts (docs/BLOCKING.md).
   - on wide screens, the summary stays fixed in the left column while the recent-post list scrolls within the available viewport height; compact screens use one vertical page scroll.
-  - Report and Block appear in the app bar overflow menu. The menu offers Block or Unblock depending on whether the viewer has blocked the user; both confirm with a snackbar. Blocked accounts are listed under Settings > Blocked users with an Unblock action.
+  - Report and Block appear in the app bar overflow menu. The menu offers Block or Unblock depending on whether the viewer has blocked the user; both confirm with a snackbar. Blocked accounts are listed under Settings > Blocked users with an Unblock action. On a blocked user's profile the recent-posts section says «Вы заблокировали этого пользователя. Его публикации и комментарии от вас скрыты.» with an «Разблокировать» button, instead of «Постов пока нет.» under the post counter (E2E-12).
   - one column on phones; on wide screens, identity/stats and recent posts sit side by side within AppWidths.wide.
 - Interactions:
   - open posts and comments from stats when public activity is enabled; tap a post card for its existing detail route.

@@ -267,7 +267,10 @@ void main() {
     await tester.tap(find.byTooltip('Profile actions'));
     await tester.pumpAndSettle();
     expect(find.text('Block user'), findsNothing);
-    expect(find.text('Unblock'), findsOneWidget);
+    // In the menu and on the page's blocked notice (E2E-12).
+    expect(find.text('Unblock'), findsNWidgets(2));
+    expect(find.textContaining('You blocked this user', skipOffstage: false),
+        findsOneWidget);
     await tester.tap(find.text('Report'));
     await tester.pumpAndSettle();
     expect(find.text('Report route'), findsOneWidget);
@@ -286,7 +289,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Block user'), findsNothing);
     final revisionBefore = container.read(postMutationRevisionProvider);
-    await tester.tap(find.text('Unblock'));
+    // The menu is drawn above the page, so its Unblock is the last one.
+    await tester.tap(find.text('Unblock').last);
     await tester.pumpAndSettle();
     expect(client.calls.where((call) => call.method == 'DELETE'), hasLength(1));
     expect(
@@ -301,6 +305,31 @@ void main() {
     await tester.tap(find.byTooltip('Profile actions'));
     await tester.pumpAndSettle();
     expect(find.text('Block user'), findsOneWidget);
+  });
+
+  testWidgets(
+      'a blocked profile says so instead of an empty list and unblocks in place',
+      (tester) async {
+    final (client, _, _) = await mount(
+      tester,
+      publicActivity: true,
+      authenticated: true,
+      withPost: true,
+      blockedByViewer: true,
+    );
+    expect(
+        find.text(
+            'You blocked this user. Their posts and comments are hidden from you.'),
+        findsOneWidget);
+    expect(find.text('No posts yet.'), findsNothing);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Unblock'));
+    await tester.pumpAndSettle();
+    expect(
+        client.calls.where((call) =>
+            call.path == 'users/other/block' && call.method == 'DELETE'),
+        hasLength(1));
+    expect(find.text('User unblocked.'), findsOneWidget);
+    expect(find.textContaining('You blocked this user'), findsNothing);
   });
 
   testWidgets('a failed block keeps the menu usable and explains the failure',

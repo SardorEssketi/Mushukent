@@ -128,7 +128,9 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
         skipLoadingOnRefresh: true,
         data: (result) {
           final profile = result.profile;
-          final activityAvailable = result.activityAvailable;
+          // A user the viewer blocked: their content is hidden by the server, so the page
+          // says so and offers Unblock instead of an empty list under their counters (E2E-12).
+          final activityAvailable = result.activityAvailable && !blocked;
           final summary = ProfileSummaryCard(
             name: profile.name ?? strings.unnamedUser,
             strings: strings,
@@ -154,39 +156,66 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                   )
                 : null,
           );
-          final recentContent = !activityAvailable
+          final recentContent = blocked
               ? AppCard(
-                  child: Row(children: [
-                    Icon(Icons.visibility_off_outlined,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(child: Text(strings.noActivityVisible)),
-                  ]),
-                )
-              : result.posts.items.isEmpty
-                  ? AppCard(
-                      child: Row(children: [
-                        Icon(Icons.pets_outlined,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Icon(Icons.block_outlined,
                             color:
                                 Theme.of(context).colorScheme.onSurfaceVariant),
                         const SizedBox(width: AppSpacing.md),
-                        Expanded(child: Text(strings.noObservationsYet)),
+                        Expanded(child: Text(strings.blockedProfileNotice)),
+                      ]),
+                      const SizedBox(height: AppSpacing.md),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: OutlinedButton(
+                          onPressed: _isBlocking
+                              ? null
+                              : () => _toggleBlock(profile.id, true, strings),
+                          child: Text(strings.unblockUser),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : !activityAvailable
+                  ? AppCard(
+                      child: Row(children: [
+                        Icon(Icons.visibility_off_outlined,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(child: Text(strings.noActivityVisible)),
                       ]),
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                      itemCount: result.posts.items.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(height: AppSpacing.md),
-                      itemBuilder: (context, index) {
-                        final post = result.posts.items[index];
-                        return FeedPostCard(
-                          key: ValueKey(post.id),
-                          post: post,
-                          onTap: () => context.push('/posts/${post.id}'),
+                  : result.posts.items.isEmpty
+                      ? AppCard(
+                          child: Row(children: [
+                            Icon(Icons.pets_outlined,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(child: Text(strings.noObservationsYet)),
+                          ]),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                          itemCount: result.posts.items.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: AppSpacing.md),
+                          itemBuilder: (context, index) {
+                            final post = result.posts.items[index];
+                            return FeedPostCard(
+                              key: ValueKey(post.id),
+                              post: post,
+                              onTap: () => context.push('/posts/${post.id}'),
+                            );
+                          },
                         );
-                      },
-                    );
           final recent = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

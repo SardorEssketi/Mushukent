@@ -52,6 +52,7 @@ On a disposable PostGIS database with 200,000 posts, 600,000 comments and a view
 ## Client
 
 - Profile overflow menu offers Block or Unblock depending on `is_blocked_by_viewer`; both show a snackbar and failures show "Could not update the block".
+- The profile of a user the viewer blocked replaces the recent-posts list with a notice («Вы заблокировали этого пользователя. Его публикации и комментарии от вас скрыты.») and an Unblock button; the counters do not open the hidden lists.
 - Settings > Blocked users lists blocked accounts with an Unblock button.
 - After any change the client bumps `postMutationRevisionProvider` (feed, map, post, profile and activity providers reload) and refreshes the unread-notification badge.
 - Public reads that the server filters are sent with the viewer's token (previously several were explicitly anonymous).

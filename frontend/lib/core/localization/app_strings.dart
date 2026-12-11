@@ -2739,6 +2739,18 @@ class AppStrings {
     };
   }
 
+  /// On the profile of a user the viewer blocked, above the Unblock button (E2E-12).
+  String get blockedProfileNotice {
+    return switch (this) {
+      _UzbekStrings() =>
+        'Siz bu foydalanuvchini blokladingiz. Uning eʼlonlari va izohlari sizga koʻrsatilmaydi.',
+      _RussianStrings() =>
+        'Вы заблокировали этого пользователя. Его публикации и комментарии от вас скрыты.',
+      _ =>
+        'You blocked this user. Their posts and comments are hidden from you.',
+    };
+  }
+
   String get userUnblocked {
     return switch (this) {
       _UzbekStrings() => 'Foydalanuvchi blokdan chiqarildi.',
