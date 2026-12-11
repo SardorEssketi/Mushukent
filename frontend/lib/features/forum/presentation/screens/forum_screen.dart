@@ -15,6 +15,7 @@ import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../application/forum_providers.dart';
 import '../forum_strings.dart';
+import '../../../../core/legal/community_guidelines_link.dart';
 
 /// Opens an external link (the Telegram chat); false when no app could open it.
 /// Overridden in tests.
@@ -63,6 +64,21 @@ class ForumScreen extends ConsumerWidget {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text(strings.get('title')),
+        actions: [
+          // PLAN_BATCH3B 0.7: the public Community Guidelines page.
+          IconButton(
+            key: const ValueKey('forum-guidelines'),
+            icon: const Icon(Icons.gavel_outlined),
+            tooltip: strings.get('guidelines'),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              if (!await openCommunityGuidelines(ref)) {
+                messenger.showSnackBar(SnackBar(
+                    content: Text(strings.get('guidelines_failed'))));
+              }
+            },
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'forum-create-topic',

@@ -86,3 +86,13 @@ def test_json_access_log_still_on_every_server() -> None:
     servers = _servers()
     assert len(servers) == 3
     assert all("access_log /var/log/nginx/access.log ops_json;" in s for s in servers)
+
+
+def test_static_legal_pages_are_served_on_the_app_server() -> None:
+    """PLAN_BATCH3B 0.7: the Community Guidelines page sits next to /privacy and /child-safety."""
+    app_servers = [server for server in _servers() if "location = /privacy" in server]
+    assert app_servers
+    for server in app_servers:
+        blocks = _location_blocks(server)
+        for page in ("privacy", "child-safety", "community-guidelines"):
+            assert f"/{page}/index.html" in blocks[f"= /{page}"]

@@ -402,7 +402,9 @@ The `/leaderboards` link still works.
 
 5.13a Forum (ADR-0026)
 - Purpose: a reason to come back: users ask questions and someone answers them.
-- Forum tab (`/forum`), top to bottom:
+- Forum tab (`/forum`), top to bottom (the app bar has a «Правила сообщества» button that opens the
+  public page `/community-guidelines` in an in-app browser view, the browser if that is not
+  available, and a snackbar if neither opens):
   - a short subtitle;
   - the card «Общий чат кошатников в Telegram» when the server sends a chat link
     (`GET /forum/meta`, setting `FORUM_CHAT_URL`); tapping it opens Telegram outside the app; if no

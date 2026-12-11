@@ -180,6 +180,8 @@ void main() {
           ['Starter: how to use the forum', 'My cat sneezes', 'Best food?']);
       expect(find.text('Pinned'), findsOneWidget);
       expect(find.textContaining('3 replies'), findsOneWidget);
+      // PLAN_BATCH3B 0.7: the rules are one tap away, without pushing the list down.
+      expect(find.byTooltip('Community guidelines'), findsOneWidget);
       expect(find.textContaining('No replies yet'), findsNWidgets(2));
       expect(find.textContaining('1 h ago'), findsWidgets);
       expect(find.text('Health and vets'), findsWidgets);

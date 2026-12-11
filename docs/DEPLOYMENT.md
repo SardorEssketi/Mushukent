@@ -673,8 +673,8 @@ The release must contain both complete, independently built directories:
 localized `/en/` and `/uz/` are exact Nginx routes; `/landing-assets/` is a
 separate static namespace. Flutter stays at its existing root route structure:
 `/feed`, `/map`, shared post/profile links, authentication, and Flutter legal
-routes continue through its fallback. `/privacy`, `/child-safety`, and
-`/delete-account` keep their existing static behavior. The new homepage does
+routes continue through its fallback. `/privacy`, `/child-safety`,
+`/community-guidelines` and `/delete-account` keep their existing static behavior. The new homepage does
 not change the API, media, database, Google Sign-In origin, Flutter bootstrap,
 or CanvasKit layout. The web manifest launches at `/feed`.
 
