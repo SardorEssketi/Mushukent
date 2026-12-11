@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mushukistan_frontend/core/widgets/osm_attribution.dart';
 
@@ -43,6 +44,28 @@ void main() {
     await tester.tap(find.byType(IconButton).hitTestable().first);
     await tester.pumpAndSettle();
     expect(credit.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('the info button is named in the app language', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ru'),
+      supportedLocales: const [Locale('en'), Locale('ru')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(
+        body: SizedBox(
+          width: 400,
+          height: 400,
+          child: FlutterMap(
+            options: const MapOptions(),
+            children: const [OsmAttribution()],
+          ),
+        ),
+      ),
+    ));
+    await tester.pump(osmAttributionInitialDisplay);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Источники карты'), findsOneWidget);
+    expect(find.byTooltip('Attributions'), findsNothing);
   });
 
   testWidgets('the compact credit stays visible and small on embedded maps',
@@ -107,8 +130,10 @@ void main() {
     expect(widget.alignment, AttributionAlignment.bottomLeft);
     await tester.pump(osmAttributionInitialDisplay);
     await tester.pumpAndSettle();
-    final button = tester.getCenter(find.byType(IconButton).hitTestable().first);
-    expect(button.dx, lessThan(200), reason: 'the (i) button is on the left half');
+    final button =
+        tester.getCenter(find.byType(IconButton).hitTestable().first);
+    expect(button.dx, lessThan(200),
+        reason: 'the (i) button is on the left half');
   });
 
   test('every map uses the shared tile layer and shows the credits', () {
@@ -126,7 +151,8 @@ void main() {
         reason: 'maps must use buildMapTileLayer(), not their own TileLayer');
 
     final withTiles = dartFiles
-        .where((file) => file.readAsStringSync().contains('buildMapTileLayer()'))
+        .where(
+            (file) => file.readAsStringSync().contains('buildMapTileLayer()'))
         .toList();
     expect(withTiles, hasLength(3));
     for (final file in withTiles) {

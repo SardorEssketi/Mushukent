@@ -781,6 +781,8 @@ The `/leaderboards` link still works.
 - The web loading screen (`web/index.html`, texts set by `web/flutter_bootstrap.js`) speaks Russian,
   Uzbek or English: the first of these in the browser's languages, otherwise Russian (the app's
   default). It cannot read the language chosen in the app, which is stored encrypted.
+- The map credit's (i) button and its close button are named in the app's language («Источники карты» /
+  "Map credits" / «Xarita manbalari»; «Скрыть источники карты»), not flutter_map's "Attributions".
 
 9. Performance UX Targets
 -------------------------

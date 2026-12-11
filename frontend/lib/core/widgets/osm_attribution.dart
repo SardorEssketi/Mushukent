@@ -1,6 +1,9 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../localization/app_strings.dart';
+import '../localization/language_controller.dart';
 
 /// The OpenStreetMap licence page the credit links to.
 final Uri osmCopyrightUri =
@@ -60,8 +63,26 @@ class OsmAttribution extends StatelessWidget {
         ),
       );
     }
+    // flutter_map names its (i) button "Attributions" in every language; the app's locale
+    // gives the name in the interface language.
+    final strings = AppStrings.forLanguage(AppLanguage.fromCode(
+        Localizations.maybeLocaleOf(context)?.languageCode));
     return RichAttributionWidget(
       alignment: AttributionAlignment.bottomLeft,
+      openButton: (context, open) => IconButton(
+        onPressed: open,
+        tooltip: strings.mapCreditsOpen,
+        icon: const Icon(Icons.info_outlined, color: Colors.black, size: 24),
+      ),
+      closeButton: (context, close) => IconButton(
+        onPressed: close,
+        tooltip: strings.mapCreditsClose,
+        icon: Icon(
+          Icons.cancel_outlined,
+          color: Theme.of(context).textTheme.titleSmall?.color ?? Colors.black,
+          size: 24,
+        ),
+      ),
       popupInitialDisplayDuration:
           debugOsmAttributionInitialDisplay ?? osmAttributionInitialDisplay,
       attributions: [

@@ -4427,6 +4427,19 @@ class AppStrings {
     };
   }
 
+  /// The map's (i) button that opens the OpenStreetMap credits, and its close button.
+  String get mapCreditsOpen => switch (this) {
+        _UzbekStrings() => 'Xarita manbalari',
+        _RussianStrings() => 'Источники карты',
+        _ => 'Map credits',
+      };
+
+  String get mapCreditsClose => switch (this) {
+        _UzbekStrings() => 'Xarita manbalarini yopish',
+        _RussianStrings() => 'Скрыть источники карты',
+        _ => 'Hide map credits',
+      };
+
   /// The Forum line of the guest intro card (UX-04).
   String get feedIntroForum {
     return switch (this) {
