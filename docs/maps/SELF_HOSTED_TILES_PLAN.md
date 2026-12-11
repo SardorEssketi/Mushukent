@@ -296,6 +296,10 @@ confirmation, like the deploy scripts. The style JSON, fonts and sprites are ver
 - The Lost Pet form's small embedded map uses a compact, always-visible line «© OpenMapTiles ©
   OpenStreetMap» (tap: the OSM licence page) instead of the five-second popup, which covered a third
   of that map (QA P18). The Map tab and the location picker keep the popup.
+- The app also ships the 13 Tashkent district boundaries from OpenStreetMap (relations listed in
+  `frontend/lib/core/location/tashkent_districts_data.dart`, simplified to about 30 m) to name a
+  picked point offline (QA P15). That file is a derived database: it carries the ODbL notice and
+  stays public in the repository under the same licence; the map credit already names OpenStreetMap.
 - Noto fonts (OFL), Planetiler (Apache-2.0) and tileserver-gl (BSD-2) need no on-map attribution.
 - **ODbL:**
   - PNG tiles are a Produced Work, so share-alike does not apply to them.

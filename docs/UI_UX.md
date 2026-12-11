@@ -296,6 +296,10 @@ The `/leaderboards` link still works.
 - Interactions:
 - permission prompts for camera/gallery.
 - the ordinary-post form offers current location and a bounded, tappable Tashkent map picker.
+  A chosen point is shown by its Tashkent district («Чиланзарский район», «Chilonzor tumani»,
+  "Chilanzar district"), looked up on the device from simplified OpenStreetMap boundaries
+  (`frontend/lib/core/location/tashkent_districts_data.dart`, ODbL); outside the districts the
+  coordinates stay (QA P15). Post editing shows the same name.
 - when the current location cannot be used, every place that asks for it (Cat post and Needs help
   forms, the location picker, the Lost Pet map, post editing, the Map tab crosshair) shows one
   dialog «Не удалось определить место» that says why: the permission was refused (allow it on the

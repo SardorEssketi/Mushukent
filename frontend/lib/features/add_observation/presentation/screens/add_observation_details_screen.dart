@@ -287,9 +287,9 @@ class _AddObservationDetailsScreenState
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.location_on_outlined),
                       title: Text(strings.locationSelected),
-                      subtitle: Text(
-                          '${state.location!.latitude.toStringAsFixed(5)}, '
-                          '${state.location!.longitude.toStringAsFixed(5)}'),
+                      subtitle: Text(strings.placeName(
+                          state.location!.latitude,
+                          state.location!.longitude)),
                       trailing: needsHelp
                           ? null
                           : IconButton(

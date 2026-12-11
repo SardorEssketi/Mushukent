@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../location/tashkent_districts.dart';
 import '../network/api_error.dart';
 import 'language_controller.dart';
 
@@ -1159,6 +1160,20 @@ class AppStrings {
         _RussianStrings() => 'Место выбрано',
         _ => 'Location selected',
       };
+
+  /// A picked point as a place name (QA P15): its Tashkent district from offline OSM boundaries,
+  /// or the coordinates outside them.
+  String placeName(double latitude, double longitude) {
+    final district = tashkentDistrictAt(latitude, longitude);
+    if (district == null) {
+      return '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}';
+    }
+    return switch (this) {
+      _UzbekStrings() => district.uz,
+      _RussianStrings() => district.ru,
+      _ => district.en,
+    };
+  }
 
   /// Location could not be used (QA P5).
   String get locationAccessTitle => switch (this) {

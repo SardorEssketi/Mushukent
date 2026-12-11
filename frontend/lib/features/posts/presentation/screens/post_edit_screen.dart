@@ -298,7 +298,8 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
                       ? (_kind == 'needs_help'
                           ? strings.needsHelpLocationHelp
                           : strings.optionalCatPostLocationHelp)
-                      : '${_location!.latitude.toStringAsFixed(5)}, ${_location!.longitude.toStringAsFixed(5)}'),
+                      : strings.placeName(
+                          _location!.latitude, _location!.longitude)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _saving ? null : () => _useCurrentLocation(strings),
                 ),
