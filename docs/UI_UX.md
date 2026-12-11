@@ -580,6 +580,7 @@ The `/leaderboards` link still works.
   - logout confirmation.
 - Edge cases:
   - missing or failed avatar -> initials fallback; load failure -> retry state.
+  - while the profile loads (slow connection), the page is not a lone spinner: the summary shows the name, photo, email and bio the session already knows, the three counts show «–», and the activity and account entries are usable; the photo cannot be changed until the profile arrives (UX-20).
 
 5.16 User Public Profile Screen
 - Purpose: view another contributor.

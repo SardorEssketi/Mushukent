@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -155,5 +157,47 @@ void main() {
     expect(find.byTooltip('Donate to author'), findsOneWidget);
     expect(find.byTooltip('Edit profile'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a slow profile shows the known name and entries at once (UX-20)',
+      (tester) async {
+    final pending = Completer<UserProfileData>();
+    final container = ProviderContainer(overrides: [
+      authRepositoryProvider.overrideWithValue(FakeAuthRepository(
+        restoreResult: SessionRestoreSuccess(AuthSession.restored(
+            accessToken: 'token', user: testUser(name: 'Sardor'))),
+      )),
+      googleIdentityTokenProvider.overrideWithValue(
+        FakeGoogleIdentityTokenProvider(),
+      ),
+      profileMeProvider.overrideWith((ref) => pending.future),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: ProfileScreen()),
+    ));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Sardor'), findsOneWidget);
+    expect(find.text('Cat lover'), findsOneWidget);
+    expect(find.text('Your activities'), findsOneWidget);
+    // Counts are not guessed: they show a dash until the profile arrives.
+    expect(find.text('–'), findsNWidgets(3));
+    expect(find.text('12'), findsNothing);
+
+    pending.complete(UserProfileData(
+      id: testUser().id,
+      email: 'user@example.com',
+      registeredAt: DateTime.utc(2026, 7, 1),
+      observationCount: 13,
+      totalLikesReceived: 45,
+      commentCount: 17,
+      name: 'Sardor',
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('–'), findsNothing);
+    expect(find.text('13'), findsOneWidget);
   });
 }

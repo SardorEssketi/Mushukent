@@ -43,6 +43,120 @@ class ProfileScreen extends ConsumerWidget {
       }
     }
 
+    /// The page for [profile], or, while it loads, for what the session already knows about the
+    /// user (UX-20): name, photo, email and bio, with the counts shown as dashes.
+    Widget content(UserProfileData? profile) {
+      final summary = ProfileSummaryCard(
+        name: profile?.name ?? currentUser?.name ?? strings.unnamedUser,
+        strings: strings,
+        // The profile is authoritative: after removing the photo the
+        // signed-in user's cached avatar must not show through. Until it
+        // arrives, the session's copy is shown (UX-20).
+        avatarUrl: profile == null ? currentUser?.avatarUrl : profile.avatarUrl,
+        bio: profile == null ? currentUser?.bio : profile.bio,
+        email: profile == null ? currentUser?.email : profile.email,
+        phoneNumber: profile?.phoneNumber,
+        telegramUsername: profile?.telegramUsername,
+        observationCount: profile?.observationCount,
+        likesReceived: profile?.totalLikesReceived,
+        commentCount: profile?.commentCount,
+        onObservationsTap: () => context.push('/profile/observations'),
+        onCommentsTap: () => context.push('/profile/comments'),
+        onAvatarTap: profile == null
+            ? null
+            : () => handleProfileAvatarTap(context, ref,
+                avatarUrl: profile.avatarUrl),
+        avatarBusy: ref.watch(profileAvatarBusyProvider),
+      );
+      final actions = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ProfileSectionHeading(title: strings.yourActivity),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: ProfileActionRow(
+              key: const ValueKey('profile-my-activity-row'),
+              icon: Icons.dynamic_feed_outlined,
+              title: strings.yourActivities,
+              onTap: () => context.push('/profile/activity'),
+            ),
+          ),
+          // Saved posts are other people's posts, so they get their own
+          // card instead of sitting in the list of the user's own posts.
+          const SizedBox(height: AppSpacing.md),
+          AppCard(
+            key: const ValueKey('profile-saved-posts-card'),
+            padding: EdgeInsets.zero,
+            child: ProfileActionRow(
+              icon: Icons.bookmark_outline,
+              title: strings.savedPosts,
+              onTap: () => context.push('/profile/saved-posts'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          ProfileSectionHeading(title: strings.resourcesAndAccount),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              ProfileActionRow(
+                icon: Icons.menu_book_outlined,
+                title: strings.adoptionHelpTooltip,
+                onTap: () => context.push('/adoption-guide'),
+              ),
+              const Divider(height: 1),
+              ProfileActionRow(
+                icon: Icons.settings_outlined,
+                title: strings.settings,
+                onTap: () => context.push('/profile/settings'),
+              ),
+              const Divider(height: 1),
+              ProfileActionRow(
+                icon: Icons.rate_review_outlined,
+                title: feedbackStrings.entryTitle,
+                badge: feedbackStrings.beta,
+                onTap: () => context.push('/profile/feedback'),
+              ),
+            ]),
+          ),
+          if (profile?.isModerator == true ||
+              currentUser?.isModerator == true) ...[
+            const SizedBox(height: AppSpacing.xl),
+            ProfileSectionHeading(title: strings.moderationReports),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ProfileActionRow(
+                icon: Icons.admin_panel_settings_outlined,
+                title: strings.moderationReports,
+                onTap: () => context.push('/moderation/reports'),
+              ),
+            ),
+          ],
+        ],
+      );
+      return AppContentWidth(
+        maxWidth: AppWidths.wide,
+        child: LayoutBuilder(builder: (context, constraints) {
+          final wide = constraints.maxWidth >= AppWidths.readable;
+          return ListView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: [
+              if (wide)
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(flex: 5, child: summary),
+                  const SizedBox(width: AppSpacing.xl),
+                  Expanded(flex: 6, child: actions),
+                ])
+              else ...[
+                summary,
+                const SizedBox(height: AppSpacing.xl),
+                actions,
+              ],
+            ],
+          );
+        }),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         actions: [
@@ -85,116 +199,10 @@ class ProfileScreen extends ConsumerWidget {
         ],
       ),
       body: profileAsync.when(
-        data: (profile) {
-          final summary = ProfileSummaryCard(
-            name: profile.name ?? currentUser?.name ?? strings.unnamedUser,
-            strings: strings,
-            // The profile is authoritative: after removing the photo the
-            // signed-in user's cached avatar must not show through.
-            avatarUrl: profile.avatarUrl,
-            bio: profile.bio,
-            email: profile.email,
-            phoneNumber: profile.phoneNumber,
-            telegramUsername: profile.telegramUsername,
-            observationCount: profile.observationCount,
-            likesReceived: profile.totalLikesReceived,
-            commentCount: profile.commentCount,
-            onObservationsTap: () => context.push('/profile/observations'),
-            onCommentsTap: () => context.push('/profile/comments'),
-            onAvatarTap: () => handleProfileAvatarTap(context, ref,
-                avatarUrl: profile.avatarUrl),
-            avatarBusy: ref.watch(profileAvatarBusyProvider),
-          );
-          final actions = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ProfileSectionHeading(title: strings.yourActivity),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: ProfileActionRow(
-                  key: const ValueKey('profile-my-activity-row'),
-                  icon: Icons.dynamic_feed_outlined,
-                  title: strings.yourActivities,
-                  onTap: () => context.push('/profile/activity'),
-                ),
-              ),
-              // Saved posts are other people's posts, so they get their own
-              // card instead of sitting in the list of the user's own posts.
-              const SizedBox(height: AppSpacing.md),
-              AppCard(
-                key: const ValueKey('profile-saved-posts-card'),
-                padding: EdgeInsets.zero,
-                child: ProfileActionRow(
-                  icon: Icons.bookmark_outline,
-                  title: strings.savedPosts,
-                  onTap: () => context.push('/profile/saved-posts'),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              ProfileSectionHeading(title: strings.resourcesAndAccount),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(children: [
-                  ProfileActionRow(
-                    icon: Icons.menu_book_outlined,
-                    title: strings.adoptionHelpTooltip,
-                    onTap: () => context.push('/adoption-guide'),
-                  ),
-                  const Divider(height: 1),
-                  ProfileActionRow(
-                    icon: Icons.settings_outlined,
-                    title: strings.settings,
-                    onTap: () => context.push('/profile/settings'),
-                  ),
-                  const Divider(height: 1),
-                  ProfileActionRow(
-                    icon: Icons.rate_review_outlined,
-                    title: feedbackStrings.entryTitle,
-                    badge: feedbackStrings.beta,
-                    onTap: () => context.push('/profile/feedback'),
-                  ),
-                ]),
-              ),
-              if (profile.isModerator || currentUser?.isModerator == true) ...[
-                const SizedBox(height: AppSpacing.xl),
-                ProfileSectionHeading(title: strings.moderationReports),
-                AppCard(
-                  padding: EdgeInsets.zero,
-                  child: ProfileActionRow(
-                    icon: Icons.admin_panel_settings_outlined,
-                    title: strings.moderationReports,
-                    onTap: () => context.push('/moderation/reports'),
-                  ),
-                ),
-              ],
-            ],
-          );
-          return AppContentWidth(
-            maxWidth: AppWidths.wide,
-            child: LayoutBuilder(builder: (context, constraints) {
-              final wide = constraints.maxWidth >= AppWidths.readable;
-              return ListView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                children: [
-                  if (wide)
-                    Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 5, child: summary),
-                          const SizedBox(width: AppSpacing.xl),
-                          Expanded(flex: 6, child: actions),
-                        ])
-                  else ...[
-                    summary,
-                    const SizedBox(height: AppSpacing.xl),
-                    actions,
-                  ],
-                ],
-              );
-            }),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
+        data: content,
+        loading: () => currentUser == null
+            ? const Center(child: CircularProgressIndicator())
+            : content(null),
         error: (error, stackTrace) => AppStatePanel(
           icon: Icons.error_outline,
           title: strings.profile,

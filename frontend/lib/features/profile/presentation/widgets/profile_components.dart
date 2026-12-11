@@ -31,9 +31,11 @@ class ProfileSummaryCard extends StatelessWidget {
   final String? email;
   final String? phoneNumber;
   final String? telegramUsername;
-  final int observationCount;
-  final int likesReceived;
-  final int commentCount;
+
+  /// Null while the counts are loading: the tile shows a dash (UX-20).
+  final int? observationCount;
+  final int? likesReceived;
+  final int? commentCount;
   final VoidCallback? onObservationsTap;
   final VoidCallback? onCommentsTap;
 
@@ -116,7 +118,7 @@ class ProfileSummaryCard extends StatelessWidget {
                 Expanded(
                   child: _ProfileStat(
                     value: observationCount,
-                    label: strings.postCountLabel(observationCount),
+                    label: strings.postCountLabel(observationCount ?? 0),
                     onTap: onObservationsTap,
                   ),
                 ),
@@ -267,7 +269,8 @@ class ProfileAvatar extends StatelessWidget {
 class _ProfileStat extends StatelessWidget {
   const _ProfileStat({required this.value, required this.label, this.onTap});
 
-  final int value;
+  /// Null while loading.
+  final int? value;
   final String label;
   final VoidCallback? onTap;
 
@@ -290,7 +293,7 @@ class _ProfileStat extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  '$value',
+                  value == null ? '–' : '$value',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: colors.onSurface,
