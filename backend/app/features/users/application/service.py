@@ -102,7 +102,12 @@ class UsersService:
                 registered_at=user.registered_at,
                 observation_count=observation_count,
                 total_likes_received=repository.count_likes_received(user.id),
-                comment_count=repository.count_comments(user.id),
+                comment_count=repository.count_comments(
+                    user.id,
+                    include_private=viewer is not None
+                    and (viewer.is_moderator or viewer.id == user.id),
+                    viewer_user_id=viewer.id if viewer is not None else None,
+                ),
                 allow_public_activity_view=user.allow_public_activity_view,
                 is_blocked_by_viewer=viewer is not None
                 and session.scalar(
@@ -793,7 +798,9 @@ class UsersService:
             registered_at=user.registered_at,
             observation_count=repository.count_observations(user.id),
             total_likes_received=repository.count_likes_received(user.id),
-            comment_count=repository.count_comments(user.id),
+            comment_count=repository.count_comments(
+                user.id, include_private=True, viewer_user_id=user.id
+            ),
             is_moderator=user.is_moderator,
             legal_acceptance_required=legal_acceptance_required(user),
             current_terms_version=CURRENT_TERMS_VERSION,

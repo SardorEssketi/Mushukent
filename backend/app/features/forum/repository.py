@@ -100,14 +100,21 @@ class SqlAlchemyForumRepository:
         category: str | None,
         limit: int,
         cursor: str | None,
+        author_id: UUID | None = None,
     ) -> tuple[list[dict[str, Any]], str | None]:
-        """Pinned topics first, then by last activity (newest first), then id."""
+        """Pinned topics first, then by last activity (newest first), then id.
+
+        ``author_id`` keeps one author's topics (the author's own list): blocks do not hide them.
+        """
         statement = self._statement(viewer_user_id, full_body=False).where(
             Topic.deleted_at.is_(None)
         )
         if category is not None:
             statement = statement.where(Topic.category == category)
-        statement = exclude_blocked(statement, viewer_user_id, Topic.user_id)
+        if author_id is not None:
+            statement = statement.where(Topic.user_id == author_id)
+        else:
+            statement = exclude_blocked(statement, viewer_user_id, Topic.user_id)
         if cursor is not None:
             pinned, last_activity_at, topic_id = _decode_cursor(cursor)
             statement = statement.where(

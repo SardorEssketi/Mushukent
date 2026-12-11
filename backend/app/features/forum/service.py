@@ -83,7 +83,11 @@ class ForumService:
         category: ForumCategory | None,
         limit: int,
         cursor: str | None,
+        mine: bool = False,
     ) -> GenericListResponse[ForumTopicListItem]:
+        """``mine``: only the viewer's own topics, for "My posts" (UX-01); sign-in required."""
+        if mine and viewer is None:
+            raise api_error(401, "UNAUTHORIZED", "Missing or invalid Authorization header.")
         with self.db_session_manager.session_scope() as session:
             try:
                 rows, next_cursor = self.repository_factory(session).list_page(
@@ -91,6 +95,7 @@ class ForumService:
                     category=category.value if category is not None else None,
                     limit=limit,
                     cursor=cursor,
+                    author_id=viewer.id if mine and viewer is not None else None,
                 )
             except ValueError as exc:
                 raise api_error(

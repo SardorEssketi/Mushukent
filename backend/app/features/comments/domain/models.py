@@ -34,6 +34,8 @@ class CommentRecord:
     deleted_at: datetime | None
     deleted_by_id: UUID | None
     user: CommentUserSummary | None
+    # Only in the by-user list ("My comments"), so a forum reply can be found by its topic.
+    forum_topic_title: str | None = None
 
 
 @dataclass(slots=True)
