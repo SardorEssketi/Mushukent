@@ -77,7 +77,9 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.calendar_today_outlined),
               title: Text(strings.registered),
-              subtitle: Text(_formatDate(profile.registeredAt)),
+              // QA P22: a localized date with the year ("8 дек. 2026 г."), not 2026-12-08.
+              subtitle: Text(MaterialLocalizations.of(context)
+                  .formatShortDate(profile.registeredAt.toLocal())),
             ),
             const Divider(),
             ListTile(
@@ -271,12 +273,6 @@ class _DeleteAccountConfirmationDialogState
   }
 }
 
-String _formatDate(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  return '${local.year.toString().padLeft(4, '0')}-'
-      '${local.month.toString().padLeft(2, '0')}-'
-      '${local.day.toString().padLeft(2, '0')}';
-}
 
 String _phoneNumberLabel(String? phoneNumber, AppStrings strings) {
   final trimmed = phoneNumber?.trim() ?? '';

@@ -386,7 +386,7 @@ The `/leaderboards` link still works.
 - Purpose: display and add comments inside the post detail screen.
 - Layout:
   - comment list rendered as nested conversation threads,
-  - each comment shows author, full publication date, content, report action, and Reply action,
+  - each comment shows author, publication date (the same localized style as posts, «вт, 8 дек.»; QA P22), content, report action, and Reply action,
   - reply composer identifies the selected parent comment and can be cancelled,
   - input box + send button; on computers (Windows, macOS, Linux, including the web app in a desktop browser) Enter sends and Shift+Enter starts a new line, while touch keyboards keep Enter as a new line
 - Interactions:
@@ -535,7 +535,7 @@ The `/leaderboards` link still works.
 5.17.2 About Account Screen
 - Purpose: show account metadata that is not part of the main profile summary.
 - Layout:
-  - registration date
+  - registration date, localized with the year («8 дек. 2026 г.», "Dec 8, 2026"; QA P22)
   - account email
   - account phone number
   - linked Privacy Policy and Terms of Service summaries

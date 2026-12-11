@@ -262,7 +262,8 @@ class UserCommentsScreen extends ConsumerWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: Text(_formatDate(comment.createdAt)),
+                  subtitle: Text(MaterialLocalizations.of(context)
+                      .formatMediumDate(comment.createdAt.toLocal())),
                   trailing:
                       route == null ? null : const Icon(Icons.chevron_right),
                   onTap: route == null ? null : () => context.push(route),
@@ -333,7 +334,3 @@ String? commentActivityRoute(CommentData comment) {
   return null;
 }
 
-String _formatDate(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  return '${local.year.toString().padLeft(4, '0')}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
-}

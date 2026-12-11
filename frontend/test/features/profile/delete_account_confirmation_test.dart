@@ -33,6 +33,9 @@ void main() {
       child: const MaterialApp(home: AboutAccountScreen()),
     ));
     await tester.pumpAndSettle();
+    // QA P22: the registration date uses the app's date style, as posts do.
+    expect(find.text('Jan 1, 2026'), findsOneWidget);
+    expect(find.text('2026-01-01'), findsNothing);
     await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

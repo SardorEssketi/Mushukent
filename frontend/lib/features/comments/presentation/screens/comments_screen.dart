@@ -1122,7 +1122,7 @@ class _CommentBubble extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${_formatDate(comment.createdAt)}${comment.editedAt == null ? '' : ' · ${strings.edited}'}',
+                          '${MaterialLocalizations.of(context).formatMediumDate(comment.createdAt.toLocal())}${comment.editedAt == null ? '' : ' · ${strings.edited}'}',
                           softWrap: true,
                           style:
                               Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -1250,10 +1250,6 @@ bool isCommentEditable(CommentData comment, {DateTime? now}) {
   return (now ?? DateTime.now()).toUtc().isBefore(editUntil.toUtc());
 }
 
-String _formatDate(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  return '${local.year.toString().padLeft(4, '0')}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
-}
 
 /// On computers (Windows, macOS, Linux, also the web app in a desktop
 /// browser) Enter publishes the comment and Shift+Enter starts a new line.
