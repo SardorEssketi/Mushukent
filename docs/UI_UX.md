@@ -211,11 +211,19 @@ The `/leaderboards` link still works.
 - Trigger:
   - first authenticated app session for a user after they enter the main platform.
 - Layout:
-  - language selection dialog with English, Uzbek, and Russian options
-  - welcome/support dialog from the developer
+  - language selection dialog listing «Русский», «Oʻzbekcha» and «English», each language by its own
+    name in every interface language
 - Interactions:
   - selecting a language updates the app locale and persists the preferred language to the authenticated user profile.
-  - dismissing the welcome/support dialog completes onboarding for that user on the device.
+  - the dialog is shown once per account on the device, also when a reload closes it without an
+    answer; the language stays changeable in Settings.
+  - there is no separate welcome or "support the developer" dialog: the support option lives in
+    Profile, where the user looks for it (decision 2026-12-11, QA P20).
+- Dialogs the app opens on its own (this language choice, the push permission prompt, the
+  nearby-alert consent, the lost-pet and rehoming follow-ups) open one at a time; a second one
+  waits until the first is closed (QA W3).
+- Guests choose the language with the language button in the Feed header and on Login and
+  Register; the choice is saved on the device and a new account starts in it.
 
 5.5 Map Screen (Primary MVP Screen)
 - Purpose: discover recently observed cats geographically.
@@ -491,7 +499,7 @@ The `/leaderboards` link still works.
 - Purpose: manage application preferences.
 - Layout:
   - theme selector
-  - language selector: English, Uzbek, Russian
+  - language selector: «Русский», «Oʻzbekcha», «English» (each by its own name)
   - privacy toggle: allow other people to view my posts and comments
   - Notifications entry leading to grouped notification preferences
   - Account Security entry
