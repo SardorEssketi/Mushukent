@@ -607,6 +607,31 @@ void main() {
       expect(find.text('Delete'), findsOneWidget);
       expect(find.text('Report'), findsNothing);
     });
+
+    testWidgets('the edit page offers Retry when the topic fails to load',
+        (tester) async {
+      var fail = true;
+      final client = detailClient()
+        ..setHandler('GET', 'forum/topics/t1', (_) {
+          if (fail) {
+            throw const MushukistanApiException(
+              kind: ApiFailureKind.network,
+              code: 'NETWORK_ERROR',
+              message: 'Offline',
+            );
+          }
+          return _topic('t1',
+              title: 'My cat sneezes', body: 'Since Monday, twice a day.');
+        });
+      await _pump(tester, _container(client, userId: 'author-1'),
+          initial: '/forum/topics/t1/edit');
+      expect(find.text('No connection. Check your internet and try again.'),
+          findsOneWidget);
+      fail = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('My cat sneezes'), findsOneWidget);
+    });
   });
 
   testWidgets(

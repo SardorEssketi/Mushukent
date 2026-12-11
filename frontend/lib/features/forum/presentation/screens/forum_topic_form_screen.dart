@@ -16,6 +16,7 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
+import '../../../../core/widgets/publication_unavailable.dart';
 import '../../../notifications/application/notification_push.dart';
 import '../../application/forum_providers.dart';
 import '../../application/forum_topic_draft_controller.dart';
@@ -379,10 +380,23 @@ class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
       body: topicAsync.when(
         skipLoadingOnRefresh: true,
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => AppStatePanel(
-          icon: Icons.cloud_off_outlined,
-          title: strings.get('unavailable'),
-        ),
+        error: (error, _) =>
+            isPublicationUnavailable(error, 'FORUM_TOPIC_NOT_FOUND')
+                ? AppStatePanel(
+                    icon: Icons.cloud_off_outlined,
+                    title: strings.get('unavailable'),
+                  )
+                // A network or server failure can pass: offer Retry (APP-09).
+                : AppStatePanel(
+                    icon: Icons.cloud_off_outlined,
+                    title: ref.watch(appStringsProvider).loadFailed(error,
+                        otherwise: strings.get('load_failed')),
+                    action: FilledButton(
+                      onPressed: () =>
+                          ref.invalidate(forumTopicProvider(widget.topicId)),
+                      child: Text(strings.get('retry')),
+                    ),
+                  ),
         data: (topic) {
           _fill(topic);
           return AppContentWidth(

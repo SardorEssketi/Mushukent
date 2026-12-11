@@ -533,7 +533,7 @@ The `/leaderboards` link still works.
   130 из 120 символов. Сократите, чтобы опубликовать.» instead of cutting the end (QA P12, E2E-22).
   The same in-memory draft and publication id as the other create flows; an
   uncertain outcome offers «Проверить статус публикации». After publishing the new topic opens.
-- Edit topic (`/forum/topics/:id/edit`): section, title and text; photos cannot be changed.
+- Edit topic (`/forum/topics/:id/edit`): section, title and text; photos cannot be changed. If the topic fails to load (offline, server error), the page says why and offers «Повторить»; a deleted topic says it is no longer available.
 - Notifications: a reply in your topic, or to your comment there, reads «Новый ответ от … в теме
   «…»» (UX-02); while the topic's title is unknown, the older «… ответил(а) в вашей теме на
   форуме» / «… ответил(а) на ваш комментарий на форуме». Both open the topic at its replies.
