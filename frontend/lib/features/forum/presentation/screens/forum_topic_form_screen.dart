@@ -14,6 +14,7 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/draft_leave_guard.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../../notifications/application/notification_push.dart';
 import '../../application/forum_providers.dart';
@@ -154,128 +155,135 @@ class _ForumTopicCreateScreenState
     final draft = ref.watch(forumTopicDraftProvider);
     final locked = draft.locked;
     final error = _error ?? draft.errorMessage;
-    return Scaffold(
-      appBar: AppBar(title: Text(strings.get('new_topic'))),
-      body: AppContentWidth(
-        maxWidth: AppWidths.readable,
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            children: [
-              ForumCategoryField(
-                key: ValueKey('${draft.publicationId}:category'),
-                strings: strings,
-                value: draft.category,
-                enabled: !locked,
-                onChanged: _draft.setCategory,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              TextFormField(
-                key: ValueKey('${draft.publicationId}:title'),
-                enabled: !locked,
-                initialValue: draft.title,
-                onChanged: _draft.setTitle,
-                maxLength: forumTitleMaxLength,
-                maxLengthEnforcement: MaxLengthEnforcement.none,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: strings.get('topic_title'),
-                  hintText: strings.get('topic_title_hint'),
+    return DraftLeaveGuard(
+      // QA P4: Back with content asks whether to keep the draft.
+      hasDraft: draft.hasDraft && !locked,
+      onDiscard: () => ref.read(forumTopicDraftProvider.notifier).reset(),
+      keptMessage: strings.get('draft_kept'),
+      child: Scaffold(
+        appBar: AppBar(title: Text(strings.get('new_topic'))),
+        body: AppContentWidth(
+          maxWidth: AppWidths.readable,
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              children: [
+                ForumCategoryField(
+                  key: ValueKey('${draft.publicationId}:category'),
+                  strings: strings,
+                  value: draft.category,
+                  enabled: !locked,
+                  onChanged: _draft.setCategory,
                 ),
-                validator: (value) => validateForumTitle(strings, value),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextFormField(
-                key: ValueKey('${draft.publicationId}:body'),
-                enabled: !locked,
-                initialValue: draft.body,
-                onChanged: _draft.setBody,
-                minLines: 5,
-                maxLines: 12,
-                maxLength: forumBodyMaxLength,
-                maxLengthEnforcement: MaxLengthEnforcement.none,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: strings.get('topic_body'),
-                  hintText: strings.get('topic_body_hint'),
-                  alignLabelWithHint: true,
+                const SizedBox(height: AppSpacing.lg),
+                TextFormField(
+                  key: ValueKey('${draft.publicationId}:title'),
+                  enabled: !locked,
+                  initialValue: draft.title,
+                  onChanged: _draft.setTitle,
+                  maxLength: forumTitleMaxLength,
+                  maxLengthEnforcement: MaxLengthEnforcement.none,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: strings.get('topic_title'),
+                    hintText: strings.get('topic_title_hint'),
+                  ),
+                  validator: (value) => validateForumTitle(strings, value),
                 ),
-                validator: (value) => validateForumBody(strings, value),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(strings.get('photos'),
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  for (var index = 0; index < draft.photos.length; index++)
-                    Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.memory(
-                            draft.photos[index].bytes,
-                            width: 92,
-                            height: 92,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: PhotoRemoveButton(
-                            position: index + 1,
-                            total: draft.photos.length,
-                            strings: appStrings,
-                            onPressed: locked
-                                ? null
-                                : () => _draft.removePhotoAt(index),
-                          ),
-                        ),
-                      ],
-                    ),
-                  if (draft.photos.length < forumTopicMaxPhotos)
-                    OutlinedButton.icon(
-                      onPressed: locked || _picking
-                          ? null
-                          : () => unawaited(_pickPhotos()),
-                      icon: const Icon(Icons.add_photo_alternate_outlined),
-                      label: Text(strings
-                          .get('add_photos')
-                          .replaceAll('{count}', '${draft.photos.length}')),
-                    ),
-                ],
-              ),
-              if (error != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                TextFormField(
+                  key: ValueKey('${draft.publicationId}:body'),
+                  enabled: !locked,
+                  initialValue: draft.body,
+                  onChanged: _draft.setBody,
+                  minLines: 5,
+                  maxLines: 12,
+                  maxLength: forumBodyMaxLength,
+                  maxLengthEnforcement: MaxLengthEnforcement.none,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: strings.get('topic_body'),
+                    hintText: strings.get('topic_body_hint'),
+                    alignLabelWithHint: true,
+                  ),
+                  validator: (value) => validateForumBody(strings, value),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(strings.get('photos'),
+                    style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: AppSpacing.md),
-                Text(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (var index = 0; index < draft.photos.length; index++)
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.memory(
+                              draft.photos[index].bytes,
+                              width: 92,
+                              height: 92,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            child: PhotoRemoveButton(
+                              position: index + 1,
+                              total: draft.photos.length,
+                              strings: appStrings,
+                              onPressed: locked
+                                  ? null
+                                  : () => _draft.removePhotoAt(index),
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (draft.photos.length < forumTopicMaxPhotos)
+                      OutlinedButton.icon(
+                        onPressed: locked || _picking
+                            ? null
+                            : () => unawaited(_pickPhotos()),
+                        icon: const Icon(Icons.add_photo_alternate_outlined),
+                        label: Text(strings
+                            .get('add_photos')
+                            .replaceAll('{count}', '${draft.photos.length}')),
+                      ),
+                  ],
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    error,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.xl),
+                FilledButton.icon(
+                  onPressed:
+                      draft.submitting || _picking || draft.completedUnavailable
+                          ? null
+                          : () => unawaited(_submit()),
+                  icon: draft.submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.publish_outlined),
+                  label: Text(draft.completedUnavailable
+                      ? appStrings.publicationAlreadyPublished
+                      : draft.outcomeUnknown
+                          ? appStrings.checkPublicationStatus
+                          : strings.get('publish')),
                 ),
               ],
-              const SizedBox(height: AppSpacing.xl),
-              FilledButton.icon(
-                onPressed:
-                    draft.submitting || _picking || draft.completedUnavailable
-                        ? null
-                        : () => unawaited(_submit()),
-                icon: draft.submitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.publish_outlined),
-                label: Text(draft.completedUnavailable
-                    ? appStrings.publicationAlreadyPublished
-                    : draft.outcomeUnknown
-                        ? appStrings.checkPublicationStatus
-                        : strings.get('publish')),
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -19,6 +19,7 @@ import '../../../../core/storage/token_store_provider.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../notifications/application/notification_push.dart';
+import '../../../../core/widgets/draft_leave_guard.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../../../core/widgets/osm_attribution.dart';
 import '../../../add_observation/application/pet_post_draft_controller.dart';
@@ -168,155 +169,162 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
     final draftLocked = draft.locked;
     final error = _error ?? draft.errorMessage;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(strings.lostPet)),
-      body: AppContentWidth(
-        maxWidth: AppWidths.readable,
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            children: [
-              AppBadge(
-                label: strings.lostPet,
-                icon: Icons.search_outlined,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                strings.createLostPetAlert,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                strings.createLostPetAlertHelp,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              Text(strings.photos,
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (var index = 0; index < photos.length; index++)
-                    Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.memory(
-                            photos[index].bytes,
-                            width: 92,
-                            height: 92,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: PhotoRemoveButton(
-                            position: index + 1,
-                            total: photos.length,
-                            strings: strings,
-                            onPressed: draftLocked
-                                ? null
-                                : () => _draft.removePhotoAt(index),
-                          ),
-                        ),
-                      ],
-                    ),
-                  OutlinedButton.icon(
-                    onPressed:
-                        draftLocked || _isPickingPhotos || photos.length >= 5
-                            ? null
-                            : _pickPhotos,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
-                    label: Text('${strings.addPhotos} (${photos.length}/5)'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              TextFormField(
-                key: ValueKey('${draft.publicationId}:petName'),
-                enabled: !draftLocked,
-                initialValue: draft.petName,
-                onChanged: _draft.setPetName,
-                maxLength: 100,
-                decoration: InputDecoration(
-                  labelText: strings.petsName,
-                  hintText: 'Mittens',
+    return DraftLeaveGuard(
+      // QA P4: Back with content asks whether to keep the draft.
+      hasDraft: draft.hasDraft && !draftLocked,
+      onDiscard: () => ref.read(lostPetDraftProvider.notifier).reset(),
+      keptMessage: strings.draftKeptInCreate,
+      child: Scaffold(
+        appBar: AppBar(title: Text(strings.lostPet)),
+        body: AppContentWidth(
+          maxWidth: AppWidths.readable,
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              children: [
+                AppBadge(
+                  label: strings.lostPet,
+                  icon: Icons.search_outlined,
+                  color: Theme.of(context).colorScheme.error,
                 ),
-                validator: (value) {
-                  final name = value?.trim() ?? '';
-                  if (name.isEmpty) {
-                    return strings.enterPetsName;
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              Text(strings.lastSeen,
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 12),
-              IgnorePointer(
-                ignoring: draftLocked,
-                child: LostPetLocationPicker(
-                  key: ValueKey(draft.publicationId),
-                  strings: strings,
-                  selectedLocation: draft.location,
-                  onSelected: (location) {
-                    if (ref.read(lostPetDraftProvider).locked) return;
-                    setState(() => _error = null);
-                    _draft.setLocation(location);
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  strings.createLostPetAlert,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  strings.createLostPetAlertHelp,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                Text(strings.photos,
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var index = 0; index < photos.length; index++)
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.memory(
+                              photos[index].bytes,
+                              width: 92,
+                              height: 92,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            child: PhotoRemoveButton(
+                              position: index + 1,
+                              total: photos.length,
+                              strings: strings,
+                              onPressed: draftLocked
+                                  ? null
+                                  : () => _draft.removePhotoAt(index),
+                            ),
+                          ),
+                        ],
+                      ),
+                    OutlinedButton.icon(
+                      onPressed:
+                          draftLocked || _isPickingPhotos || photos.length >= 5
+                              ? null
+                              : _pickPhotos,
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: Text('${strings.addPhotos} (${photos.length}/5)'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                TextFormField(
+                  key: ValueKey('${draft.publicationId}:petName'),
+                  enabled: !draftLocked,
+                  initialValue: draft.petName,
+                  onChanged: _draft.setPetName,
+                  maxLength: 100,
+                  decoration: InputDecoration(
+                    labelText: strings.petsName,
+                    hintText: 'Mittens',
+                  ),
+                  validator: (value) {
+                    final name = value?.trim() ?? '';
+                    if (name.isEmpty) {
+                      return strings.enterPetsName;
+                    }
+                    return null;
                   },
                 ),
-              ),
-              const SizedBox(height: 24),
-              TextFormField(
-                key: ValueKey('${draft.publicationId}:info'),
-                enabled: !draftLocked,
-                initialValue: draft.additionalInfo,
-                onChanged: _draft.setAdditionalInfo,
-                maxLines: 5,
-                maxLength: 2000,
-                decoration: InputDecoration(
-                  labelText: strings.additionalInformation,
-                  alignLabelWithHint: true,
-                ),
-              ),
-              // The profile phone is the consent: name what will be shared.
-              const ContactShareNotice(),
-              if (error != null) ...[
                 const SizedBox(height: 12),
-                Text(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                Text(strings.lastSeen,
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 12),
+                IgnorePointer(
+                  ignoring: draftLocked,
+                  child: LostPetLocationPicker(
+                    key: ValueKey(draft.publicationId),
+                    strings: strings,
+                    selectedLocation: draft.location,
+                    onSelected: (location) {
+                      if (ref.read(lostPetDraftProvider).locked) return;
+                      setState(() => _error = null);
+                      _draft.setLocation(location);
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+                TextFormField(
+                  key: ValueKey('${draft.publicationId}:info'),
+                  enabled: !draftLocked,
+                  initialValue: draft.additionalInfo,
+                  onChanged: _draft.setAdditionalInfo,
+                  maxLines: 5,
+                  maxLength: 2000,
+                  decoration: InputDecoration(
+                    labelText: strings.additionalInformation,
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                // The profile phone is the consent: name what will be shared.
+                const ContactShareNotice(),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    error,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: draft.submitting ||
+                          _isPickingPhotos ||
+                          draft.completedUnavailable
+                      ? null
+                      : () => unawaited(_submit()),
+                  icon: draft.submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.publish_outlined),
+                  label: Text(draft.completedUnavailable
+                      ? strings.publicationAlreadyPublished
+                      : draft.outcomeUnknown
+                          ? strings.checkPublicationStatus
+                          : strings.publishLostPet),
                 ),
               ],
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: draft.submitting ||
-                        _isPickingPhotos ||
-                        draft.completedUnavailable
-                    ? null
-                    : () => unawaited(_submit()),
-                icon: draft.submitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.publish_outlined),
-                label: Text(draft.completedUnavailable
-                    ? strings.publicationAlreadyPublished
-                    : draft.outcomeUnknown
-                        ? strings.checkPublicationStatus
-                        : strings.publishLostPet),
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -15,6 +15,7 @@ import 'package:mushukistan_frontend/core/routing/auth_navigation.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
+import 'package:mushukistan_frontend/features/forum/application/forum_topic_draft_controller.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_detail_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_form_screen.dart';
@@ -313,6 +314,28 @@ void main() {
       expect(find.text('Write a title'), findsOneWidget);
       expect(find.text('Write your question'), findsOneWidget);
       expect(client.calls.where((c) => c.method == 'POST'), isEmpty);
+    });
+
+    testWidgets('Back on a started topic asks whether to keep the draft',
+        (tester) async {
+      // QA P4.
+      final container = _container(_client());
+      final router = await _pump(tester, container);
+      router.push('/forum/new');
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Title'), 'My cat sneezes');
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('It opens again the next time you tap New topic.'),
+          findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('draft-leave-keep')));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/forum');
+      router.push('/forum/new');
+      await tester.pumpAndSettle();
+      expect(find.text('My cat sneezes'), findsOneWidget);
     });
 
     testWidgets('a pasted title over the limit is kept and the form says so',

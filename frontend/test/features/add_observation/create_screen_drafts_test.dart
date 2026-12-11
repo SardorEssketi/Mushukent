@@ -113,6 +113,9 @@ Future<(ProviderContainer, GoRouter)> _mount(
       builder: (_, __) => const AddObservationScreen(),
       routes: [
         GoRoute(
+            path: 'details',
+            builder: (_, __) => const Scaffold(body: Text('Cat form'))),
+        GoRoute(
             path: 'lost-pet', builder: (_, __) => const LostPetCreateScreen()),
         GoRoute(
             path: 'adoption',
@@ -195,6 +198,27 @@ void main() {
         expect(find.text(_english.lastSeenLocationSelected), findsOneWidget);
       }
     });
+
+    for (final keep in [true, false]) {
+      testWidgets(
+          '${t.path}: Back with content asks, then ${keep ? 'keeps' : 'deletes'} the draft',
+          (tester) async {
+        // QA P4: Back used to close a filled form without a word.
+        final (container, router) = await _mount(tester, _client());
+        router.push(t.path);
+        await tester.pumpAndSettle();
+        await _fill(tester, t);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(_english.keepDraftTitle), findsOneWidget);
+        expect(find.text(_english.draftKeptInCreate), findsOneWidget);
+        await tester.tap(find.byKey(ValueKey(
+            keep ? 'draft-leave-keep' : 'draft-leave-delete')));
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/add');
+        expect(container.read(provider).hasDraft, keep);
+      });
+    }
 
     testWidgets('${t.path}: deleting the draft leaves an empty form',
         (tester) async {
@@ -308,6 +332,32 @@ void main() {
                 location: const GeoPoint(latitude: 41.3, longitude: 69.25))
             .hasDraft,
         isTrue);
+  });
+
+  testWidgets('Cat post asks before replacing an unfinished draft',
+      (tester) async {
+    // QA P4: tapping Cat post again wiped the draft the Create screen still listed.
+    final (container, router) = await _mount(tester, _client());
+    container
+        .read(addObservationControllerProvider.notifier)
+        .setCatName('Murka');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_english.catObservation));
+    await tester.pumpAndSettle();
+    expect(find.text(_english.unfinishedPostTitle), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('unfinished-post-continue')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cat form'), findsOneWidget);
+    expect(container.read(addObservationControllerProvider).catName, 'Murka');
+
+    router.go('/add');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_english.catObservation));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('unfinished-post-start-new')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cat form'), findsOneWidget);
+    expect(container.read(addObservationControllerProvider).hasDraft, isFalse);
   });
 
   testWidgets('each type keeps its own draft and Create lists all of them',

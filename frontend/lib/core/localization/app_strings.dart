@@ -392,6 +392,47 @@ class AppStrings {
     };
   }
 
+  /// Back on a create form with content (QA P4).
+  String get keepDraftTitle => switch (this) {
+        _UzbekStrings() => 'Qoralama saqlansinmi?',
+        _RussianStrings() => 'Сохранить черновик?',
+        _ => 'Keep the draft?',
+      };
+
+  String get keepDraft => switch (this) {
+        _UzbekStrings() => 'Saqlash',
+        _RussianStrings() => 'Сохранить',
+        _ => 'Keep',
+      };
+
+  String get draftKeptInCreate => switch (this) {
+        _UzbekStrings() =>
+          'Uni keyinroq «Yaratish» boʻlimida davom ettirishingiz mumkin.',
+        _RussianStrings() => 'Его можно продолжить позже в разделе «Создать».',
+        _ => 'You can continue it later from Create.',
+      };
+
+  /// Tapping a post type while that form still holds a draft (QA P4: it used to be wiped).
+  String get unfinishedPostTitle => switch (this) {
+        _UzbekStrings() => 'Tugallanmagan post bor',
+        _RussianStrings() => 'Есть неоконченный пост',
+        _ => 'You have an unfinished post',
+      };
+
+  String get unfinishedPostMessage => switch (this) {
+        _UzbekStrings() =>
+          'Uni davom ettirasizmi yoki oʻchirib, yangisini boshlaysizmi?',
+        _RussianStrings() =>
+          'Продолжить его или удалить и начать новый?',
+        _ => 'Continue it, or delete it and start a new one?',
+      };
+
+  String get startNewPost => switch (this) {
+        _UzbekStrings() => 'Yangisini boshlash',
+        _RussianStrings() => 'Начать новый',
+        _ => 'Start new',
+      };
+
   String get discardChanges {
     return switch (this) {
       _UzbekStrings() => 'O\'zgarishlarni bekor qilish',

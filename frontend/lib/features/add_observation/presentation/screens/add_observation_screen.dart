@@ -68,6 +68,41 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
     }
   }
 
+  /// Opens the Cat post or Needs help form. An unfinished draft is never wiped without asking
+  /// (QA P4): the user continues it or deletes it and starts a new one.
+  Future<void> _startCatPost(String kind) async {
+    if (ref.read(addObservationControllerProvider).hasDraft) {
+      final strings = ref.read(appStringsProvider);
+      final startNew = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(strings.unfinishedPostTitle),
+          content: Text(strings.unfinishedPostMessage),
+          actions: [
+            TextButton(
+              key: const ValueKey('unfinished-post-start-new'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(strings.startNewPost),
+            ),
+            FilledButton(
+              key: const ValueKey('unfinished-post-continue'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.continueDraft),
+            ),
+          ],
+        ),
+      );
+      if (startNew == null || !mounted) return;
+      if (!startNew) {
+        context.go('/add/details');
+        return;
+      }
+    }
+    _started('cat');
+    ref.read(addObservationControllerProvider.notifier).reset(kind: kind);
+    context.go('/add/details');
+  }
+
   /// A new publication of [postType] was started from the chooser (drafts continue silently).
   void _started(String postType) => ref
       .read(appAnalyticsProvider)
@@ -138,26 +173,14 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
                   title: strings.catObservation,
                   description: strings.catObservationAddSubtitle,
                   accent: colors.primary,
-                  onTap: () {
-                    _started('cat');
-                    ref
-                        .read(addObservationControllerProvider.notifier)
-                        .reset(kind: 'observation');
-                    context.go('/add/details');
-                  },
+                  onTap: () => unawaited(_startCatPost('observation')),
                 ),
                 _CreateActionCard(
                   icon: Icons.volunteer_activism_outlined,
                   title: strings.needsHelp,
                   description: strings.needsHelpCreateSubtitle,
                   accent: colors.secondary,
-                  onTap: () {
-                    _started('cat');
-                    ref
-                        .read(addObservationControllerProvider.notifier)
-                        .reset(kind: 'needs_help');
-                    context.go('/add/details');
-                  },
+                  onTap: () => unawaited(_startCatPost('needs_help')),
                 ),
                 _CreateActionCard(
                   icon: Icons.search_outlined,

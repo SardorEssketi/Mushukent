@@ -296,6 +296,14 @@ The `/leaderboards` link still works.
   their detail links remain available without public contact information.
 - The bottom navigation remains visible on the Add entry screen and is hidden in the ordinary post, needs-help, Lost Pet, and rehoming creation workflows. Back navigation remains available.
 - Continue draft returns to the shared form; Delete draft asks for confirmation, resets the draft, and shows feedback.
+- Back (system Back or the app bar arrow) on a Cat post, Needs help, Lost Pet, rehoming or new Forum
+  topic form that has content asks «Сохранить черновик?» («Его можно продолжить позже в разделе
+  «Создать».»; for the Forum «Он откроется, когда вы снова нажмёте «Создать тему».») with «Удалить
+  черновик» and «Сохранить»; dismissing the dialog stays on the form. An empty form, or one that is
+  publishing, closes as usual (QA P4).
+- Tapping «Пост о кошке» or «Кошке нужна помощь» while a Cat post draft exists asks «Есть
+  неоконченный пост» with «Продолжить черновик» and «Начать новый»; the draft used to be wiped
+  without a word.
 - Edge cases:
 - permission denied -> show system settings guidance.
 - user cancels image picker -> return to previous screen.
