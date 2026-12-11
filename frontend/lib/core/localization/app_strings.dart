@@ -1642,6 +1642,17 @@ class AppStrings {
           'Your post may already be saved. Check its status before resending. Your draft is kept on this screen.',
       };
 
+  /// The publish request never reached the server (E2E-16). The button keeps the same
+  /// publication key, so pressing it again cannot publish twice.
+  String get publicationNotConnected => switch (this) {
+        _RussianStrings() =>
+          'Не удалось связаться с сервером. Проверьте интернет. Черновик сохранён на этом экране: когда связь появится, нажмите «Проверить, опубликовано ли». Публикация не появится дважды.',
+        _UzbekStrings() =>
+          'Server bilan bogʻlanib boʻlmadi. Internetni tekshiring. Qoralama shu ekranda saqlandi: aloqa tiklangach, «Post holatini tekshirish» tugmasini bosing. Post ikki marta chiqmaydi.',
+        _ =>
+          'Could not reach the server. Check your internet connection. Your draft is kept on this screen: when you are back online, tap "Check publication status". The post will not be published twice.',
+      };
+
   String get publicationCompletedUnavailable => switch (this) {
         _RussianStrings() =>
           'Публикация уже создана, но открыть её отсюда нельзя. Чтобы создать новую, начните заново.',

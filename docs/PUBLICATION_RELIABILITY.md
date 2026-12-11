@@ -128,6 +128,14 @@ original retained ID. Different content requires an explicit new draft/attempt.
 Avatar/edit transports
 are not automatically replayed by the creation protocol.
 
+When the request could not connect at all (no internet, or the server could not be reached:
+transport `connectionError` or `connectionTimeout`), the outcome is still treated as uncertain
+(same key, locked draft, the same button), but the message no longer says the post may already
+exist. It reads «Не удалось связаться с сервером. Проверьте интернет. Черновик сохранён на этом
+экране: когда связь появится, нажмите «Проверить, опубликовано ли». Публикация не появится
+дважды.» A timeout or failure after the data was sent keeps the "may already be saved" text
+(E2E-16).
+
 ## Diagnostics and validation
 
 Valid UUID `X-Request-ID` values are accepted, otherwise generated, and returned on

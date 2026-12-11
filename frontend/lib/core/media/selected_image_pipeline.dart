@@ -233,9 +233,11 @@ String publicationErrorMessage(AppStrings strings, Object error) =>
         : error is MushukistanApiException &&
                 error.code == 'PUBLICATION_COORDINATION_UNAVAILABLE'
             ? strings.apiError(error)
-            : publicationOutcomeUncertain(error)
-                ? strings.publicationOutcomeUnknown
-                : photoUploadErrorMessage(strings, error);
+            : publicationConnectionFailed(error)
+                ? strings.publicationNotConnected
+                : publicationOutcomeUncertain(error)
+                    ? strings.publicationOutcomeUnknown
+                    : photoUploadErrorMessage(strings, error);
 
 String photoUploadErrorMessage(AppStrings strings, Object error) {
   if (error is! MushukistanApiException) {
