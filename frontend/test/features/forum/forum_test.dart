@@ -17,7 +17,6 @@ import 'package:mushukistan_frontend/features/auth/application/auth_controller.d
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
 import 'package:mushukistan_frontend/features/forum/application/forum_providers.dart';
-import 'package:mushukistan_frontend/features/forum/application/forum_topic_draft_controller.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_detail_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_form_screen.dart';
