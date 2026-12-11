@@ -709,8 +709,7 @@ class AppStrings {
   String get commentDeleted {
     return switch (this) {
       _UzbekStrings() => 'Izoh o‘chirildi',
-      _RussianStrings() =>
-        '\u{41a}\u{43e}\u{43c}\u{43c}\u{435}\u{43d}\u{442}\u{430}\u{440}\u{438}\u{439} \u{443}\u{434}\u{430}\u{43b}\u{435}\u{43d}',
+      _RussianStrings() => 'Комментарий удалён',
       _ => 'Comment deleted',
     };
   }
@@ -2687,7 +2686,7 @@ class AppStrings {
       _UzbekStrings() =>
         '5-32 ta harf, raqam yoki pastki chiziqdan foydalaning.',
       _RussianStrings() =>
-        'От 5 до 32 символов: латинские буквы, цифры и нижние подчёркивания.',
+        'От 5 до 32 символов: латинские буквы, цифры и символы подчёркивания.',
       _ => 'Use 5-32 letters, numbers, or underscores.',
     };
   }
@@ -4816,7 +4815,7 @@ class _RussianStrings extends AppStrings {
           lostPets: 'Потерянные питомцы',
           today: 'Сегодня',
           month: 'Месяц',
-          allTime: 'Все время',
+          allTime: 'Всё время',
           noObservationsYet: 'Постов пока нет.',
           anonymous: 'Аноним',
           unnamedCat: 'Кошка без имени',

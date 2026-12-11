@@ -12,6 +12,7 @@ their own wording.
   «последнее обнаружение», «повторите попытку», «не представляется возможным».
 - Say what the person gets, not how the system works: «Объявление уберём с карты», not
   «Объявление исчезнет из выдачи».
+- Write «ё» where it is pronounced: «Комментарий удалён», «Всё время».
 
 ## Buttons and titles
 - Buttons are verbs, as short as possible: «Опубликовать», «Сохранить», «Удалить», «Войти».
