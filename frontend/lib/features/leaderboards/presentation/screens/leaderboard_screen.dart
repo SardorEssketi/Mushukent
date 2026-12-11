@@ -88,7 +88,7 @@ class LeaderboardScreen extends ConsumerWidget {
                 error: (error, stackTrace) => AppStatePanel(
                   icon: Icons.error_outline,
                   title: strings.leaderboard,
-                  message: strings.couldNotLoadSection,
+                  message: strings.loadFailed(error),
                   action: FilledButton(
                     onPressed: () => ref.invalidate(leaderboardProvider),
                     child: Text(strings.retry),

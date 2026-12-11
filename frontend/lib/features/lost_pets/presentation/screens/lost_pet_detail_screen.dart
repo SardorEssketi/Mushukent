@@ -524,7 +524,7 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
                 : AppStatePanel(
                     icon: Icons.error_outline,
                     title: strings.lostPet,
-                    message: strings.couldNotLoadSection,
+                    message: strings.loadFailed(error),
                     action: FilledButton(
                       onPressed: () =>
                           ref.invalidate(lostPetDetailProvider(lostPetId)),

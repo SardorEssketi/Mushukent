@@ -842,7 +842,7 @@ class _CommentsContentState extends State<_CommentsContent> {
       error: (error, stackTrace) => AppStatePanel(
         icon: Icons.error_outline,
         title: widget.title ?? widget.strings.comments,
-        message: widget.strings.couldNotLoadSection,
+        message: widget.strings.loadFailed(error),
         action: FilledButton(
           onPressed: widget.onRefresh,
           child: Text(widget.strings.retry),
@@ -1257,7 +1257,6 @@ bool isCommentEditable(CommentData comment, {DateTime? now}) {
       comment.editUntil ?? comment.createdAt.add(const Duration(minutes: 30));
   return (now ?? DateTime.now()).toUtc().isBefore(editUntil.toUtc());
 }
-
 
 /// On computers (Windows, macOS, Linux, also the web app in a desktop
 /// browser) Enter publishes the comment and Shift+Enter starts a new line.

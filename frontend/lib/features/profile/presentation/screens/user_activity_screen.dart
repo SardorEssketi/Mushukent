@@ -207,7 +207,7 @@ class _UserPostsScreenState extends ConsumerState<UserPostsScreen> {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stackTrace) => _ActivityError(
         error: error,
-        fallbackMessage: strings.couldNotLoadSection,
+        fallbackMessage: strings.loadFailed(error),
         onRetry: () => ref.invalidate(userPostsProvider(_query)),
       ),
     );
@@ -275,7 +275,7 @@ class UserCommentsScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => _ActivityError(
           error: error,
-          fallbackMessage: strings.couldNotLoadSection,
+          fallbackMessage: strings.loadFailed(error),
           onRetry: () => ref.invalidate(userCommentsProvider(userId)),
         ),
       ),
@@ -333,4 +333,3 @@ String? commentActivityRoute(CommentData comment) {
   if (forumTopicId != null) return '/forum/topics/$forumTopicId?comments=1';
   return null;
 }
-

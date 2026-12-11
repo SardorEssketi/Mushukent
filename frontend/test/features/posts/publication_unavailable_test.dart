@@ -193,12 +193,15 @@ void main() {
         return _detail(api);
       });
       await _mount(tester, client, path: '$route/$_id');
-      expect(find.text('Could not load this section'), findsOneWidget);
+      // QA P13: an outage says so instead of a general load failure.
+      expect(find.text('No connection. Check your internet and try again.'),
+          findsOneWidget);
       expect(find.text('This publication is not available'), findsNothing);
       online = true;
       await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
       await tester.pumpAndSettle();
-      expect(find.text('Could not load this section'), findsNothing);
+      expect(find.text('No connection. Check your internet and try again.'),
+          findsNothing);
       expect(find.textContaining('Synthetic'), findsWidgets);
     });
 

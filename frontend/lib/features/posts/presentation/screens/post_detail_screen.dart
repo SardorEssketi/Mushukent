@@ -446,7 +446,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 : AppStatePanel(
                     icon: Icons.error_outline,
                     title: strings.post,
-                    message: strings.couldNotLoadSection,
+                    message: strings.loadFailed(error),
                     action: FilledButton(
                       onPressed: () =>
                           ref.invalidate(postDetailProvider(widget.postId)),

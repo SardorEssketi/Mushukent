@@ -248,7 +248,8 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           message:
               error is MushukistanApiException && error.code == 'USER_NOT_FOUND'
                   ? strings.profileNotFound
-                  : strings.couldNotLoadProfile,
+                  : strings.loadFailed(error,
+                      otherwise: strings.couldNotLoadProfile),
           action:
               error is MushukistanApiException && error.code == 'USER_NOT_FOUND'
                   ? null

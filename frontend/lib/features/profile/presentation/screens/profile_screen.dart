@@ -198,7 +198,8 @@ class ProfileScreen extends ConsumerWidget {
         error: (error, stackTrace) => AppStatePanel(
           icon: Icons.error_outline,
           title: strings.profile,
-          message: strings.couldNotLoadProfile,
+          message:
+              strings.loadFailed(error, otherwise: strings.couldNotLoadProfile),
           action: FilledButton(
             onPressed: () => ref.invalidate(profileMeProvider),
             child: Text(strings.retry),

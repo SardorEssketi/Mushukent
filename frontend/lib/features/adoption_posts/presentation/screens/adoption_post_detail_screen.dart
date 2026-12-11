@@ -513,7 +513,7 @@ class _AdoptionPostDetailScreenState
                 : AppStatePanel(
                     icon: Icons.error_outline,
                     title: strings.adoption,
-                    message: strings.couldNotLoadSection,
+                    message: strings.loadFailed(error),
                     action: FilledButton(
                       onPressed: () => ref.invalidate(
                         adoptionPostDetailProvider(adoptionPostId),

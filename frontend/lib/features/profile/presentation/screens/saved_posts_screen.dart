@@ -164,7 +164,7 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(strings.couldNotLoadSection),
+              Text(strings.loadFailed(error)),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () => ref.invalidate(savedPostsProvider),

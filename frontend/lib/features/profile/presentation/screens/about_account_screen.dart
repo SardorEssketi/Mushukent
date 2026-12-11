@@ -139,7 +139,8 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
         error: (error, stackTrace) => AppStatePanel(
           icon: Icons.error_outline,
           title: strings.aboutAccount,
-          message: strings.couldNotLoadProfile,
+          message:
+              strings.loadFailed(error, otherwise: strings.couldNotLoadProfile),
           action: FilledButton(
             onPressed: () => ref.invalidate(profileMeProvider),
             child: Text(strings.retry),
@@ -272,7 +273,6 @@ class _DeleteAccountConfirmationDialogState
     );
   }
 }
-
 
 String _phoneNumberLabel(String? phoneNumber, AppStrings strings) {
   final trimmed = phoneNumber?.trim() ?? '';
