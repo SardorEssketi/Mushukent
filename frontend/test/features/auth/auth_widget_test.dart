@@ -652,7 +652,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Join Mushukistan'), findsNothing);
-    expect(find.text('Welcome back'), findsNothing);
+    expect(find.text('Sign in to Mushukistan'), findsNothing);
     expect(apiClient.calls.where((call) => call.path == 'auth/refresh'),
         hasLength(1));
 
@@ -672,7 +672,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Join Mushukistan'), findsNothing);
-    expect(find.text('Welcome back'), findsNothing);
+    expect(find.text('Sign in to Mushukistan'), findsNothing);
     expect(await tokenStore.read(), 'token-456');
     expect(await tokenStore.readRefreshToken(), 'refresh-456');
     expect(apiClient.calls.where((call) => call.path == 'auth/refresh'),
@@ -804,7 +804,7 @@ void main() {
     container.read(appRouterProvider).go('/login');
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Sign in to Mushukistan'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Google sign-in is unavailable.'), findsNothing);
   });
@@ -835,7 +835,7 @@ void main() {
     container.read(appRouterProvider).go('/login');
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Sign in to Mushukistan'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
 
     await tester.tap(find.text('Continue with Google'));

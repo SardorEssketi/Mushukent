@@ -72,7 +72,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(strings.welcomeBack),
+        title: Text(strings.signInTitle),
         actions: const [LanguagePickerButton()],
       ),
       body: Center(
@@ -91,8 +91,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     LegalAgreementText(
                       prefixText: strings.googleLegalLeading,
                       betweenText: strings.agreementBetween,
-                      firstLinkText: strings.termsOfService,
-                      secondLinkText: strings.privacyPolicy,
+                      firstLinkText: strings.googleConsentTermsLink,
+                      secondLinkText: strings.googleConsentPrivacyLink,
                       suffixText: strings.googleLegalTrailing,
                       enabled: !isLoading,
                     ),

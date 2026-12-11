@@ -803,6 +803,12 @@ class AppStrings {
     };
   }
 
+  /// The register screen's divider (QA P16: it said "или войдите по почте", "or sign in").
+  String get orRegisterWithEmail => switch (this) {
+        _RussianStrings() => 'или зарегистрируйтесь по почте',
+        _ => orContinueWithEmail,
+      };
+
   String get agreementBetween {
     return switch (this) {
       _UzbekStrings() => ' va ',
@@ -836,10 +842,36 @@ class AppStrings {
 
   String get googleLegalTrailing {
     return switch (this) {
-      _UzbekStrings() => 'shartlariga rozilik bildirasiz.',
+      // The link before it is "Maxfiylik siyosati": "...siyosatiga rozilik bildirasiz."
+      _UzbekStrings() => 'ga rozilik bildirasiz.',
       _ => '.',
     };
   }
+
+  /// The two legal links inside a consent sentence (QA P16): Russian needs "с Условиями
+  /// использования и Политикой конфиденциальности" after "соглашаетесь" and "Политику" after
+  /// "принимаю"; other languages use the titles as they are.
+  String get googleConsentTermsLink => switch (this) {
+        _RussianStrings() => 'Условиями использования',
+        _ => termsOfService,
+      };
+
+  String get googleConsentPrivacyLink => switch (this) {
+        _RussianStrings() => 'Политикой конфиденциальности',
+        _ => privacyPolicy,
+      };
+
+  String get registrationConsentPrivacyLink => switch (this) {
+        _RussianStrings() => 'Политику конфиденциальности',
+        _ => privacyPolicy,
+      };
+
+  /// The sign-in screen title (QA P16: "С возвращением" greeted people who had no account yet).
+  String get signInTitle => switch (this) {
+        _UzbekStrings() => 'Kirish',
+        _RussianStrings() => 'Вход',
+        _ => 'Sign in',
+      };
 
   String get termsOfService {
     return switch (this) {

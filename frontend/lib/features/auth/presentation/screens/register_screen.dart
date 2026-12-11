@@ -102,8 +102,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               LegalAgreementText(
                 prefixText: strings.googleLegalLeading,
                 betweenText: strings.agreementBetween,
-                firstLinkText: strings.termsOfService,
-                secondLinkText: strings.privacyPolicy,
+                firstLinkText: strings.googleConsentTermsLink,
+                secondLinkText: strings.googleConsentPrivacyLink,
                 suffixText: strings.googleLegalTrailing,
                 enabled: !isLoading,
               ),
@@ -115,7 +115,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   const Expanded(child: Divider()),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(strings.orContinueWithEmail),
+                    child: Text(strings.orRegisterWithEmail),
                   ),
                   const Expanded(child: Divider()),
                 ],
@@ -180,7 +180,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         prefixText: strings.registrationLegalLeading,
                         betweenText: strings.agreementBetween,
                         firstLinkText: strings.termsOfService,
-                        secondLinkText: strings.privacyPolicy,
+                        secondLinkText: strings.registrationConsentPrivacyLink,
                         suffixText: strings.registrationLegalTrailing,
                         enabled: !isLoading,
                       ),

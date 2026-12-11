@@ -95,7 +95,7 @@ The `/leaderboards` link still works.
 5.2 Login Screen
 - Purpose: authenticate existing users.
 - Layout:
-  - title: "Welcome back"
+  - title: "Sign in" («Вход», «Kirish»); QA P16: "Welcome back" greeted people with no account yet
   - linked "By continuing with Google, you agree to the Terms of Service and Privacy Policy" notice
   - "Continue with Google" button
   - simple "or continue with email" divider
@@ -126,11 +126,15 @@ The `/leaderboards` link still works.
 - Layout:
   - linked "By continuing with Google, you agree to the Terms of Service and Privacy Policy" notice
   - "Continue with Google" button
-  - simple "or continue with email" divider
+  - simple "or continue with email" divider (Russian «или зарегистрируйтесь по почте»; the Login
+    screen's «или войдите по почте» is for signing in)
   - name
   - email
   - password
   - one checkbox accepting both linked Terms of Service and Privacy Policy
+  - in Russian the link titles take the case the sentence needs: «вы соглашаетесь с Условиями
+    использования и Политикой конфиденциальности», «Я принимаю Условия использования и Политику
+    конфиденциальности» (QA P16)
   - register button
   - link to Login
 - Interactions:
