@@ -4148,12 +4148,13 @@ class AppStrings {
 
   String get confirmDeleteAccountMessage {
     return switch (this) {
+      // E2E-20: says what About account says (content hidden and anonymized), not that it stays.
       _UzbekStrings() =>
-        'Hisobingiz o‘chirib qo‘yiladi va sessiyangiz tugaydi. Mavjud kontent moderatsiya tarixi uchun saqlanishi mumkin.',
+        'Hisobingiz oʻchiriladi va siz undan chiqasiz. Postlaringiz, mavzularingiz, izohlaringiz va eʼlonlaringiz yashiriladi va anonimlashtiriladi; ayrim anonim yozuvlar moderatsiya va xavfsizlik uchun saqlanishi mumkin. Buni bekor qilib boʻlmaydi.',
       _RussianStrings() =>
-        'Ваш аккаунт будет отключен, а текущая сессия завершится. Существующий контент может сохраниться для модерации.',
+        'Аккаунт будет удалён, и вы выйдете из него. Ваши посты, темы, комментарии и объявления будут скрыты и анонимизированы; часть анонимизированных записей может сохраниться для модерации и безопасности. Отменить это нельзя.',
       _ =>
-        'Your account will be deactivated and your current session will end. Existing content may remain for moderation history.',
+        'Your account will be deleted and you will be signed out. Your posts, topics, comments and listings will be hidden and anonymized; some anonymized records may be kept for moderation and safety. This cannot be undone.',
     };
   }
 

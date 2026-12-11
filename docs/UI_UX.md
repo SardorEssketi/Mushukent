@@ -639,7 +639,11 @@ The `/leaderboards` link still works.
     versions and the section shape). The static web page `/privacy` stays English.
   - tapping Account deletion opens a confirmation dialog.
   - the confirmation dialog disables the final delete action for 5 seconds.
+  - the dialog says the same as the explanation (E2E-20): the account is deleted and the user
+    signed out; posts, topics, comments and listings are hidden and anonymized; some anonymized
+    records may be kept for moderation and safety; this cannot be undone.
   - confirming deletion deactivates the account through the backend and signs the user out.
+    The app then shows the Feed with «Аккаунт удалён.» (not the "session expired" message).
 - Navigation:
   - Profile -> Settings -> About account.
 

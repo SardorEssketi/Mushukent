@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,19 +75,21 @@ FakeApiClient _client() {
               'total_likes_received': 0,
               'comment_count': 0,
             })
-    ..setHandler('GET', 'leaderboards/most_active', (_) => <Object?>[]);
+    ..setHandler('GET', 'leaderboards/most_active', (_) => <Object?>[])
+    ..setHandler('DELETE', 'users/me', (_) => null);
 }
 
 Future<(ProviderContainer, GoRouter, GuardedAuthTokenStore)> _app(
   WidgetTester tester, {
   required SessionRestoreResult restore,
+  FakeAuthRepository? repository,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   final store = GuardedAuthTokenStore(InMemoryAuthTokenStore());
-  final repository = FakeAuthRepository(
+  repository ??= FakeAuthRepository(
     restoreResult: restore,
     loginResult: AuthSession.restored(accessToken: 'token', user: testUser()),
   );
@@ -207,5 +211,33 @@ void main() {
     await tester.tap(find.widgetWithText(SnackBarAction, 'Login'));
     await tester.pumpAndSettle();
     expect(_visible(router), '/login');
+  });
+
+  // E2E-20: the account is gone, the session with it; the Feed says so.
+  testWidgets('deleting the account ends on the Feed with "Account deleted."',
+      (tester) async {
+    // Signing out waits for the server, as on a phone: the page is gone by then.
+    final logout = Completer<void>();
+    final repository = FakeAuthRepository(restoreResult: _signedIn)
+      ..logoutCompleter = logout;
+    final (container, router, _) =
+        await _app(tester, restore: _signedIn, repository: repository);
+    router.go('/profile/settings/about-account');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Account deletion'), 200,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('Account deletion'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+    await tester.pumpAndSettle();
+    logout.complete();
+    await tester.pumpAndSettle();
+
+    expect(container.read(authControllerProvider).isAuthenticated, isFalse);
+    expect(_visible(router), '/feed');
+    expect(find.text('Account deleted.'), findsOneWidget);
+    expect(find.text(_expired), findsNothing);
   });
 }

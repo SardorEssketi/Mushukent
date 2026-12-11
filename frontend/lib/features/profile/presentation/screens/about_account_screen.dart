@@ -36,16 +36,17 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
       _isDeleting = true;
     });
 
+    // The app's messenger outlives this page: signing out replaces it with the Feed before the
+    // confirmation can be shown here (E2E-20).
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(mushukistanApiProvider).deleteMe();
       ref.invalidate(profileMeProvider);
       await ref.read(authControllerProvider.notifier).logout();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.accountDeleted)),
-        );
-        context.go('/feed');
-      }
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(strings.accountDeleted)));
+      if (mounted) context.go('/feed');
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
