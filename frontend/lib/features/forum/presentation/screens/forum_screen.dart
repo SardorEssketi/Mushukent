@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -33,6 +34,10 @@ final forumLinkLauncherProvider = Provider<Future<bool> Function(Uri)>((ref) {
 final forumClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// Forum tab (ADR-0026): Telegram chat card, category filter, topics.
+/// QA P17: the "New topic" button steps aside while the list scrolls down, so it no longer covers
+/// the last topic, and comes back on the way up.
+final _forumFabVisibleProvider = StateProvider.autoDispose<bool>((ref) => true);
+
 class ForumScreen extends ConsumerWidget {
   const ForumScreen({super.key});
 
@@ -58,6 +63,9 @@ class ForumScreen extends ConsumerWidget {
     final topicsAsync = ref.watch(forumTopicsProvider(listKey));
     final chatUrl = ref.watch(forumMetaProvider).valueOrNull?.chatUrl;
     final theme = Theme.of(context);
+    final fabVisible = ref.watch(_forumFabVisibleProvider);
+    // An empty list has its own "New topic" button in the middle: one call to action, not two.
+    final listEmpty = topicsAsync.valueOrNull?.items.isEmpty ?? false;
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainerLowest,
@@ -73,77 +81,101 @@ class ForumScreen extends ConsumerWidget {
             onPressed: () async {
               final messenger = ScaffoldMessenger.of(context);
               if (!await openCommunityGuidelines(ref)) {
-                messenger.showSnackBar(SnackBar(
-                    content: Text(strings.get('guidelines_failed'))));
+                messenger.showSnackBar(
+                    SnackBar(content: Text(strings.get('guidelines_failed'))));
               }
             },
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'forum-create-topic',
-        onPressed: () => _createTopic(context, ref),
-        icon: const Icon(Icons.edit_outlined),
-        label: Text(strings.get('create')),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(forumMetaProvider);
-          ref.invalidate(forumTopicsProvider(listKey));
-          await ref.read(forumTopicsProvider(listKey).future).catchError(
-              (_) => const ForumTopicList(items: [], nextCursor: null));
+      floatingActionButton: listEmpty
+          ? null
+          : IgnorePointer(
+              ignoring: !fabVisible,
+              child: AnimatedSlide(
+                offset: fabVisible ? Offset.zero : const Offset(0, 2),
+                duration: const Duration(milliseconds: 200),
+                child: FloatingActionButton.extended(
+                  heroTag: 'forum-create-topic',
+                  onPressed: () => _createTopic(context, ref),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: Text(strings.get('create')),
+                ),
+              ),
+            ),
+      body: NotificationListener<UserScrollNotification>(
+        onNotification: (notification) {
+          if (notification.metrics.axis != Axis.vertical) return false;
+          final visible = ref.read(_forumFabVisibleProvider.notifier);
+          switch (notification.direction) {
+            case ScrollDirection.reverse:
+              visible.state = false;
+            case ScrollDirection.forward:
+              visible.state = true;
+            case ScrollDirection.idle:
+              break;
+          }
+          return false;
         },
-        child: AppContentWidth(
-          maxWidth: AppWidths.readable,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
-                sliver: SliverList.list(children: [
-                  Text(
-                    strings.get('subtitle'),
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                  if (chatUrl != null) ...[
+        child: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(forumMetaProvider);
+            ref.invalidate(forumTopicsProvider(listKey));
+            await ref.read(forumTopicsProvider(listKey).future).catchError(
+                (_) => const ForumTopicList(items: [], nextCursor: null));
+          },
+          child: AppContentWidth(
+            maxWidth: AppWidths.readable,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+                  sliver: SliverList.list(children: [
+                    Text(
+                      strings.get('subtitle'),
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                    if (chatUrl != null) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      ForumChatCard(url: chatUrl),
+                    ],
                     const SizedBox(height: AppSpacing.md),
-                    ForumChatCard(url: chatUrl),
+                  ]),
+                ),
+                SliverToBoxAdapter(
+                  child: _CategoryFilter(selected: category, strings: strings),
+                ),
+                ...topicsAsync.when(
+                  data: (list) => _topicSlivers(context, ref, list, strings,
+                      category: category, listKey: listKey),
+                  loading: () => const [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
                   ],
-                  const SizedBox(height: AppSpacing.md),
-                ]),
-              ),
-              SliverToBoxAdapter(
-                child: _CategoryFilter(selected: category, strings: strings),
-              ),
-              ...topicsAsync.when(
-                data: (list) => _topicSlivers(context, ref, list, strings,
-                    category: category, listKey: listKey),
-                loading: () => const [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                ],
-                error: (error, _) => [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: AppStatePanel(
-                      icon: Icons.cloud_off_outlined,
-                      title: strings.get('load_failed'),
-                      action: FilledButton(
-                        onPressed: () =>
-                            ref.invalidate(forumTopicsProvider(listKey)),
-                        child: Text(strings.get('retry')),
+                  error: (error, _) => [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: AppStatePanel(
+                        icon: Icons.cloud_off_outlined,
+                        title: strings.get('load_failed'),
+                        action: FilledButton(
+                          onPressed: () =>
+                              ref.invalidate(forumTopicsProvider(listKey)),
+                          child: Text(strings.get('retry')),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              // Room for the floating button over the last item.
-              const SliverToBoxAdapter(child: SizedBox(height: 96)),
-            ],
+                  ],
+                ),
+                // Room for the floating button over the last item.
+                const SliverToBoxAdapter(child: SizedBox(height: 96)),
+              ],
+            ),
           ),
         ),
       ),

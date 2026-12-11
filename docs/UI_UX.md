@@ -420,7 +420,9 @@ The `/leaderboards` link still works.
   - topics: pinned first, then by last activity. Each item shows the category chip, a pinned badge,
     the title, a two-line preview, the author, the reply count («Пока без ответов» when none) and
     the relative time; the first photo as a thumbnail. "Load more" continues the cursor list.
-  - a floating «Создать тему» button. Guests are sent to sign in.
+  - a floating «Создать тему» button. Guests are sent to sign in. It slides away while the list
+    scrolls down, so it does not cover the last topic, and comes back on scroll up; it is not shown
+    while the list is empty, where the empty state's own button is the one call to action (QA P17).
   - empty states invite action, never a bare list: «Здесь пока тихо. Задайте первый вопрос о своей
     кошке.» (all) or «В этом разделе пока нет тем. Начните первую.» (a category), with a button.
 - Topic page (`/forum/topics/:id`): category and pinned badge in the header area, title, author,

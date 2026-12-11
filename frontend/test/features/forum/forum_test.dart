@@ -210,15 +210,39 @@ void main() {
         find.text('Здесь пока тихо. Задайте первый вопрос о своей кошке.'),
         findsOneWidget,
       );
-      // The invitation has its own button besides the floating one.
-      expect(find.text('Создать тему'), findsNWidgets(2));
+      // QA P17: one call to action; the floating button is hidden while the list is empty.
+      expect(find.text('Создать тему'), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.text('Общий чат кошатников в Telegram'), findsOneWidget);
+    });
+
+    testWidgets('the New topic button steps aside while the list scrolls down',
+        (tester) async {
+      final client = _client(topics: [
+        for (var i = 0; i < 12; i++) _topic('t$i', title: 'Topic $i'),
+      ]);
+      await _pump(tester, _container(client));
+      bool fabShown() => !tester
+          .widget<IgnorePointer>(find
+              .ancestor(
+                  of: find.byType(FloatingActionButton),
+                  matching: find.byType(IgnorePointer))
+              .first)
+          .ignoring;
+      expect(fabShown(), isTrue);
+      // QA P17: it covered the last topic's meta line; reading down the list hides it.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(fabShown(), isFalse);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(fabShown(), isTrue);
     });
 
     testWidgets('guests are sent to sign in before creating a topic',
         (tester) async {
       final router = await _pump(tester, _container(_client(), userId: null));
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.widgetWithText(FilledButton, 'New topic'));
       await tester.pumpAndSettle();
       expect(
           router.routeInformationProvider.value.uri.path, isNot('/forum/new'));
