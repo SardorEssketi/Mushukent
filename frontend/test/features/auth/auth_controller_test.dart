@@ -285,6 +285,28 @@ void main() {
     await store.deleteIfRevision(store.revision);
     expect(controller.state.phase, AuthPhase.unauthenticated);
     expect(controller.state.user, isNull);
+    // E2E-03: Login says why and keeps the address.
+    expect(authText(controller.state),
+        'Your session expired. Please sign in again.');
+    expect(controller.state.prefillEmail, 'user@example.com');
+  });
+
+  test('signing out clears the credentials without a "session expired" notice',
+      () async {
+    final store = GuardedAuthTokenStore(InMemoryAuthTokenStore());
+    final repo = FakeAuthRepository(
+      restoreResult: SessionRestoreSuccess(AuthSession.restored(
+        accessToken: 'access-a',
+        user: testUser(),
+      )),
+    );
+    final controller = AuthController(repo, FakeGoogleIdentityTokenProvider(),
+        tokenStore: store);
+    await settle();
+    await controller.logout();
+    await store.delete();
+    expect(controller.state.phase, AuthPhase.unauthenticated);
+    expect(controller.state.notice, isNull);
   });
 
   test('register transitions to verification required', () async {

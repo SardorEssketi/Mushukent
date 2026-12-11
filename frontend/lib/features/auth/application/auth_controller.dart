@@ -211,9 +211,20 @@ class AuthController extends StateNotifier<AuthState> {
     if (tokenStore is GuardedAuthTokenStore) {
       _credentialInvalidations = tokenStore.invalidations.listen((_) {
         if (!mounted) return;
+        // Credentials removed while signed in, and not by this app's own sign-out: the server
+        // refused the session (expired, revoked elsewhere). Login says so and keeps the address
+        // (E2E-03, APP-09). A sign-out has already left the signed-in state.
+        final endedByServer = state.isAuthenticated && !_clearingLocalSession;
+        final email = state.user?.email;
         _authEpoch++;
         _cancelReconnect();
-        state = AuthState.unauthenticated();
+        state = endedByServer
+            ? AuthState.unauthenticated(
+                notice: const AuthNotice(AuthNoticeCode.sessionExpired,
+                    isError: true),
+                prefillEmail: email,
+              )
+            : AuthState.unauthenticated();
       });
     }
     unawaited(restoreSession());
@@ -235,6 +246,9 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void>? _logoutInFlight;
   StreamSubscription<void>? _credentialInvalidations;
   int _authEpoch = 0;
+
+  /// True while this controller clears the stored credentials itself (after a password reset).
+  bool _clearingLocalSession = false;
 
   Future<void> restoreSession({bool force = false}) async {
     if (!force && _restoreInFlight != null) {
@@ -292,8 +306,10 @@ class AuthController extends StateNotifier<AuthState> {
       case SessionRestoreInvalid():
         logStartupStage('Session revalidation: credentials rejected');
         _cancelReconnect();
-        state =
-            AuthState.unauthenticated(notice: _invalidSessionNotice(result));
+        state = AuthState.unauthenticated(
+          notice: _invalidSessionNotice(result),
+          prefillEmail: state.user?.email,
+        );
       case SessionRestoreMissing():
       case SessionRestoreFailure():
         // Missing: credentials changed underneath (another login or a logout elsewhere), which
@@ -689,11 +705,14 @@ class AuthController extends StateNotifier<AuthState> {
     );
     _authEpoch++;
     _cancelReconnect();
+    _clearingLocalSession = true;
     try {
       await _repository.clearLocalSession();
     } catch (_) {
       // The server already revoked these credentials; a failed local delete only means the
       // next request is answered 401.
+    } finally {
+      _clearingLocalSession = false;
     }
     state = AuthState.unauthenticated(
       notice: const AuthNotice(AuthNoticeCode.passwordResetDone),

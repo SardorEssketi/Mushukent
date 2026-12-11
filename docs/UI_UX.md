@@ -110,7 +110,15 @@ The `/leaderboards` link still works.
     replay them.
 - Edge cases:
   - expired access token with refresh/session token -> silently refresh before routing.
-  - invalid refresh/session token -> clear auth state and continue as guest.
+  - invalid refresh/session token -> clear auth state and continue as guest. At start-up a
+    snackbar says why («Сессия истекла. Войдите снова.», or the suspension text) with a
+    «Войти» action (APP-09).
+  - the server ends the session while the app is in use (expired, revoked elsewhere, account
+    suspended; E2E-03): Login opens over the page the user was on, with the reason and the
+    account's email filled in. Signing in returns to that page as it was, so a reply being
+    typed is still there. On a page a guest cannot open (Profile, Add, Settings) Login
+    replaces the pages instead and signing in opens that page again. Signing out in the app
+    still opens the Feed with no message.
   - transient refresh failure -> public screens remain available.
   - corrupted or unavailable browser storage -> recover as guest; do not leave a blank page.
 
@@ -692,7 +700,8 @@ The `/leaderboards` link still works.
 7. Edge Cases and Error UX Matrix
 ---------------------------------
 7.1 Authentication
-- Expired token -> force logout and redirect to Login with message.
+- Expired token -> force logout and redirect to Login with message (section 5.1: over the page,
+  which comes back after signing in; at start-up the app continues as a guest with a snackbar).
 - Invalid token -> clear token and re-authenticate.
 - Unverified password account -> route to Verify Email screen and provide resend action.
 

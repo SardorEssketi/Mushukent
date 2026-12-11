@@ -68,6 +68,8 @@ import '../navigation/settings_changes_guard.dart';
 import '../startup/startup_log.dart';
 import '../widgets/app_shell_scaffold.dart';
 import '../localization/app_strings.dart';
+import '../localization/auth_message_strings.dart';
+import '../../features/auth/domain/auth_notice.dart';
 import 'auth_navigation.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -79,6 +81,29 @@ final _profileNavigatorKey = GlobalKey<NavigatorState>();
 
 bool _isAuthenticationEntryRoute(String path) =>
     path == '/login' || path == '/register' || path == '/auth-required';
+
+/// Pages a guest cannot open: the redirect sends them to the sign-in gate.
+bool _isProtectedLocation(String location) =>
+    location.startsWith('/add') ||
+    (location.startsWith('/profile') && location != '/profile/adoption-help') ||
+    location.startsWith('/notifications') ||
+    location == '/report' ||
+    location == '/forum/new' ||
+    ((location.startsWith('/posts/') ||
+            location.startsWith('/lost-pets/') ||
+            location.startsWith('/adoption-posts/') ||
+            location.startsWith('/forum/topics/')) &&
+        location.endsWith('/edit'));
+
+/// The server ended the session (expired, revoked elsewhere, account suspended or disabled), as
+/// opposed to a sign-out in this app.
+bool _sessionEndedByServer(AuthState state) => switch (state.notice?.code) {
+      AuthNoticeCode.sessionExpired ||
+      AuthNoticeCode.accountSuspended ||
+      AuthNoticeCode.accountDisabled =>
+        true,
+      _ => false,
+    };
 
 /// Where protected routes go while a stored session could not be confirmed (server unreachable).
 /// Deliberately not the sign-in flow: the user is still signed in as far as we know.
@@ -119,6 +144,25 @@ bool openNotificationDestination(GoRouter router, String destination) {
   }
   unawaited(router.push<void>(destination));
   return true;
+}
+
+/// The session ended while the app was in use: Login opens over the page with the reason, so
+/// signing in again returns to the page as it was, a typed reply included (E2E-03, APP-09). Under
+/// a tab a guest cannot open (Profile, Add) nothing can stay: Login replaces the pages then, and
+/// signing in opens the page again.
+void openLoginAfterSessionEnded(GoRouter router) {
+  final visible = visibleRouteUri(router);
+  if (_gateLocations.contains(visible.path)) {
+    router.go('/login');
+    return;
+  }
+  final login = authEntryLocation('/login', visible.toString());
+  final base = router.routerDelegate.currentConfiguration.uri.path;
+  if (base.startsWith('/moderation') || _isProtectedLocation(base)) {
+    router.go(login);
+    return;
+  }
+  unawaited(router.push<void>(login));
 }
 
 /// Lands a user who just signed in (or accepted updated terms) on [destination] so Back and the
@@ -169,17 +213,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       final isAuthEntryRoute = _isAuthenticationEntryRoute(location);
       final isModeratorRoute = location.startsWith('/moderation');
-      final isProtectedRoute = location.startsWith('/add') ||
-          (location.startsWith('/profile') &&
-              location != '/profile/adoption-help') ||
-          location.startsWith('/notifications') ||
-          location == '/report' ||
-          location == '/forum/new' ||
-          ((location.startsWith('/posts/') ||
-                  location.startsWith('/lost-pets/') ||
-                  location.startsWith('/adoption-posts/') ||
-                  location.startsWith('/forum/topics/')) &&
-              location.endsWith('/edit'));
+      final isProtectedRoute = _isProtectedLocation(location);
 
       if (location == '/auth-required' &&
           authState.phase == AuthPhase.sessionUnavailable) {
@@ -779,8 +813,35 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     if (previous?.isAuthenticated == true &&
         (authState.phase == AuthPhase.unauthenticated ||
             authState.phase == AuthPhase.failure)) {
-      router.go('/feed');
+      if (_sessionEndedByServer(authState)) {
+        openLoginAfterSessionEnded(router);
+      } else {
+        router.go('/feed');
+      }
       return;
+    }
+    // A stored session refused at start-up (or after "server unreachable"): the app goes on as a
+    // guest, as before, and says why, with a way to sign in again (APP-09).
+    if (authState.phase == AuthPhase.unauthenticated &&
+        _sessionEndedByServer(authState) &&
+        (previous?.phase == AuthPhase.restoring ||
+            previous?.phase == AuthPhase.sessionUnavailable)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final context = _rootNavigatorKey.currentContext;
+        final notice = ref.read(authControllerProvider).notice;
+        final text = ref.read(authMessageStringsProvider).notice(notice);
+        if (context == null || text == null) return;
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(text),
+            action: SnackBarAction(
+              label: ref.read(appStringsProvider).login,
+              onPressed: () => unawaited(router.push<void>(authEntryLocation(
+                  '/login', visibleRouteUri(router).toString()))),
+            ),
+          ));
+      });
     }
     // The router's URI only knows the declarative location. A screen opened with `context.push`
     // (the Feed's Login button) is not part of it, so the visible route is the last match of the

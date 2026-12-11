@@ -165,7 +165,12 @@ Startup/session restore:
 - public product UI renders independently of session restoration.
 - valid access token -> restore the authenticated account without blocking public navigation.
 - expired access token with valid refresh session -> silently refresh and persist renewed credentials.
-- invalid/revoked/expired refresh session -> clear local auth state and continue as a guest.
+- invalid/revoked/expired refresh session -> clear local auth state and continue as a guest; the
+  app says the session expired (or that the account is suspended) and offers Login.
+- a refresh refused while the app is in use (the API client deletes the credentials) -> the app
+  shows Login over the current page with "session expired" and the email filled in; a sign-out
+  in the app deletes the credentials too but has already left the signed-in state, so it shows
+  no message.
 - transient network/server failure during refresh -> keep public browsing available; protected actions can offer retry/sign-in.
 - browsing public feed, map, public content details, places, leaderboards, and permitted public profiles does not require authentication.
 - creating or changing content, liking, commenting, reporting, account routes, and moderation require authentication at the point of action.
