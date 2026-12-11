@@ -62,7 +62,7 @@ def test_contact_visibility_is_described_everywhere() -> None:
     # the one-line notice says, in all three languages, that only signed-in users see it.
     assert "Only signed-in users will see your number" in STRINGS
     assert "увидят только вошедшие пользователи" in STRINGS
-    assert "faqat tizimga kirganlar ko‘radi" in STRINGS
+    assert "faqat tizimga kirganlar koʻradi" in STRINGS
     assert "contactConsentTitle" not in STRINGS
 
 

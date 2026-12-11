@@ -151,10 +151,10 @@ class NotificationStrings {
       'close': 'Yopish',
       'rules_unavailable': 'Qoidalarni ochib boʻlmadi. Internetni tekshiring.',
       'title': 'Bildirishnomalar',
-      'bell_unread': 'Bildirishnomalar, o‘qilmagan: {count}',
-      'empty': 'Hozircha bildirishnomalar yo‘q',
-      'error': 'Bildirishnomalarni yuklab bo‘lmadi',
-      'mark_all': 'Barchasini o‘qilgan deb belgilash',
+      'bell_unread': 'Bildirishnomalar, oʻqilmagan: {count}',
+      'empty': 'Hozircha bildirishnomalar yoʻq',
+      'error': 'Bildirishnomalarni yuklab boʻlmadi',
+      'mark_all': 'Barchasini oʻqilgan deb belgilash',
       'load_more': 'Yana yuklash',
       'comment': 'postingizga izoh qoldirdi',
       'reply': 'izohingizga javob berdi',
@@ -175,37 +175,37 @@ class NotificationStrings {
       'cancel': 'Bekor qilish',
       'open_android_settings': 'Android sozlamalarini ochish',
       'retry': 'Qayta urinish',
-      'settings_failed': 'Android sozlamalarini ochib bo‘lmadi',
+      'settings_failed': 'Android sozlamalarini ochib boʻlmadi',
       'nearby_lost_pet':
-          "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yo‘qolgani e’lon qilindi",
+          "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yoʻqolgani e’lon qilindi",
       'publication_removed_post': 'Moderator postingizni olib tashladi',
       'publication_removed_lost_pet':
-          'Moderator yo‘qolgan jonivor haqidagi postingizni olib tashladi',
+          'Moderator yoʻqolgan jonivor haqidagi postingizni olib tashladi',
       'publication_removed_adoption_post':
           'Moderator asrab olish postingizni olib tashladi',
       'publication_removed_forum_topic':
           'Moderator forumdagi mavzuingizni olib tashladi',
-      'nearby': "Yaqindagi yo‘qolgan jonivorlar",
+      'nearby': "Yaqindagi yoʻqolgan jonivorlar",
       'consent_allow': "Maxfiy yaqin atrof ogohlantirishlariga roziman",
       'consent_decline': "Joylashuvimdan foydalanmang",
       'sync_failed':
-          "Yaqin atrof ogohlantirishlarini sinxronlab bo‘lmadi. Ilova faol va tarmoqqa ulanganda qayta uriniladi.",
-      'push_off_banner': 'Bildirishnomalar telefon sozlamalarida o‘chirilgan',
+          "Yaqin atrof ogohlantirishlarini sinxronlab boʻlmadi. Ilova faol va tarmoqqa ulanganda qayta uriniladi.",
+      'push_off_banner': 'Bildirishnomalar telefon sozlamalarida oʻchirilgan',
       'enable': 'Yoqish',
       'push_unavailable_warning':
-          'Push bildirishnomalar hozir kelmayapti. Ilovada ularni baribir ko‘rasiz.',
+          'Push bildirishnomalar hozir kelmayapti. Ilovada ularni baribir koʻrasiz.',
       'pref_comments': 'Postlarimga izohlar',
       'pref_replies': 'Izohlarimga javoblar',
       'pref_followups': 'E’lonlarim haqida eslatmalar',
-      'pref_followups_hint': 'Yo‘qolgan va uy izlayotgan jonivorlar',
+      'pref_followups_hint': 'Yoʻqolgan va uy izlayotgan jonivorlar',
       'nearby_hint': 'Sizdan 500 m ichida',
       'pref_inactivity': 'Uzoq vaqt kirmasam, eslatish',
-      'save_failed': 'Saqlab bo‘lmadi. Qayta urinib ko‘ring.',
+      'save_failed': 'Saqlab boʻlmadi. Qayta urinib koʻring.',
       'nearby_permission_denied':
           'Yaqin atrofdagi ogohlantirishlar uchun joylashuvga ruxsat kerak.',
       'open_location_settings': 'Joylashuv sozlamalarini ochish',
       'nearby_disclosure':
-          'Roziligingiz va Android joylashuv ruxsati bilan Mushukistan 500 m ichidagi yo‘qolgan jonivorlar haqida ogohlantirish uchun faqat qurilmangizning oxirgi joylashuvini maxfiy saqlaydi. U ilova ishga tushganda yoki unga qaytganda yangilanadi; fon kuzatuvi va joylashuv tarixi yo‘q. Rozilikni Profil → Sozlamalar → Bildirishnomalar bo‘limida «Yaqindagi yo‘qolgan jonivorlar»ni o‘chirib bekor qilishingiz mumkin. Ruxsat bekor qilinsa, ilova keyingi ulanishda nuqtani o‘chiradi.',
+          'Roziligingiz va Android joylashuv ruxsati bilan Mushukistan 500 m ichidagi yoʻqolgan jonivorlar haqida ogohlantirish uchun faqat qurilmangizning oxirgi joylashuvini maxfiy saqlaydi. U ilova ishga tushganda yoki unga qaytganda yangilanadi; fon kuzatuvi va joylashuv tarixi yoʻq. Rozilikni Profil → Sozlamalar → Bildirishnomalar boʻlimida «Yaqindagi yoʻqolgan jonivorlar»ni oʻchirib bekor qilishingiz mumkin. Ruxsat bekor qilinsa, ilova keyingi ulanishda nuqtani oʻchiradi.',
     },
   };
 

@@ -17,7 +17,7 @@ void main() {
     // The Forum tab took the Leaderboard tab's place (ADR-0026).
     'en': ['Feed', 'Map', 'Add', 'Forum', 'Profile'],
     'ru': ['Лента', 'Карта', 'Добавить', 'Форум', 'Профиль'],
-    'uz': ['Lenta', 'Xarita', 'Qo‘shish', 'Forum', 'Profil'],
+    'uz': ['Lenta', 'Xarita', 'Qoʻshish', 'Forum', 'Profil'],
   };
   for (final entry in sets.entries) {
     testWidgets('bottom navigation labels stay on one line (${entry.key})',

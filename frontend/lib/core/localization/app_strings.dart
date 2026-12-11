@@ -252,7 +252,7 @@ class AppStrings {
       };
 
   String get activityTabLostPets => switch (this) {
-        _UzbekStrings() => 'Yo‘qolganlar',
+        _UzbekStrings() => 'Yoʻqolganlar',
         _RussianStrings() => 'Потерянные',
         _ => 'Lost',
       };
@@ -340,13 +340,13 @@ class AppStrings {
       };
 
   String get recentObservations => switch (this) {
-        _UzbekStrings() => 'So‘nggi postlar',
+        _UzbekStrings() => 'Soʻnggi postlar',
         _RussianStrings() => 'Последние посты',
         _ => 'Recent posts',
       };
 
   String get seeAll => switch (this) {
-        _UzbekStrings() => 'Barchasini ko‘rish',
+        _UzbekStrings() => 'Barchasini koʻrish',
         _RussianStrings() => 'Посмотреть все',
         _ => 'See all',
       };
@@ -382,7 +382,7 @@ class AppStrings {
       };
 
   String get postSaved => switch (this) {
-        _UzbekStrings() => 'Saqlanganlarga qo‘shildi',
+        _UzbekStrings() => 'Saqlanganlarga qoʻshildi',
         _RussianStrings() => 'Добавлено в сохранённые',
         _ => 'Added to saved posts',
       };
@@ -401,7 +401,7 @@ class AppStrings {
 
   String get noSavedPostsYet => switch (this) {
         _UzbekStrings() =>
-          'Hali saqlangan postlar yo‘q. Postdagi ⋮ menyusidan «Saqlash»ni tanlang.',
+          'Hali saqlangan postlar yoʻq. Postdagi ⋮ menyusidan «Saqlash»ni tanlang.',
         _RussianStrings() =>
           'Пока нет сохранённых постов. Выберите «Сохранить» в меню ⋮ у поста.',
         _ => 'No saved posts yet. Choose Save in a post’s ⋮ menu.',
@@ -414,7 +414,7 @@ class AppStrings {
       };
 
   String get postDeleted => switch (this) {
-        _UzbekStrings() => 'Post o‘chirildi',
+        _UzbekStrings() => 'Post oʻchirildi',
         _RussianStrings() => 'Пост удалён',
         _ => 'Post deleted',
       };
@@ -428,7 +428,7 @@ class AppStrings {
 
   /// Lost-pet and rehoming listings; cat posts use [postDeleted].
   String get listingDeleted => switch (this) {
-        _UzbekStrings() => 'E’lon o‘chirildi',
+        _UzbekStrings() => 'E’lon oʻchirildi',
         _RussianStrings() => 'Объявление удалено',
         _ => 'Listing deleted',
       };
@@ -442,13 +442,13 @@ class AppStrings {
 
   /// Subtitle of the post's visibility switch (post edit screen).
   String get postVisibleToEveryone => switch (this) {
-        _UzbekStrings() => 'Postni hamma ko‘radi',
+        _UzbekStrings() => 'Postni hamma koʻradi',
         _RussianStrings() => 'Пост видят все',
         _ => 'Everyone can see this post',
       };
 
   String get postVisibleOnlyToYou => switch (this) {
-        _UzbekStrings() => 'Faqat siz va moderatorlar ko‘radi',
+        _UzbekStrings() => 'Faqat siz va moderatorlar koʻradi',
         _RussianStrings() => 'Видите только вы и модераторы',
         _ => 'Only you and moderators can see it',
       };
@@ -571,7 +571,7 @@ class AppStrings {
 
   String get deletePost {
     return switch (this) {
-      _UzbekStrings() => 'Postni o‘chirish',
+      _UzbekStrings() => 'Postni oʻchirish',
       _RussianStrings() => 'Удалить пост',
       _ => 'Delete post',
     };
@@ -619,7 +619,7 @@ class AppStrings {
   String get historyDeletedMessage {
     return switch (this) {
       _UzbekStrings() =>
-        'Post yashirib o‘chirildi; oldingi versiya quyida saqlangan.',
+        'Post yashirib oʻchirildi; oldingi versiya quyida saqlangan.',
       _RussianStrings() =>
         'Пост удалён программно; предыдущая версия сохранена ниже.',
       _ =>
@@ -653,7 +653,7 @@ class AppStrings {
 
   String get noValue {
     return switch (this) {
-      _UzbekStrings() => 'Yo‘q',
+      _UzbekStrings() => 'Yoʻq',
       _RussianStrings() => 'Нет',
       _ => 'None',
     };
@@ -661,7 +661,7 @@ class AppStrings {
 
   String get noPhotos {
     return switch (this) {
-      _UzbekStrings() => 'Rasmlar yo‘q',
+      _UzbekStrings() => 'Rasmlar yoʻq',
       _RussianStrings() => 'Нет фотографий',
       _ => 'No photos',
     };
@@ -676,13 +676,13 @@ class AppStrings {
   }
 
   String get showMoreComments => switch (this) {
-        _UzbekStrings() => 'Yana izohlarni ko‘rsatish',
+        _UzbekStrings() => 'Yana izohlarni koʻrsatish',
         _RussianStrings() => 'Показать ещё комментарии',
         _ => 'Show more comments',
       };
 
   String get couldNotLoadMoreComments => switch (this) {
-        _UzbekStrings() => 'Qolgan izohlarni yuklab bo‘lmadi.',
+        _UzbekStrings() => 'Qolgan izohlarni yuklab boʻlmadi.',
         _RussianStrings() =>
           'Не удалось загрузить комментарии. Попробуйте ещё раз.',
         _ => 'Could not load more comments.',
@@ -708,7 +708,7 @@ class AppStrings {
 
   String get commentDeleted {
     return switch (this) {
-      _UzbekStrings() => 'Izoh o‘chirildi',
+      _UzbekStrings() => 'Izoh oʻchirildi',
       _RussianStrings() => 'Комментарий удалён',
       _ => 'Comment deleted',
     };
@@ -724,7 +724,7 @@ class AppStrings {
 
   String get deleteComment {
     return switch (this) {
-      _UzbekStrings() => 'Izohni o‘chirish',
+      _UzbekStrings() => 'Izohni oʻchirish',
       _RussianStrings() => 'Удалить комментарий',
       _ => 'Delete comment',
     };
@@ -732,7 +732,7 @@ class AppStrings {
 
   String get deleteCommentAsModerator {
     return switch (this) {
-      _UzbekStrings() => 'Moderator sifatida izohni o‘chirish',
+      _UzbekStrings() => 'Moderator sifatida izohni oʻchirish',
       _RussianStrings() => 'Удалить комментарий как модератор',
       _ => 'Delete as moderator',
     };
@@ -740,7 +740,7 @@ class AppStrings {
 
   String get deleteCommentTitle {
     return switch (this) {
-      _UzbekStrings() => 'Izoh o‘chirilsinmi?',
+      _UzbekStrings() => 'Izoh oʻchirilsinmi?',
       _RussianStrings() => 'Удалить комментарий?',
       _ => 'Delete comment?',
     };
@@ -748,7 +748,7 @@ class AppStrings {
 
   String get deleteCommentMessage {
     return switch (this) {
-      _UzbekStrings() => 'Bu amalni bekor qilib bo‘lmaydi.',
+      _UzbekStrings() => 'Bu amalni bekor qilib boʻlmaydi.',
       _RussianStrings() => 'Это действие нельзя отменить.',
       _ => 'This action cannot be undone.',
     };
@@ -789,7 +789,7 @@ class AppStrings {
   String get chooseShareType {
     return switch (this) {
       _UzbekStrings() =>
-        'Ulashmoqchi bo‘lgan mushuk yordami yoki yangilik turini tanlang.',
+        'Ulashmoqchi boʻlgan mushuk yordami yoki yangilik turini tanlang.',
       _RussianStrings() => 'Выберите, чем хотите поделиться.',
       _ => 'Choose the kind of cat help or update you want to share.',
     };
@@ -804,7 +804,7 @@ class AppStrings {
   String get phoneNumberRequiredForAdoption {
     return switch (this) {
       _UzbekStrings() =>
-        'Yangi uy topish postini yaratishdan oldin telefon raqamingizni qo‘shing, shunda odamlar siz bilan bog‘lana oladi.',
+        'Yangi uy topish postini yaratishdan oldin telefon raqamingizni qoʻshing, shunda odamlar siz bilan bogʻlana oladi.',
       _RussianStrings() =>
         'Чтобы с вами могли связаться, добавьте в профиль номер телефона.',
       _ =>
@@ -827,7 +827,7 @@ class AppStrings {
           _ => 'Popular in the community',
         },
       _ => switch (this) {
-          _UzbekStrings() => 'Mushukistandagi so‘nggi yangiliklar',
+          _UzbekStrings() => 'Mushukistandagi soʻnggi yangiliklar',
           _RussianStrings() => 'Новое в Mushukistan',
           _ => 'Latest from Mushukistan',
         },
@@ -838,12 +838,12 @@ class AppStrings {
         'lost_pets' => noLostPetsYet,
         'adoption' => noAdoptionPostsYet,
         'needs_help' => switch (this) {
-            _UzbekStrings() => 'Hozir yordam so‘ralgan postlar yo‘q.',
+            _UzbekStrings() => 'Hozir yordam soʻralgan postlar yoʻq.',
             _RussianStrings() => 'Сейчас нет постов с просьбой о помощи.',
             _ => 'No cats need help here right now.',
           },
         'popular' => switch (this) {
-            _UzbekStrings() => 'Bu davrda mashhur postlar yo‘q.',
+            _UzbekStrings() => 'Bu davrda mashhur postlar yoʻq.',
             _RussianStrings() => 'За этот период популярных постов нет.',
             _ => 'No popular posts for this period.',
           },
@@ -865,7 +865,7 @@ class AppStrings {
   String get emptyFeedMessage {
     return switch (this) {
       _UzbekStrings() =>
-        'Hamjamiyatni boshlash uchun mushuk posti, yo‘qolgan jonivor eʼloni yoki yangi uy topish postini ulashing.',
+        'Hamjamiyatni boshlash uchun mushuk posti, yoʻqolgan jonivor eʼloni yoki yangi uy topish postini ulashing.',
       _RussianStrings() =>
         'Здесь пока пусто. Поделитесь фоткой кошки, расскажите о пропавшем питомце или о том, кому нужен дом.',
       _ =>
@@ -875,7 +875,7 @@ class AppStrings {
 
   /// Shown under the last Feed post once every page has been loaded.
   String get noMorePosts => switch (this) {
-        _UzbekStrings() => 'Boshqa postlar yo‘q.',
+        _UzbekStrings() => 'Boshqa postlar yoʻq.',
         _RussianStrings() => 'Больше публикаций нет.',
         _ => 'No more posts.',
       };
@@ -1026,7 +1026,7 @@ class AppStrings {
 
   String get couldNotLoadSection {
     return switch (this) {
-      _UzbekStrings() => 'Bu bo‘limni yuklab bo‘lmadi',
+      _UzbekStrings() => 'Bu boʻlimni yuklab boʻlmadi',
       _RussianStrings() => 'Не удалось загрузить. Попробуйте ещё раз.',
       _ => 'Could not load this section',
     };
@@ -1190,7 +1190,7 @@ class AppStrings {
 
   String get notAdded {
     return switch (this) {
-      _UzbekStrings() => 'Qo‘shilmagan',
+      _UzbekStrings() => 'Qoʻshilmagan',
       _RussianStrings() => 'Не добавлен',
       _ => 'Not added',
     };
@@ -1212,7 +1212,7 @@ class AppStrings {
   String get termsOfServiceSummary {
     return switch (this) {
       _UzbekStrings() =>
-        'Mushukistan’dan faqat qonuniy mushuk va yo‘qolgan jonivor kontenti uchun foydalaning. Shaxsiy ma’lumotlar, haqorat, spam, noqonuniy kontent yoki ruxsatsiz mualliflik materiallarini joylamang.',
+        'Mushukistan’dan faqat qonuniy mushuk va yoʻqolgan jonivor kontenti uchun foydalaning. Shaxsiy ma’lumotlar, haqorat, spam, noqonuniy kontent yoki ruxsatsiz mualliflik materiallarini joylamang.',
       _RussianStrings() =>
         'Используйте Mushukistan только для законного контента о кошках и потерянных питомцах, которым вы вправе делиться. Не публикуйте личные данные, оскорбления, спам, незаконный контент или материалы без разрешения правообладателя.',
       _ =>
@@ -1222,7 +1222,7 @@ class AppStrings {
 
   String get accountDeletion {
     return switch (this) {
-      _UzbekStrings() => 'Hisobni o‘chirish',
+      _UzbekStrings() => 'Hisobni oʻchirish',
       _RussianStrings() => 'Удаление аккаунта',
       _ => 'Account deletion',
     };
@@ -1231,7 +1231,7 @@ class AppStrings {
   String get accountDeletionSummary {
     return switch (this) {
       _UzbekStrings() =>
-        'Hisob o‘chirilsa, kirish o‘chadi, profil shaxsiy ma’lumotlari olib tashlanadi, postlar, izohlar va yo‘qolgan jonivor postlari yashiriladi va anonimlashtiriladi, telefon nusxalari hamda layklar o‘chiriladi, media fayllarni tozalashga urinish qilinadi.',
+        'Hisob oʻchirilsa, kirish oʻchadi, profil shaxsiy ma’lumotlari olib tashlanadi, postlar, izohlar va yoʻqolgan jonivor postlari yashiriladi va anonimlashtiriladi, telefon nusxalari hamda layklar oʻchiriladi, media fayllarni tozalashga urinish qilinadi.',
       _RussianStrings() =>
         'Удаление аккаунта отключает вход, удаляет персональные данные профиля, скрывает и анонимизирует ваши посты, комментарии и посты о потерянных питомцах, удаляет сохраненные копии телефона и лайки, а также пытается очистить медиафайлы.',
       _ =>
@@ -1250,7 +1250,7 @@ class AppStrings {
   String get chooseLanguageSubtitle {
     return switch (this) {
       _UzbekStrings() =>
-        'Mushukistan ichida ishlatmoqchi bo‘lgan tilni tanlang.',
+        'Mushukistan ichida ishlatmoqchi boʻlgan tilni tanlang.',
       _RussianStrings() => 'На каком языке показывать Mushukistan?',
       _ => 'Set the language you want to use inside Mushukistan.',
     };
@@ -1288,7 +1288,7 @@ class AppStrings {
   String get supportCardIntro {
     return switch (this) {
       _UzbekStrings() =>
-        'Agar ishimni qo‘llab-quvvatlamoqchi bo‘lsangiz, kartam:',
+        'Agar ishimni qoʻllab-quvvatlamoqchi boʻlsangiz, kartam:',
       _RussianStrings() => 'Если хотите поддержать мою работу, вот моя карта:',
       _ => 'If you’d like to support my work, here’s my card:',
     };
@@ -1322,7 +1322,7 @@ class AppStrings {
 
   String get lostPet {
     return switch (this) {
-      _UzbekStrings() => 'Yo‘qolgan jonivor',
+      _UzbekStrings() => 'Yoʻqolgan jonivor',
       _RussianStrings() => 'Потерянный питомец',
       _ => 'Lost pet',
     };
@@ -1371,7 +1371,7 @@ class AppStrings {
       };
 
   String get catPostLocationHelp => switch (this) {
-        _UzbekStrings() => 'Post xaritada chiqishi uchun joylashuv qo‘shing.',
+        _UzbekStrings() => 'Post xaritada chiqishi uchun joylashuv qoʻshing.',
         _RussianStrings() => 'Добавьте место, чтобы пост появился на карте.',
         _ => 'Add a location to show this post on the Map.',
       };
@@ -1467,7 +1467,7 @@ class AppStrings {
       };
 
   String get addNoteOptional => switch (this) {
-        _UzbekStrings() => 'Izoh qo‘shish (ixtiyoriy)',
+        _UzbekStrings() => 'Izoh qoʻshish (ixtiyoriy)',
         _RussianStrings() => 'Добавить заметку (необязательно)',
         _ => 'Add a note (optional)',
       };
@@ -1491,7 +1491,7 @@ class AppStrings {
       };
 
   String get helpRequestPublished => switch (this) {
-        _UzbekStrings() => 'Yordam so‘rovi joylandi',
+        _UzbekStrings() => 'Yordam soʻrovi joylandi',
         _RussianStrings() => 'Просьба о помощи опубликована',
         _ => 'Help request published',
       };
@@ -1510,7 +1510,7 @@ class AppStrings {
       };
 
   String get showPassword => switch (this) {
-        _UzbekStrings() => 'Parolni ko‘rsatish',
+        _UzbekStrings() => 'Parolni koʻrsatish',
         _RussianStrings() => 'Показать пароль',
         _ => 'Show password',
       };
@@ -1548,7 +1548,7 @@ class AppStrings {
 
   String get publishNeedsHelp {
     return switch (this) {
-      _UzbekStrings() => 'Yordam so‘rovini joylash',
+      _UzbekStrings() => 'Yordam soʻrovini joylash',
       _RussianStrings() => 'Опубликовать просьбу о помощи',
       _ => 'Publish help request',
     };
@@ -1556,7 +1556,7 @@ class AppStrings {
 
   String get lostPetAlertSubtitle => switch (this) {
         _UzbekStrings() =>
-          'Yo‘qolgan jonivor va u oxirgi marta qayerda ko‘rilgani haqida xabar bering.',
+          'Yoʻqolgan jonivor va u oxirgi marta qayerda koʻrilgani haqida xabar bering.',
         _RussianStrings() => 'Расскажите, где питомца видели в последний раз.',
         _ => 'Report a missing pet and where it was last seen.',
       };
@@ -1605,7 +1605,7 @@ class AppStrings {
   String get heifPhotoUnsupported {
     return switch (this) {
       _UzbekStrings() =>
-        'HEIC/HEIF rasmni ochib bo‘lmadi. Uni JPEG formatida saqlab, qayta tanlang.',
+        'HEIC/HEIF rasmni ochib boʻlmadi. Uni JPEG formatida saqlab, qayta tanlang.',
       _RussianStrings() =>
         'Не удалось открыть HEIC/HEIF. Сохраните фото как JPEG и выберите его снова.',
       _ =>
@@ -1616,7 +1616,7 @@ class AppStrings {
   String get photoUploadTimedOut {
     return switch (this) {
       _UzbekStrings() =>
-        'Rasm yuklash juda uzoq davom etdi. Internetni tekshirib, qayta urinib ko‘ring.',
+        'Rasm yuklash juda uzoq davom etdi. Internetni tekshirib, qayta urinib koʻring.',
       _RussianStrings() =>
         'Фото загружалось слишком долго. Проверьте интернет и попробуйте ещё раз.',
       _ => 'Photo upload timed out. Check your connection and try again.',
@@ -1626,7 +1626,7 @@ class AppStrings {
   String get photoUploadNetworkError {
     return switch (this) {
       _UzbekStrings() =>
-        'Rasm yuklanmadi. Internetni tekshirib, qayta urinib ko‘ring.',
+        'Rasm yuklanmadi. Internetni tekshirib, qayta urinib koʻring.',
       _RussianStrings() =>
         'Не удалось загрузить фото. Проверьте интернет и попробуйте ещё раз.',
       _ => 'Photo upload failed. Check your connection and try again.',
@@ -1635,7 +1635,7 @@ class AppStrings {
 
   String get photoUploadStorageError {
     return switch (this) {
-      _UzbekStrings() => 'Rasm yuklanmadi. Keyinroq qayta urinib ko‘ring.',
+      _UzbekStrings() => 'Rasm yuklanmadi. Keyinroq qayta urinib koʻring.',
       _RussianStrings() =>
         'Не удалось загрузить фото. Повторите попытку позже.',
       _ => 'Photo upload failed. Try again later.',
@@ -1646,7 +1646,7 @@ class AppStrings {
         _RussianStrings() =>
           'Возможно, публикация уже создана. Проверьте это, прежде чем отправлять снова. Черновик сохранён на этом экране.',
         _UzbekStrings() =>
-          'Post saqlangan bo‘lishi mumkin. Qayta yuborishdan oldin holatini tekshiring. Qoralama shu ekranda saqlanadi.',
+          'Post saqlangan boʻlishi mumkin. Qayta yuborishdan oldin holatini tekshiring. Qoralama shu ekranda saqlanadi.',
         _ =>
           'Your post may already be saved. Check its status before resending. Your draft is kept on this screen.',
       };
@@ -1666,7 +1666,7 @@ class AppStrings {
         _RussianStrings() =>
           'Публикация уже создана, но открыть её отсюда нельзя. Чтобы создать новую, начните заново.',
         _UzbekStrings() =>
-          'Post allaqachon chop etilgan, lekin uni bu yerda ochib bo‘lmaydi. Boshqa post uchun yangi qoralama boshlang.',
+          'Post allaqachon chop etilgan, lekin uni bu yerda ochib boʻlmaydi. Boshqa post uchun yangi qoralama boshlang.',
         _ =>
           'This post was already published and cannot be opened here. To create another post, start a new draft.',
       };
@@ -1694,7 +1694,7 @@ class AppStrings {
   String get invalidPhoto {
     return switch (this) {
       _UzbekStrings() =>
-        'Rasm buzilgan yoki uni o‘qib bo‘lmaydi. Boshqa rasmni tanlang.',
+        'Rasm buzilgan yoki uni oʻqib boʻlmaydi. Boshqa rasmni tanlang.',
       _RussianStrings() =>
         'Изображение повреждено или не читается. Выберите другое фото.',
       _ => 'The image is damaged or unreadable. Choose another photo.',
@@ -1713,7 +1713,7 @@ class AppStrings {
   String get couldNotReadPhoto {
     return switch (this) {
       _UzbekStrings() =>
-        'Rasmni qurilmadan o‘qib bo‘lmadi. Qayta urinib ko‘ring.',
+        'Rasmni qurilmadan oʻqib boʻlmadi. Qayta urinib koʻring.',
       _RussianStrings() =>
         'Не удалось прочитать фото с устройства. Попробуйте ещё раз.',
       _ => 'Could not read the photo from this device. Try again.',
@@ -1759,7 +1759,7 @@ class AppStrings {
       };
 
   String get placeTypePetShop => switch (this) {
-        _UzbekStrings() => 'zoodo‘kon',
+        _UzbekStrings() => 'zoodoʻkon',
         _RussianStrings() => 'зоомагазин',
         _ => 'pet shop',
       };
@@ -1860,7 +1860,7 @@ class AppStrings {
 
   String get lostPetDraftLabel {
     return switch (this) {
-      _UzbekStrings() => 'Yo‘qolgan jonivor qoralamasi',
+      _UzbekStrings() => 'Yoʻqolgan jonivor qoralamasi',
       _RussianStrings() => 'Черновик: потерянный питомец',
       _ => 'Lost Pet draft',
     };
@@ -1999,7 +1999,7 @@ class AppStrings {
 
   String get attachLocationHelp {
     return switch (this) {
-      _UzbekStrings() => 'Post xaritada chiqishi uchun joylashuv qo‘shing.',
+      _UzbekStrings() => 'Post xaritada chiqishi uchun joylashuv qoʻshing.',
       _RussianStrings() => 'Добавьте место, чтобы пост появился на карте.',
       _ => 'Add a location to show this post on the Map.',
     };
@@ -2047,7 +2047,7 @@ class AppStrings {
 
   String get locatedObservation {
     return switch (this) {
-      _UzbekStrings() => 'Joylashuv qo‘shildi',
+      _UzbekStrings() => 'Joylashuv qoʻshildi',
       _RussianStrings() => 'Место добавлено',
       _ => 'Location added',
     };
@@ -2063,13 +2063,13 @@ class AppStrings {
 
   String get publicationUnavailableMessage => switch (this) {
         _UzbekStrings() =>
-          'U olib tashlangan yoki endi siz uchun ko‘rinmaydigan bo‘lishi mumkin.',
+          'U olib tashlangan yoki endi siz uchun koʻrinmaydigan boʻlishi mumkin.',
         _RussianStrings() => 'Возможно, его удалили или скрыли.',
         _ => 'It may have been removed or is no longer visible to you.',
       };
 
   String get goToFeed => switch (this) {
-        _UzbekStrings() => 'Lentaga o‘tish',
+        _UzbekStrings() => 'Lentaga oʻtish',
         _RussianStrings() => 'Перейти в ленту',
         _ => 'Go to Feed',
       };
@@ -2100,7 +2100,7 @@ class AppStrings {
 
   String get feedOnlyObservationHelp {
     return switch (this) {
-      _UzbekStrings() => 'Post xaritada chiqishi uchun joylashuv qo‘shing.',
+      _UzbekStrings() => 'Post xaritada chiqishi uchun joylashuv qoʻshing.',
       _RussianStrings() => 'Добавьте место, чтобы пост появился на карте.',
       _ => 'Add a location to show this post on the Map.',
     };
@@ -2305,7 +2305,7 @@ class AppStrings {
   String get legalUpdateBody {
     return switch (this) {
       _UzbekStrings() =>
-        'Mushukistan’dan foydalanishni davom ettirish uchun yangilangan Foydalanish shartlari va Maxfiylik siyosati bilan tanishing. O‘zgarishlar, jumladan, egalarining kontaktlari ko‘rsatilishiga (faqat tizimga kirgan foydalanuvchilarga va cheklov bilan) hamda ixtiyoriy analitika va bildirishnomalar ishlashiga tegishli. «Qabul qilish va davom etish» tugmasini bosish orqali ikkala hujjatni o‘qiganingizni va qabul qilishingizni tasdiqlaysiz.',
+        'Mushukistan’dan foydalanishni davom ettirish uchun yangilangan Foydalanish shartlari va Maxfiylik siyosati bilan tanishing. Oʻzgarishlar, jumladan, egalarining kontaktlari koʻrsatilishiga (faqat tizimga kirgan foydalanuvchilarga va cheklov bilan) hamda ixtiyoriy analitika va bildirishnomalar ishlashiga tegishli. «Qabul qilish va davom etish» tugmasini bosish orqali ikkala hujjatni oʻqiganingizni va qabul qilishingizni tasdiqlaysiz.',
       _RussianStrings() =>
         'Чтобы продолжить пользоваться Mushukistan, ознакомьтесь с обновлёнными Условиями использования и Политикой конфиденциальности. Изменения касаются в том числе показа контактов владельцев (только вошедшим пользователям и с ограничениями) и работы необязательной аналитики и уведомлений. Нажимая «Принять и продолжить», вы подтверждаете, что прочитали оба документа и принимаете их.',
       _ =>
@@ -2324,7 +2324,7 @@ class AppStrings {
   String get legalUpdateFailed {
     return switch (this) {
       _UzbekStrings() =>
-        'Roziligingizni saqlab bo‘lmadi. Ulanishni tekshirib, qayta urinib ko‘ring.',
+        'Roziligingizni saqlab boʻlmadi. Ulanishni tekshirib, qayta urinib koʻring.',
       _RussianStrings() =>
         'Не удалось сохранить согласие. Проверьте соединение и попробуйте ещё раз.',
       _ =>
@@ -2335,7 +2335,7 @@ class AppStrings {
   String get legalUpdateChanged {
     return switch (this) {
       _UzbekStrings() =>
-        'Hujjatlar yana o‘zgardi. Joriy versiyalarni ko‘rib chiqing va qaytadan qabul qiling.',
+        'Hujjatlar yana oʻzgardi. Joriy versiyalarni koʻrib chiqing va qaytadan qabul qiling.',
       _RussianStrings() =>
         'Документы снова изменились. Ознакомьтесь с актуальными версиями и примите их ещё раз.',
       _ =>
@@ -2346,7 +2346,7 @@ class AppStrings {
   String get contactRevealLimit {
     return switch (this) {
       _UzbekStrings() =>
-        'Siz hozircha ruxsat etilgan maksimal miqdordagi kontaktni ko‘rdingiz. Keyinroq urinib ko‘ring.',
+        'Siz hozircha ruxsat etilgan maksimal miqdordagi kontaktni koʻrdingiz. Keyinroq urinib koʻring.',
       _RussianStrings() => 'Вы открыли максимум контактов. Попробуйте позже.',
       _ =>
         'You have viewed the maximum number of owner contacts for now. Try again later.',
@@ -2456,7 +2456,7 @@ class AppStrings {
 
   String get showLess {
     return switch (this) {
-      _UzbekStrings() => 'Kamroq ko‘rsatish',
+      _UzbekStrings() => 'Kamroq koʻrsatish',
       _RussianStrings() => 'Свернуть',
       _ => 'Show less',
     };
@@ -2520,7 +2520,7 @@ class AppStrings {
 
   String get couldNotSubmitReport {
     return switch (this) {
-      _UzbekStrings() => 'Shikoyatni yuborib bo‘lmadi. Qayta urinib ko‘ring.',
+      _UzbekStrings() => 'Shikoyatni yuborib boʻlmadi. Qayta urinib koʻring.',
       _RussianStrings() => 'Не удалось отправить жалобу. Повторите попытку.',
       _ => 'Could not submit the report. Please try again.',
     };
@@ -2528,7 +2528,7 @@ class AppStrings {
 
   String get couldNotLoadProfile {
     return switch (this) {
-      _UzbekStrings() => 'Profilni yuklab bo‘lmadi. Qayta urinib ko‘ring.',
+      _UzbekStrings() => 'Profilni yuklab boʻlmadi. Qayta urinib koʻring.',
       _RussianStrings() => 'Не удалось загрузить профиль. Повторите попытку.',
       _ => 'Could not load your profile. Please try again.',
     };
@@ -2559,7 +2559,7 @@ class AppStrings {
       };
 
   String get changePhoto => switch (this) {
-        _UzbekStrings() => 'Rasmni o‘zgartirish',
+        _UzbekStrings() => 'Rasmni oʻzgartirish',
         _RussianStrings() => 'Изменить фото',
         _ => 'Change photo',
       };
@@ -2571,19 +2571,19 @@ class AppStrings {
       };
 
   String get deletePhoto => switch (this) {
-        _UzbekStrings() => 'Rasmni o‘chirish',
+        _UzbekStrings() => 'Rasmni oʻchirish',
         _RussianStrings() => 'Удалить фото',
         _ => 'Remove photo',
       };
 
   String get deletePhotoTitle => switch (this) {
-        _UzbekStrings() => 'Profil rasmi o‘chirilsinmi?',
+        _UzbekStrings() => 'Profil rasmi oʻchirilsinmi?',
         _RussianStrings() => 'Удалить фото профиля?',
         _ => 'Remove profile photo?',
       };
 
   String get deletePhotoMessage => switch (this) {
-        _UzbekStrings() => 'Profilingizda ismingiz bosh harflari ko‘rinadi.',
+        _UzbekStrings() => 'Profilingizda ismingiz bosh harflari koʻrinadi.',
         _RussianStrings() => 'Вместо фото будут видны ваши инициалы.',
         _ => 'Your initials will show instead.',
       };
@@ -2595,13 +2595,13 @@ class AppStrings {
       };
 
   String get photoRemoved => switch (this) {
-        _UzbekStrings() => 'Rasm o‘chirildi.',
+        _UzbekStrings() => 'Rasm oʻchirildi.',
         _RussianStrings() => 'Фото удалено.',
         _ => 'Photo removed.',
       };
 
   String get couldNotRemovePhoto => switch (this) {
-        _UzbekStrings() => 'Rasmni o‘chirib bo‘lmadi. Qayta urinib ko‘ring.',
+        _UzbekStrings() => 'Rasmni oʻchirib boʻlmadi. Qayta urinib koʻring.',
         _RussianStrings() => 'Не удалось удалить фото. Попробуйте ещё раз.',
         _ => 'Could not remove the photo. Try again.',
       };
@@ -2644,7 +2644,7 @@ class AppStrings {
       };
 
   String get invalidUzbekPhone => switch (this) {
-        _UzbekStrings() => 'O‘zbekiston telefon formati: +998 XX XXX XXXX.',
+        _UzbekStrings() => 'Oʻzbekiston telefon formati: +998 XX XXX XXXX.',
         _RussianStrings() => 'Введите номер в формате +998 XX XXX XX XX.',
         _ => 'Use Uzbekistan phone format: +998 XX XXX XXXX.',
       };
@@ -2764,7 +2764,7 @@ class AppStrings {
 
   String get sessionUnavailableTitle {
     return switch (this) {
-      _UzbekStrings() => 'Serverga ulanib bo‘lmadi',
+      _UzbekStrings() => 'Serverga ulanib boʻlmadi',
       _RussianStrings() => 'Не удаётся связаться с сервером',
       _ => 'Can’t reach the server',
     };
@@ -2890,7 +2890,7 @@ class AppStrings {
   String get everythingCatsMessage {
     return switch (this) {
       _UzbekStrings() =>
-        'Mushuklar haqida postlar ulashing, yordamga muhtoj mushuklarni ko‘rsating, yoʻqolgan jonivorlarni qidiring va mushuklarga yangi uy toping.',
+        'Mushuklar haqida postlar ulashing, yordamga muhtoj mushuklarni koʻrsating, yoʻqolgan jonivorlarni qidiring va mushuklarga yangi uy toping.',
       _RussianStrings() =>
         'Делитесь постами о кошках, помогайте кошкам в беде, ищите потерянных питомцев и находите кошкам новый дом.',
       _ =>
@@ -2988,7 +2988,7 @@ class AppStrings {
 
   String get couldNotLoadReports {
     return switch (this) {
-      _UzbekStrings() => 'Shikoyatlarni yuklab bo‘lmadi.',
+      _UzbekStrings() => 'Shikoyatlarni yuklab boʻlmadi.',
       _RussianStrings() => 'Не удалось загрузить жалобы.',
       _ => 'Could not load reports.',
     };
@@ -3735,7 +3735,7 @@ class AppStrings {
   String get phoneNumberRequiredForLostPet {
     return switch (this) {
       _UzbekStrings() =>
-        'Yo‘qolgan jonivorni joylashdan oldin to‘g‘ri O‘zbekiston telefon raqamini qo‘shing. Masalan: +998 99 142 1314.',
+        'Yoʻqolgan jonivorni joylashdan oldin toʻgʻri Oʻzbekiston telefon raqamini qoʻshing. Masalan: +998 99 142 1314.',
       _RussianStrings() =>
         'Чтобы с вами могли связаться, добавьте в профиль номер Узбекистана, например +998 90 123 45 67.',
       _ =>
@@ -3753,7 +3753,7 @@ class AppStrings {
 
   String get addPhotos {
     return switch (this) {
-      _UzbekStrings() => 'Rasm qo‘shish',
+      _UzbekStrings() => 'Rasm qoʻshish',
       _RussianStrings() => 'Добавить фото',
       _ => 'Add photos',
     };
@@ -3777,7 +3777,7 @@ class AppStrings {
 
   String get lastSeen {
     return switch (this) {
-      _UzbekStrings() => 'Oxirgi ko‘rilgan joy',
+      _UzbekStrings() => 'Oxirgi koʻrilgan joy',
       _RussianStrings() => 'Где видели в последний раз',
       _ => 'Last seen',
     };
@@ -3785,21 +3785,21 @@ class AppStrings {
 
   String get publishLostPet {
     return switch (this) {
-      _UzbekStrings() => 'Yo‘qolgan jonivorni joylash',
+      _UzbekStrings() => 'Yoʻqolgan jonivorni joylash',
       _RussianStrings() => 'Опубликовать объявление',
       _ => 'Publish lost pet',
     };
   }
 
   String get createLostPetAlert => switch (this) {
-        _UzbekStrings() => 'Yo‘qolgan jonivor haqida eʼlon yaratish',
+        _UzbekStrings() => 'Yoʻqolgan jonivor haqida eʼlon yaratish',
         _RussianStrings() => 'Объявление о пропаже',
         _ => 'Create a lost-pet alert',
       };
 
   String get createLostPetAlertHelp => switch (this) {
         _UzbekStrings() =>
-          'Aniq suratlar qo‘shing va jonivor oxirgi marta qayerda ko‘rilganini belgilang — shunda uni tezroq tanib olishadi.',
+          'Aniq suratlar qoʻshing va jonivor oxirgi marta qayerda koʻrilganini belgilang — shunda uni tezroq tanib olishadi.',
         _RussianStrings() =>
           'Добавьте чёткие фото и отметьте, где питомца видели в последний раз, — так его быстрее узнают.',
         _ =>
@@ -3808,7 +3808,7 @@ class AppStrings {
 
   String get pointLastSeenLocation {
     return switch (this) {
-      _UzbekStrings() => 'Xaritada oxirgi ko‘rilgan joyni belgilang.',
+      _UzbekStrings() => 'Xaritada oxirgi koʻrilgan joyni belgilang.',
       _RussianStrings() =>
         'Укажите на карте, где питомца видели в последний раз.',
       _ => 'Point the last-seen location on the map.',
@@ -3819,7 +3819,7 @@ class AppStrings {
   /// consent, so the form names what signed-in users will see.
   String contactNoticePhone(String phone) => switch (this) {
         _UzbekStrings() =>
-          '$phone raqamingizni faqat tizimga kirganlar ko‘radi.',
+          '$phone raqamingizni faqat tizimga kirganlar koʻradi.',
         _RussianStrings() =>
           'Ваш номер $phone увидят только вошедшие пользователи.',
         _ => 'Only signed-in users will see your number $phone.',
@@ -3827,7 +3827,7 @@ class AppStrings {
 
   String contactNoticePhoneAndTelegram(String phone) => switch (this) {
         _UzbekStrings() =>
-          '$phone raqamingiz va Telegramingizni faqat tizimga kirganlar ko‘radi.',
+          '$phone raqamingiz va Telegramingizni faqat tizimga kirganlar koʻradi.',
         _RussianStrings() =>
           'Ваш номер $phone и Telegram увидят только вошедшие пользователи.',
         _ => 'Only signed-in users will see your number $phone and Telegram.',
@@ -3835,7 +3835,7 @@ class AppStrings {
 
   String get tapMapForLastSeen {
     return switch (this) {
-      _UzbekStrings() => 'Jonivor oxirgi ko‘rilgan joyni xaritada bosing.',
+      _UzbekStrings() => 'Jonivor oxirgi koʻrilgan joyni xaritada bosing.',
       _RussianStrings() =>
         'Нажмите на карту, где питомца видели в последний раз.',
       _ => 'Tap the map to point where the pet was last seen.',
@@ -3844,7 +3844,7 @@ class AppStrings {
 
   String get lastSeenLocationSelected {
     return switch (this) {
-      _UzbekStrings() => 'Oxirgi ko‘rilgan joy tanlandi.',
+      _UzbekStrings() => 'Oxirgi koʻrilgan joy tanlandi.',
       _RussianStrings() => 'Место отмечено.',
       _ => 'Last-seen location selected.',
     };
@@ -3852,7 +3852,7 @@ class AppStrings {
 
   String get contactOwner {
     return switch (this) {
-      _UzbekStrings() => 'Egasi bilan bog‘lanish',
+      _UzbekStrings() => 'Egasi bilan bogʻlanish',
       _RussianStrings() => 'Связаться с владельцем',
       _ => 'Contact Owner',
     };
@@ -3896,7 +3896,7 @@ class AppStrings {
 
   String get lostPetResolutionMessage => switch (this) {
         _UzbekStrings() =>
-          'Bu eʼlon lenta va xaritadan olib tashlanadi, ammo havola orqali ochiq qoladi. Uni profilingizda qayta ochishingiz yoki o‘chirishingiz mumkin.',
+          'Bu eʼlon lenta va xaritadan olib tashlanadi, ammo havola orqali ochiq qoladi. Uni profilingizda qayta ochishingiz yoki oʻchirishingiz mumkin.',
         _RussianStrings() =>
           'Мы уберём объявление из ленты и с карты, но по ссылке оно откроется. Вернуть или удалить его можно в профиле.',
         _ =>
@@ -3905,7 +3905,7 @@ class AppStrings {
 
   String get adoptionResolutionMessage => switch (this) {
         _UzbekStrings() =>
-          'Bu eʼlon lentadan olib tashlanadi, ammo havola orqali ochiq qoladi. Uni profilingizda qayta ochishingiz yoki o‘chirishingiz mumkin.',
+          'Bu eʼlon lentadan olib tashlanadi, ammo havola orqali ochiq qoladi. Uni profilingizda qayta ochishingiz yoki oʻchirishingiz mumkin.',
         _RussianStrings() =>
           'Мы уберём объявление из ленты, но по ссылке оно откроется. Вернуть или удалить его можно в профиле.',
         _ =>
@@ -3914,7 +3914,7 @@ class AppStrings {
 
   String get foundPostPrivateDetails => switch (this) {
         _UzbekStrings() =>
-          'Jonivor topilganidan so‘ng telefon raqami va oxirgi ko‘rilgan joy boshqalarga ko‘rsatilmaydi.',
+          'Jonivor topilganidan soʻng telefon raqami va oxirgi koʻrilgan joy boshqalarga koʻrsatilmaydi.',
         _RussianStrings() =>
           'После того как питомец найден, номер телефона и точное место последнего обнаружения скрыты от других.',
         _ =>
@@ -3923,7 +3923,7 @@ class AppStrings {
 
   String get rehomedPostPrivateDetails => switch (this) {
         _UzbekStrings() =>
-          'Jonivor yangi uy topganidan so‘ng aloqa maʼlumotlari boshqalarga ko‘rsatilmaydi.',
+          'Jonivor yangi uy topganidan soʻng aloqa maʼlumotlari boshqalarga koʻrsatilmaydi.',
         _RussianStrings() =>
           'Питомец уже дома, поэтому контакты теперь скрыты.',
         _ =>
@@ -3943,7 +3943,7 @@ class AppStrings {
       };
 
   String get deleteAdoptionPost => switch (this) {
-        _UzbekStrings() => 'Asrab olish postini o‘chirish',
+        _UzbekStrings() => 'Asrab olish postini oʻchirish',
         _RussianStrings() => 'Удалить объявление о пристройстве',
         _ => 'Delete rehoming post',
       };
@@ -3967,7 +3967,7 @@ class AppStrings {
       };
 
   String get noAdoptionPostsYet => switch (this) {
-        _UzbekStrings() => 'Hozircha asrab olish postlari yo‘q.',
+        _UzbekStrings() => 'Hozircha asrab olish postlari yoʻq.',
         _RussianStrings() => 'У вас пока нет объявлений о пристройстве.',
         _ => 'No rehoming posts yet.',
       };
@@ -3985,7 +3985,7 @@ class AppStrings {
       };
 
   String get followUpNo => switch (this) {
-        _UzbekStrings() => 'Yo‘q',
+        _UzbekStrings() => 'Yoʻq',
         _RussianStrings() => 'Нет',
         _ => 'No',
       };
@@ -3997,7 +3997,7 @@ class AppStrings {
       };
 
   String get optionalCatPostLocationHelp => switch (this) {
-        _UzbekStrings() => 'Post xaritada chiqishi uchun joylashuv qo‘shing.',
+        _UzbekStrings() => 'Post xaritada chiqishi uchun joylashuv qoʻshing.',
         _RussianStrings() => 'Добавьте место, чтобы пост появился на карте.',
         _ => 'Add a location to show this post on the Map.',
       };
@@ -4015,13 +4015,13 @@ class AppStrings {
       };
 
   String get noCatPostsYet => switch (this) {
-        _UzbekStrings() => 'Hali mushuk postlari yo‘q.',
+        _UzbekStrings() => 'Hali mushuk postlari yoʻq.',
         _RussianStrings() => 'Пока нет постов о кошках.',
         _ => 'No cat posts yet.',
       };
 
   String get noNeedsHelpPostsYet => switch (this) {
-        _UzbekStrings() => 'Hali «Mushukka yordam kerak» postlari yo‘q.',
+        _UzbekStrings() => 'Hali «Mushukka yordam kerak» postlari yoʻq.',
         _RussianStrings() => 'Пока нет постов «Кошке нужна помощь».',
         _ => 'No “Cat needs help” posts yet.',
       };
@@ -4033,25 +4033,25 @@ class AppStrings {
       };
 
   String get myLostPets => switch (this) {
-        _UzbekStrings() => 'Mening yo‘qolgan uy hayvonlarim',
+        _UzbekStrings() => 'Mening yoʻqolgan uy hayvonlarim',
         _RussianStrings() => 'Мои объявления о пропаже',
         _ => 'My lost pets',
       };
 
   String get editLostPet => switch (this) {
-        _UzbekStrings() => 'Yo‘qolgan jonivor postini tahrirlash',
+        _UzbekStrings() => 'Yoʻqolgan jonivor postini tahrirlash',
         _RussianStrings() => 'Изменить объявление',
         _ => 'Edit lost pet',
       };
 
   String get deleteLostPet => switch (this) {
-        _UzbekStrings() => 'Yo‘qolgan jonivor postini o‘chirish',
+        _UzbekStrings() => 'Yoʻqolgan jonivor postini oʻchirish',
         _RussianStrings() => 'Удалить объявление о питомце',
         _ => 'Delete lost pet',
       };
 
   String get deleteLostPetMessage => switch (this) {
-        _UzbekStrings() => 'Bu yo‘qolgan jonivor posti olib tashlanadi.',
+        _UzbekStrings() => 'Bu yoʻqolgan jonivor posti olib tashlanadi.',
         _RussianStrings() => 'Объявление удалится навсегда.',
         _ => 'This lost pet post will be removed.',
       };
@@ -4069,13 +4069,13 @@ class AppStrings {
       };
 
   String get noLostPetsYet => switch (this) {
-        _UzbekStrings() => 'Hozircha yo‘qolgan uy hayvonlari yo‘q.',
+        _UzbekStrings() => 'Hozircha yoʻqolgan uy hayvonlari yoʻq.',
         _RussianStrings() => 'У вас пока нет объявлений о пропаже.',
         _ => 'No lost pets yet.',
       };
 
   String get loadMoreLostPets => switch (this) {
-        _UzbekStrings() => 'Yana ko‘rsatish',
+        _UzbekStrings() => 'Yana koʻrsatish',
         _RussianStrings() => 'Показать ещё',
         _ => 'Show more',
       };
@@ -4090,7 +4090,7 @@ class AppStrings {
 
   String get viewOnMap {
     return switch (this) {
-      _UzbekStrings() => 'Xaritada ko‘rish',
+      _UzbekStrings() => 'Xaritada koʻrish',
       _RussianStrings() => 'Показать на карте',
       _ => 'View on map',
     };
@@ -4151,7 +4151,7 @@ class AppStrings {
 
   String get adoptionHelp {
     return switch (this) {
-      _UzbekStrings() => 'Mushuk asrab olish bo‘yicha yordam',
+      _UzbekStrings() => 'Mushuk asrab olish boʻyicha yordam',
       _RussianStrings() => 'Как взять кошку домой',
       _ => 'Cat adoption help',
     };
@@ -4234,7 +4234,7 @@ class AppStrings {
 
   String get deleteAccount {
     return switch (this) {
-      _UzbekStrings() => 'Hisobni o‘chirish',
+      _UzbekStrings() => 'Hisobni oʻchirish',
       _RussianStrings() => 'Удалить аккаунт',
       _ => 'Delete account',
     };
@@ -4242,7 +4242,7 @@ class AppStrings {
 
   String get confirmDeleteAccountTitle {
     return switch (this) {
-      _UzbekStrings() => 'Hisob o‘chirilsinmi?',
+      _UzbekStrings() => 'Hisob oʻchirilsinmi?',
       _RussianStrings() => 'Удалить аккаунт?',
       _ => 'Delete account?',
     };
@@ -4262,7 +4262,7 @@ class AppStrings {
 
   String get accountDeleted {
     return switch (this) {
-      _UzbekStrings() => 'Hisob o‘chirildi.',
+      _UzbekStrings() => 'Hisob oʻchirildi.',
       _RussianStrings() => 'Аккаунт удалён.',
       _ => 'Account deleted.',
     };
@@ -4270,7 +4270,7 @@ class AppStrings {
 
   String get couldNotDeleteAccount {
     return switch (this) {
-      _UzbekStrings() => 'Hisobni o‘chirib bo‘lmadi.',
+      _UzbekStrings() => 'Hisobni oʻchirib boʻlmadi.',
       _RussianStrings() => 'Не удалось удалить аккаунт. Попробуйте ещё раз.',
       _ => 'Could not delete account.',
     };
@@ -4297,7 +4297,7 @@ class AppStrings {
       };
 
   String get mapShowAll => switch (this) {
-        _UzbekStrings() => 'Barchasini ko‘rsatish',
+        _UzbekStrings() => 'Barchasini koʻrsatish',
         _RussianStrings() => 'Показать все',
         _ => 'Show all',
       };
@@ -4322,7 +4322,7 @@ class AppStrings {
 
   String get applyFilters {
     return switch (this) {
-      _UzbekStrings() => 'Filtrlarni qo‘llash',
+      _UzbekStrings() => 'Filtrlarni qoʻllash',
       _RussianStrings() => 'Применить фильтры',
       _ => 'Apply filters',
     };
@@ -4336,7 +4336,7 @@ class AppStrings {
   }) {
     return switch (this) {
       _UzbekStrings() =>
-        '$catCount ta mushuk va $placeCount ta joy ko‘rsatilmoqda: '
+        '$catCount ta mushuk va $placeCount ta joy koʻrsatilmoqda: '
             '${latitude.toStringAsFixed(3)}, ${longitude.toStringAsFixed(3)}',
       _RussianStrings() =>
         'Показано кошек: $catCount, мест: $placeCount рядом с '
@@ -4403,7 +4403,7 @@ class AppStrings {
   String get signInRequiredMessage {
     return switch (this) {
       _UzbekStrings() =>
-        'Ko‘rishni hisobsiz davom ettirishingiz mumkin. Bu amal uchun tizimga kiring.',
+        'Koʻrishni hisobsiz davom ettirishingiz mumkin. Bu amal uchun tizimga kiring.',
       _RussianStrings() =>
         'Смотреть можно без входа. Чтобы сделать это, войдите.',
       _ =>
@@ -4451,7 +4451,7 @@ class AppStrings {
 
   String get feedIntroAdd {
     return switch (this) {
-      _UzbekStrings() => 'Qo‘shish – ko‘rgan mushugingizni joylang',
+      _UzbekStrings() => 'Qoʻshish – koʻrgan mushugingizni joylang',
       _RussianStrings() => 'Добавить — расскажите о кошке, которую встретили',
       _ => 'Add – post a cat you saw',
     };
@@ -4460,7 +4460,7 @@ class AppStrings {
   String get feedIntroLostPets {
     return switch (this) {
       _UzbekStrings() =>
-        'Yo‘qolgan uy hayvonlari – uyga qaytishiga yordam bering',
+        'Yoʻqolgan uy hayvonlari – uyga qaytishiga yordam bering',
       _RussianStrings() => 'Потерянные питомцы — помогите им вернуться домой',
       _ => 'Lost pets – help them get home',
     };
@@ -4487,7 +4487,7 @@ class AppStrings {
 
   String get continueBrowsing {
     return switch (this) {
-      _UzbekStrings() => 'Ko‘rishni davom ettirish',
+      _UzbekStrings() => 'Koʻrishni davom ettirish',
       _RussianStrings() => 'Продолжить просмотр',
       _ => 'Continue browsing',
     };
@@ -4683,15 +4683,15 @@ class _UzbekStrings extends AppStrings {
           continueWithGoogle: 'Google bilan davom etish',
           createAnAccount: 'Hisob yaratish',
           createAccount: 'Hisob yaratish',
-          joinMushukistan: 'Mushukistanga qo‘shiling',
+          joinMushukistan: 'Mushukistanga qoʻshiling',
           nameOptional: 'Ism',
-          register: 'Ro‘yxatdan o‘tish',
+          register: 'Roʻyxatdan oʻtish',
           alreadyHaveAccount: 'Hisobingiz bormi?',
           language: 'Til',
           emailRequired: 'Email kiritilishi kerak.',
-          invalidEmail: 'To‘g‘ri email manzil kiriting.',
+          invalidEmail: 'Toʻgʻri email manzil kiriting.',
           passwordRequired: 'Parol kiritilishi kerak.',
-          passwordMin8: 'Parol kamida 8 ta belgidan iborat bo‘lishi kerak.',
+          passwordMin8: 'Parol kamida 8 ta belgidan iborat boʻlishi kerak.',
           nameTooLong: 'Ism 100 ta belgidan oshmasligi kerak.',
           verifyEmail: 'Emailni tasdiqlash',
           confirmYourEmail: 'Emailingizni tasdiqlang',
@@ -4700,21 +4700,21 @@ class _UzbekStrings extends AppStrings {
           verifyEmailWithAddress:
               'Kirishdan oldin {email} manzilini tasdiqlashimiz kerak.',
           devVerificationHelp:
-              'Bu development versiyada tasdiqlash havolasi backend orqali chiqariladi. Token mavjud bo‘lsa, quyidagi tezkor tasdiqlashdan foydalaning.',
+              'Bu development versiyada tasdiqlash havolasi backend orqali chiqariladi. Token mavjud boʻlsa, quyidagi tezkor tasdiqlashdan foydalaning.',
           verifyNow: 'Hozir tasdiqlash',
           resendVerification: 'Tasdiqlashni qayta yuborish',
           backToLogin: 'Kirishga qaytish',
-          sessionCheckFailed: 'Sessiyani tekshirib bo‘lmadi.',
+          sessionCheckFailed: 'Sessiyani tekshirib boʻlmadi.',
           retry: 'Qayta urinish',
-          continueToLogin: 'Kirishga o‘tish',
+          continueToLogin: 'Kirishga oʻtish',
           restoringSession: 'Sessiya tiklanmoqda...',
           pressBackAgainToExit: 'Chiqish uchun yana bir marta Orqaga bosing',
           feed: 'Lenta',
           map: 'Xarita',
-          add: 'Qo‘shish',
+          add: 'Qoʻshish',
           leaders: 'Yetakchilar',
           profile: 'Profil',
-          addObservation: 'Post qo‘shish',
+          addObservation: 'Post qoʻshish',
           chooseFromGallery: 'Galereyadan tanlash',
           takePhoto: 'Rasmga olish',
           refresh: 'Yangilash',
@@ -4722,11 +4722,11 @@ class _UzbekStrings extends AppStrings {
           cats: 'Mushuklar',
           vets: 'Veterinarlar',
           vetPharmacies: 'Veterinariya dorixonalari',
-          shops: 'Do‘konlar',
+          shops: 'Doʻkonlar',
           shelters: 'Shelterlar',
-          couldNotLoadPlaceMarkers: 'Joy markerlarini yuklab bo‘lmadi.',
-          couldNotLoadCatMarkers: 'Mushuk markerlarini yuklab bo‘lmadi.',
-          couldNotResolveLocation: 'Joylashuvni aniqlab bo‘lmadi.',
+          couldNotLoadPlaceMarkers: 'Joy markerlarini yuklab boʻlmadi.',
+          couldNotLoadCatMarkers: 'Mushuk markerlarini yuklab boʻlmadi.',
+          couldNotResolveLocation: 'Joylashuvni aniqlab boʻlmadi.',
           sourceOpenStreetMap: 'Manba: OpenStreetMap',
           sourceMushukistan: 'Manba: Mushukistan tasdiqlangan ma’lumotlari',
           recent: 'Yangi',
@@ -4734,32 +4734,32 @@ class _UzbekStrings extends AppStrings {
           nearby: 'Yaqin',
           needsHelp: 'Mushukka yordam kerak',
           injured: 'Jarohatlangan',
-          lostPets: 'Yo‘qolgan uy hayvonlari',
+          lostPets: 'Yoʻqolgan uy hayvonlari',
           today: 'Bugun',
           month: 'Oy',
           allTime: 'Hammasi',
-          noObservationsYet: 'Hali postlar yo‘q.',
+          noObservationsYet: 'Hali postlar yoʻq.',
           anonymous: 'Anonim',
           unnamedCat: 'Nomsiz mushuk',
           openPost: 'Postni ochish',
           like: 'Layk',
           unlike: 'Laykni olish',
           comments: 'Izohlar',
-          views: 'Ko‘rishlar',
+          views: 'Koʻrishlar',
           myObservations: 'Postlarim',
           myComments: 'Izohlarim',
           userObservations: 'Postlar',
           userComments: 'Izohlar',
-          noCommentsYet: 'Hali izohlar yo‘q.',
-          noActivityVisible: 'Bu foydalanuvchi faolligini ko‘rsatishni yopgan.',
-          noDescription: 'Tavsif yo‘q',
+          noCommentsYet: 'Hali izohlar yoʻq.',
+          noActivityVisible: 'Bu foydalanuvchi faolligini koʻrsatishni yopgan.',
+          noDescription: 'Tavsif yoʻq',
           privacy: 'Maxfiylik',
           allowPublicActivityView:
-              'Boshqalar faolligimni ko‘rishiga ruxsat berish',
+              'Boshqalar faolligimni koʻrishiga ruxsat berish',
           allowPublicActivityViewSubtitle:
               'Odamlar profilingizdan postlaringiz va izohlaringizni ochishi mumkin.',
           viewCommentsPrefix: '',
-          viewCommentsSuffix: ' ta izohni ko‘rish',
+          viewCommentsSuffix: ' ta izohni koʻrish',
           likes: 'layk',
           leaderboard: 'Yetakchilar',
           mostActive: 'Faol',
@@ -4767,7 +4767,7 @@ class _UzbekStrings extends AppStrings {
           day: 'Kun',
           week: 'Hafta',
           thisMonth: 'Shu oy',
-          noLeaderboardData: 'Hali yetakchilar ma’lumoti yo‘q.',
+          noLeaderboardData: 'Hali yetakchilar ma’lumoti yoʻq.',
           unnamedUser: 'Nomsiz foydalanuvchi',
           observations: 'postlar',
           settings: 'Sozlamalar',
@@ -4775,17 +4775,17 @@ class _UzbekStrings extends AppStrings {
           logout: 'Chiqish',
           confirmLogoutTitle: 'Chiqasizmi?',
           confirmLogoutMessage:
-              'Hisobingizdan foydalanishda davom etish uchun qayta kirishingiz kerak bo‘ladi.',
+              'Hisobingizdan foydalanishda davom etish uchun qayta kirishingiz kerak boʻladi.',
           cancel: 'Bekor qilish',
-          registered: 'Ro‘yxatdan o‘tgan',
+          registered: 'Roʻyxatdan oʻtgan',
           likesReceived: 'Olingan layklar',
           theme: 'Mavzu',
           themeAuto: 'Avto',
-          themeDark: 'Qorong‘i',
-          themeLight: 'Yorug‘',
-          saveChanges: 'O‘zgarishlarni saqlash',
-          changesSaved: 'O‘zgarishlar saqlandi.',
-          couldNotSaveChanges: 'O‘zgarishlarni saqlab bo‘lmadi.',
+          themeDark: 'Qorongʻi',
+          themeLight: 'Yorugʻ',
+          saveChanges: 'Oʻzgarishlarni saqlash',
+          changesSaved: 'Oʻzgarishlar saqlandi.',
+          couldNotSaveChanges: 'Oʻzgarishlarni saqlab boʻlmadi.',
         );
 }
 

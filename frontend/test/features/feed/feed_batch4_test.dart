@@ -641,7 +641,7 @@ void main() {
       expect(find.text('Больше публикаций нет.'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await _mount(tester, backend.client, language: AppLanguage.uzbek);
-      expect(find.text('Boshqa postlar yo‘q.'), findsOneWidget);
+      expect(find.text('Boshqa postlar yoʻq.'), findsOneWidget);
     });
   });
 }

@@ -62,9 +62,9 @@ VERIFICATION_EMAIL_COPY: dict[str, dict[str, str]] = {
         "yakunlash uchun email manzilingizni tasdiqlang.",
         "button": "Emailni tasdiqlash",
         "expires": "Havola {hours} davomida amal qiladi.",
-        "ignore_text": "Agar bu hisobni siz ochmagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring.",
-        "ignore_html": "Agar bu hisobni siz ochmagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring.",
-        "fallback": "Tugma ishlamayaptimi? Ushbu havolani nusxalab, brauzerga qo‘ying:",
+        "ignore_text": "Agar bu hisobni siz ochmagan boʻlsangiz, ushbu xatni e’tiborsiz qoldiring.",
+        "ignore_html": "Agar bu hisobni siz ochmagan boʻlsangiz, ushbu xatni e’tiborsiz qoldiring.",
+        "fallback": "Tugma ishlamayaptimi? Ushbu havolani nusxalab, brauzerga qoʻying:",
         "footer": "Bu Mushukistan’dan avtomatik yuborilgan xat.",
     },
 }

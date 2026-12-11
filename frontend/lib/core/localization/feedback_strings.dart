@@ -90,7 +90,7 @@ class FeedbackStrings {
             heading: 'Mushukistanni birga yaxshilaymiz',
             description:
                 'Mushukistan hali rivojlanmoqda. Xato topdingizmi yoki '
-                'g‘oyangiz bormi? Fikringizni bilishdan xursand bo‘lamiz.',
+                'gʻoyangiz bormi? Fikringizni bilishdan xursand boʻlamiz.',
             categoryLabel: 'Bu qanday fikr-mulohaza?',
             bug: 'Xato haqida xabar',
             suggestion: 'Yangi imkoniyat taklifi',
@@ -98,7 +98,7 @@ class FeedbackStrings {
             categoryRequired: 'Turini tanlang.',
             messageLabel: 'Xabaringiz',
             messageHint:
-                'Nima bo‘lganini yoki nimani ko‘rishni xohlashingizni yozing.',
+                'Nima boʻlganini yoki nimani koʻrishni xohlashingizni yozing.',
             messageRequired: 'Iltimos, xabar yozing.',
             messageTooShort: 'Kamida 10 ta belgi yozing.',
             send: 'Yuborish',
@@ -107,14 +107,14 @@ class FeedbackStrings {
                 'beradi.',
             backToProfile: 'Profilga qaytish',
             networkError:
-                'Mushukistan bilan aloqa o‘rnatib bo‘lmadi. Internetni '
-                'tekshirib, qayta urinib ko‘ring. Xabaringiz saqlanib turibdi.',
+                'Mushukistan bilan aloqa oʻrnatib boʻlmadi. Internetni '
+                'tekshirib, qayta urinib koʻring. Xabaringiz saqlanib turibdi.',
             sessionExpired:
                 'Seansingiz tugadi. Fikr yuborish uchun qayta kiring.',
             rateLimited: 'Yaqinda bir nechta xabar yubordingiz. Birozdan '
-                'keyin qayta urinib ko‘ring.',
-            genericError: 'Fikringizni yuborib bo‘lmadi. Qayta urinib '
-                'ko‘ring. Xabaringiz saqlanib turibdi.',
+                'keyin qayta urinib koʻring.',
+            genericError: 'Fikringizni yuborib boʻlmadi. Qayta urinib '
+                'koʻring. Xabaringiz saqlanib turibdi.',
           ),
         AppLanguage.russian => const FeedbackStrings(
             entryTitle: 'Обратная связь',

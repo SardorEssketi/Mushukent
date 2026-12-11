@@ -1960,7 +1960,7 @@ void main() {
       ),
       (
         AppLanguage.uzbek,
-        'Serverga ulanib bo‘lmadi',
+        'Serverga ulanib boʻlmadi',
         'Siz hisobingizdan chiqmadingiz.',
         'Qayta urinish',
       ),

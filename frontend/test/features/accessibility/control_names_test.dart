@@ -176,7 +176,7 @@ void main() {
       await showBell(tester, unread: 0, language: AppLanguage.russian);
       expect(find.byTooltip('Уведомления'), findsOneWidget);
       await showBell(tester, unread: 3, language: AppLanguage.uzbek);
-      expect(find.byTooltip('Bildirishnomalar, o‘qilmagan: 3'), findsOneWidget);
+      expect(find.byTooltip('Bildirishnomalar, oʻqilmagan: 3'), findsOneWidget);
       await showBell(tester, unread: 0, language: AppLanguage.uzbek);
       expect(find.byTooltip('Bildirishnomalar'), findsOneWidget);
       handle.dispose();
@@ -538,8 +538,8 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await mountAuthScreen(tester, const LoginScreen(),
           language: AppLanguage.uzbek);
-      expect(find.byTooltip('Parolni ko‘rsatish'), findsOneWidget);
-      await tester.tap(find.byTooltip('Parolni ko‘rsatish'));
+      expect(find.byTooltip('Parolni koʻrsatish'), findsOneWidget);
+      await tester.tap(find.byTooltip('Parolni koʻrsatish'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Parolni yashirish'), findsOneWidget);
     });

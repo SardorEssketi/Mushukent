@@ -167,7 +167,7 @@ void main() {
     expect(
         find.bySemanticsLabel('Elvet, veterinariya klinikasi'), findsOneWidget);
     expect(
-        find.bySemanticsLabel('Synthetic Pet Shop, zoodo‘kon'), findsOneWidget);
+        find.bySemanticsLabel('Synthetic Pet Shop, zoodoʻkon'), findsOneWidget);
     handle.dispose();
   });
 

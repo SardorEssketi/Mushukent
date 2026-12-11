@@ -84,18 +84,18 @@ PUSH_COPY = {
         "forum_comment": ("Mavzuingizga yangi javob", "Kimdir forumdagi mavzuingizga javob yozdi."),
         "forum_reply": ("Yangi javob", "Kimdir forumdagi izohingizga javob berdi."),
         "nearby_lost_pet": (
-            "Yaqinda jonivor yo‘qoldi",
-            "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yo‘qolgani e’lon qilindi.",
+            "Yaqinda jonivor yoʻqoldi",
+            "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yoʻqolgani e’lon qilindi.",
         ),
         "lost_pet_followup": (
-            "Yo‘qolgan jonivor haqida eslatma",
-            "Yo‘qolgan jonivor haqidagi savolni tekshiring.",
+            "Yoʻqolgan jonivor haqida eslatma",
+            "Yoʻqolgan jonivor haqidagi savolni tekshiring.",
         ),
         "adoption_followup": (
             "Yangi uy haqida eslatma",
             "Jonivorning yangi uyi haqidagi savolni tekshiring.",
         ),
-        "inactivity": ("Sizni sog‘indik", "Mushukistandagi yangiliklarni ko‘ring."),
+        "inactivity": ("Sizni sogʻindik", "Mushukistandagi yangiliklarni koʻring."),
         "publication_removed": (
             "Post olib tashlandi",
             "Moderator postlaringizdan birini olib tashladi.",

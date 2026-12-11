@@ -222,9 +222,9 @@ class _SourceTile extends StatelessWidget {
 List<String> _beforeTakingCat(AppLanguage language) {
   return switch (language) {
     AppLanguage.uzbek => [
-        'Mushuk egasiz ekaniga ishonch hosil qiling: yaqin atrofdagi odamlar, qo‘shnilar va mavjud e’lonlarni tekshiring.',
-        'Mushuk jarohatlangan, tajovuzkor yoki quturish alomatlariga o‘xshash holatda bo‘lsa, qo‘l bilan ushlamang; veterinariya xizmati yoki qarovsiz hayvonlarni tutish xizmatiga murojaat qiling.',
-        'Agar mushuk kimdandir olinayotgan bo‘lsa, beruvchi shaxsdan veterinariya hujjatlari bor-yo‘qligini so‘rang.',
+        'Mushuk egasiz ekaniga ishonch hosil qiling: yaqin atrofdagi odamlar, qoʻshnilar va mavjud e’lonlarni tekshiring.',
+        'Mushuk jarohatlangan, tajovuzkor yoki quturish alomatlariga oʻxshash holatda boʻlsa, qoʻl bilan ushlamang; veterinariya xizmati yoki qarovsiz hayvonlarni tutish xizmatiga murojaat qiling.',
+        'Agar mushuk kimdandir olinayotgan boʻlsa, beruvchi shaxsdan veterinariya hujjatlari bor-yoʻqligini soʻrang.',
       ],
     AppLanguage.russian => [
         'Убедитесь, что у кошки нет владельца: проверьте двор, соседей и существующие объявления.',
@@ -242,10 +242,10 @@ List<String> _beforeTakingCat(AppLanguage language) {
 List<String> _vetProcedure(AppLanguage language) {
   return switch (language) {
     AppLanguage.uzbek => [
-        'Mushukni imkon qadar tezroq veterinarga olib boring: umumiy ko‘rik, parazitlarga qarshi ishlov, emlash va sterilizatsiya masalasini tekshiring.',
-        'Doimiy yoki vaqtincha yashash joyingiz bo‘yicha davlat veterinariya xizmati vakiliga murojaat qilib, identifikatsiya va hisobga olish tartibini aniqlang.',
+        'Mushukni imkon qadar tezroq veterinarga olib boring: umumiy koʻrik, parazitlarga qarshi ishlov, emlash va sterilizatsiya masalasini tekshiring.',
+        'Doimiy yoki vaqtincha yashash joyingiz boʻyicha davlat veterinariya xizmati vakiliga murojaat qilib, identifikatsiya va hisobga olish tartibini aniqlang.',
         'Veterinariya pasportida hayvonning identifikatsiya raqami, egasi, emlashlar, davolash va profilaktika ishlari qayd etiladi.',
-        'Mushuk sotib olingan yoki hadya qilingan bo‘lsa, yangi egasi veterinariya xizmatida ro‘yxatdan o‘tkazish masalasini 7 kun ichida aniqlashi kerak.',
+        'Mushuk sotib olingan yoki hadya qilingan boʻlsa, yangi egasi veterinariya xizmatida roʻyxatdan oʻtkazish masalasini 7 kun ichida aniqlashi kerak.',
       ],
     AppLanguage.russian => [
         'Как можно быстрее покажите кошку ветеринару: общий осмотр, обработка от паразитов, вакцинация и вопрос стерилизации.',
@@ -265,10 +265,10 @@ List<String> _vetProcedure(AppLanguage language) {
 List<String> _homeRules(AppLanguage language) {
   return switch (language) {
     AppLanguage.uzbek => [
-        'Ko‘p qavatli uyning alohida kvartirasida qoidalarda 1 ta mushuk saqlashga ruxsat berilishi ko‘rsatilgan; qo‘shnilar va uy-joy mulkdorlari shirkati roziligi talab qilinishi mumkin.',
-        'Mushuklarni zinapoya, chordoq, yerto‘la, oshxona, balkon va boshqa umumiy foydalanish joylarida saqlamang.',
+        'Koʻp qavatli uyning alohida kvartirasida qoidalarda 1 ta mushuk saqlashga ruxsat berilishi koʻrsatilgan; qoʻshnilar va uy-joy mulkdorlari shirkati roziligi talab qilinishi mumkin.',
+        'Mushuklarni zinapoya, chordoq, yertoʻla, oshxona, balkon va boshqa umumiy foydalanish joylarida saqlamang.',
         'Mushukni tashlab ketish, qarovsiz qoldirish, jarohat yetkazish yoki azob berish taqiqlanadi.',
-        'Mushukni sotish, sotib olish, olib kelish yoki olib ketishda hayvon sog‘lig‘i haqidagi veterinariya hujjatlari va qonunchilikda talab qilingan boshqa hujjatlar kerak bo‘lishi mumkin.',
+        'Mushukni sotish, sotib olish, olib kelish yoki olib ketishda hayvon sogʻligʻi haqidagi veterinariya hujjatlari va qonunchilikda talab qilingan boshqa hujjatlar kerak boʻlishi mumkin.',
       ],
     AppLanguage.russian => [
         'В квартире многоэтажного дома по правилам можно держать одну кошку; может понадобиться согласие соседей и ТСЖ.',
@@ -288,7 +288,7 @@ List<String> _homeRules(AppLanguage language) {
 String _sourceNote(AppLanguage language) {
   return switch (language) {
     AppLanguage.uzbek =>
-      'Manbalar: Adliya huquqiy maslahat sahifasi, Hukumat portali va davlat veterinariya/qarovsiz hayvonlar bo‘yicha ma’lumotlar.',
+      'Manbalar: Adliya huquqiy maslahat sahifasi, Hukumat portali va davlat veterinariya/qarovsiz hayvonlar boʻyicha ma’lumotlar.',
     AppLanguage.russian =>
       'Источники: правовая консультация Adliya, правительственный портал и материалы о государственной ветеринарной службе/безнадзорных животных.',
     AppLanguage.english =>

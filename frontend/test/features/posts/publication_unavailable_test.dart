@@ -244,7 +244,7 @@ void main() {
     await _mount(tester, client,
         path: '/posts/$_id', language: AppLanguage.uzbek);
     expect(find.text('Bu nashr mavjud emas'), findsOneWidget);
-    expect(find.text('Lentaga o‘tish'), findsOneWidget);
+    expect(find.text('Lentaga oʻtish'), findsOneWidget);
   });
 
   testWidgets('the real HTTP client maps the backend 404 body to this state',
