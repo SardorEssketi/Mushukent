@@ -249,7 +249,7 @@ class _AdoptionPostCreateScreenState
                   maxLength: 100,
                   decoration: InputDecoration(
                     labelText: strings.petName,
-                    hintText: 'Mittens',
+                    hintText: strings.petNameHint,
                   ),
                   validator: (value) {
                     final name = value?.trim() ?? '';

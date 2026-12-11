@@ -756,6 +756,8 @@ The `/leaderboards` link still works.
   wrong string in Flutter's Russian bundle, which said «Остался 1 символ» for 21, 31 ... 91.
 - Support dynamic text scaling without layout breakage.
 - MVP languages: English, Russian, and Uzbek (EN / RU / UZ).
+- Every visible text, including field hints, comes in the app's language: the pet name field's example is
+  «Например, Барсик» / "For example, Mittens" / «Masalan, Barsik».
 
 9. Performance UX Targets
 -------------------------

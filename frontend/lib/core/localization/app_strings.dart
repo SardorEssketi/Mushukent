@@ -2249,6 +2249,15 @@ class AppStrings {
     };
   }
 
+  /// An example name in the pet name field; it was the English 'Mittens' everywhere (APP-09).
+  String get petNameHint {
+    return switch (this) {
+      _UzbekStrings() => 'Masalan, Barsik',
+      _RussianStrings() => 'Например, Барсик',
+      _ => 'For example, Mittens',
+    };
+  }
+
   String get petNameRequired {
     return switch (this) {
       _UzbekStrings() => 'Jonivor nomini kiriting.',

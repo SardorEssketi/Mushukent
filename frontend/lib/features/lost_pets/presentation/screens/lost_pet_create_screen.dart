@@ -264,7 +264,7 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
                   maxLength: 100,
                   decoration: InputDecoration(
                     labelText: strings.petsName,
-                    hintText: 'Mittens',
+                    hintText: strings.petNameHint,
                   ),
                   validator: (value) {
                     final name = value?.trim() ?? '';
