@@ -12,6 +12,9 @@ import 'image_upload_preprocessor.dart';
 typedef BlobUrlReleaser = void Function(String path);
 typedef HeifNormalizer = Future<Uint8List?> Function(String path);
 
+/// Shrinks a picked image in the browser (web only), or null when it cannot.
+typedef ImageDownscaler = Future<Uint8List?> Function(String path);
+
 enum SelectedImageFailure {
   readFailed,
   unsupportedFormat,
@@ -31,6 +34,7 @@ Future<List<PreparedImageUpload>> preparePickedXFilesForUpload(
   int limit = 5,
   BlobUrlReleaser releaseUrl = releaseBlobUrl,
   HeifNormalizer normalizeHeif = normalizeHeifFromPicker,
+  ImageDownscaler? downscale = browserImageDownscaler,
 }) async {
   final uploads = <PreparedImageUpload>[];
   for (var index = 0; index < files.length; index++) {
@@ -45,6 +49,7 @@ Future<List<PreparedImageUpload>> preparePickedXFilesForUpload(
           file,
           releaseUrl: releaseUrl,
           normalizeHeif: normalizeHeif,
+          downscale: downscale,
         ),
       );
     } catch (_) {
@@ -70,12 +75,14 @@ Future<PreparedImageUpload> preparePickedXFileForUpload(
   XFile file, {
   BlobUrlReleaser releaseUrl = releaseBlobUrl,
   HeifNormalizer normalizeHeif = normalizeHeifFromPicker,
+  ImageDownscaler? downscale = browserImageDownscaler,
   bool preserveTransparency = false,
 }) {
   return _prepareXFile(
     file,
     releaseUrl: releaseUrl,
     normalizeHeif: normalizeHeif,
+    downscale: downscale,
     preserveTransparency: preserveTransparency,
   );
 }
@@ -110,10 +117,13 @@ Future<PreparedImageUpload> _prepareXFile(
   XFile file, {
   required BlobUrlReleaser releaseUrl,
   required HeifNormalizer normalizeHeif,
+  required ImageDownscaler? downscale,
   bool preserveTransparency = false,
 }) async {
   try {
-    if (await file.length() > maxUploadImageBytes) {
+    final length = await file.length();
+    if (length >
+        (downscale == null ? maxUploadImageBytes : maxBrowserImageInputBytes)) {
       throw const SelectedImageException(SelectedImageFailure.tooLarge);
     }
     var bytes = await file.readAsBytes();
@@ -125,6 +135,16 @@ Future<PreparedImageUpload> _prepareXFile(
         );
       }
       bytes = converted;
+    } else if (downscale != null &&
+        length > browserDownscaleThresholdBytes &&
+        isSupportedUploadImage(bytes) &&
+        (!preserveTransparency || isJpegImage(bytes))) {
+      // E2E-10: a camera photo is shrunk by the browser before the Dart encoder sees it.
+      final smaller = await downscale(file.path);
+      if (smaller != null) bytes = smaller;
+    }
+    if (bytes.length > maxUploadImageBytes) {
+      throw const SelectedImageException(SelectedImageFailure.tooLarge);
     }
     return _prepareBytes(
       bytes: bytes,

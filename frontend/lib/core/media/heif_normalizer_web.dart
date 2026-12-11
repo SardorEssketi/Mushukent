@@ -10,7 +10,21 @@ import 'image_upload_preprocessor.dart';
 
 // Browser decoding is available on some platforms (including Safari), but is
 // not guaranteed. Return null when the browser cannot decode this HEIF image.
-Future<Uint8List?> normalizeHeifFromPicker(String path) async {
+Future<Uint8List?> normalizeHeifFromPicker(String path) =>
+    _drawBoundedJpeg(path, maxPixels: maxSourceImagePixels);
+
+/// Large phone photos (E2E-10): the browser decodes the picked file natively and draws it at
+/// most [uploadImageLongestSide] px on its longest side as a JPEG, instead of the Dart decoder
+/// working through a 12 MP or larger camera image. Null when the browser cannot decode it.
+Future<Uint8List?> downscaleImageInBrowser(String path) =>
+    _drawBoundedJpeg(path, maxPixels: maxBrowserSourceImagePixels);
+
+/// Used by the selected-image pipeline on the web only.
+const Future<Uint8List?> Function(String path)? browserImageDownscaler =
+    downscaleImageInBrowser;
+
+Future<Uint8List?> _drawBoundedJpeg(String path,
+    {required int maxPixels}) async {
   if (!path.startsWith('blob:')) {
     return null;
   }
@@ -37,7 +51,7 @@ Future<Uint8List?> normalizeHeifFromPicker(String path) async {
     if (width <= 0 || height <= 0) {
       return null;
     }
-    if (width * height > maxSourceImagePixels) {
+    if (width * height > maxPixels) {
       throw const ImagePreparationException(ImagePreparationFailure.tooLarge);
     }
     final scale = (width > height ? width : height) > uploadImageLongestSide

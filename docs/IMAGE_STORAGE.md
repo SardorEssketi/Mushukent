@@ -20,6 +20,10 @@ This document defines the canonical image upload and storage design for MVP. It 
    `blob:` URLs are temporary transport handles only: the client reads the bytes first and then
    revokes the URL. Drafts, previews, retries, and multipart uploads retain bytes, never Blob URLs
    or filesystem paths.
+   The Web picker does not resize, so a picked JPEG or PNG over 2 MB (up to 40 MB and 50
+   megapixels) is first drawn by the browser's own decoder at a 1920 px longest side as a JPEG;
+   a typical 12 MP, 10+ MB phone photo then uploads like on Android (E2E-10). Transparent PNG
+   avatars skip this step. If the browser cannot decode the file, the usual 10 MB limit applies.
 2. Client sends a multipart request to backend endpoint (`POST /api/v1/posts`) with image bytes and metadata.
 3. Backend validates authentication and request payload.
 4. The API reads at most 10 MB plus one byte per file, rejects more than five files before
