@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/location/location_failure_dialog.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/media/image_picker_options.dart';
 import '../../../../core/media/photo_limit_notice.dart';
@@ -124,8 +125,8 @@ class _AddObservationDetailsScreenState
       _error = null;
     });
     try {
-      final location =
-          await ref.read(locationServiceProvider).resolveCurrentLocation();
+      final service = ref.read(locationServiceProvider);
+      final result = await service.locate();
       if (!mounted) return;
       if (ref.read(addObservationControllerProvider).publicationId !=
           attemptId) {
@@ -134,8 +135,17 @@ class _AddObservationDetailsScreenState
       if (ref.read(addObservationControllerProvider).locked) {
         return;
       }
+      final location = result.point;
       if (location == null) {
-        setState(() => _error = strings.couldNotResolveYourLocation);
+        // QA P5: say why and offer the settings or the map picker.
+        setState(() => _locating = false);
+        await explainLocationFailure(
+          context,
+          strings: strings,
+          failure: result.failure!,
+          service: service,
+          onChooseOnMap: () => context.push('/add/location'),
+        );
       } else {
         ref
             .read(addObservationControllerProvider.notifier)

@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/lifecycle/app_resume.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/location/location_failure_dialog.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
@@ -477,16 +478,21 @@ class _MapScreenState extends ConsumerState<MapScreen>
       return;
     }
     setState(() => _requestingLocation = true);
-    final location = await LocationService().resolveCurrentLocation();
+    final service = ref.read(locationServiceProvider);
+    final result = await service.locate();
     if (!mounted) {
       return;
     }
     setState(() => _requestingLocation = false);
+    final location = result.point;
     if (location == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(ref.read(appStringsProvider).couldNotResolveLocation),
-        ),
+      // QA P5: "could not determine" read like a GPS fault after a refused permission, and a
+      // second refusal did nothing at all.
+      await explainLocationFailure(
+        context,
+        strings: ref.read(appStringsProvider),
+        failure: result.failure!,
+        service: service,
       );
       return;
     }

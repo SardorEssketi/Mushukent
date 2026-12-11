@@ -1160,6 +1160,53 @@ class AppStrings {
         _ => 'Location selected',
       };
 
+  /// Location could not be used (QA P5).
+  String get locationAccessTitle => switch (this) {
+        _UzbekStrings() => 'Joylashuvni aniqlab boʻlmadi',
+        _RussianStrings() => 'Не удалось определить место',
+        _ => 'Could not find your location',
+      };
+
+  String get locationDeniedMessage => switch (this) {
+        _UzbekStrings() =>
+          'Mushukistanga joylashuvni aniqlashga ruxsat berilmadi. Keyingi urinishda ruxsat berishingiz mumkin.',
+        _RussianStrings() =>
+          'Вы не разрешили Mushukistan определять местоположение. Разрешить можно при следующей попытке.',
+        _ =>
+          'Mushukistan was not allowed to use your location. You can allow it on the next try.',
+      };
+
+  String get locationDeniedForeverMessage => switch (this) {
+        _UzbekStrings() =>
+          'Telefon sozlamalarida Mushukistan uchun joylashuvga ruxsat oʻchirilgan. Uni sozlamalarda yoqish mumkin.',
+        _RussianStrings() =>
+          'Доступ к геолокации для Mushukistan выключен в настройках телефона. Его можно включить там.',
+        _ =>
+          'Location access for Mushukistan is turned off in your phone settings. You can turn it on there.',
+      };
+
+  String get locationServicesOffMessage => switch (this) {
+        _UzbekStrings() =>
+          'Telefoningizda joylashuv xizmati oʻchirilgan. Uni sozlamalarda yoqish mumkin.',
+        _RussianStrings() =>
+          'Геолокация на телефоне выключена. Её можно включить в настройках.',
+        _ => 'Location is turned off on your phone. You can turn it on in settings.',
+      };
+
+  String get locationUnavailableMessage => switch (this) {
+        _UzbekStrings() =>
+          'Telefon joylashuvni aniqlay olmadi. Qayta urinib koʻring.',
+        _RussianStrings() =>
+          'Телефон не смог определить местоположение. Попробуйте ещё раз.',
+        _ => 'Your phone could not determine the location. Try again.',
+      };
+
+  String get openPhoneSettings => switch (this) {
+        _UzbekStrings() => 'Sozlamalarni ochish',
+        _RussianStrings() => 'Открыть настройки',
+        _ => 'Open settings',
+      };
+
   String get chooseOnMap => switch (this) {
         _UzbekStrings() => 'Xaritadan tanlash',
         _RussianStrings() => 'Выбрать на карте',
@@ -4035,6 +4082,8 @@ class AppStrings {
       _ => 'Adoption – find or give a home',
     };
   }
+
+  String get close => feedIntroClose;
 
   String get feedIntroClose {
     return switch (this) {

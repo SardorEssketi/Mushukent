@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/location/location_failure_dialog.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
@@ -48,16 +49,17 @@ class _AddObservationLocationScreenState
       _resolvingCurrentLocation = true;
     });
     try {
-      final location =
-          await ref.read(locationServiceProvider).resolveCurrentLocation();
+      final service = ref.read(locationServiceProvider);
+      final result = await service.locate();
+      final location = result.point;
       if (location == null) {
+        // QA P5: this is the map picker already, so only the reason and the settings.
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                ref.read(appStringsProvider).couldNotResolveYourLocation,
-              ),
-            ),
+          await explainLocationFailure(
+            context,
+            strings: ref.read(appStringsProvider),
+            failure: result.failure!,
+            service: service,
           );
         }
         return;

@@ -40,6 +40,12 @@ class AuthorizedLocationFake extends LocationService {
   }
 
   @override
+  Future<LocateResult> locate() async {
+    permissionRequests++;
+    throw StateError('Automatic alerts must not request permission');
+  }
+
+  @override
   Future<bool> openSettings() async {
     settings++;
     return true;

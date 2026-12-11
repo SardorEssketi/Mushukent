@@ -473,6 +473,52 @@ void main() {
     expect(find.text('secret-help-id'), findsNothing);
   });
 
+  for (final (failure, settings) in [
+    (LocateFailure.denied, false),
+    (LocateFailure.deniedForever, true),
+  ]) {
+    testWidgets('a refused location says why and offers the way on ($failure)',
+        (tester) async {
+      // QA P5: a refused permission used to leave the form silent.
+      _size(tester, 800);
+      final location = _TestLocationService(failure: failure);
+      final container = ProviderContainer(overrides: [
+        mushukistanApiProvider
+            .overrideWithValue(MushukistanApi(client: FakeApiClient())),
+        locationServiceProvider.overrideWithValue(location),
+      ]);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: AddObservationDetailsScreen()),
+      ));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Use current location'));
+      await tester.tap(find.text('Use current location'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('location-failure-dialog')),
+          findsOneWidget);
+      expect(
+          find.text(settings
+              ? 'Location access for Mushukistan is turned off in your phone settings. You can turn it on there.'
+              : 'Mushukistan was not allowed to use your location. You can allow it on the next try.'),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('location-failure-map')), findsOneWidget);
+      expect(find.byKey(const ValueKey('location-failure-settings')),
+          settings ? findsOneWidget : findsNothing);
+      if (settings) {
+        await tester
+            .tap(find.byKey(const ValueKey('location-failure-settings')));
+        await tester.pumpAndSettle();
+        expect(location.settingsOpened, 1);
+      }
+      expect(
+          container.read(addObservationControllerProvider).hasLocation, isFalse);
+    });
+  }
+
   testWidgets('current location selection and removal keep form draft',
       (tester) async {
     _size(tester, 800);
@@ -561,9 +607,25 @@ void main() {
 }
 
 class _TestLocationService extends LocationService {
+  _TestLocationService({this.failure});
+
+  final LocateFailure? failure;
+  var settingsOpened = 0;
+
   @override
   Future<GeoPoint?> resolveCurrentLocation() async =>
       const GeoPoint(latitude: 41.31, longitude: 69.28);
+
+  @override
+  Future<LocateResult> locate() async => failure == null
+      ? const LocateResult.found(GeoPoint(latitude: 41.31, longitude: 69.28))
+      : LocateResult.failed(failure!);
+
+  @override
+  Future<bool> openSettings() async {
+    settingsOpened++;
+    return true;
+  }
 }
 
 class _EntryPicker extends ImagePickerPlatform {

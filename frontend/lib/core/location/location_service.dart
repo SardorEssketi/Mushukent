@@ -21,6 +21,18 @@ enum AuthorizedLocationStatus {
   authorized,
 }
 
+/// Why a location could not be found (QA P5: every case used to look like a GPS error).
+enum LocateFailure { unsupported, denied, deniedForever, servicesOff, unavailable }
+
+/// Either a [point] or the [failure] that explains its absence.
+class LocateResult {
+  const LocateResult.found(GeoPoint this.point) : failure = null;
+  const LocateResult.failed(LocateFailure this.failure) : point = null;
+
+  final GeoPoint? point;
+  final LocateFailure? failure;
+}
+
 class LocationService {
   static const GeoPoint fallbackLocation = GeoPoint(
     latitude: 41.2995,
@@ -78,6 +90,45 @@ class LocationService {
   }
 
   Future<bool> openSettings() => Geolocator.openAppSettings();
+
+  /// The phone's location switch, for [LocateFailure.servicesOff].
+  Future<bool> openLocationSettings() => Geolocator.openLocationSettings();
+
+  /// Asks for permission when needed (an explicit tap only) and returns the position, or why
+  /// there is none.
+  Future<LocateResult> locate() async {
+    try {
+      if (!kIsWeb && !Platform.isAndroid && !Platform.isIOS) {
+        return const LocateResult.failed(LocateFailure.unsupported);
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        return const LocateResult.failed(LocateFailure.servicesOff);
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.deniedForever) {
+        return const LocateResult.failed(LocateFailure.deniedForever);
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.unableToDetermine) {
+        return const LocateResult.failed(LocateFailure.denied);
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      return LocateResult.found(GeoPoint(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      ));
+    } catch (_) {
+      return const LocateResult.failed(LocateFailure.unavailable);
+    }
+  }
 
   Future<GeoPoint?> resolveCurrentLocation() async {
     try {

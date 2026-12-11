@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/location/location_failure_dialog.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/media/image_picker_options.dart';
 import '../../../../core/media/photo_limit_notice.dart';
@@ -132,13 +133,16 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
     if (confirmed != true || !mounted) {
       return;
     }
-    final location = await LocationService().resolveCurrentLocation();
+    final result = await LocationService().locate();
     if (!mounted) {
       return;
     }
+    final location = result.point;
     if (location == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.couldNotResolveYourLocation)),
+      await explainLocationFailure(
+        context,
+        strings: strings,
+        failure: result.failure!,
       );
       return;
     }

@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/location/location_failure_dialog.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/media/image_picker_options.dart';
 import '../../../../core/media/photo_limit_notice.dart';
@@ -362,11 +363,15 @@ class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
       _locating = true;
     });
     try {
-      final location = await LocationService().resolveCurrentLocation();
+      final result = await LocationService().locate();
+      final location = result.point;
       if (location == null) {
+        // QA P5: the reason and, where it helps, the settings; the map is right here.
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(widget.strings.couldNotResolveLocation)),
+          await explainLocationFailure(
+            context,
+            strings: widget.strings,
+            failure: result.failure!,
           );
         }
         return;
