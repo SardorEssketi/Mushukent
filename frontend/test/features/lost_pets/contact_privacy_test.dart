@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -150,6 +151,24 @@ void main() {
         .toList();
     expect(
         paths, ['lost-pets/pet-1/contact-reveal', 'lost-pets/pet-1/contact']);
+    // QA P26: the number and the choices first; nothing leaves the app yet.
+    expect(find.byKey(const ValueKey('contact-sheet-phone')), findsOneWidget);
+    expect(find.byKey(const ValueKey('contact-sheet-call')), findsOneWidget);
+    expect(find.text('Telegram @owner_handle'), findsOneWidget);
+    String? copied;
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.tap(find.byKey(const ValueKey('contact-sheet-copy')));
+    await tester.pumpAndSettle();
+    expect(find.text('Number copied'), findsOneWidget);
+    expect(copied, '+998 90 123 45 67');
     expect(find.text('+998 90 123 45 67'), findsOneWidget);
     expect(find.text('@owner_handle'), findsOneWidget);
   });

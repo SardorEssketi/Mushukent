@@ -279,6 +279,10 @@ The `/leaderboards` link still works.
 - Lost Pet detail: another signed-in user can select Contact Owner to use the
   published phone number. Guests are asked to sign in before the contact event
   is recorded or the phone action proceeds.
+  After the contact is revealed a sheet shows the number (selectable) with «Позвонить», «Telegram
+  @…» (when the owner has one) and «Скопировать номер» («Номер скопирован»); nothing leaves the app
+  until one is chosen (QA P26). The rehoming detail's «Связаться» works the same way; the separate
+  Telegram button still opens Telegram directly.
 - A due owner follow-up appears in app with exactly Yes and No. Yes removes the
   resolved Lost Pet from Feed and Map. The owner can find active and resolved
   Lost Pets in the existing Profile area.

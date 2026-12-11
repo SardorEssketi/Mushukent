@@ -3730,6 +3730,19 @@ class AppStrings {
     };
   }
 
+  /// The contact sheet (QA P26).
+  String get copyPhoneNumber => switch (this) {
+        _UzbekStrings() => 'Raqamni nusxalash',
+        _RussianStrings() => 'Скопировать номер',
+        _ => 'Copy number',
+      };
+
+  String get phoneNumberCopied => switch (this) {
+        _UzbekStrings() => 'Raqam nusxalandi',
+        _RussianStrings() => 'Номер скопирован',
+        _ => 'Number copied',
+      };
+
   String get call {
     return switch (this) {
       _UzbekStrings() => "Qo'ng'iroq qilish",

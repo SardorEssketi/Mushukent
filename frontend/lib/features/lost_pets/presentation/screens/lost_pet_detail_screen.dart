@@ -10,7 +10,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
-import '../../../../core/widgets/marker_detail_actions.dart';
+import '../../../../core/widgets/contact_choice_sheet.dart';
 import '../../../../core/widgets/publication_unavailable.dart';
 import '../../../comments/presentation/screens/comments_screen.dart';
 import '../../../auth/application/auth_controller.dart';
@@ -239,8 +239,13 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
         final handle = contact.telegramUsername;
         if (handle != null) await _openTelegram(handle);
       } else {
-        await launchPublicPhone(context,
-            phone: contact.phoneNumber, strings: strings);
+        await showContactChoiceSheet(
+          context,
+          strings: strings,
+          phone: contact.phoneNumber,
+          telegramUsername: contact.telegramUsername,
+          openTelegram: _openTelegram,
+        );
       }
     } on MushukistanApiException catch (error) {
       if (error.code == 'LOST_PET_NOT_ACTIVE') {
