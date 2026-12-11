@@ -280,7 +280,7 @@ The `/leaderboards` link still works.
 - Interactions:
 - permission prompts for camera/gallery.
 - the ordinary-post form offers current location and a bounded, tappable Tashkent map picker.
-- tapping Lost Pet checks for a valid Uzbekistan phone number; if missing or invalid, show a Lost-Pet-specific prompt with an Edit Profile action.
+- tapping Lost Pet checks for a valid Uzbekistan phone number; if missing or invalid, show a Lost-Pet-specific prompt with an Edit Profile action. Saving the phone there returns to the Lost Pet (or rehoming) form with its draft; leaving Edit Profile without saving returns to Add.
 - Find a new home applies the same phone check with its own requirement message before opening the existing rehoming form.
 - The owner can mark a rehoming post complete directly, with confirmation, and
   reopen it from its detail page. Rehomed posts leave Feed and remain in Profile;
@@ -298,11 +298,15 @@ The `/leaderboards` link still works.
   - pet name field
   - last-seen location selected by pointing on a map
   - additional information text field
-  - explicit consent to show the profile phone number publicly
+  - a notice naming the profile phone number that signed-in users will see (the profile phone is
+    the consent, CONTACT_PRIVACY.md; there is no checkbox)
   - submit button
 - Interactions:
   - add/remove photos
-  - tap the map or use the current-location shortcut to set last-seen location
+  - tap the map or use the current-location shortcut to set last-seen location; on touch screens
+    one finger scrolls the form and the map moves and zooms with two fingers (a hint says so)
+  - the form opens without dialogs; after a successful submit the app offers nearby alerts and
+    notifications, one dialog at a time
   - submit -> lost pet appears in Feed with Lost Pet tag
 - Validation:
   - profile phone number required before opening create flow

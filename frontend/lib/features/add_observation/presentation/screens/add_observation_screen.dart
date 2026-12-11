@@ -55,7 +55,9 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
         ),
       );
       if (editProfile == true && mounted) {
-        context.go('/profile/edit');
+        // After the phone is saved the user comes back to this form (QA P7, E2E-08).
+        context.go(Uri(path: '/profile/edit', queryParameters: {'return': path})
+            .toString());
       }
     } catch (_) {
       if (mounted) {

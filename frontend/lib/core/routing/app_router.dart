@@ -455,7 +455,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(
                     path: 'edit',
-                    builder: (context, state) => const EditProfileScreen(),
+                    builder: (context, state) => EditProfileScreen(
+                      returnTo: EditProfileScreen.validReturn(
+                          state.uri.queryParameters['return']),
+                    ),
                   ),
                   // The guide is public (QA W4): the old address opens it for guests too.
                   GoRoute(

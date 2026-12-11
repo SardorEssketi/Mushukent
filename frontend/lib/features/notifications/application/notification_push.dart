@@ -379,8 +379,10 @@ class _NotificationLifecycleState extends ConsumerState<NotificationLifecycle>
     if (!mounted) return;
     final navigator = widget.router.routerDelegate.navigatorKey.currentContext;
     if (navigator == null || !navigator.mounted) return;
+    // A published lost-pet listing is also when nearby alerts are offered (QA P6).
     await askForNotificationsOnce(navigator, ref,
-        includeNearby: false, promptContext: promptContext);
+        includeNearby: promptContext == PushPromptContext.lostPet,
+        promptContext: promptContext);
   }
 
   void _handlePush(RemoteMessage message) {

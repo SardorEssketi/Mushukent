@@ -245,10 +245,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Feed destination'), findsOneWidget);
-      // REV-03: a rehoming post asks for notifications like a cat post; a Lost Pet post
-      // already asked when its form opened.
+      // REV-03: a rehoming post asks for notifications like a cat post. A Lost Pet post asks
+      // (with nearby alerts) once it is published, not when its form opens (QA P6).
       expect(container.read(pushPromptRequestProvider),
-          t.lost ? isNull : PushPromptContext.adoptionPost);
+          t.lost ? PushPromptContext.lostPet : PushPromptContext.adoptionPost);
       final posts = client.calls.where((c) => c.method == 'POST').toList();
       expect(posts, hasLength(1));
       // The consent field is not sent at all.

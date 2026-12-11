@@ -3927,6 +3927,13 @@ class AppStrings {
     };
   }
 
+  /// Under the embedded map of the lost-pet form (QA P8).
+  String get twoFingersMoveMap => switch (this) {
+        _UzbekStrings() => 'Xaritani ikki barmoq bilan surish mumkin.',
+        _RussianStrings() => 'Карту можно двигать двумя пальцами.',
+        _ => 'Move the map with two fingers.',
+      };
+
   // --- Not-found page (QA W2, E2E-13) ---------------------------------------------------------
 
   String get pageNotFoundTitle => switch (this) {

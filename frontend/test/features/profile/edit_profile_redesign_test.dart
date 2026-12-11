@@ -37,6 +37,7 @@ Future<(ProviderContainer, GoRouter)> _mount(
   FakeApiClient client, {
   String? avatarUrl,
   AppLanguage language = AppLanguage.english,
+  String? returnTo,
 }) async {
   final container = ProviderContainer(overrides: [
     mushukistanApiProvider.overrideWithValue(MushukistanApi(client: client)),
@@ -50,7 +51,18 @@ Future<(ProviderContainer, GoRouter)> _mount(
       path: '/profile',
       builder: (_, __) => const Scaffold(body: Text('Profile home')),
       routes: [
-        GoRoute(path: 'edit', builder: (_, __) => const EditProfileScreen()),
+        GoRoute(
+            path: 'edit',
+            builder: (_, __) => EditProfileScreen(returnTo: returnTo)),
+      ],
+    ),
+    GoRoute(
+      path: '/add',
+      builder: (_, __) => const Scaffold(body: Text('Add home')),
+      routes: [
+        GoRoute(
+            path: 'lost-pet',
+            builder: (_, __) => const Scaffold(body: Text('Lost pet form'))),
       ],
     ),
   ]);
@@ -159,6 +171,29 @@ void main() {
     expect(body['bio'], 'New bio');
     expect(find.text('Profile home'), findsOneWidget);
     expect(find.text('Changes saved.'), findsOneWidget);
+  });
+
+  // QA P7 / E2E-08: the phone gate of the lost-pet form sends the user here; saving the phone
+  // goes back to the form, not to Profile.
+  testWidgets('saving after the phone gate returns to the lost-pet form',
+      (tester) async {
+    _size(tester, 800);
+    final client = FakeApiClient();
+    client.setHandler('PATCH', 'users/me', (_) => _profile());
+    await _mount(tester, client, returnTo: '/add/lost-pet');
+    await tester.enterText(find.byType(TextFormField).at(1), '+998901234567');
+    await _save(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Lost pet form'), findsOneWidget);
+    expect(find.text('Profile home'), findsNothing);
+  });
+
+  test('only the phone-gated forms are accepted as a return target', () {
+    expect(EditProfileScreen.validReturn('/add/lost-pet'), '/add/lost-pet');
+    expect(EditProfileScreen.validReturn('/add/adoption'), '/add/adoption');
+    expect(EditProfileScreen.validReturn('https://evil.example/'), isNull);
+    expect(EditProfileScreen.validReturn('/profile'), isNull);
+    expect(EditProfileScreen.validReturn(null), isNull);
   });
 
   testWidgets('clearing optional phone and Telegram sends empty values',

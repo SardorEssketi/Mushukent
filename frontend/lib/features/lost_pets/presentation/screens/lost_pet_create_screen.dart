@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,10 +55,6 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
         });
       });
     }
-    // Natural moment for the deferred, one-time notification prompt.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(askForNotificationsOnce(context, ref));
-    });
   }
 
   @override
@@ -138,10 +135,17 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
       return;
     }
     setState(() => _error = null);
-    final published = await _draft.submit(strings: strings);
+    // Read before the await: the screen may be gone when publishing ends (APP-01).
+    final draftController = _draft;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final published = await draftController.submit(strings: strings);
     if (!published) return;
-    ref.invalidate(feedPostsProvider);
-    _draft.reset();
+    container.invalidate(feedPostsProvider);
+    draftController.reset();
+    // Nearby alerts and push are offered once the listing is out, not before the owner can
+    // start it (QA P6): one dialog at a time, over whatever page is visible then.
+    container.read(pushPromptRequestProvider.notifier).state =
+        PushPromptContext.lostPet;
     if (mounted) {
       final messenger = ScaffoldMessenger.of(context);
       context.go('/feed');
@@ -392,6 +396,17 @@ class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
                 ),
                 minZoom: 11,
                 maxZoom: 18,
+                // Inside a scrolling form one finger must scroll the page (QA P8): on touch
+                // screens the map moves and zooms with two fingers; the mouse wheel scrolls.
+                interactionOptions: const InteractionOptions(
+                  flags: kIsWeb
+                      ? InteractiveFlag.drag |
+                          InteractiveFlag.pinchZoom |
+                          InteractiveFlag.doubleTapZoom
+                      : InteractiveFlag.pinchMove |
+                          InteractiveFlag.pinchZoom |
+                          InteractiveFlag.doubleTapZoom,
+                ),
                 onTap: (_, point) {
                   widget.onSelected(
                     GeoPoint(
@@ -441,6 +456,24 @@ class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
             ),
           ],
         ),
+        if (!kIsWeb) ...[
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(Icons.pan_tool_outlined,
+                  size: 18, color: colorScheme.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.strings.twoFingersMoveMap,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 10),
         Row(
           children: [
