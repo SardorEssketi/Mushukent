@@ -580,16 +580,19 @@ class MushukistanApi {
     );
   }
 
+  /// [mine]: only the signed-in user's own topics (UX-01).
   Future<ApiPage<ForumTopicData>> listForumTopics({
     String? category,
     int limit = 20,
     String? cursor,
+    bool mine = false,
   }) {
     return _client.get<ApiPage<ForumTopicData>>(
       'forum/topics',
       queryParameters: <String, dynamic>{
         'limit': limit,
         if (category != null) 'category': category,
+        if (mine) 'mine': true,
         if (cursor != null) 'cursor': cursor,
       },
       decoder: (json) => ApiPage.fromJson(
@@ -2095,6 +2098,7 @@ class CommentData {
     this.parentCommentId,
     this.editedAt,
     this.editUntil,
+    this.forumTopicTitle,
   });
 
   final String id;
@@ -2108,6 +2112,9 @@ class CommentData {
   final DateTime createdAt;
   final DateTime? editedAt;
   final DateTime? editUntil;
+
+  /// The topic of a forum reply; only in a user's comment list (E2E-09).
+  final String? forumTopicTitle;
 
   CommentData copyWith({
     String? content,
@@ -2125,6 +2132,7 @@ class CommentData {
       createdAt: createdAt,
       editedAt: editedAt ?? this.editedAt,
       editUntil: editUntil,
+      forumTopicTitle: forumTopicTitle,
     );
   }
 
@@ -2142,6 +2150,7 @@ class CommentData {
       createdAt: _readDateTime(map['created_at']),
       editedAt: _readDateTimeOrNull(map['edited_at']),
       editUntil: _readDateTimeOrNull(map['edit_until']),
+      forumTopicTitle: _readStringOrNull(map['forum_topic_title']),
     );
   }
 }

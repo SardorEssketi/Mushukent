@@ -50,6 +50,47 @@ void main() {
     });
   });
 
+  testWidgets('a forum reply names its topic (E2E-09)', (tester) async {
+    final client = FakeApiClient()
+      ..setHandler(
+          'GET',
+          'users/bob/comments',
+          (_) => {
+                'items': [
+                  {
+                    ..._comment('c-forum', 'Try a humidifier'),
+                    'forum_topic_id': 'topic-1',
+                    'forum_topic_title': 'My cat sneezes',
+                  },
+                ],
+                'limit': 50,
+              });
+    final container = ProviderContainer(overrides: [
+      apiClientProvider.overrideWithValue(client),
+      authRepositoryProvider.overrideWithValue(FakeAuthRepository(
+        restoreResult: SessionRestoreSuccess(
+            AuthSession.restored(accessToken: 'token', user: testUser())),
+      )),
+      googleIdentityTokenProvider
+          .overrideWithValue(FakeGoogleIdentityTokenProvider()),
+    ]);
+    addTearDown(container.dispose);
+    await container.read(authControllerProvider.notifier).restoreSession();
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(
+          home: UserCommentsScreen(userId: 'bob', isCurrentUser: true)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Forum: “My cat sneezes” · '), findsOneWidget);
+    expect(
+        commentActivityRoute(CommentData.fromJson({
+          ..._comment('c', 'x'),
+          'forum_topic_id': 'topic-1',
+        })),
+        '/forum/topics/topic-1?comments=1');
+  });
+
   testWidgets(
       'My comments opens ordinary, Needs Help, Lost Pet and Adoption targets',
       (tester) async {

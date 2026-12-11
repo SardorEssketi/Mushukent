@@ -74,6 +74,15 @@ class ForumScreen extends ConsumerWidget {
         automaticallyImplyLeading: false,
         title: Text(strings.get('title')),
         actions: [
+          // UX-01: own topics live in "Your activities" (Profile), Forum tab.
+          if (ref.watch(
+              authControllerProvider.select((state) => state.isAuthenticated)))
+            IconButton(
+              key: const ValueKey('forum-my-topics'),
+              icon: const Icon(Icons.person_outline),
+              tooltip: strings.get('my_topics'),
+              onPressed: () => context.go('/profile/activity?tab=forum'),
+            ),
           // PLAN_BATCH3B 0.7: the public Community Guidelines page.
           IconButton(
             key: const ValueKey('forum-guidelines'),

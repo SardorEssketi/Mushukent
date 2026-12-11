@@ -262,8 +262,13 @@ class UserCommentsScreen extends ConsumerWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: Text(MaterialLocalizations.of(context)
-                      .formatMediumDate(comment.createdAt.toLocal())),
+                  subtitle: Text([
+                    // E2E-09: a forum reply says which topic it is in.
+                    if (comment.forumTopicTitle != null)
+                      strings.inForumTopic(comment.forumTopicTitle!),
+                    MaterialLocalizations.of(context)
+                        .formatMediumDate(comment.createdAt.toLocal()),
+                  ].join(' · ')),
                   trailing:
                       route == null ? null : const Icon(Icons.chevron_right),
                   onTap: route == null ? null : () => context.push(route),

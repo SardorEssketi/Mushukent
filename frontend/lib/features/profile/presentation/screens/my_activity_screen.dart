@@ -5,6 +5,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../adoption_posts/presentation/screens/my_adoption_posts_screen.dart';
 import '../../../auth/application/auth_controller.dart';
+import '../../../forum/presentation/screens/my_forum_topics_list.dart';
 import '../../../lost_pets/presentation/screens/my_lost_pets_screen.dart';
 import 'user_activity_screen.dart';
 
@@ -14,7 +15,8 @@ enum MyActivityTab {
   cats('cats'),
   needsHelp('needs-help'),
   lostPets('lost-pets'),
-  rehoming('rehoming');
+  rehoming('rehoming'),
+  forum('forum');
 
   const MyActivityTab(this.query);
 
@@ -31,11 +33,12 @@ enum MyActivityTab {
         needsHelp => strings.activityTabNeedsHelp,
         lostPets => strings.activityTabLostPets,
         rehoming => strings.activityTabRehoming,
+        forum => strings.activityTabForum,
       };
 }
 
 /// "Your activities": the user's own cat posts, needs-help posts, lost-pet
-/// reports and rehoming posts, one tab each. Each tab is the same list the
+/// reports, rehoming posts and forum topics (UX-01), one tab each. Each tab is the same list the
 /// old separate screens showed; a tab is built (and loads) only when first
 /// opened and then stays alive, keeping its scroll position.
 ///
@@ -87,10 +90,13 @@ class _MyActivityScreenState extends ConsumerState<MyActivityScreen>
           .then((page) => page.items)),
       has(api.listMyLostPets(limit: 1).then((page) => page.items)),
       has(api.listMyAdoptionPosts(limit: 1).then((page) => page.items)),
+      has(api.listForumTopics(limit: 1, mine: true).then((page) => page.items)),
     ]);
     final first = found.indexOf(true);
     // Leave a tab the user has already chosen alone.
-    if (!mounted || first <= 0 || _tabs.index != widget.initialTab.index) return;
+    if (!mounted || first <= 0 || _tabs.index != widget.initialTab.index) {
+      return;
+    }
     _tabs.animateTo(first);
   }
 
@@ -115,6 +121,7 @@ class _MyActivityScreenState extends ConsumerState<MyActivityScreen>
           ),
         MyActivityTab.lostPets => const MyLostPetsScreen(embedded: true),
         MyActivityTab.rehoming => const MyAdoptionPostsScreen(embedded: true),
+        MyActivityTab.forum => const MyForumTopicsList(),
       };
 
   @override

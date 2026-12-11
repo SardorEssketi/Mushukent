@@ -39,6 +39,19 @@ Map<String, Object?> _lostPet() => {
       'comment_count': 0,
     };
 
+Map<String, Object?> _topic() => {
+      'id': 'topic-1',
+      'category': 'health',
+      'title': 'My cat sneezes',
+      'preview': 'Since Monday.',
+      'author': {'id': testUser().id, 'name': 'Sardor'},
+      'photo_count': 0,
+      'is_pinned': false,
+      'reply_count': 2,
+      'last_activity_at': '2026-11-02T00:00:00Z',
+      'created_at': '2026-11-01T00:00:00Z',
+    };
+
 class _Backend {
   final client = FakeApiClient();
 
@@ -57,7 +70,8 @@ Future<(_Backend, GoRouter)> _mount(WidgetTester tester,
     {String initialLocation = '/profile/activity',
     bool openFirstWithItems = false,
     bool withPosts = true,
-    bool withLostPet = false}) async {
+    bool withLostPet = false,
+    bool withTopic = false}) async {
   tester.view.physicalSize = const Size(800, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -86,7 +100,16 @@ Future<(_Backend, GoRouter)> _mount(WidgetTester tester,
                 'limit': 50,
               }
             : _empty)
-    ..setHandler('GET', 'adoption-posts/mine', (_) => _empty);
+    ..setHandler('GET', 'adoption-posts/mine', (_) => _empty)
+    ..setHandler('GET', 'forum/topics', (call) {
+      // UX-01: the tab asks for the user's own topics only.
+      expect(call.queryParameters?['mine'], true);
+      return {
+        'items': [if (withTopic) _topic()],
+        'next_cursor': null,
+        'limit': 20,
+      };
+    });
   final container = ProviderContainer(overrides: [
     authRepositoryProvider.overrideWithValue(FakeAuthRepository(
       restoreResult: SessionRestoreSuccess(
@@ -153,6 +176,23 @@ void main() {
     await _mount(tester,
         openFirstWithItems: true, withPosts: false, withLostPet: true);
     expect(_controller(tester).index, MyActivityTab.lostPets.index);
+  });
+
+  testWidgets('with only a forum topic it opens the Forum tab', (tester) async {
+    await _mount(tester,
+        openFirstWithItems: true, withPosts: false, withTopic: true);
+    expect(_controller(tester).index, MyActivityTab.forum.index);
+    await tester.pumpAndSettle();
+    expect(find.text('My cat sneezes'), findsOneWidget);
+  });
+
+  testWidgets('?tab=forum lists own topics, or says there are none',
+      (tester) async {
+    final (backend, _) = await _mount(tester,
+        initialLocation: '/profile/activity?tab=forum', withTopic: false);
+    expect(_controller(tester).index, MyActivityTab.forum.index);
+    expect(find.text('You haven’t started any topics yet.'), findsOneWidget);
+    expect(backend.loads, contains('forum/topics'));
   });
 
   testWidgets('an explicit tab is kept even when it is empty', (tester) async {

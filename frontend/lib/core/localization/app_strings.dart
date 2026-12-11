@@ -262,6 +262,19 @@ class AppStrings {
         _ => 'Rehoming',
       };
 
+  /// Where a forum reply was left, in "My comments" (E2E-09).
+  String inForumTopic(String title) => switch (this) {
+        _UzbekStrings() => 'Forum: «$title»',
+        _RussianStrings() => 'Форум: «$title»',
+        _ => 'Forum: “$title”',
+      };
+
+  String get activityTabForum => switch (this) {
+        _UzbekStrings() => 'Forum',
+        _RussianStrings() => 'Форум',
+        _ => 'Forum',
+      };
+
   String get resourcesAndAccount => switch (this) {
         _UzbekStrings() => 'Foydali ma’lumotlar va hisob',
         _RussianStrings() => 'Полезное и настройки',

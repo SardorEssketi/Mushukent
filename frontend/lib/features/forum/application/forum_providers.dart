@@ -45,7 +45,10 @@ class ForumTopicList {
   }
 }
 
-/// Cursor-paginated topic list, keyed by category ('' = all). Refreshes
+/// The [forumTopicsProvider] key of the signed-in user's own topics (UX-01, "My posts" → Forum).
+const forumMineListKey = '@mine';
+
+/// Cursor-paginated topic list, keyed by category ('' = all; [forumMineListKey] = own). Refreshes
 /// whenever a publication changes ([postMutationRevisionProvider]), so a new
 /// reply, topic or deletion is reflected when the user comes back.
 class ForumTopicsController
@@ -54,7 +57,9 @@ class ForumTopicsController
 
   static const pageSize = 20;
 
-  String? get _category => arg.isEmpty ? null : arg;
+  bool get _mine => arg == forumMineListKey;
+
+  String? get _category => arg.isEmpty || _mine ? null : arg;
 
   @override
   Future<ForumTopicList> build(String category) async {
@@ -63,7 +68,7 @@ class ForumTopicsController
     ref.onDispose(() => _generation++);
     final page = await ref
         .watch(mushukistanApiProvider)
-        .listForumTopics(category: _category, limit: pageSize);
+        .listForumTopics(category: _category, limit: pageSize, mine: _mine);
     return ForumTopicList(items: page.items, nextCursor: page.nextCursor);
   }
 
@@ -78,6 +83,7 @@ class ForumTopicsController
             category: _category,
             limit: pageSize,
             cursor: current.nextCursor,
+            mine: _mine,
           );
       if (generation != _generation) return;
       final known = {for (final item in current.items) item.id};

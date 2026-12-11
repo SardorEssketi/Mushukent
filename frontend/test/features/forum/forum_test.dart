@@ -140,6 +140,10 @@ Future<GoRouter> _pump(
           builder: (_, state) => Text('Report ${state.uri.query}')),
       GoRoute(path: '/login', builder: (_, __) => const Text('Sign in')),
       GoRoute(
+          path: '/profile/activity',
+          builder: (_, state) =>
+              Text('Activity ${state.uri.queryParameters['tab']}')),
+      GoRoute(
           path: '/auth-required',
           builder: (_, state) =>
               Text('Sign in → ${state.uri.queryParameters['redirect']}')),
@@ -254,6 +258,21 @@ void main() {
       // QA P13: the Feed and the Forum used two different offline texts.
       expect(find.text('No connection. Check your internet and try again.'),
           findsOneWidget);
+    });
+
+    testWidgets('My topics opens the Forum tab of Your activities (UX-01)',
+        (tester) async {
+      final router = await _pump(tester, _container(_client()));
+      await tester.tap(find.byKey(const ValueKey('forum-my-topics')));
+      await tester.pumpAndSettle();
+      expect(find.text('Activity forum'), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.toString(),
+          '/profile/activity?tab=forum');
+    });
+
+    testWidgets('guests have no My topics button', (tester) async {
+      await _pump(tester, _container(_client(), userId: null));
+      expect(find.byKey(const ValueKey('forum-my-topics')), findsNothing);
     });
 
     testWidgets('guests are sent to sign in before creating a topic',
