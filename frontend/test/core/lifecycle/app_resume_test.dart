@@ -26,12 +26,14 @@ const _return = [
 void main() {
   group('AppResumeController', () {
     late Duration now;
+    late DateTime wall;
     late AppResumeController tracker;
     late List<AppResume> events;
 
     setUp(() {
       now = const Duration(hours: 1);
-      tracker = AppResumeController(() => now);
+      wall = DateTime.utc(2026, 12, 6, 12);
+      tracker = AppResumeController(() => now, wallClock: () => wall);
       events = [];
       tracker.addListener((resume) {
         if (resume != null) events.add(resume);
@@ -41,6 +43,7 @@ void main() {
     void awayFor(Duration duration) {
       _leave.forEach(tracker.handleLifecycle);
       now += duration;
+      wall = wall.add(duration);
       _return.forEach(tracker.handleLifecycle);
     }
 
@@ -62,6 +65,26 @@ void main() {
       awayFor(const Duration(minutes: 30));
       expect(events.single.contentIsStale, isTrue);
       expect(events.single.sessionIsStale, isTrue);
+    });
+
+    test('device sleep: the wall clock counts when the monotonic clock stopped',
+        () {
+      _leave.forEach(tracker.handleLifecycle);
+      now += const Duration(seconds: 2);
+      wall = wall.add(const Duration(hours: 3));
+      _return.forEach(tracker.handleLifecycle);
+      expect(events.single.awayFor, const Duration(hours: 3));
+      expect(events.single.contentIsStale, isTrue);
+      expect(events.single.sessionIsStale, isTrue);
+    });
+
+    test('a wall clock moved back does not shorten the time away', () {
+      _leave.forEach(tracker.handleLifecycle);
+      now += const Duration(minutes: 6);
+      wall = wall.subtract(const Duration(hours: 1));
+      _return.forEach(tracker.handleLifecycle);
+      expect(events.single.awayFor, const Duration(minutes: 6));
+      expect(events.single.contentIsStale, isTrue);
     });
 
     test('time away counts from the first moment the app was hidden', () {
