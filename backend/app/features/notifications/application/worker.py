@@ -85,7 +85,7 @@ PUSH_COPY = {
         "forum_reply": ("Yangi javob", "Kimdir forumdagi izohingizga javob berdi."),
         "nearby_lost_pet": (
             "Yaqinda jonivor yoʻqoldi",
-            "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yoʻqolgani e’lon qilindi.",
+            "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yoʻqolgani ʼlon qilindi.",
         ),
         "lost_pet_followup": (
             "Yoʻqolgan jonivor haqida eslatma",

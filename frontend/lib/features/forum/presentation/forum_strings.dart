@@ -214,9 +214,9 @@ class ForumStrings {
       'body_required': 'Savolingizni yozing',
       'photos': 'Rasmlar (ixtiyoriy, 3 tagacha)',
       'add_photos': 'Rasm qoʻshish ({count}/3)',
-      'publish': 'E’lon qilish',
+      'publish': 'ʼlon qilish',
       'save': 'Saqlash',
-      'published': 'Mavzu e’lon qilindi',
+      'published': 'Mavzu ʼlon qilindi',
       'saved': 'Oʻzgarishlar saqlandi',
       'rate_limited':
           'Soʻnggi bir soatda koʻp mavzu yaratdingiz. Keyinroq urinib koʻring.',

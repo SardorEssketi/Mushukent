@@ -222,7 +222,7 @@ class _SourceTile extends StatelessWidget {
 List<String> _beforeTakingCat(AppLanguage language) {
   return switch (language) {
     AppLanguage.uzbek => [
-        'Mushuk egasiz ekaniga ishonch hosil qiling: yaqin atrofdagi odamlar, qoʻshnilar va mavjud e’lonlarni tekshiring.',
+        'Mushuk egasiz ekaniga ishonch hosil qiling: yaqin atrofdagi odamlar, qoʻshnilar va mavjud ʼlonlarni tekshiring.',
         'Mushuk jarohatlangan, tajovuzkor yoki quturish alomatlariga oʻxshash holatda boʻlsa, qoʻl bilan ushlamang; veterinariya xizmati yoki qarovsiz hayvonlarni tutish xizmatiga murojaat qiling.',
         'Agar mushuk kimdandir olinayotgan boʻlsa, beruvchi shaxsdan veterinariya hujjatlari bor-yoʻqligini soʻrang.',
       ],
@@ -288,7 +288,7 @@ List<String> _homeRules(AppLanguage language) {
 String _sourceNote(AppLanguage language) {
   return switch (language) {
     AppLanguage.uzbek =>
-      'Manbalar: Adliya huquqiy maslahat sahifasi, Hukumat portali va davlat veterinariya/qarovsiz hayvonlar boʻyicha ma’lumotlar.',
+      'Manbalar: Adliya huquqiy maslahat sahifasi, Hukumat portali va davlat veterinariya/qarovsiz hayvonlar boʻyicha ʼlumotlar.',
     AppLanguage.russian =>
       'Источники: правовая консультация Adliya, правительственный портал и материалы о государственной ветеринарной службе/безнадзорных животных.',
     AppLanguage.english =>

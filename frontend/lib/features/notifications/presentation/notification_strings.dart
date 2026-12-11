@@ -177,7 +177,7 @@ class NotificationStrings {
       'retry': 'Qayta urinish',
       'settings_failed': 'Android sozlamalarini ochib boʻlmadi',
       'nearby_lost_pet':
-          "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yoʻqolgani e’lon qilindi",
+          "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yoʻqolgani ʼlon qilindi",
       'publication_removed_post': 'Moderator postingizni olib tashladi',
       'publication_removed_lost_pet':
           'Moderator yoʻqolgan jonivor haqidagi postingizni olib tashladi',
@@ -196,7 +196,7 @@ class NotificationStrings {
           'Push bildirishnomalar hozir kelmayapti. Ilovada ularni baribir koʻrasiz.',
       'pref_comments': 'Postlarimga izohlar',
       'pref_replies': 'Izohlarimga javoblar',
-      'pref_followups': 'E’lonlarim haqida eslatmalar',
+      'pref_followups': 'ʼlonlarim haqida eslatmalar',
       'pref_followups_hint': 'Yoʻqolgan va uy izlayotgan jonivorlar',
       'nearby_hint': 'Sizdan 500 m ichida',
       'pref_inactivity': 'Uzoq vaqt kirmasam, eslatish',

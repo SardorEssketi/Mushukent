@@ -58,14 +58,14 @@ VERIFICATION_EMAIL_COPY: dict[str, dict[str, str]] = {
         "subject": "Mushukistan hisobingizni tasdiqlang",
         "title": "Mushukistan uchun emailni tasdiqlang",
         "heading": "Emailingizni tasdiqlang",
-        "intro": "Mushukistan’da hisob ochganingiz uchun rahmat. Hisobni sozlashni "
+        "intro": "ʼda hisob ochganingiz uchun rahmat. Hisobni sozlashni "
         "yakunlash uchun email manzilingizni tasdiqlang.",
         "button": "Emailni tasdiqlash",
         "expires": "Havola {hours} davomida amal qiladi.",
-        "ignore_text": "Agar bu hisobni siz ochmagan boʻlsangiz, ushbu xatni e’tiborsiz qoldiring.",
-        "ignore_html": "Agar bu hisobni siz ochmagan boʻlsangiz, ushbu xatni e’tiborsiz qoldiring.",
+        "ignore_text": "Agar bu hisobni siz ochmagan boʻlsangiz, ushbu xatni ʼtiborsiz qoldiring.",
+        "ignore_html": "Agar bu hisobni siz ochmagan boʻlsangiz, ushbu xatni ʼtiborsiz qoldiring.",
         "fallback": "Tugma ishlamayaptimi? Ushbu havolani nusxalab, brauzerga qoʻying:",
-        "footer": "Bu Mushukistan’dan avtomatik yuborilgan xat.",
+        "footer": "Bu ʼdan avtomatik yuborilgan xat.",
     },
 }
 DEFAULT_EMAIL_LANGUAGE = "ru"

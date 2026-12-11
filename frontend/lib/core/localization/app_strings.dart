@@ -334,7 +334,7 @@ class AppStrings {
       };
 
   String get resourcesAndAccount => switch (this) {
-        _UzbekStrings() => 'Foydali ma’lumotlar va hisob',
+        _UzbekStrings() => 'Foydali ʼlumotlar va hisob',
         _RussianStrings() => 'Полезное и настройки',
         _ => 'Resources and account',
       };
@@ -421,14 +421,14 @@ class AppStrings {
 
   /// Lost-pet and rehoming listings («объявление»); cat posts use [postPublished].
   String get listingPublished => switch (this) {
-        _UzbekStrings() => 'E’lon joylandi',
+        _UzbekStrings() => 'ʼlon joylandi',
         _RussianStrings() => 'Объявление опубликовано',
         _ => 'Listing published',
       };
 
   /// Lost-pet and rehoming listings; cat posts use [postDeleted].
   String get listingDeleted => switch (this) {
-        _UzbekStrings() => 'E’lon oʻchirildi',
+        _UzbekStrings() => 'ʼlon oʻchirildi',
         _RussianStrings() => 'Объявление удалено',
         _ => 'Listing deleted',
       };
@@ -1212,7 +1212,7 @@ class AppStrings {
   String get termsOfServiceSummary {
     return switch (this) {
       _UzbekStrings() =>
-        'Mushukistan’dan faqat qonuniy mushuk va yoʻqolgan jonivor kontenti uchun foydalaning. Shaxsiy ma’lumotlar, haqorat, spam, noqonuniy kontent yoki ruxsatsiz mualliflik materiallarini joylamang.',
+        'ʼdan faqat qonuniy mushuk va yoʻqolgan jonivor kontenti uchun foydalaning. Shaxsiy ʼlumotlar, haqorat, spam, noqonuniy kontent yoki ruxsatsiz mualliflik materiallarini joylamang.',
       _RussianStrings() =>
         'Используйте Mushukistan только для законного контента о кошках и потерянных питомцах, которым вы вправе делиться. Не публикуйте личные данные, оскорбления, спам, незаконный контент или материалы без разрешения правообладателя.',
       _ =>
@@ -1231,7 +1231,7 @@ class AppStrings {
   String get accountDeletionSummary {
     return switch (this) {
       _UzbekStrings() =>
-        'Hisob oʻchirilsa, kirish oʻchadi, profil shaxsiy ma’lumotlari olib tashlanadi, postlar, izohlar va yoʻqolgan jonivor postlari yashiriladi va anonimlashtiriladi, telefon nusxalari hamda layklar oʻchiriladi, media fayllarni tozalashga urinish qilinadi.',
+        'Hisob oʻchirilsa, kirish oʻchadi, profil shaxsiy ʼlumotlari olib tashlanadi, postlar, izohlar va yoʻqolgan jonivor postlari yashiriladi va anonimlashtiriladi, telefon nusxalari hamda layklar oʻchiriladi, media fayllarni tozalashga urinish qilinadi.',
       _RussianStrings() =>
         'Удаление аккаунта отключает вход, удаляет персональные данные профиля, скрывает и анонимизирует ваши посты, комментарии и посты о потерянных питомцах, удаляет сохраненные копии телефона и лайки, а также пытается очистить медиафайлы.',
       _ =>
@@ -1571,7 +1571,7 @@ class AppStrings {
 
   String get findANewHomeSubtitle => switch (this) {
         _UzbekStrings() =>
-          'Rasm va ma’lumotlar bilan jonivorga yangi uy topishga yordam bering.',
+          'Rasm va ʼlumotlar bilan jonivorga yangi uy topishga yordam bering.',
         _RussianStrings() => 'Добавьте фото и расскажите о питомце.',
         _ => 'Help a pet find a new home with a photo and details.',
       };
@@ -2305,7 +2305,7 @@ class AppStrings {
   String get legalUpdateBody {
     return switch (this) {
       _UzbekStrings() =>
-        'Mushukistan’dan foydalanishni davom ettirish uchun yangilangan Foydalanish shartlari va Maxfiylik siyosati bilan tanishing. Oʻzgarishlar, jumladan, egalarining kontaktlari koʻrsatilishiga (faqat tizimga kirgan foydalanuvchilarga va cheklov bilan) hamda ixtiyoriy analitika va bildirishnomalar ishlashiga tegishli. «Qabul qilish va davom etish» tugmasini bosish orqali ikkala hujjatni oʻqiganingizni va qabul qilishingizni tasdiqlaysiz.',
+        'ʼdan foydalanishni davom ettirish uchun yangilangan Foydalanish shartlari va Maxfiylik siyosati bilan tanishing. Oʻzgarishlar, jumladan, egalarining kontaktlari koʻrsatilishiga (faqat tizimga kirgan foydalanuvchilarga va cheklov bilan) hamda ixtiyoriy analitika va bildirishnomalar ishlashiga tegishli. «Qabul qilish va davom etish» tugmasini bosish orqali ikkala hujjatni oʻqiganingizni va qabul qilishingizni tasdiqlaysiz.',
       _RussianStrings() =>
         'Чтобы продолжить пользоваться Mushukistan, ознакомьтесь с обновлёнными Условиями использования и Политикой конфиденциальности. Изменения касаются в том числе показа контактов владельцев (только вошедшим пользователям и с ограничениями) и работы необязательной аналитики и уведомлений. Нажимая «Принять и продолжить», вы подтверждаете, что прочитали оба документа и принимаете их.',
       _ =>
@@ -2638,7 +2638,7 @@ class AppStrings {
       };
 
   String get personalInformation => switch (this) {
-        _UzbekStrings() => 'Shaxsiy ma’lumotlar',
+        _UzbekStrings() => 'Shaxsiy ʼlumotlar',
         _RussianStrings() => 'Личные данные',
         _ => 'Personal information',
       };
@@ -4119,7 +4119,7 @@ class AppStrings {
 
   String get call {
     return switch (this) {
-      _UzbekStrings() => "Qo'ng'iroq qilish",
+      _UzbekStrings() => 'Qoʻngʻiroq qilish',
       _RussianStrings() => 'Позвонить',
       _ => 'Call',
     };
@@ -4135,7 +4135,7 @@ class AppStrings {
 
   String get couldNotOpenDirections {
     return switch (this) {
-      _UzbekStrings() => "Yo'nalishlarni ochib bo'lmadi.",
+      _UzbekStrings() => 'Yoʻnalishlarni ochib boʻlmadi.',
       _RussianStrings() => 'Не удалось открыть маршрут.',
       _ => 'Could not open directions.',
     };
@@ -4143,7 +4143,7 @@ class AppStrings {
 
   String get couldNotOpenPhone {
     return switch (this) {
-      _UzbekStrings() => "Telefon ilovasini ochib bo'lmadi.",
+      _UzbekStrings() => 'Telefon ilovasini ochib boʻlmadi.',
       _RussianStrings() => 'Не удалось открыть приложение телефона.',
       _ => 'Could not open the phone app.',
     };
@@ -4168,7 +4168,7 @@ class AppStrings {
   String get adoptionHelpDisclaimer {
     return switch (this) {
       _UzbekStrings() =>
-        'Bu umumiy ma’lumot. Shaxsiy vaziyatingiz uchun tuman/shahar davlat veterinariya xizmati yoki yurist bilan tekshiring.',
+        'Bu umumiy ʼlumot. Shaxsiy vaziyatingiz uchun tuman/shahar davlat veterinariya xizmati yoki yurist bilan tekshiring.',
       _RussianStrings() =>
         'Это общая информация. Для вашего случая уточните правила в районной или городской госветслужбе или у юриста.',
       _ =>
@@ -4309,7 +4309,7 @@ class AppStrings {
       };
 
   String get mapPostedOn => switch (this) {
-        _UzbekStrings() => 'E’lon qilingan',
+        _UzbekStrings() => 'ʼlon qilingan',
         _RussianStrings() => 'Опубликовано',
         _ => 'Posted',
       };
@@ -4728,7 +4728,7 @@ class _UzbekStrings extends AppStrings {
           couldNotLoadCatMarkers: 'Mushuk markerlarini yuklab boʻlmadi.',
           couldNotResolveLocation: 'Joylashuvni aniqlab boʻlmadi.',
           sourceOpenStreetMap: 'Manba: OpenStreetMap',
-          sourceMushukistan: 'Manba: Mushukistan tasdiqlangan ma’lumotlari',
+          sourceMushukistan: 'Manba: Mushukistan tasdiqlangan ʼlumotlari',
           recent: 'Yangi',
           popular: 'Mashhur',
           nearby: 'Yaqin',
@@ -4767,7 +4767,7 @@ class _UzbekStrings extends AppStrings {
           day: 'Kun',
           week: 'Hafta',
           thisMonth: 'Shu oy',
-          noLeaderboardData: 'Hali yetakchilar ma’lumoti yoʻq.',
+          noLeaderboardData: 'Hali yetakchilar ʼlumoti yoʻq.',
           unnamedUser: 'Nomsiz foydalanuvchi',
           observations: 'postlar',
           settings: 'Sozlamalar',
