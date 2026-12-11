@@ -1197,14 +1197,16 @@ class AppStrings {
     };
   }
 
+  /// About account: the privacy summary in plain words (UX-21: no "SDK", "operator" jargon).
+  /// The full policy stays the reference.
   String get privacyPolicySummary {
     return switch (this) {
       _UzbekStrings() =>
-        'Mushukistan xarita va lenta uchun hisob, profil, ochiq postlar, rasmlar, izohlar, shikoyatlar va joylashuv ma’lumotlarini saqlaydi. Ilovada analitika SDK, reklama, crash SDK yoki AI funksiyasi yo‘q. Operator sozlasa, server PostHog’ga foydalanish hodisalarini (email va ismsiz, taxalluslangan hisob identifikatori bilan) yuborishi mumkin. Android push xabarlari Firebase Cloud Messaging orqali, bildirishnoma ruxsati berilgandan keyin yuboriladi. Kontakt ma’lumotlari faqat tizimga kirgan foydalanuvchilarga, cheklov bilan ko‘rsatiladi.',
+        'Mushukistan xarita va lenta ishlashi uchun kerakli maʼlumotlarni saqlaydi: hisob va profil, postlaringiz, rasmlar, izohlar, shikoyatlar va xaritadagi joylar. Ilovada reklama, boshqa kompaniyalarning kuzatuv yoki xatolik hisoboti vositalari va sunʼiy intellekt yoʻq. Agar biz statistika xizmatini (PostHog) yoqsak, serverimiz unga ilovaning qaysi qismlaridan foydalanilganini email va ismingizsiz, shartli raqam bilan yuborishi mumkin. Android bildirishnomalari Google kompaniyasining Firebase xizmati orqali va faqat siz ruxsat berganingizdan keyin keladi. Aloqa maʼlumotlaringizni faqat tizimga kirgan foydalanuvchilar koʻradi va koʻrishlar soni cheklangan.',
       _RussianStrings() =>
-        'Mushukistan хранит данные аккаунта, профиля, публичные посты, фото, комментарии, жалобы и местоположения для карты и ленты. В приложении нет аналитических SDK, рекламы, crash SDK и AI-функций. Если оператор включит PostHog, сервер может отправлять туда события использования, привязанные к псевдонимному идентификатору аккаунта (без email и имени). Android push-уведомления идут через Firebase Cloud Messaging после вашего разрешения. Контакты показываются только вошедшим пользователям и с ограничением.',
+        'Mushukistan хранит то, что нужно для работы карты и ленты: данные аккаунта и профиля, ваши публикации, фото, комментарии, жалобы и места на карте. В приложении нет рекламы, нет чужих программ для слежки или отчётов о сбоях и нет искусственного интеллекта. Если мы включим сервис статистики (PostHog), наш сервер сможет сообщать ему, какими частями приложения пользуются, под условным номером, без вашего email и имени. Уведомления на Android приходят через сервис Google Firebase и только после вашего разрешения. Ваши контакты видят только вошедшие пользователи, и число просмотров ограничено.',
       _ =>
-        'Mushukistan stores account data, profile data, public posts, photos, comments, reports, and locations needed for map and feed features. The apps include no analytics SDK, ads, crash SDK, or AI feature. If the operator enables PostHog, the server may send it usage events linked to a pseudonymous account ID (no email or name). Android push uses Firebase Cloud Messaging after you allow notifications. Contact details are shown only to signed-in users, within limits.',
+        'Mushukistan keeps what the map and feed need: your account and profile, your posts, photos, comments, reports and places on the map. The app has no ads, no tracking or crash-report tools from other companies, and no AI. If we turn on our statistics service (PostHog), our server may tell it which parts of the app are used, under a code number instead of your email or name. Android notifications come through Firebase, a Google service, and only after you allow them. Your contact details are shown only to signed-in users, and how often they can be viewed is limited.',
     };
   }
 

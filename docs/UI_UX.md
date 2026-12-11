@@ -647,7 +647,11 @@ The `/leaderboards` link still works.
   - registration date, localized with the year («8 дек. 2026 г.», "Dec 8, 2026"; QA P22)
   - account email
   - account phone number
-  - linked Privacy Policy and Terms of Service summaries
+  - linked Privacy Policy and Terms of Service summaries. The privacy summary is in plain words, without
+    "SDK", "crash SDK", "AI-функций" or "оператор" (UX-21): what is stored, no ads or third-party
+    tracking or crash tools and no AI, the optional statistics service (PostHog) without email or
+    name, Android notifications through Firebase after permission, and limited contact views. The
+    policy itself is the reference.
   - clickable account deletion explanation
 - Interaction:
   - tapping Privacy Policy opens the in-app Privacy Policy screen.
