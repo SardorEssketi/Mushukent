@@ -116,7 +116,10 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
     final drafts = [
       if (state.hasDraft)
         _DraftEntry(
-          label: strings.draftStatus,
+          label: strings.catPostDraftLabel(
+            needsHelp: state.kind == 'needs_help',
+            photoCount: state.photos.length,
+          ),
           deleteMessage: strings.deleteDraftMessage,
           onContinue: () => context.go('/add/details'),
           onDelete: () =>
@@ -204,7 +207,8 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
                     _started('adoption');
                     unawaited(_openContactRequiredFlow(
                       path: '/add/adoption',
-                      requirementMessage: strings.phoneNumberRequiredForAdoption,
+                      requirementMessage:
+                          strings.phoneNumberRequiredForAdoption,
                     ));
                   },
                 ),

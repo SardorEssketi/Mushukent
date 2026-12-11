@@ -393,7 +393,9 @@ void main() {
     router.go('/add');
     await tester.pumpAndSettle();
     expect(find.text('Continue draft'), findsOneWidget);
-    expect(find.text('Draft status'), findsOneWidget);
+    // UX-17: the card says what the draft is, not «Статус черновика».
+    expect(find.text('Cat post draft, no photos'), findsOneWidget);
+    expect(find.text('Draft status'), findsNothing);
     expect(find.text(_english.lostPetDraftLabel), findsOneWidget);
     expect(find.text(_english.rehomingDraftLabel), findsOneWidget);
     expect(find.text('Delete draft'), findsNWidgets(3));

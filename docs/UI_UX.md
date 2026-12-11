@@ -313,7 +313,7 @@ The `/leaderboards` link still works.
 - Layout:
 - A short introduction sits above four compact, fully tappable action cards: Cat post, Cat needs help, Lost Pet, and Find a new home.
 - Cards form a centered 2-by-2 grid on wide screens and one column on compact screens. Icons and restrained accents distinguish the types; Lost Pet has the strongest urgency cue.
-- An existing ordinary-post draft appears in a separate continuation section with Continue and Delete draft actions, not as a fifth creation type.
+- An existing ordinary-post draft appears in a separate continuation section with Continue and Delete draft actions, not as a fifth creation type. Its card says what it is and how many photos it holds («Черновик: пост о кошке, 3 фото», «Черновик: кошке нужна помощь, без фото») instead of «Статус черновика» (UX-17). Drafts stay in memory only; a reload or a closed app loses them.
 - The Add tab lets the user choose a post type.
 - Cat post: casual content with 1–5 photos and optional name, location, and note.
 - Cat needs help: an actionable post with 1–5 photos, required location, and required help details.

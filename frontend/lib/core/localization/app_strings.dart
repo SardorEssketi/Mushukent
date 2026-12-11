@@ -1834,6 +1834,21 @@ class AppStrings {
     };
   }
 
+  /// The Cat post draft card on Create (UX-17): what the draft is and how many photos it has,
+  /// instead of «Статус черновика».
+  String catPostDraftLabel({required bool needsHelp, required int photoCount}) {
+    return switch (this) {
+      _UzbekStrings() =>
+        '${needsHelp ? 'Yordam soʻrovi qoralamasi' : 'Mushuk posti qoralamasi'}, '
+            '${photoCount == 0 ? 'rasmsiz' : '$photoCount ta rasm'}',
+      _RussianStrings() =>
+        'Черновик: ${needsHelp ? 'кошке нужна помощь' : 'пост о кошке'}, '
+            '${photoCount == 0 ? 'без фото' : '$photoCount фото'}',
+      _ => '${needsHelp ? 'Cat needs help draft' : 'Cat post draft'}, '
+          '${photoCount == 0 ? 'no photos' : photoCount == 1 ? '1 photo' : '$photoCount photos'}',
+    };
+  }
+
   String get lostPetDraftLabel {
     return switch (this) {
       _UzbekStrings() => 'Yo‘qolgan jonivor qoralamasi',
