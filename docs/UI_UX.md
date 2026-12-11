@@ -461,7 +461,9 @@ The `/leaderboards` link still works.
     (`GET /forum/meta`, setting `FORUM_CHAT_URL`); tapping it opens Telegram outside the app; if no
     app can open it a snackbar says so. No link, no card;
   - horizontal category chips: «Все», «Здоровье и ветеринары», «Питание и уход», «Поведение и
-    воспитание», «Уличные кошки», «О Мушукистане»;
+    воспитание», «Уличные кошки», «О Мушукистане»; right after «Все», a «Без ответов» toggle (UX-07)
+    that combines with the selected category: topics nobody but their author has answered, newest
+    first, pinned ones left out; when there are none, «Все вопросы получили ответы. Спасибо!»;
   - topics: pinned first, then by last activity. Each item shows the category chip, a pinned badge,
     the title, a two-line preview, the author, the reply count («Пока без ответов» when none) and
     the relative time; the first photo as a thumbnail. "Load more" continues the cursor list.

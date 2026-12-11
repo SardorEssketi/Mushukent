@@ -10,6 +10,9 @@ final forumMetaProvider = FutureProvider.autoDispose<ForumMetaData>((ref) {
 /// The category chip selected on the Forum screen; null is "All".
 final forumCategoryFilterProvider = StateProvider<String?>((ref) => null);
 
+/// The "Unanswered" toggle (UX-07); combines with the category.
+final forumUnansweredFilterProvider = StateProvider<bool>((ref) => false);
+
 /// The clock that decides whether the Forum list is stale (E2E-06); tests replace it.
 final forumRefreshClockProvider =
     Provider<DateTime Function()>((ref) => DateTime.now);
@@ -63,7 +66,14 @@ class ForumTopicList {
 /// The [forumTopicsProvider] key of the signed-in user's own topics (UX-01, "My posts" → Forum).
 const forumMineListKey = '@mine';
 
-/// Cursor-paginated topic list, keyed by category ('' = all; [forumMineListKey] = own). Refreshes
+const _unansweredSuffix = '@unanswered';
+
+/// The [forumTopicsProvider] key of the Forum tab's list: a category ('' = all), optionally only
+/// unanswered topics (UX-07).
+String forumListKey(String? category, {bool unanswered = false}) =>
+    '${category ?? ''}${unanswered ? _unansweredSuffix : ''}';
+
+/// Cursor-paginated topic list, keyed by [forumListKey] or [forumMineListKey]. Refreshes
 /// whenever a publication changes ([postMutationRevisionProvider]), so a new
 /// reply, topic or deletion is reflected when the user comes back.
 class ForumTopicsController
@@ -74,16 +84,26 @@ class ForumTopicsController
 
   bool get _mine => arg == forumMineListKey;
 
-  String? get _category => arg.isEmpty || _mine ? null : arg;
+  bool get _unanswered => arg.endsWith(_unansweredSuffix);
+
+  String? get _category {
+    if (_mine) return null;
+    final category = _unanswered
+        ? arg.substring(0, arg.length - _unansweredSuffix.length)
+        : arg;
+    return category.isEmpty ? null : category;
+  }
 
   @override
   Future<ForumTopicList> build(String category) async {
     ref.watch(postMutationRevisionProvider);
     _generation++;
     ref.onDispose(() => _generation++);
-    final page = await ref
-        .watch(mushukistanApiProvider)
-        .listForumTopics(category: _category, limit: pageSize, mine: _mine);
+    final page = await ref.watch(mushukistanApiProvider).listForumTopics(
+        category: _category,
+        limit: pageSize,
+        mine: _mine,
+        unanswered: _unanswered);
     return ForumTopicList(
       items: page.items,
       nextCursor: page.nextCursor,
@@ -103,6 +123,7 @@ class ForumTopicsController
             limit: pageSize,
             cursor: current.nextCursor,
             mine: _mine,
+            unanswered: _unanswered,
           );
       if (generation != _generation) return;
       final known = {for (final item in current.items) item.id};

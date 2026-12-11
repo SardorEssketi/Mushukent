@@ -213,6 +213,48 @@ void main() {
       expect(_titles(tester), ['Vet question', 'Food question']);
     });
 
+    // UX-07: "Unanswered" is a toggle that combines with the category chips.
+    testWidgets(
+        'the Unanswered toggle asks the server and combines with a category',
+        (tester) async {
+      final client = _client(topics: [
+        _topic('t1', title: 'Vet question'),
+        _topic('t2', title: 'Food question', category: 'food_care', replies: 2),
+      ]);
+      client.setHandler('GET', 'forum/topics', (call) {
+        final params = call.queryParameters ?? const {};
+        final category = params['category'];
+        final unanswered = params['unanswered'] == true;
+        return _page([
+          for (final topic in [
+            _topic('t1', title: 'Vet question'),
+            _topic('t2', title: 'Food question', category: 'food_care'),
+          ])
+            if ((category == null || topic['category'] == category) &&
+                (!unanswered || topic['id'] == 't1'))
+              topic,
+        ]);
+      });
+      await _pump(tester, _container(client));
+      await tester.tap(find.byKey(const ValueKey('forum-unanswered')));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Vet question']);
+      expect(client.calls.last.queryParameters?['unanswered'], isTrue);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Food and care'));
+      await tester.pumpAndSettle();
+      expect(client.calls.last.queryParameters?['unanswered'], isTrue);
+      expect(client.calls.last.queryParameters?['category'], 'food_care');
+      expect(find.text('Every question has an answer. Thank you!'),
+          findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('forum-unanswered')));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Food question']);
+      expect(client.calls.last.queryParameters?.containsKey('unanswered'),
+          isFalse);
+    });
+
     testWidgets('an empty forum invites the first question (ru)',
         (tester) async {
       await _pump(tester, _container(_client(), language: AppLanguage.russian));
@@ -417,8 +459,7 @@ void main() {
       final client = _client();
       await _pump(tester, _container(client), initial: '/forum/new');
       final long = 'a' * 130;
-      await tester.enterText(
-          find.widgetWithText(TextFormField, 'Title'), long);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Title'), long);
       await tester.tap(find.text('Publish'));
       await tester.pumpAndSettle();
       expect(find.text(long), findsOneWidget);

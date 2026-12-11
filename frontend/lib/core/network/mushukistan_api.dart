@@ -586,6 +586,7 @@ class MushukistanApi {
     int limit = 20,
     String? cursor,
     bool mine = false,
+    bool unanswered = false,
   }) {
     return _client.get<ApiPage<ForumTopicData>>(
       'forum/topics',
@@ -593,6 +594,7 @@ class MushukistanApi {
         'limit': limit,
         if (category != null) 'category': category,
         if (mine) 'mine': true,
+        if (unanswered) 'unanswered': true,
         if (cursor != null) 'cursor': cursor,
       },
       decoder: (json) => ApiPage.fromJson(

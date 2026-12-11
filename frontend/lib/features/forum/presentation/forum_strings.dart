@@ -16,7 +16,8 @@ class ForumStrings {
   static const _copy = <String, Map<String, String>>{
     'en': {
       'guidelines': 'Community guidelines',
-      'guidelines_failed': 'Could not open the rules. Check the internet connection.',
+      'guidelines_failed':
+          'Could not open the rules. Check the internet connection.',
       'tab': 'Forum',
       'title': 'Forum',
       'subtitle': 'Ask other cat people and share what helped',
@@ -26,6 +27,8 @@ class ForumStrings {
       'chat_failed':
           'Could not open Telegram. Check that it is installed and try again.',
       'all': 'All',
+      'unanswered': 'Unanswered',
+      'unanswered_empty': 'Every question has an answer. Thank you!',
       'category_health': 'Health and vets',
       'category_food_care': 'Food and care',
       'category_behavior': 'Behaviour and training',
@@ -52,7 +55,8 @@ class ForumStrings {
       'topic_title': 'Title',
       'topic_title_hint': 'For example: How often should a cat see a vet?',
       'title_required': 'Write a title',
-      'too_long': 'Too long: {count} of {max} characters. Shorten it to publish.',
+      'too_long':
+          'Too long: {count} of {max} characters. Shorten it to publish.',
       'topic_body': 'Text',
       'topic_body_hint':
           'Tell us more: the cat’s age, what happened, what you have tried',
@@ -97,6 +101,8 @@ class ForumStrings {
       'chat_failed':
           'Не удалось открыть Telegram. Проверьте, что он установлен, и попробуйте ещё раз.',
       'all': 'Все',
+      'unanswered': 'Без ответов',
+      'unanswered_empty': 'Все вопросы получили ответы. Спасибо!',
       'category_health': 'Здоровье и ветеринары',
       'category_food_care': 'Питание и уход',
       'category_behavior': 'Поведение и воспитание',
@@ -123,7 +129,8 @@ class ForumStrings {
       'topic_title': 'Заголовок',
       'topic_title_hint': 'Например: как часто водить кошку к ветеринару?',
       'title_required': 'Напишите заголовок',
-      'too_long': 'Слишком длинно: {count} из {max} символов. Сократите, чтобы опубликовать.',
+      'too_long':
+          'Слишком длинно: {count} из {max} символов. Сократите, чтобы опубликовать.',
       'topic_body': 'Текст',
       'topic_body_hint':
           'Расскажите подробнее: возраст кошки, что случилось, что уже пробовали',
@@ -168,6 +175,8 @@ class ForumStrings {
       'chat_failed':
           'Telegramni ochib bo‘lmadi. U o‘rnatilganini tekshirib, qayta urinib ko‘ring.',
       'all': 'Hammasi',
+      'unanswered': 'Javobsiz',
+      'unanswered_empty': 'Barcha savollarga javob berilgan. Rahmat!',
       'category_health': 'Salomatlik va veterinarlar',
       'category_food_care': 'Ovqatlanish va parvarish',
       'category_behavior': 'Xulq-atvor va tarbiya',
@@ -197,7 +206,8 @@ class ForumStrings {
       'topic_title_hint':
           'Masalan: mushukni veterinarga qanchalik tez-tez olib borish kerak?',
       'title_required': 'Sarlavha yozing',
-      'too_long': 'Juda uzun: {count} / {max} belgi. Joylash uchun qisqartiring.',
+      'too_long':
+          'Juda uzun: {count} / {max} belgi. Joylash uchun qisqartiring.',
       'topic_body': 'Matn',
       'topic_body_hint':
           'Batafsil yozing: mushukning yoshi, nima bo‘ldi, nimalarni sinab ko‘rdingiz',

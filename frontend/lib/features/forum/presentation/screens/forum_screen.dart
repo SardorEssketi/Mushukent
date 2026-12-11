@@ -69,7 +69,8 @@ class ForumScreen extends ConsumerWidget {
     listenForStaleResume(ref, () => ref.invalidate(forumTopicsProvider));
     final strings = ref.watch(forumStringsProvider);
     final category = ref.watch(forumCategoryFilterProvider);
-    final listKey = category ?? '';
+    final unanswered = ref.watch(forumUnansweredFilterProvider);
+    final listKey = forumListKey(category, unanswered: unanswered);
     final topicsAsync = ref.watch(forumTopicsProvider(listKey));
     final scrollController = ref.watch(_forumScrollControllerProvider);
     // E2E-06: back on the tab after a while, or a tap on the tab while on it, reloads the list;
@@ -230,14 +231,19 @@ class ForumScreen extends ConsumerWidget {
     required String listKey,
   }) {
     if (list.items.isEmpty) {
+      final unanswered = ref.read(forumUnansweredFilterProvider);
       // Never a bare empty list: invite the first question.
       return [
         SliverFillRemaining(
           hasScrollBody: false,
           child: AppStatePanel(
-            icon: Icons.forum_outlined,
-            title:
-                strings.get(category == null ? 'empty_all' : 'empty_category'),
+            icon:
+                unanswered ? Icons.check_circle_outline : Icons.forum_outlined,
+            title: strings.get(unanswered
+                ? 'unanswered_empty'
+                : category == null
+                    ? 'empty_all'
+                    : 'empty_category'),
             action: FilledButton.icon(
               onPressed: () => _createTopic(context, ref),
               icon: const Icon(Icons.edit_outlined),
@@ -350,15 +356,27 @@ class _CategoryFilter extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final options = <String?>[null, ...forumCategoryKeys];
+    final unanswered = ref.watch(forumUnansweredFilterProvider);
     return SizedBox(
       height: 48,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        itemCount: options.length,
+        // "All", then the "Unanswered" toggle (UX-07), then the categories.
+        itemCount: options.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
-        itemBuilder: (context, index) {
-          final key = options[index];
+        itemBuilder: (context, position) {
+          if (position == 1) {
+            return FilterChip(
+              key: const ValueKey('forum-unanswered'),
+              label: Text(strings.get('unanswered')),
+              selected: unanswered,
+              onSelected: (value) => ref
+                  .read(forumUnansweredFilterProvider.notifier)
+                  .state = value,
+            );
+          }
+          final key = options[position == 0 ? 0 : position - 1];
           return ChoiceChip(
             label:
                 Text(key == null ? strings.get('all') : strings.category(key)),
