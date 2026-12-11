@@ -15,6 +15,7 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
+import '../../../../core/navigation/new_publication.dart';
 import '../../../add_observation/application/pet_post_draft_controller.dart';
 import '../../../add_observation/presentation/widgets/contact_share_notice.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
@@ -130,19 +131,24 @@ class _AdoptionPostCreateScreenState
       return;
     }
     setState(() => _error = null);
-    final published = await _draft.submit(strings: strings);
-    if (!published) return;
-    ref.invalidate(feedPostsProvider);
-    _draft.reset();
-    // Shown over the Feed once this screen has gone (REV-03).
-    requestPushPromptAfterSuccess(ref, PushPromptContext.adoptionPost);
-    if (mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      context.go('/feed');
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(strings.listingPublished)));
-    }
+    // Read before the await: the screen may be gone when publishing ends (APP-01).
+    final draftController = _draft;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final router = GoRouter.maybeOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final id = await draftController.submit(strings: strings);
+    if (id == null) return;
+    container.invalidate(feedPostsProvider);
+    container.read(postMutationRevisionProvider.notifier).state++;
+    draftController.reset();
+    // Shown once this screen has gone (REV-03).
+    container.read(pushPromptRequestProvider.notifier).state =
+        PushPromptContext.adoptionPost;
+    // E2E-07: open the new listing over the Feed, with the one-time share banner.
+    openNewPublication(container, router, '/adoption-posts/$id', bannerFor: id);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(strings.listingPublished)));
   }
 
   @override

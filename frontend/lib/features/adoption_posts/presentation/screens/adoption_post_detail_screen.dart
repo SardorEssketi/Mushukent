@@ -404,6 +404,12 @@ class _AdoptionPostDetailScreenState
             commentsKey: _commentsKey,
             gallery: PublicationGallery(photoUrls: post.photoUrls),
             details: [
+              if (isOwner && !post.isResolved)
+                PublishedShareBanner(
+                  target: ShareTarget.adoptionPost,
+                  id: post.id,
+                  text: strings.shareRehomingText(post.petName),
+                ),
               PublicationAuthorRow(
                 author: post.author,
                 createdAt: post.createdAt,

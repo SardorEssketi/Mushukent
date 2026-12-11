@@ -23,6 +23,7 @@ import '../../../notifications/application/notification_push.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../../../core/widgets/osm_attribution.dart';
+import '../../../../core/navigation/new_publication.dart';
 import '../../../add_observation/application/pet_post_draft_controller.dart';
 import '../../../add_observation/presentation/widgets/contact_share_notice.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
@@ -145,21 +146,23 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
     // Read before the await: the screen may be gone when publishing ends (APP-01).
     final draftController = _draft;
     final container = ProviderScope.containerOf(context, listen: false);
-    final published = await draftController.submit(strings: strings);
-    if (!published) return;
+    final router = GoRouter.maybeOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final id = await draftController.submit(strings: strings);
+    if (id == null) return;
     container.invalidate(feedPostsProvider);
+    // "My posts" lists refresh like after any other publication.
+    container.read(postMutationRevisionProvider.notifier).state++;
     draftController.reset();
     // Nearby alerts and push are offered once the listing is out, not before the owner can
     // start it (QA P6): one dialog at a time, over whatever page is visible then.
     container.read(pushPromptRequestProvider.notifier).state =
         PushPromptContext.lostPet;
-    if (mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      context.go('/feed');
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(strings.listingPublished)));
-    }
+    // E2E-07: open the new listing over the Feed, with the one-time share banner.
+    openNewPublication(container, router, '/lost-pets/$id', bannerFor: id);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(strings.listingPublished)));
   }
 
   @override

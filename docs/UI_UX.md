@@ -77,7 +77,7 @@ The `/leaderboards` link still works.
 - User taps Add.
 - Cat post opens one casual form for general cat content, including the user's own cat, a street cat, a photo, a moment, or an update. The form accepts 1–5 photos, an optional cat name, optional location, and optional note. Gallery and camera use the existing image preparation pipeline. A chosen location may show the post on Map under existing visibility rules.
 - Cat needs help opens the same form with a stronger help context. It requires 1–5 photos, a location, and a description of the help needed; cat name remains optional. Location can come from the current location service or a bounded map picker. Published help posts appear in Feed and Map under existing visibility rules.
-- Both ordinary post types publish through `/posts` with their existing internal `observation` or `needs_help` kind. Successful ordinary posts, Lost Pet posts, and rehoming posts return to Feed with a concise localized snackbar. The ordinary-post draft retains photos, kind, name, location, and text while using the map picker.
+- Both ordinary post types publish through `/posts` with their existing internal `observation` or `needs_help` kind. After a successful publication (E2E-07, UX-03) the app opens the new publication's page over the Feed, with a concise localized snackbar; Back returns to the Feed, scrolled to the top. Lost Pet and rehoming pages show the author, on that first visit only, a banner «Поделитесь ссылкой: так объявление увидит больше людей.» with a Share button (closable). Every kind refreshes the "My posts" lists. The ordinary-post draft retains photos, kind, name, location, and text while using the map picker.
 - Lost Pet and Find a new home retain their existing creation and lifecycle flows.
 
 4.4 Moderation Flow (for moderators)
@@ -376,7 +376,7 @@ The `/leaderboards` link still works.
 - Cat post uses “Add a note (optional)” and allows no location. Help text explains that a location can show the post on Map. No separate location decision page or prominent “Unnamed cat” label appears.
 - Cat needs help uses “What help does the cat need?” and requires both a location and nonblank help details, including for API callers. Both text types have a 2000-character maximum.
 - The location control uses the existing current-location service or opens a Tashkent-bounded map picker. The selected location can be changed; Cat post location can be removed.
-- The backend creates a cat record automatically; users do not match existing cats. Upload failure keeps the draft for retry. Successful publication returns to Feed with a localized snackbar; the legacy success URL redirects to Feed and no UUID is shown.
+- The backend creates a cat record automatically; users do not match existing cats. Upload failure keeps the draft for retry. Successful publication opens the new post's page over the Feed with a localized snackbar (see Create Entry); the legacy success URL still redirects to Feed.
 
 5.10 Feed Screen
 - Purpose: browse recent Cat posts, Cat needs help requests, Lost Pets, and rehoming posts.

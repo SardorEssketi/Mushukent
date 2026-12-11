@@ -299,6 +299,14 @@ class AppStrings {
         _ => '«$title» on the Mushukistan forum:',
       };
 
+  /// One-time banner on a lost-pet or rehoming page just published (PLAN_BATCH3B §6, text 0.5).
+  String get sharePublishedBanner => switch (this) {
+        _UzbekStrings() => 'Havolani ulashing: eʼlonni koʻproq odam koʻradi.',
+        _RussianStrings() =>
+          'Поделитесь ссылкой: так объявление увидит больше людей.',
+        _ => 'Share the link so more people see it.',
+      };
+
   String sharePostText(String? catName) {
     final name = catName?.trim();
     return switch (this) {
@@ -486,8 +494,7 @@ class AppStrings {
   String get unfinishedPostMessage => switch (this) {
         _UzbekStrings() =>
           'Uni davom ettirasizmi yoki oʻchirib, yangisini boshlaysizmi?',
-        _RussianStrings() =>
-          'Продолжить его или удалить и начать новый?',
+        _RussianStrings() => 'Продолжить его или удалить и начать новый?',
         _ => 'Continue it, or delete it and start a new one?',
       };
 
@@ -875,7 +882,8 @@ class AppStrings {
 
   /// Shown while the app waits to retry after the server said it is busy (429 / 503).
   String busyRetryingIn(int seconds) => switch (this) {
-        _UzbekStrings() => 'Xizmat band. $seconds soniyadan keyin qayta urinamiz',
+        _UzbekStrings() =>
+          'Xizmat band. $seconds soniyadan keyin qayta urinamiz',
         _RussianStrings() => 'Сервер занят. Попробуем снова через $seconds с',
         _ => 'Busy right now. Retrying in $seconds s',
       };
@@ -883,8 +891,10 @@ class AppStrings {
   /// One message for "the request never reached the server", on every screen (QA P13: the Feed
   /// and a Forum topic said it two different ways).
   String get noConnection => switch (this) {
-        _UzbekStrings() => 'Aloqa yoʻq. Internetni tekshirib, qayta urinib koʻring.',
-        _RussianStrings() => 'Нет связи. Проверьте интернет и попробуйте ещё раз.',
+        _UzbekStrings() =>
+          'Aloqa yoʻq. Internetni tekshirib, qayta urinib koʻring.',
+        _RussianStrings() =>
+          'Нет связи. Проверьте интернет и попробуйте ещё раз.',
         _ => 'No connection. Check your internet and try again.',
       };
 
@@ -1406,7 +1416,8 @@ class AppStrings {
           'Telefoningizda joylashuv xizmati oʻchirilgan. Uni sozlamalarda yoqish mumkin.',
         _RussianStrings() =>
           'Геолокация на телефоне выключена. Её можно включить в настройках.',
-        _ => 'Location is turned off on your phone. You can turn it on in settings.',
+        _ =>
+          'Location is turned off on your phone. You can turn it on in settings.',
       };
 
   String get locationUnavailableMessage => switch (this) {
@@ -2565,7 +2576,8 @@ class AppStrings {
       };
 
   String get cropHint => switch (this) {
-        _UzbekStrings() => 'Suring, kattalashtiring yoki ikki barmoq bilan buring',
+        _UzbekStrings() =>
+          'Suring, kattalashtiring yoki ikki barmoq bilan buring',
         _RussianStrings() => 'Двигайте, приближайте, вращайте двумя пальцами',
         _ => 'Drag, zoom, or rotate with two fingers',
       };
@@ -2742,9 +2754,6 @@ class AppStrings {
       _ => 'Block',
     };
   }
-
-
-
 
   String get confirmingEmail {
     return switch (this) {
@@ -3718,8 +3727,7 @@ class AppStrings {
           '$phone raqamingiz va Telegramingizni faqat tizimga kirganlar ko‘radi.',
         _RussianStrings() =>
           'Ваш номер $phone и Telegram увидят только вошедшие пользователи.',
-        _ =>
-          'Only signed-in users will see your number $phone and Telegram.',
+        _ => 'Only signed-in users will see your number $phone and Telegram.',
       };
 
   String get tapMapForLastSeen {
@@ -4323,7 +4331,8 @@ class AppStrings {
           'Post yana tasmada paydo boʻladi va siz bilan yana bogʻlanishlari mumkin.',
         _RussianStrings() =>
           'Объявление снова появится в ленте, и с вами снова смогут связаться.',
-        _ => 'The post will appear in the Feed again and people will be able to contact you.',
+        _ =>
+          'The post will appear in the Feed again and people will be able to contact you.',
       };
 
   /// Moderator removal dialog (QA P9).

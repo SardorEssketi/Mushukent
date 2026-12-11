@@ -16,6 +16,7 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
+import '../../../../core/navigation/new_publication.dart';
 import '../../application/add_observation_controller.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../leaderboards/presentation/screens/leaderboard_screen.dart';
@@ -288,8 +289,7 @@ class _AddObservationDetailsScreenState
                       leading: const Icon(Icons.location_on_outlined),
                       title: Text(strings.locationSelected),
                       subtitle: Text(strings.placeName(
-                          state.location!.latitude,
-                          state.location!.longitude)),
+                          state.location!.latitude, state.location!.longitude)),
                       trailing: needsHelp
                           ? null
                           : IconButton(
@@ -366,30 +366,36 @@ class _AddObservationDetailsScreenState
                           return;
                         }
                         setState(() => _error = null);
+                        // Read before the await: the screen may be gone when publishing
+                        // ends (APP-01).
+                        final container =
+                            ProviderScope.containerOf(context, listen: false);
+                        final router = GoRouter.maybeOf(context);
+                        final messenger = ScaffoldMessenger.of(context);
                         try {
-                          await controller.submit(
+                          final post = await controller.submit(
                             strings: strings,
                           );
-                          ref.invalidate(feedPostsProvider);
-                          ref
+                          container.invalidate(feedPostsProvider);
+                          container
                               .read(postMutationRevisionProvider.notifier)
                               .state++;
-                          ref.invalidate(profileMeProvider);
-                          ref.invalidate(leaderboardProvider);
-                          requestPushPromptAfterSuccess(
-                              ref, PushPromptContext.post);
+                          container.invalidate(profileMeProvider);
+                          container.invalidate(leaderboardProvider);
+                          container
+                              .read(pushPromptRequestProvider.notifier)
+                              .state = PushPromptContext.post;
                           controller.reset();
-                          if (context.mounted) {
-                            final messenger = ScaffoldMessenger.of(context);
-                            context.go('/feed');
-                            messenger
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(SnackBar(
-                                content: Text(needsHelp
-                                    ? strings.helpRequestPublished
-                                    : strings.postPublished),
-                              ));
-                          }
+                          // E2E-07: open the new post over the Feed.
+                          openNewPublication(
+                              container, router, '/posts/${post.id}');
+                          messenger
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(SnackBar(
+                              content: Text(needsHelp
+                                  ? strings.helpRequestPublished
+                                  : strings.postPublished),
+                            ));
                         } catch (_) {
                           // Error is surfaced by controller state.
                         }

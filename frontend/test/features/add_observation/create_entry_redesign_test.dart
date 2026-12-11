@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as image;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:mushukistan_frontend/core/navigation/tab_actions.dart';
 import 'package:mushukistan_frontend/core/localization/app_strings.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
+import 'package:mushukistan_frontend/features/notifications/application/notification_push.dart';
 import 'package:mushukistan_frontend/features/add_observation/application/add_observation_controller.dart';
 import 'package:mushukistan_frontend/features/add_observation/presentation/screens/add_observation_details_screen.dart';
 import 'package:mushukistan_frontend/features/add_observation/presentation/screens/add_observation_screen.dart';
@@ -49,6 +51,11 @@ Future<(ProviderContainer, GoRouter)> _mount(
     GoRoute(
       path: '/feed',
       builder: (_, __) => const Scaffold(body: Text('Feed destination')),
+    ),
+    GoRoute(
+      path: '/posts/:id',
+      builder: (_, state) =>
+          Scaffold(body: Text('Post page ${state.pathParameters['id']}')),
     ),
     GoRoute(
       path: '/add',
@@ -351,8 +358,8 @@ void main() {
     expect(find.text('Share a cat post'), findsOneWidget);
   });
 
-  testWidgets('normal post publishes to Feed without a UUID page',
-      (tester) async {
+  // E2E-07: publishing opens the new post over the Feed; Back returns to the Feed.
+  testWidgets('normal post publishes and opens the new post', (tester) async {
     _size(tester, 800);
     final client = FakeApiClient();
     client.setHandler(
@@ -386,11 +393,16 @@ void main() {
     // The longer optional-location helper pushes the button below the fold.
     await tester.drag(find.byType(ListView).first, const Offset(0, -300));
     await tester.pumpAndSettle();
+    final scrollRequests = container.read(feedScrollToTopRequestsProvider);
     await tester.tap(find.text('Publish post'));
     await tester.pumpAndSettle();
-    expect(find.text('Feed destination'), findsOneWidget);
+    expect(find.text('Post page secret-post-id'), findsOneWidget);
     expect(find.text('Post published'), findsOneWidget);
-    expect(find.text('secret-post-id'), findsNothing);
+    expect(container.read(feedScrollToTopRequestsProvider), scrollRequests + 1);
+    expect(container.read(pushPromptRequestProvider), PushPromptContext.post);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Feed destination'), findsOneWidget);
     expect(container.read(addObservationControllerProvider).hasDraft, isFalse);
   });
 
@@ -432,7 +444,7 @@ void main() {
     expect(client.calls.where((call) => call.path == 'posts'), isEmpty);
   });
 
-  testWidgets('help request publishes and returns to Feed', (tester) async {
+  testWidgets('help request publishes and opens the new post', (tester) async {
     _size(tester, 800);
     final client = FakeApiClient();
     client.setHandler(
@@ -468,9 +480,8 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Publish help request'));
     await tester.pumpAndSettle();
-    expect(find.text('Feed destination'), findsOneWidget);
+    expect(find.text('Post page secret-help-id'), findsOneWidget);
     expect(find.text('Help request published'), findsOneWidget);
-    expect(find.text('secret-help-id'), findsNothing);
   });
 
   for (final (failure, settings) in [
@@ -505,7 +516,8 @@ void main() {
               ? 'Location access for Mushukistan is turned off in your phone settings. You can turn it on there.'
               : 'Mushukistan was not allowed to use your location. You can allow it on the next try.'),
           findsOneWidget);
-      expect(find.byKey(const ValueKey('location-failure-map')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('location-failure-map')), findsOneWidget);
       expect(find.byKey(const ValueKey('location-failure-settings')),
           settings ? findsOneWidget : findsNothing);
       if (settings) {
@@ -514,8 +526,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(location.settingsOpened, 1);
       }
-      expect(
-          container.read(addObservationControllerProvider).hasLocation, isFalse);
+      expect(container.read(addObservationControllerProvider).hasLocation,
+          isFalse);
     });
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as image;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:mushukistan_frontend/core/navigation/new_publication.dart';
 import 'package:mushukistan_frontend/core/localization/app_strings.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/network/api_error.dart';
@@ -107,6 +108,16 @@ Future<(ProviderContainer, GoRouter)> _mount(
     GoRoute(
       path: '/feed',
       builder: (_, __) => const Scaffold(body: Text('Feed destination')),
+    ),
+    GoRoute(
+      path: '/lost-pets/:id',
+      builder: (_, state) =>
+          Scaffold(body: Text('Listing page ${state.pathParameters['id']}')),
+    ),
+    GoRoute(
+      path: '/adoption-posts/:id',
+      builder: (_, state) =>
+          Scaffold(body: Text('Listing page ${state.pathParameters['id']}')),
     ),
     GoRoute(
       path: '/add',
@@ -212,8 +223,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(_english.keepDraftTitle), findsOneWidget);
         expect(find.text(_english.draftKeptInCreate), findsOneWidget);
-        await tester.tap(find.byKey(ValueKey(
-            keep ? 'draft-leave-keep' : 'draft-leave-delete')));
+        await tester.tap(find
+            .byKey(ValueKey(keep ? 'draft-leave-keep' : 'draft-leave-delete')));
         await tester.pumpAndSettle();
         expect(router.routeInformationProvider.value.uri.path, '/add');
         expect(container.read(provider).hasDraft, keep);
@@ -265,9 +276,18 @@ void main() {
       final publish = find.widgetWithText(FilledButton,
           t.lost ? _english.publishLostPet : _english.publishAdoptionPost);
       await tester.ensureVisible(publish);
+      final revision = container.read(postMutationRevisionProvider);
       await tester.tap(publish);
       await tester.pumpAndSettle();
 
+      // E2E-07: the new listing opens over the Feed, with the one-time share banner armed;
+      // "My posts" lists refresh.
+      final newId = t.lost ? 'lost-1' : 'adopt-1';
+      expect(find.text('Listing page $newId'), findsOneWidget);
+      expect(container.read(justPublishedProvider), newId);
+      expect(container.read(postMutationRevisionProvider), revision + 1);
+      router.pop();
+      await tester.pumpAndSettle();
       expect(find.text('Feed destination'), findsOneWidget);
       // REV-03: a rehoming post asks for notifications like a cat post. A Lost Pet post asks
       // (with nearby alerts) once it is published, not when its form opens (QA P6).
@@ -313,7 +333,7 @@ void main() {
             ..setLocation(const GeoPoint(latitude: 41.3, longitude: 69.25));
       final id = controller.state.publicationId;
       final published = await controller.submit(strings: _english);
-      expect(published, isFalse);
+      expect(published, isNull);
       expect(controller.state.outcomeUnknown, isTrue);
       expect(controller.state.locked, isTrue);
       expect(controller.state.publicationId, id);

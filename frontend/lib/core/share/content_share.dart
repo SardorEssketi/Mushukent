@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../analytics/app_analytics.dart';
 import '../config/app_environment.dart';
 import '../localization/app_strings.dart';
+import '../navigation/new_publication.dart';
 
 /// What can be shared (PLAN_BATCH3B 0.3). [event] is the closed `target` value of the
 /// `content_shared` event; [path] the public web path of the page.
@@ -111,6 +112,80 @@ class ShareContentButton extends ConsumerWidget {
         tooltip: strings.share,
         onPressed: () => shareContent(buttonContext, ref,
             target: target, id: id, text: text),
+      ),
+    );
+  }
+}
+
+/// The one-time banner on a lost-pet or rehoming page the user has just published
+/// (PLAN_BATCH3B §6): ask them to share the link. Closing it, or leaving the page, ends it.
+class PublishedShareBanner extends ConsumerStatefulWidget {
+  const PublishedShareBanner({
+    super.key,
+    required this.target,
+    required this.id,
+    required this.text,
+  });
+
+  final ShareTarget target;
+  final String id;
+  final String text;
+
+  @override
+  ConsumerState<PublishedShareBanner> createState() =>
+      _PublishedShareBannerState();
+}
+
+class _PublishedShareBannerState extends ConsumerState<PublishedShareBanner> {
+  // Read once: the banner belongs to this visit of the page, not to later ones.
+  late final bool _show = ref.read(justPublishedProvider) == widget.id;
+  bool _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_show) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(justPublishedProvider.notifier).state = null;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_show || _closed) return const SizedBox.shrink();
+    final strings = ref.watch(appStringsProvider);
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('published-share-banner'),
+      color: colors.secondaryContainer,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                strings.sharePublishedBanner,
+                style: TextStyle(color: colors.onSecondaryContainer),
+              ),
+            ),
+            Builder(
+              builder: (buttonContext) => FilledButton.tonalIcon(
+                key: const ValueKey('published-share-button'),
+                icon: const Icon(Icons.share_outlined),
+                label: Text(strings.share),
+                onPressed: () => shareContent(buttonContext, ref,
+                    target: widget.target, id: widget.id, text: widget.text),
+              ),
+            ),
+            IconButton(
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(() => _closed = true),
+            ),
+          ],
+        ),
       ),
     );
   }

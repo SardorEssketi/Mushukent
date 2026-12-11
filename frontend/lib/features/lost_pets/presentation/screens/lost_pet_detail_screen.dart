@@ -414,6 +414,12 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
             commentsKey: _commentsKey,
             gallery: PublicationGallery(photoUrls: lostPet.photoUrls),
             details: [
+              if (isOwner && !lostPet.isResolved)
+                PublishedShareBanner(
+                  target: ShareTarget.lostPet,
+                  id: lostPet.id,
+                  text: strings.shareLostPetText(lostPet.petName),
+                ),
               PublicationAuthorRow(
                 author: lostPet.author,
                 createdAt: lostPet.createdAt,
