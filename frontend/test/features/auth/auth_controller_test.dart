@@ -379,6 +379,7 @@ void main() {
 
     expect(controller.state.phase, AuthPhase.unauthenticated);
     expect(controller.state.pendingVerificationEmail, isNull);
+    expect(controller.state.prefillEmail, 'user@example.com');
   });
 
   test('verify email failure is thrown to the page and leaves the state',

@@ -200,12 +200,14 @@ The `/leaderboards` link still works.
   - resend verification action
   - in development only, "Verify now" when a development token is available; it opens the
     same page an email link opens
-  - link back to Login and "Forgot password?"
+  - link back to Login and "Forgot password?"; Back to login fills in the address that waits for
+    verification, so after opening the link elsewhere only the password is left (RET-08)
 - Layout (opened from the email link):
   - the address from the link, a password field, "Verify and sign in" and "Forgot password?"
   - the page first tries the link alone; only an account with a password is asked for it
     (`PASSWORD_REQUIRED`). The right password verifies and signs in; a wrong one shows the
-    error and leaves the account unverified.
+    error and leaves the account unverified. After signing in the app lands as after a login
+    and says «Почта подтверждена. Вы вошли в аккаунт.» (UX-23).
   - an account created with Google is verified by the link alone: "Email verified. Sign in
     with Google." and a Continue to login button.
 - Interactions:

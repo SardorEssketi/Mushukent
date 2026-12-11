@@ -779,8 +779,11 @@ class AuthController extends StateNotifier<AuthState> {
     state = AuthState.authenticated(user.withAvatarUrl(avatarUrl));
   }
 
+  /// Leaves "check your email" for Login, with the address that waits for verification filled
+  /// in (RET-08): after opening the link elsewhere, only the password is left to type.
   void returnToLogin() {
-    state = AuthState.unauthenticated();
+    state =
+        AuthState.unauthenticated(prefillEmail: state.pendingVerificationEmail);
   }
 
   /// Shows an already localized [message] on Login (an empty one clears the notice).

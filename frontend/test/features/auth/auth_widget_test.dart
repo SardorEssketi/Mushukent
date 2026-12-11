@@ -1070,8 +1070,12 @@ void main() {
   // "check your email" instead of leaving the filled form on screen.
   // "Check your email" from every way into sign-up (QA P1 follow-up): Register opened directly,
   // with a return address, from the Login link and from the sign-in gate of a protected page.
-  for (final (name, open) in <(String, Future<void> Function(WidgetTester, GoRouter))>[
-    ('Register opened directly', (tester, router) async => router.go('/register')),
+  for (final (name, open)
+      in <(String, Future<void> Function(WidgetTester, GoRouter))>[
+    (
+      'Register opened directly',
+      (tester, router) async => router.go('/register')
+    ),
     (
       'Register with a return address',
       (tester, router) async => router.go('/register?redirect=%2Fforum%2Fnew')
@@ -1260,6 +1264,47 @@ void main() {
     expect(repo.lastVerifyPassword, 'Secret-pass1');
     expect(container.read(authControllerProvider).isAuthenticated, isTrue);
     expect(find.byKey(const ValueKey('verify-password')), findsNothing);
+    // UX-23: where the user lands, the app says what happened.
+    expect(find.text('Email confirmed. You are signed in.'), findsOneWidget);
+  });
+
+  // RET-08: after opening the link elsewhere, Login only needs the password.
+  testWidgets('"Back to login" from "check your email" fills in the address',
+      (tester) async {
+    final repo = FakeAuthRepository(
+      restoreResult: const SessionRestoreMissing(),
+      registerResult: const VerificationRequirement(email: 'new@example.com'),
+    );
+    final container = _containerWithRepo(repo);
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+    await container.read(authControllerProvider.notifier).register(
+          const RegisterCredentials(
+            name: 'Sardor',
+            email: 'new@example.com',
+            password: 'password1',
+            preferredLanguage: 'en',
+            acceptTerms: true,
+            acceptPrivacy: true,
+          ),
+        );
+    container.read(appRouterProvider).go('/verify-email');
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm your email'), findsOneWidget);
+
+    final back = find.text('Back to login');
+    await tester.ensureVisible(back);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+
+    expect(visibleRouteUri(container.read(appRouterProvider)).path, '/login');
+    expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).first)
+            .controller
+            ?.text,
+        'new@example.com');
   });
 
   testWidgets('email verification deep link survives session restore',
@@ -2038,8 +2083,8 @@ void main() {
       // The address is handed over in memory, never in the URL.
       expect(location(container), '/forgot-password');
       expect(find.text('Reset password'), findsOneWidget);
-      final field = tester.widget<TextFormField>(
-          find.byKey(const ValueKey('forgot-email')));
+      final field = tester
+          .widget<TextFormField>(find.byKey(const ValueKey('forgot-email')));
       expect(field.controller!.text, 'user@example.com');
     });
 
@@ -2096,7 +2141,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('forgot-submit')));
       await tester.pump();
 
-      expect(find.text('Too many attempts. Try again in 42 s.'), findsOneWidget);
+      expect(
+          find.text('Too many attempts. Try again in 42 s.'), findsOneWidget);
       expect(find.byKey(const ValueKey('forgot-sent')), findsNothing);
       expect(find.text('Send again in 42 s'), findsOneWidget);
       await tester.pump(const Duration(seconds: 42));
@@ -2137,7 +2183,8 @@ void main() {
             'You have been signed out on all devices.'),
         findsOneWidget,
       );
-      final email = tester.widget<TextFormField>(find.byType(TextFormField).first);
+      final email =
+          tester.widget<TextFormField>(find.byType(TextFormField).first);
       expect(email.controller!.text, 'reset@example.com');
     });
 

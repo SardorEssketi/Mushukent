@@ -60,6 +60,13 @@ class AuthMessageStrings {
         uz: 'Email tasdiqlandi. Endi kiring.',
       );
 
+  /// After the link and the password verified the address and signed in (RET-08, UX-23).
+  String get emailVerifiedSignedIn => _pick(
+        en: 'Email confirmed. You are signed in.',
+        ru: 'Почта подтверждена. Вы вошли в аккаунт.',
+        uz: 'Email tasdiqlandi. Siz hisobingizga kirdingiz.',
+      );
+
   String get emailVerifiedUseGoogle => _pick(
         en: 'Email verified. Sign in with Google.',
         ru: 'Почта подтверждена. Войдите через Google.',
@@ -122,7 +129,9 @@ class AuthMessageStrings {
       );
 
   String tooManyAttempts(Duration? retryAfter) {
-    final seconds = retryAfter == null || retryAfter.inSeconds < 1 ? 60 : retryAfter.inSeconds;
+    final seconds = retryAfter == null || retryAfter.inSeconds < 1
+        ? 60
+        : retryAfter.inSeconds;
     return _pick(
       en: 'Too many attempts. Try again in $seconds s.',
       ru: 'Слишком много попыток. Попробуйте через $seconds сек.',

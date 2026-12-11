@@ -108,18 +108,26 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       _step = password == null ? _LinkStep.checking : _LinkStep.submitting;
       _linkError = null;
     });
+    // The app's messenger outlives this page, which the router replaces once signed in.
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final messages = ref.read(authMessageStringsProvider);
     try {
       final outcome = await ref
           .read(authControllerProvider.notifier)
           .verifyEmail(_token, password: password);
-      if (!mounted) return;
-      if (outcome == EmailVerificationOutcome.verified) {
-        setState(() => _step = _LinkStep.verifiedUseGoogle);
+      if (outcome == EmailVerificationOutcome.signedIn) {
+        // Signed in: the router lands the user (the Feed, or where they were going), and this
+        // says what happened there (UX-23).
+        messenger
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+              SnackBar(content: Text(messages.emailVerifiedSignedIn)));
+        return;
       }
-      // Signed in: the router lands the user (the Feed, or where they were going).
+      if (!mounted) return;
+      setState(() => _step = _LinkStep.verifiedUseGoogle);
     } on MushukistanApiException catch (error) {
       if (!mounted) return;
-      final messages = ref.read(authMessageStringsProvider);
       setState(() {
         if (error.code == 'PASSWORD_REQUIRED') {
           _step = _LinkStep.needsPassword;
