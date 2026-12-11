@@ -299,6 +299,23 @@ void main() {
       expect(client.calls.where((c) => c.method == 'POST'), isEmpty);
     });
 
+    testWidgets('a pasted title over the limit is kept and the form says so',
+        (tester) async {
+      // QA P12 / E2E-22: the end of a pasted text used to vanish without a word.
+      final client = _client();
+      await _pump(tester, _container(client), initial: '/forum/new');
+      final long = 'a' * 130;
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Title'), long);
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+      expect(find.text(long), findsOneWidget);
+      expect(
+          find.text('Too long: 130 of 120 characters. Shorten it to publish.'),
+          findsOneWidget);
+      expect(client.calls.where((c) => c.method == 'POST'), isEmpty);
+    });
+
     testWidgets('publishes and opens the new topic', (tester) async {
       final client = _client()
         ..setHandler('POST', 'forum/topics',

@@ -49,6 +49,7 @@ class ForumStrings {
       'topic_title': 'Title',
       'topic_title_hint': 'For example: How often should a cat see a vet?',
       'title_required': 'Write a title',
+      'too_long': 'Too long: {count} of {max} characters. Shorten it to publish.',
       'topic_body': 'Text',
       'topic_body_hint':
           'Tell us more: the cat’s age, what happened, what you have tried',
@@ -116,6 +117,7 @@ class ForumStrings {
       'topic_title': 'Заголовок',
       'topic_title_hint': 'Например: как часто водить кошку к ветеринару?',
       'title_required': 'Напишите заголовок',
+      'too_long': 'Слишком длинно: {count} из {max} символов. Сократите, чтобы опубликовать.',
       'topic_body': 'Текст',
       'topic_body_hint':
           'Расскажите подробнее: возраст кошки, что случилось, что уже пробовали',
@@ -186,6 +188,7 @@ class ForumStrings {
       'topic_title_hint':
           'Masalan: mushukni veterinarga qanchalik tez-tez olib borish kerak?',
       'title_required': 'Sarlavha yozing',
+      'too_long': 'Juda uzun: {count} / {max} belgi. Joylash uchun qisqartiring.',
       'topic_body': 'Matn',
       'topic_body_hint':
           'Batafsil yozing: mushukning yoshi, nima bo‘ldi, nimalarni sinab ko‘rdingiz',

@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MaxLengthEnforcement;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/media/image_picker_options.dart';
+import '../../../../core/media/photo_limit_notice.dart';
 import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
@@ -19,7 +21,10 @@ import '../../application/forum_topic_draft_controller.dart';
 import '../forum_strings.dart';
 
 /// Picks images for a new topic; overridden in tests.
-typedef ForumPhotoPicker = Future<List<LostPetPhotoUpload>> Function(int limit);
+/// [picked] is how many the picker returned, so the form can say when some did not fit (QA P12).
+typedef ForumPhotoPicker
+    = Future<({List<LostPetPhotoUpload> photos, int picked})> Function(
+        int limit);
 
 final forumPhotoPickerProvider = Provider<ForumPhotoPicker>((ref) {
   return (limit) async {
@@ -29,23 +34,41 @@ final forumPhotoPickerProvider = Provider<ForumPhotoPicker>((ref) {
       maxHeight: pickerMaxHeight,
       limit: limit,
     );
-    if (files.isEmpty) return const [];
+    if (files.isEmpty) return (photos: const <LostPetPhotoUpload>[], picked: 0);
     final prepared = await preparePickedXFilesForUpload(files, limit: limit);
-    return prepared
-        .map((item) => LostPetPhotoUpload(
-              bytes: item.bytes,
-              filename: item.filename,
-              contentType: item.contentType,
-            ))
-        .toList(growable: false);
+    return (
+      photos: prepared
+          .map((item) => LostPetPhotoUpload(
+                bytes: item.bytes,
+                filename: item.filename,
+                contentType: item.contentType,
+              ))
+          .toList(growable: false),
+      picked: files.length,
+    );
   };
 });
 
 String? validateForumTitle(ForumStrings strings, String? value) =>
-    (value?.trim() ?? '').isEmpty ? strings.get('title_required') : null;
+    (value?.trim() ?? '').isEmpty
+        ? strings.get('title_required')
+        : _tooLong(strings, value!, forumTitleMaxLength);
 
 String? validateForumBody(ForumStrings strings, String? value) =>
-    (value?.trim() ?? '').isEmpty ? strings.get('body_required') : null;
+    (value?.trim() ?? '').isEmpty
+        ? strings.get('body_required')
+        : _tooLong(strings, value!, forumBodyMaxLength);
+
+/// QA P12 / E2E-22: a pasted text over the limit is kept and the field says how much to cut,
+/// instead of the end being dropped without a word.
+String? _tooLong(ForumStrings strings, String value, int max) {
+  final count = value.characters.length;
+  if (count <= max) return null;
+  return strings
+      .get('too_long')
+      .replaceAll('{count}', '$count')
+      .replaceAll('{max}', '$max');
+}
 
 /// New topic: category, title, text and up to three photos. Uses the in-memory
 /// draft and publication id like the other create flows.
@@ -76,8 +99,12 @@ class _ForumTopicCreateScreenState
       _error = null;
     });
     try {
-      final photos = await ref.read(forumPhotoPickerProvider)(
-          forumTopicMaxPhotos - draft.photos.length);
+      final room = forumTopicMaxPhotos - draft.photos.length;
+      final (:photos, :picked) = await ref.read(forumPhotoPickerProvider)(room);
+      if (mounted) {
+        showDroppedPhotosNotice(context,
+            picked: picked, room: room, max: forumTopicMaxPhotos);
+      }
       if (photos.isNotEmpty &&
           mounted &&
           ref.read(forumTopicDraftProvider).publicationId == attemptId) {
@@ -150,6 +177,7 @@ class _ForumTopicCreateScreenState
                 initialValue: draft.title,
                 onChanged: _draft.setTitle,
                 maxLength: forumTitleMaxLength,
+                maxLengthEnforcement: MaxLengthEnforcement.none,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   labelText: strings.get('topic_title'),
@@ -166,6 +194,7 @@ class _ForumTopicCreateScreenState
                 minLines: 5,
                 maxLines: 12,
                 maxLength: forumBodyMaxLength,
+                maxLengthEnforcement: MaxLengthEnforcement.none,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   labelText: strings.get('topic_body'),
@@ -359,6 +388,7 @@ class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
                     controller: _title,
                     enabled: !_saving,
                     maxLength: forumTitleMaxLength,
+                    maxLengthEnforcement: MaxLengthEnforcement.none,
                     decoration:
                         InputDecoration(labelText: strings.get('topic_title')),
                     validator: (value) => validateForumTitle(strings, value),
@@ -370,6 +400,7 @@ class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
                     minLines: 5,
                     maxLines: 12,
                     maxLength: forumBodyMaxLength,
+                    maxLengthEnforcement: MaxLengthEnforcement.none,
                     decoration: InputDecoration(
                       labelText: strings.get('topic_body'),
                       alignLabelWithHint: true,

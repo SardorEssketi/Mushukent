@@ -730,11 +730,19 @@ class _CommentsContentState extends State<_CommentsContent> {
                         minLines: 1,
                         maxLines: 5,
                         maxLength: 1000,
+                        // QA P12: text over 1000 used to be cut without a word; the counter shows
+                        // from 900 on, so the limit is visible before it is reached.
+                        buildCounter: (context,
+                                {required currentLength,
+                                required isFocused,
+                                maxLength}) =>
+                            currentLength < 900
+                                ? null
+                                : Text('$currentLength/$maxLength'),
                         decoration: InputDecoration(
                           hintText:
                               widget.inputHint ?? widget.strings.addComment,
                           border: InputBorder.none,
-                          counterText: '',
                           suffixIcon: widget.submitting
                               ? const Padding(
                                   padding: EdgeInsets.all(12),

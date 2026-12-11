@@ -848,6 +848,14 @@ class AppStrings {
     };
   }
 
+  /// A picker returned more photos than the form takes (QA P12).
+  String photoLimitNotice(int max) => switch (this) {
+        _UzbekStrings() =>
+          'Koʻpi bilan $max ta rasm qoʻshish mumkin. Ortiqchalari qoʻshilmadi.',
+        _RussianStrings() => 'Можно до $max фото. Лишние не добавлены.',
+        _ => 'You can add up to $max photos. The extra ones were not added.',
+      };
+
   /// The two legal links inside a consent sentence (QA P16): Russian needs "с Условиями
   /// использования и Политикой конфиденциальности" after "соглашаетесь" and "Политику" after
   /// "принимаю"; other languages use the titles as they are.
@@ -3977,7 +3985,7 @@ class AppStrings {
   /// Confirmation before a found / rehomed post is reopened (QA P23).
   String get reopenPublicationMessage => switch (this) {
         _UzbekStrings() =>
-          'Eʼlon yana tasmada paydo boʻladi va siz bilan yana bogʻlanishlari mumkin.',
+          'Post yana tasmada paydo boʻladi va siz bilan yana bogʻlanishlari mumkin.',
         _RussianStrings() =>
           'Объявление снова появится в ленте, и с вами снова смогут связаться.',
         _ => 'The post will appear in the Feed again and people will be able to contact you.',

@@ -328,6 +328,9 @@ The `/leaderboards` link still works.
 - After a successful delete, return to the destination and show a localized success message.
 
 5.8 Cat Post and Cat Needs Help Form
+- Every photo picker (posts, lost pets, rehoming, Forum; create and edit) says «Можно до 5 фото.
+  Лишние не добавлены.» (3 for the Forum) when the picker returned more than fit; extra photos used
+  to be dropped silently (QA P12, E2E-15).
 - A single shared form shows a type badge, purpose-specific heading, photo thumbnails with removal, optional cat name, compact location selection, and text input. Both types allow gallery and camera and require 1–5 photos. Photo processing disables duplicate picker actions.
 - Cat post uses “Add a note (optional)” and allows no location. Help text explains that a location can show the post on Map. No separate location decision page or prominent “Unnamed cat” label appears.
 - Cat needs help uses “What help does the cat need?” and requires both a location and nonblank help details, including for API callers. Both text types have a 2000-character maximum.
@@ -395,7 +398,7 @@ The `/leaderboards` link still works.
   - reply to any comment; replies may be nested without a depth limit,
   - delete own comment via long-press/menu.
 - Validation:
-  - max 1000 chars.
+  - max 1000 chars; a «950/1000» counter appears from 900 characters on, so the cut is visible (QA P12).
 - Edge cases:
   - rapid submit taps -> disable send until request finishes.
   - deleted post while viewing comments -> show unavailable message.
@@ -431,7 +434,9 @@ The `/leaderboards` link still works.
   comments, moderation) scrolls to the replies. The ⋮ menu («Ещё») offers Edit and Delete to the
   author, Pin/Unpin and Delete to moderators, and Report to other signed-in users.
 - New topic (`/forum/new`): section (required), title (required, 120), text (required, 5,000), up
-  to three photos. The same in-memory draft and publication id as the other create flows; an
+  to three photos. A pasted title or text over its limit is kept, and the field says «Слишком длинно:
+  130 из 120 символов. Сократите, чтобы опубликовать.» instead of cutting the end (QA P12, E2E-22).
+  The same in-memory draft and publication id as the other create flows; an
   uncertain outcome offers «Проверить статус публикации». After publishing the new topic opens.
 - Edit topic (`/forum/topics/:id/edit`): section, title and text; photos cannot be changed.
 - Notifications: a reply in your topic reads «… ответил(а) в вашей теме на форуме»; a reply to

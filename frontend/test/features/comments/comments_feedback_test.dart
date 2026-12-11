@@ -65,6 +65,18 @@ void main() {
       expect(client.calls.where((call) => call.method != 'GET'), isEmpty);
     });
 
+    testWidgets('the comment counter shows near the 1000 limit',
+        (tester) async {
+      // QA P12: text over 1000 was cut with no counter.
+      await _pumpComments(tester, client: _client());
+      await tester.enterText(find.byType(TextField), 'a' * 899);
+      await tester.pump();
+      expect(find.text('899/1000'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'a' * 950);
+      await tester.pump();
+      expect(find.text('950/1000'), findsOneWidget);
+    });
+
     testWidgets('successful create shows one posted message', (tester) async {
       final client = _client();
       client.setHandler('POST', 'posts/post-1/comments', (_) {

@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/media/image_picker_options.dart';
+import '../../../../core/media/photo_limit_notice.dart';
 import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
@@ -69,6 +70,7 @@ class _AdoptionPostEditScreenState
       setState(() => _picking = true);
       final prepared = await preparePickedXFilesForUpload(files, limit: 5);
       if (mounted) {
+        showDroppedPhotosNotice(context, picked: files.length, room: 5, max: 5);
         setState(() => _replacementPhotos = prepared
             .map((photo) => LostPetPhotoUpload(
                   bytes: photo.bytes,

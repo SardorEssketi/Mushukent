@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/media/image_picker_options.dart';
+import '../../../../core/media/photo_limit_notice.dart';
 import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
@@ -69,6 +70,8 @@ class _AddObservationDetailsScreenState
         limit: 5 - current.length,
       );
       if (!mounted) return;
+      showDroppedPhotosNotice(context,
+          picked: files.length, room: 5 - current.length, max: 5);
       if (ref.read(addObservationControllerProvider).publicationId !=
           attemptId) {
         return;

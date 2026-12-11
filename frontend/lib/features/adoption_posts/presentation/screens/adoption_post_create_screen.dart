@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/media/image_picker_options.dart';
+import '../../../../core/media/photo_limit_notice.dart';
 import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/storage/token_store.dart';
@@ -83,6 +84,10 @@ class _AdoptionPostCreateScreenState
         files,
         limit: 5 - draft.photos.length,
       );
+      if (mounted) {
+        showDroppedPhotosNotice(context,
+            picked: files.length, room: 5 - draft.photos.length, max: 5);
+      }
       final uploads = preparedPhotos
           .map(
             (prepared) => LostPetPhotoUpload(
