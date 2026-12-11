@@ -487,6 +487,65 @@ void main() {
       expect(_stack(router), hasLength(1));
     });
 
+    // APP-03: switching between Login and Register over a page keeps the page underneath, and
+    // Back right after the switch (no transition window) returns to it in one piece.
+    testWidgets('Login and Register switch over a page; Back returns to it',
+        (tester) async {
+      final router = await _guestApp(tester);
+      unawaited(router.push('/users/user-1'));
+      await tester.pumpAndSettle();
+      unawaited(router.push('/login?redirect=%2Fusers%2Fuser-1'));
+      await tester.pump();
+
+      final register = find.text('Create an account');
+      await tester.ensureVisible(register);
+      await tester.tap(register);
+      await tester.pump();
+      expect(_visible(router), '/register');
+      expect(find.byType(BackButton), findsOneWidget);
+
+      final login = find.text('Already have an account?');
+      await tester.ensureVisible(login);
+      await tester.tap(login);
+      await tester.pump();
+      expect(_visible(router), '/login');
+      expect(_stack(router), ['/feed', '/users/user-1', '/login']);
+
+      await _back(tester);
+      expect(_visible(router), '/users/user-1');
+      await _back(tester);
+      expect(_visible(router), '/feed');
+      expect(tester.takeException(), isNull);
+    });
+
+    // UX-19: Register and Login opened by their address have a back arrow to the Feed.
+    for (final route in ['/register', '/login']) {
+      testWidgets('$route opened by its address: the back arrow opens the Feed',
+          (tester) async {
+        final router = await _guestApp(tester);
+        router.go(route);
+        await tester.pumpAndSettle();
+        expect(_stack(router), [route]);
+
+        await tester.tap(find.byType(BackButtonIcon));
+        await tester.pumpAndSettle();
+        expect(_path(router), '/feed');
+      });
+    }
+
+    // APP-09: "check your email" is the only page; Back opens the Feed instead of closing the app.
+    testWidgets('Back on "check your email" opens the Feed', (tester) async {
+      final android = _AndroidBack(tester);
+      final router = await _guestApp(tester);
+      router.go('/verify-email');
+      await tester.pumpAndSettle();
+      expect(_stack(router), ['/verify-email']);
+
+      await _back(tester);
+      expect(_path(router), '/feed');
+      expect(android.exits, 0);
+    });
+
     testWidgets(
         'server unreachable: the reconnect page keeps Retry, Back opens the Feed',
         (tester) async {

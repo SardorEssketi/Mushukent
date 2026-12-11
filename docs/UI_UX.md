@@ -125,7 +125,12 @@ The `/leaderboards` link still works.
   - "Forgot password?" link under the password (opens Reset Password with the typed email,
     passed in memory, never in the URL)
   - login button
-  - link to Register screen
+  - link to Register screen; over a page (the sign-in gate, the Feed's Login button) Login and
+    Register replace each other, so the page stays underneath and sign-in still returns to it
+  - a back arrow (UX-19): to the page underneath, or to the Feed when Login was opened by its
+    address or a redirect; Register and Verify Email have the same arrow
+  - Login, Register and Verify Email open without a transition (APP-03), like the other
+    sign-in and session pages
   - after a password reset: the email is filled in and an info line says the password changed
     and every device was signed out (in an Android browser: "sign in to the app")
 - Interactions:
@@ -198,6 +203,7 @@ The `/leaderboards` link still works.
 - Interactions:
   - resend verification email
   - resend action starts a 60-second cooldown before it can be pressed again.
+  - Android Back opens the Feed (the page is the only one, so Back used to close the app).
 - Edge cases:
   - expired token -> show failure with Retry and Back to login
   - already verified account with the link -> the password signs in

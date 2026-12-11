@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/navigation/back_to_feed_scope.dart';
 import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
@@ -29,7 +30,13 @@ class VerifyEmailScreen extends ConsumerStatefulWidget {
   ConsumerState<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
 }
 
-enum _LinkStep { checking, needsPassword, submitting, verifiedUseGoogle, failed }
+enum _LinkStep {
+  checking,
+  needsPassword,
+  submitting,
+  verifiedUseGoogle,
+  failed
+}
 
 class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   final _formKey = GlobalKey<FormState>();
@@ -155,7 +162,10 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.verifyEmail)),
+      appBar: AppBar(
+        leading: const BackToFeedButton(),
+        title: Text(strings.verifyEmail),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -240,7 +250,10 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     final busy = _step == _LinkStep.checking || _step == _LinkStep.submitting;
     final errorStyle = TextStyle(color: Theme.of(context).colorScheme.error);
     return Scaffold(
-      appBar: AppBar(title: Text(strings.verifyEmail)),
+      appBar: AppBar(
+        leading: const BackToFeedButton(),
+        title: Text(strings.verifyEmail),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -348,7 +361,8 @@ String? emailFromVerificationToken(String token) {
   final parts = token.split('.');
   if (parts.length != 3) return null;
   try {
-    final payload = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+    final payload =
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
     final claims = jsonDecode(payload);
     final email = claims is Map ? claims['email'] : null;
     return email is String && email.contains('@') ? email : null;

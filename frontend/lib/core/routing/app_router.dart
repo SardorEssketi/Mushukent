@@ -300,17 +300,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ),
       ),
+      // Login, Register and Verify email also appear without a transition (APP-03): Back or a
+      // tap on "Create an account" within an animation would otherwise re-add the shell while
+      // the old one is still mounted.
       GoRoute(
         path: '/login',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) =>
-            const BackToFeedScope(child: LoginScreen()),
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const BackToFeedScope(child: LoginScreen()),
+        ),
       ),
       GoRoute(
         path: '/register',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) =>
-            const BackToFeedScope(child: RegisterScreen()),
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const BackToFeedScope(child: RegisterScreen()),
+        ),
       ),
       // Password reset (RET-03). No transition, like the other auth pages (APP-03).
       GoRoute(
@@ -354,13 +361,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/verify-email',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final token = state.uri.queryParameters['token'];
           final screen = VerifyEmailScreen(token: token);
           // "Check your email" after sign-up; opening the link is the server's email_verified.
-          return token == null
-              ? TrackOnShow(event: 'verification_shown', child: screen)
-              : screen;
+          // It is the only page, so Android Back opens the Feed instead of closing the app.
+          return NoTransitionPage<void>(
+            key: state.pageKey,
+            child: BackToFeedScope(
+              child: token == null
+                  ? TrackOnShow(event: 'verification_shown', child: screen)
+                  : screen,
+            ),
+          );
         },
       ),
       StatefulShellRoute.indexedStack(

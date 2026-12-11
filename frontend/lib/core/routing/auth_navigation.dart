@@ -89,8 +89,9 @@ Uri? pageUnderPushedTop(GoRouter router) {
   return below is ImperativeRouteMatch ? below.matches.uri : configuration.uri;
 }
 
-/// Opens Login or Register from the sign-in gate. Over a page the gate replaces itself, so the
-/// page (and its tab) stays underneath; opened by an address there is nothing under it.
+/// Opens Login or Register from the sign-in gate, and switches between Login and Register. Over a
+/// page the current one replaces itself, so the page (and its tab) stays underneath and sign-in
+/// still returns to it; opened by an address there is nothing under it.
 void openAuthEntryFromGate(BuildContext context, String location) {
   final router = GoRouter.of(context);
   if (router.canPop()) {

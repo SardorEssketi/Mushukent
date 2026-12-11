@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/navigation/back_to_feed_scope.dart';
 import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
@@ -72,6 +73,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const BackToFeedButton(),
         title: Text(strings.signInTitle),
         actions: const [LanguagePickerButton()],
       ),
@@ -204,7 +206,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     TextButton(
                       onPressed: isLoading
                           ? null
-                          : () => context.go(
+                          : () => openAuthEntryFromGate(
+                                context,
                                 authEntryLocation('/register', redirect),
                               ),
                       child: Text(strings.createAnAccount),

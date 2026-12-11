@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/navigation/back_to_feed_scope.dart';
 import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/brand_header.dart';
@@ -87,6 +88,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const BackToFeedButton(),
         title: Text(strings.createAccount),
         actions: const [LanguagePickerButton()],
       ),
@@ -189,7 +191,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     if (authState.hasError) ...[
                       const SizedBox(height: 8),
                       Text(
-                        ref.watch(authMessageStringsProvider).notice(authState.notice) ?? '',
+                        ref
+                                .watch(authMessageStringsProvider)
+                                .notice(authState.notice) ??
+                            '',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),
@@ -213,7 +218,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               TextButton(
                 onPressed: isLoading
                     ? null
-                    : () => context.go(authEntryLocation('/login', redirect)),
+                    : () => openAuthEntryFromGate(
+                          context,
+                          authEntryLocation('/login', redirect),
+                        ),
                 child: Text(strings.alreadyHaveAccount),
               ),
             ],

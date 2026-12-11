@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 /// Android Back on a sign-in or session page that a redirect left as the only page.
@@ -26,6 +26,22 @@ class BackToFeedScope extends StatelessWidget {
         if (!didPop) context.go('/feed');
       },
       child: child,
+    );
+  }
+}
+
+/// The AppBar back arrow of a sign-in page (UX-19). With a page underneath it is the usual back
+/// button; on a page opened by its address or by a redirect it opens the Feed, as Back does.
+class BackToFeedButton extends StatelessWidget {
+  const BackToFeedButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (ModalRoute.of(context)?.canPop ?? false) return const BackButton();
+    return IconButton(
+      icon: const BackButtonIcon(),
+      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+      onPressed: () => context.go('/feed'),
     );
   }
 }
