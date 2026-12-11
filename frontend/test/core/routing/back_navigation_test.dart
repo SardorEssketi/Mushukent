@@ -937,6 +937,28 @@ void main() {
       expect(_path(router), '/feed');
     });
   }
+  // E2E-13: an unknown address under a signed-in area, opened while the stored session is still
+  // being checked, never says "Account required" and ends on "Page not found".
+  testWidgets('signed in: an unknown Profile address opened at start-up',
+      (tester) async {
+    final repository = FakeAuthRepository()
+      ..restoreCompleter = Completer<SessionRestoreResult>();
+    final container = _container(repository);
+    addTearDown(container.dispose);
+    final router = await _pumpApp(tester, container);
+    router.go('/profile/settings/about');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Account required'), findsNothing);
+    expect(find.text('Restoring session...'), findsOneWidget);
+
+    repository.restoreCompleter!.complete(SessionRestoreSuccess(
+      AuthSession.restored(accessToken: 'access', user: testUser()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Page not found'), findsOneWidget);
+    expect(find.text('Account required'), findsNothing);
+  });
   // QA W4: the adoption guide is readable without an account, also at its old address.
   for (final route in ['/adoption-guide', '/profile/adoption-help']) {
     testWidgets('guest can read the adoption guide at $route', (tester) async {

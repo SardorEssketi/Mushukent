@@ -29,7 +29,8 @@ class AuthRequiredScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.signInToMushukistan)),
+      appBar: AppBar(
+          title: checkingSession ? null : Text(strings.signInToMushukistan)),
       body: Center(
         child: AppContentWidth(
           maxWidth: 440,
@@ -40,18 +41,22 @@ class AuthRequiredScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.lock_outline,
-                    size: 44,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    strings.signInRequiredTitle,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
+                  // A page opened by its address parks here while a stored session is checked:
+                  // a signed-in user must not read "Account required" meanwhile (E2E-13).
+                  if (!checkingSession) ...[
+                    Icon(
+                      Icons.lock_outline,
+                      size: 44,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      strings.signInRequiredTitle,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
                   Text(
                     checkingSession
                         ? strings.restoringSession

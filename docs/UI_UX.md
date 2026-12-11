@@ -68,7 +68,9 @@ The `/leaderboards` link still works.
 - Web: a page opened over a tab shows its own address in the address bar, so refresh, a copied
   link and browser Back work on it.
 - An unknown address shows a localized "page not found" page with a button and a back arrow to
-  the Feed.
+  the Feed. Under a signed-in area (`/profile/...`) opened while the stored session is still
+  being checked, the waiting page shows only "Restoring session..." (no "Account required"),
+  then the same not-found page (E2E-13).
 - A failed request is explained in the app's language, chosen by the server's error code
   (`AppStrings.apiError`): the server's own message is English and is never shown. Unknown codes
   get a general "something went wrong"; no connection gets "Нет связи…" (QA P2, APP-02).
