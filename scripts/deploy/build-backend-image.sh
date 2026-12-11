@@ -64,5 +64,5 @@ NOT UPLOADED. After the user approves, one way to load it (loading adds a new ta
 not touch running containers):
   scp $out $out.sha256 <server>:/opt/mushukistan-releases/
   ssh <server> 'cd /opt/mushukistan-releases && sha256sum -c mushukistan-backend-$short.tar.gz.sha256 && gunzip -c mushukistan-backend-$short.tar.gz | docker load'
-Then set both image pins in the new release's overlay to $tag (see docs/DEPLOYMENT.md, procedure B).
+Then set both image pins in the new release's overlay to $tag (see docs/DEPLOYMENT_MANUAL.md, procedure B).
 EOF

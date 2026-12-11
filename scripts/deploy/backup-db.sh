@@ -7,7 +7,7 @@
 #
 # Writes only a NEW file under $BACKUP_DIR (never overwrites) and never touches the
 # database or its volume. Verifies the dump with pg_restore --list and records a SHA-256.
-# Documented in docs/DEPLOYMENT.md ("Database backup and migration gate"); the token path
+# Documented in docs/DEPLOYMENT_MANUAL.md ("Database backup and migration gate"); the token path
 # in docs/DEPLOYMENT_AUTOMATION.md and approval-token.sh.
 set -euo pipefail
 

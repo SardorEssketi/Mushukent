@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Switch ONLY the Nginx container to a staged release directory (run ON the server).
-# This is the "web / static release" activation from docs/DEPLOYMENT.md. It never
+# This is the "web / static release" activation from docs/DEPLOYMENT_MANUAL.md. It never
 # touches the backend, worker, database, volumes or any .env file.
 #
 #   activate-web-release.sh <release-name|abs-path>                       # dry run
