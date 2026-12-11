@@ -133,6 +133,9 @@ The `/leaderboards` link still works.
   - name required, max 100.
 - Success:
   - show Verify Email screen; password users cannot log in until confirmation is complete.
+    This holds for every entry point (Login, the sign-in gate, the Feed welcome card), also when
+    Register or Login was opened over a tab; the same applies to a sign-in with an unverified
+    address.
 - Edge cases:
   - duplicate normalized email gets a generic next-steps message and creates no second user; do not reveal whether an address already has an account.
   - weak password,

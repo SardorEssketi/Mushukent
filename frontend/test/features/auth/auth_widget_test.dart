@@ -1065,6 +1065,78 @@ void main() {
     expect(find.text('Verify now'), findsOneWidget);
   });
 
+  // QA P1: the Feed's welcome card pushes Register over the Feed tab; sign-up must still end on
+  // "check your email" instead of leaving the filled form on screen.
+  testWidgets('registration from a pushed Register page opens verify email',
+      (tester) async {
+    final repo = FakeAuthRepository(
+      restoreResult: const SessionRestoreMissing(),
+      registerResult: const VerificationRequirement(email: 'user@example.com'),
+    );
+    final container = _containerWithRepo(repo);
+    addTearDown(container.dispose);
+
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+    final router = container.read(appRouterProvider);
+    router.go('/feed');
+    await tester.pump(const Duration(seconds: 1));
+    unawaited(router.push<void>('/register'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Join Mushukistan'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Sardor');
+    await tester.enterText(
+        find.byType(TextFormField).at(1), 'user@example.com');
+    await tester.enterText(find.byType(TextFormField).at(2), 'password1');
+    await tester.tap(find.byType(Checkbox).at(0));
+    await tester.pump();
+    final registerButton = find.widgetWithText(FilledButton, 'Register');
+    await tester.ensureVisible(registerButton);
+    await tester.tap(registerButton);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(repo.registerCalls, 1);
+    expect(find.text('Confirm your email'), findsOneWidget);
+    expect(find.text('Join Mushukistan'), findsNothing);
+    expect(visibleRouteUri(router).path, '/verify-email');
+  });
+
+  testWidgets('unverified sign-in from a pushed Login page opens verify email',
+      (tester) async {
+    final repo = FakeAuthRepository(
+      restoreResult: const SessionRestoreMissing(),
+    )..loginError = const MushukistanApiException(
+        kind: ApiFailureKind.forbidden,
+        statusCode: 403,
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Email is not verified.',
+      );
+    final container = _containerWithRepo(repo);
+    addTearDown(container.dispose);
+
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+    final router = container.read(appRouterProvider);
+    router.go('/feed');
+    await tester.pump(const Duration(seconds: 1));
+    unawaited(router.push<void>('/login'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.enterText(
+        find.byType(TextFormField).first, 'user@example.com');
+    await tester.enterText(find.byType(TextFormField).last, 'password1');
+    await tester.tap(find.widgetWithText(FilledButton, 'Login'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Confirm your email'), findsOneWidget);
+    expect(visibleRouteUri(router).path, '/verify-email');
+  });
+
   testWidgets('email verification link submits token from route',
       (tester) async {
     final repo = FakeAuthRepository(

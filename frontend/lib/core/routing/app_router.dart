@@ -742,6 +742,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     // (the Feed's Login button) is not part of it, so the visible route is the last match of the
     // delegate's configuration, which includes pushed pages.
     final currentUri = visibleRouteUri(router);
+    // Sign-up (or a sign-in with an unverified address) ends on "check your email" from every
+    // entry point. The redirect below only sees the declarative location, so a Register or Login
+    // page pushed over a tab (the Feed's welcome card) would stay on the filled form (QA P1).
+    if (authState.phase == AuthPhase.verificationRequired &&
+        previous?.phase != AuthPhase.verificationRequired &&
+        _isAuthenticationEntryRoute(currentUri.path)) {
+      router.go('/verify-email');
+      return;
+    }
     final isAuthEntryRoute = _isAuthenticationEntryRoute(currentUri.path) ||
         currentUri.path == '/verify-email' ||
         currentUri.path == '/forgot-password';
