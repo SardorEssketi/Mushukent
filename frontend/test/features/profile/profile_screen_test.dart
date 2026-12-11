@@ -55,14 +55,14 @@ void main() {
     expect(find.text('Moderation reports'), findsNothing);
     final appBar = tester.widget<AppBar>(find.byType(AppBar));
     expect(appBar.actions![0], isA<Tooltip>());
-    expect((appBar.actions![0] as Tooltip).message, 'Donate to author');
-    expect(find.widgetWithText(TextButton, 'Donate to author'), findsOneWidget);
+    expect((appBar.actions![0] as Tooltip).message, 'Support the app');
+    expect(find.widgetWithText(TextButton, 'Support the app'), findsOneWidget);
     expect((appBar.actions![1] as IconButton).tooltip, 'Edit profile');
 
-    await tester.tap(find.byTooltip('Donate to author'));
+    await tester.tap(find.byTooltip('Support the app'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Donate to author'), findsNWidgets(2));
+    expect(find.text('Support the app'), findsNWidgets(2));
     expect(find.byType(SelectableText), findsOneWidget);
     expect(find.text('5614 6810 1028 4564'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Copy card number'), findsOneWidget);
@@ -154,7 +154,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Donate to author'), findsOneWidget);
+    expect(find.byTooltip('Support the app'), findsOneWidget);
     expect(find.byTooltip('Edit profile'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

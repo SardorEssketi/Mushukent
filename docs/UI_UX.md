@@ -574,7 +574,7 @@ The `/leaderboards` link still works.
   - Saved posts in its own card directly below Your activity (other users' Cat posts saved from the ⋮ menu; private list, newest saved first, route `/profile/saved-posts`).
   - Resources and account section: adoption guidance, Settings, and Feedback (Beta badge; see 5.17.3).
   - moderator-only Moderation reports section.
-  - app bar: Donate to author (icon only on compact screens), Edit Profile, and a direct Logout button (icon only on compact screens; there is no overflow menu).
+  - app bar: «Поддержать приложение» / "Support the app" / «Ilovani qoʻllab-quvvatlash» (formerly "Donate to author", which read as the user's own account, UX-16; icon only on compact screens), Edit Profile, and a direct Logout button (icon only on compact screens; there is no overflow menu).
   - donation dialog identifies Sardor Muxtorov as the recipient and shows the existing support card number as selectable text with a copy action.
   - one column on phones; on wide screens, summary and actions sit side by side in a centered layout bounded by AppWidths.wide.
 - Interactions:

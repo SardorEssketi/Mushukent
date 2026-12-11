@@ -1263,11 +1263,13 @@ class AppStrings {
     };
   }
 
+  /// The donation button on the user's own profile. It used to say "author", which read as
+  /// the user's own account (UX-16).
   String get donateToAuthor {
     return switch (this) {
-      _UzbekStrings() => 'Muallifga xayriya',
-      _RussianStrings() => 'Поддержать автора',
-      _ => 'Donate to author',
+      _UzbekStrings() => 'Ilovani qoʻllab-quvvatlash',
+      _RussianStrings() => 'Поддержать приложение',
+      _ => 'Support the app',
     };
   }
 
