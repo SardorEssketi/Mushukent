@@ -8,6 +8,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
+import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/contact_choice_sheet.dart';
@@ -322,10 +323,23 @@ class _AdoptionPostDetailScreenState
         leading: const DetailBackButton(),
         title: Text(strings.adoption),
         actions: [
+          // PLAN_BATCH3B 0.3: share while the pet still needs a home.
+          if (loaded != null && !loaded.isResolved)
+            ShareContentButton(
+              target: ShareTarget.adoptionPost,
+              id: loaded.id,
+              text: strings.shareRehomingText(loaded.petName),
+            ),
           if (loaded != null)
             PublicationActionsMenu<_AdoptionDetailAction>(
               tooltip: strings.postActions,
               entries: [
+                if (!loaded.isResolved)
+                  PublicationMenuEntry(
+                    value: _AdoptionDetailAction.copyLink,
+                    label: strings.copyLink,
+                    icon: Icons.link,
+                  ),
                 if (loadedIsOwner) ...[
                   PublicationMenuEntry(
                     value: _AdoptionDetailAction.edit,
@@ -363,6 +377,8 @@ class _AdoptionPostDetailScreenState
                 ],
               ],
               onSelected: (action) => switch (action) {
+                _AdoptionDetailAction.copyLink => copyContentLink(context, ref,
+                    target: ShareTarget.adoptionPost, id: loaded.id),
                 _AdoptionDetailAction.report => _report(loaded),
                 _AdoptionDetailAction.edit => _editPost(loaded),
                 _AdoptionDetailAction.reopen => _setResolution(loaded, strings),
@@ -526,4 +542,4 @@ class _AdoptionPostDetailScreenState
   }
 }
 
-enum _AdoptionDetailAction { report, edit, reopen, delete }
+enum _AdoptionDetailAction { copyLink, report, edit, reopen, delete }

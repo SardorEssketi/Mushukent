@@ -520,6 +520,11 @@ void main() {
       expect(find.text('Since Monday, twice a day.'), findsOneWidget);
       expect(find.text('Replies'), findsWidgets);
       expect(find.text('Take her to the vet.'), findsOneWidget);
+      // PLAN_BATCH3B 0.3: Share in the app bar, Copy link in the menu.
+      expect(find.byTooltip('Share'), findsOneWidget);
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy link'), findsOneWidget);
     });
 
     testWidgets('a reader can report; the menu has an accessible name',

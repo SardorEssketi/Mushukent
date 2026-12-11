@@ -408,7 +408,8 @@ Decisions:
   `map_opened`, `forum_opened`, `forum_topic_viewed`, `forum_chat_link_opened`,
   `post_create_started`, `post_publish_failed`, `push_permission_prompted`,
   `push_permission_answered`, `notification_opened`, `auth_gate_shown`, `sign_up_started`,
-  `verification_shown`. The worker adds `push_sent` (notification kind) for each delivered push.
+  `verification_shown`, `content_shared` (`target` post/lost_pet/adoption_post/forum_topic,
+  `channel` system/copy; PLAN_BATCH3B 0.3). The worker adds `push_sent` (notification kind) for each delivered push.
   Completion steps stay server-side (`user_registered`, `user_logged_in`, `email_verified`,
   `post_created`, `forum_topic_created`, `comment_created`, `app_active`).
 - **Notification permission** is asked once per account after a first successful cat post,

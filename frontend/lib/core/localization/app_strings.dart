@@ -262,6 +262,55 @@ class AppStrings {
         _ => 'Rehoming',
       };
 
+  /// Share (PLAN_BATCH3B 0.3, texts 0.5). The share texts name the content only.
+  String get share => switch (this) {
+        _UzbekStrings() => 'Ulashish',
+        _RussianStrings() => 'Поделиться',
+        _ => 'Share',
+      };
+
+  String get copyLink => switch (this) {
+        _UzbekStrings() => 'Havolani nusxalash',
+        _RussianStrings() => 'Скопировать ссылку',
+        _ => 'Copy link',
+      };
+
+  String get linkCopied => switch (this) {
+        _UzbekStrings() => 'Havola nusxalandi',
+        _RussianStrings() => 'Ссылка скопирована',
+        _ => 'Link copied',
+      };
+
+  String shareLostPetText(String petName) => switch (this) {
+        _UzbekStrings() => '$petName yoʻqoldi. Topishga yordam bering:',
+        _RussianStrings() => 'Пропал(а) $petName. Помогите найти:',
+        _ => '$petName is lost. Help find them:',
+      };
+
+  String shareRehomingText(String petName) => switch (this) {
+        _UzbekStrings() => '$petName uy izlayapti:',
+        _RussianStrings() => '$petName ищет дом:',
+        _ => '$petName is looking for a home:',
+      };
+
+  String shareTopicText(String title) => switch (this) {
+        _UzbekStrings() => 'Mushukistan forumida «$title»:',
+        _RussianStrings() => '«$title» на форуме Mushukistan:',
+        _ => '«$title» on the Mushukistan forum:',
+      };
+
+  String sharePostText(String? catName) {
+    final name = catName?.trim();
+    return switch (this) {
+      _UzbekStrings() =>
+        'Mushukistan xaritasida ${name == null || name.isEmpty ? 'Mushuk' : name}:',
+      _RussianStrings() =>
+        '${name == null || name.isEmpty ? 'Кошка' : name} на карте Mushukistan:',
+      _ =>
+        '${name == null || name.isEmpty ? 'A cat' : name} on the Mushukistan map:',
+    };
+  }
+
   /// Where a forum reply was left, in "My comments" (E2E-09).
   String inForumTopic(String title) => switch (this) {
         _UzbekStrings() => 'Forum: «$title»',

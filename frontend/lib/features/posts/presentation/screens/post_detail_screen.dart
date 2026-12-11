@@ -7,6 +7,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
+import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/publication_unavailable.dart';
@@ -238,6 +239,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   }) {
     final canSave = canSavePost(post, ref.watch(currentUserProvider));
     return [
+      if (post.isPublic)
+        PublicationMenuEntry(
+          value: _PostAction.copyLink,
+          label: strings.copyLink,
+          icon: Icons.link,
+        ),
       if (canSave)
         isPostSaved(ref, post)
             ? PublicationMenuEntry(
@@ -302,6 +309,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             ? strings.needsHelp
             : strings.catObservation),
         actions: [
+          // PLAN_BATCH3B 0.3: share a public cat post (needs-help posts too).
+          if (loaded != null && loaded.isPublic)
+            ShareContentButton(
+              target: ShareTarget.post,
+              id: loaded.id,
+              text: strings.sharePostText(loaded.cat.name),
+            ),
           if (loaded != null)
             PublicationActionsMenu<_PostAction>(
               tooltip: strings.postActions,
@@ -312,6 +326,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 post: loaded,
               ),
               onSelected: (action) {
+                if (action == _PostAction.copyLink) {
+                  copyContentLink(context, ref,
+                      target: ShareTarget.post, id: loaded.id);
+                  return;
+                }
                 if (action == _PostAction.save) {
                   toggleSavedPost(context, ref, loaded);
                   return;
@@ -458,4 +477,4 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   }
 }
 
-enum _PostAction { save, edit, delete, history, report }
+enum _PostAction { copyLink, save, edit, delete, history, report }

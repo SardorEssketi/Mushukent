@@ -51,6 +51,9 @@ AUTH_TRIGGERS = frozenset(
     {"feed", "map", "post", "lost_pet", "adoption_post", "forum", "forum_topic", "profile", "other"}
 )
 SIGN_UP_METHODS = frozenset({"password", "google"})
+# Share (PLAN_BATCH3B 0.3): what was shared and how; no app names, no ids.
+SHARE_TARGETS = frozenset({"post", "lost_pet", "adoption_post", "forum_topic"})
+SHARE_CHANNELS = frozenset({"system", "copy"})
 NOTIFICATION_TYPES = frozenset(
     {
         "comment",
@@ -106,6 +109,7 @@ EVENT_WHITELIST = {
     "auth_gate_shown": {"trigger": _one_of(AUTH_TRIGGERS)},
     "sign_up_started": {"method": _one_of(SIGN_UP_METHODS)},
     "verification_shown": {},
+    "content_shared": {"target": _one_of(SHARE_TARGETS), "channel": _one_of(SHARE_CHANNELS)},
 }
 
 

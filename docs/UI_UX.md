@@ -358,6 +358,14 @@ The `/leaderboards` link still works.
 5.7.2 Lost Pet Detail Screen
 - Center the gallery, title, location/contact tiles, information, owner actions, and comments in a readable column bounded by AppWidths.readable; compact screens use normal page padding.
 - Keep Edit secondary and Delete clearly destructive. Put Report in the app-bar overflow menu.
+- Share (PLAN_BATCH3B 0.3): a share icon in the app bar of the Cat post (public ones, Needs help
+  included), Lost Pet (while missing), rehoming (while not resolved) and Forum topic pages opens the
+  system share sheet with a short text and the public link `https://<site>/<path>/<id>?src=share`
+  («Пропал(а) {кличка}. Помогите найти:», «{кличка} ищет дом:», ««{тема}» на форуме Mushukistan:»,
+  «{имя кошки или «Кошка»} на карте Mushukistan:»). The text never contains a contact. «Скопировать
+  ссылку» in the ⋮ menu copies the link; a browser without a share sheet copies it too and says
+  «Ссылка скопирована». Package `share_plus` (12.x, the newest that resolves with the project's
+  Flutter SDK).
 - After a successful delete, return to the destination and show a localized success message.
 
 5.8 Cat Post and Cat Needs Help Form

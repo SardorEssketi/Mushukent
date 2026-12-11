@@ -8,6 +8,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
+import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/contact_choice_sheet.dart';
@@ -38,7 +39,7 @@ final lostPetDetailProvider = FutureProvider.autoDispose
   }
 });
 
-enum _LostPetDetailAction { report, edit, reopen, delete }
+enum _LostPetDetailAction { copyLink, report, edit, reopen, delete }
 
 class LostPetDetailScreen extends ConsumerStatefulWidget {
   const LostPetDetailScreen(
@@ -331,10 +332,23 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
         leading: const DetailBackButton(),
         title: Text(strings.lostPet),
         actions: [
+          // PLAN_BATCH3B 0.3: share while the pet is still missing.
+          if (loaded != null && !loaded.isResolved)
+            ShareContentButton(
+              target: ShareTarget.lostPet,
+              id: loaded.id,
+              text: strings.shareLostPetText(loaded.petName),
+            ),
           if (loaded != null)
             PublicationActionsMenu<_LostPetDetailAction>(
               tooltip: strings.postActions,
               entries: [
+                if (!loaded.isResolved)
+                  PublicationMenuEntry(
+                    value: _LostPetDetailAction.copyLink,
+                    label: strings.copyLink,
+                    icon: Icons.link,
+                  ),
                 if (loadedIsOwner) ...[
                   PublicationMenuEntry(
                     value: _LostPetDetailAction.edit,
@@ -372,6 +386,8 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
                 ],
               ],
               onSelected: (action) => switch (action) {
+                _LostPetDetailAction.copyLink => copyContentLink(context, ref,
+                    target: ShareTarget.lostPet, id: loaded.id),
                 _LostPetDetailAction.report => _report(loaded),
                 _LostPetDetailAction.edit => _editLostPet(loaded),
                 _LostPetDetailAction.reopen => _setResolution(loaded, strings),

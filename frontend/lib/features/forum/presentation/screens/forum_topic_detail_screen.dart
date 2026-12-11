@@ -8,6 +8,7 @@ import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/lifecycle/app_resume.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
@@ -20,7 +21,7 @@ import 'forum_screen.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
 import '../../../moderation/presentation/widgets/removal_reason.dart';
 
-enum _TopicAction { edit, delete, pin, unpin, report }
+enum _TopicAction { copyLink, edit, delete, pin, unpin, report }
 
 /// Reloads a topic page's data: the topic and its replies.
 void refreshForumTopic(WidgetRef ref, String topicId) {
@@ -85,6 +86,10 @@ class _ForumTopicDetailScreenState
     final strings = ref.read(forumStringsProvider);
     final api = ref.read(mushukistanApiProvider);
     switch (action) {
+      case _TopicAction.copyLink:
+        await copyContentLink(context, ref,
+            target: ShareTarget.forumTopic, id: topic.id);
+        return;
       case _TopicAction.edit:
         await context.push('/forum/topics/${topic.id}/edit');
         return;
@@ -164,6 +169,7 @@ class _ForumTopicDetailScreenState
     final isModerator = user?.isModerator == true;
 
     final actions = <_TopicAction>[
+      if (topic != null) _TopicAction.copyLink,
       if (topic != null && isAuthor) _TopicAction.edit,
       if (topic != null && isModerator && !topic.isPinned) _TopicAction.pin,
       if (topic != null && isModerator && topic.isPinned) _TopicAction.unpin,
@@ -178,6 +184,13 @@ class _ForumTopicDetailScreenState
             ? strings.get('title')
             : strings.category(topic.category)),
         actions: [
+          // PLAN_BATCH3B 0.3: share the topic (system sheet; copy on the web without one).
+          if (topic != null)
+            ShareContentButton(
+              target: ShareTarget.forumTopic,
+              id: topic.id,
+              text: ref.watch(appStringsProvider).shareTopicText(topic.title),
+            ),
           if (actions.isNotEmpty)
             PopupMenuButton<_TopicAction>(
               enabled: !_busy,
@@ -187,7 +200,9 @@ class _ForumTopicDetailScreenState
                 for (final action in actions)
                   PopupMenuItem(
                     value: action,
-                    child: Text(strings.get(action.name)),
+                    child: Text(action == _TopicAction.copyLink
+                        ? ref.watch(appStringsProvider).copyLink
+                        : strings.get(action.name)),
                   ),
               ],
             ),
