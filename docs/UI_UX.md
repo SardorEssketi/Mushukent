@@ -457,6 +457,10 @@ The `/leaderboards` link still works.
   - topics: pinned first, then by last activity. Each item shows the category chip, a pinned badge,
     the title, a two-line preview, the author, the reply count («Пока без ответов» when none) and
     the relative time; the first photo as a thumbnail. "Load more" continues the cursor list.
+  - the list reloads when the user comes back to the Forum tab and it is more than 30 seconds old,
+    and on a tap on the Forum tab while on it (which also scrolls to the top); pull to refresh
+    works as before. The old topics stay on screen until the new page arrives; pages loaded with
+    "Load more" go back to the first page (E2E-06).
   - a floating «Создать тему» button. Guests are sent to sign in. It slides away while the list
     scrolls down, so it does not cover the last topic, and comes back on scroll up; it is not shown
     while the list is empty, where the empty state's own button is the one call to action (QA P17).

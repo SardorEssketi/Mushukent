@@ -32,6 +32,9 @@ class AppShellScaffold extends ConsumerWidget {
       if (index == 0 && location == '/feed') {
         ref.read(feedScrollToTopRequestsProvider.notifier).state++;
       }
+      if (index == _forumBranch && location == '/forum') {
+        ref.read(forumScrollToTopRequestsProvider.notifier).state++;
+      }
       return;
     }
     if (ref.read(settingsHasUnsavedChangesProvider) ||
@@ -42,12 +45,21 @@ class AppShellScaffold extends ConsumerWidget {
       }
     }
     navigationShell.goBranch(index, initialLocation: true);
+    if (index == _forumBranch) {
+      ref.read(forumTabEntriesProvider.notifier).state++;
+    }
     final opened = _tabEvents[index];
     if (opened != null) ref.read(appAnalyticsProvider).track(opened);
   }
 
+  static const _forumBranch = 3;
+
   /// Tab switches recorded for the retention questions (ADR-0027); Add and Profile are not.
-  static const _tabEvents = {0: 'feed_opened', 1: 'map_opened', 3: 'forum_opened'};
+  static const _tabEvents = {
+    0: 'feed_opened',
+    1: 'map_opened',
+    3: 'forum_opened'
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

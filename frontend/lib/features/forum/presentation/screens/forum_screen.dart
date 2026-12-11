@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/lifecycle/app_resume.dart';
+import '../../../../core/navigation/tab_actions.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
@@ -39,6 +40,14 @@ final forumClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 /// the last topic, and comes back on the way up.
 final _forumFabVisibleProvider = StateProvider.autoDispose<bool>((ref) => true);
 
+/// The Forum list's scroll position, so a tab re-tap can bring it back to the top (E2E-06).
+final _forumScrollControllerProvider =
+    Provider.autoDispose<ScrollController>((ref) {
+  final controller = ScrollController();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
+
 class ForumScreen extends ConsumerWidget {
   const ForumScreen({super.key});
 
@@ -62,6 +71,23 @@ class ForumScreen extends ConsumerWidget {
     final category = ref.watch(forumCategoryFilterProvider);
     final listKey = category ?? '';
     final topicsAsync = ref.watch(forumTopicsProvider(listKey));
+    final scrollController = ref.watch(_forumScrollControllerProvider);
+    // E2E-06: back on the tab after a while, or a tap on the tab while on it, reloads the list;
+    // the old topics stay on screen until the new page arrives.
+    ref.listen<int>(forumTabEntriesProvider, (_, __) {
+      final now = ref.read(forumRefreshClockProvider)();
+      final loaded = ref.read(forumTopicsProvider(listKey)).valueOrNull;
+      if (loaded == null || loaded.isStale(now)) {
+        ref.invalidate(forumTopicsProvider(listKey));
+      }
+    });
+    ref.listen<int>(forumScrollToTopRequestsProvider, (_, __) {
+      if (scrollController.hasClients) {
+        scrollController.animateTo(0,
+            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      }
+      ref.invalidate(forumTopicsProvider(listKey));
+    });
     final chatUrl = ref.watch(forumMetaProvider).valueOrNull?.chatUrl;
     final theme = Theme.of(context);
     final fabVisible = ref.watch(_forumFabVisibleProvider);
@@ -137,6 +163,7 @@ class ForumScreen extends ConsumerWidget {
           child: AppContentWidth(
             maxWidth: AppWidths.readable,
             child: CustomScrollView(
+              controller: scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverPadding(

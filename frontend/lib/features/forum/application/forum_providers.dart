@@ -10,6 +10,10 @@ final forumMetaProvider = FutureProvider.autoDispose<ForumMetaData>((ref) {
 /// The category chip selected on the Forum screen; null is "All".
 final forumCategoryFilterProvider = StateProvider<String?>((ref) => null);
 
+/// The clock that decides whether the Forum list is stale (E2E-06); tests replace it.
+final forumRefreshClockProvider =
+    Provider<DateTime Function()>((ref) => DateTime.now);
+
 /// Topics loaded so far for one filter (pinned first, then by last activity;
 /// the server decides the order).
 class ForumTopicList {
@@ -18,12 +22,22 @@ class ForumTopicList {
     required this.nextCursor,
     this.loadingMore = false,
     this.loadMoreError,
+    this.loadedAt,
   });
 
   final List<ForumTopicData> items;
   final String? nextCursor;
   final bool loadingMore;
   final Object? loadMoreError;
+
+  /// When the first page was loaded.
+  final DateTime? loadedAt;
+
+  /// Older than [maxAge] (or never loaded): reload when the user comes back to the tab.
+  bool isStale(DateTime now, {Duration maxAge = const Duration(seconds: 30)}) {
+    final loaded = loadedAt;
+    return loaded == null || now.difference(loaded) > maxAge;
+  }
 
   bool get hasMore => nextCursor != null;
 
@@ -41,6 +55,7 @@ class ForumTopicList {
       loadingMore: loadingMore ?? this.loadingMore,
       loadMoreError:
           clearLoadMoreError ? null : (loadMoreError ?? this.loadMoreError),
+      loadedAt: loadedAt,
     );
   }
 }
@@ -69,7 +84,11 @@ class ForumTopicsController
     final page = await ref
         .watch(mushukistanApiProvider)
         .listForumTopics(category: _category, limit: pageSize, mine: _mine);
-    return ForumTopicList(items: page.items, nextCursor: page.nextCursor);
+    return ForumTopicList(
+      items: page.items,
+      nextCursor: page.nextCursor,
+      loadedAt: ref.read(forumRefreshClockProvider)(),
+    );
   }
 
   Future<void> loadMore() async {
@@ -93,6 +112,7 @@ class ForumTopicsController
           ...page.items.where((item) => !known.contains(item.id)),
         ],
         nextCursor: page.nextCursor,
+        loadedAt: current.loadedAt,
       ));
     } catch (error) {
       if (generation != _generation) return;

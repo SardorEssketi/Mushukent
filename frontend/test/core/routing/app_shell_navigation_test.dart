@@ -224,6 +224,21 @@ void main() {
     expect(find.byType(FeedScreen), findsOneWidget);
   });
 
+  testWidgets('Forum tab: entering and re-tapping signal the list (E2E-06)',
+      (tester) async {
+    final (container, router) = await _mount(tester);
+    await tester.tap(_tab('Forum'));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/forum');
+    expect(container.read(forumTabEntriesProvider), 1);
+    expect(container.read(forumScrollToTopRequestsProvider), 0);
+
+    await tester.tap(_tab('Forum'));
+    await tester.pumpAndSettle();
+    expect(container.read(forumScrollToTopRequestsProvider), 1);
+    expect(container.read(forumTabEntriesProvider), 1);
+  });
+
   testWidgets('tab switching respects dirty Edit Profile confirmation',
       (tester) async {
     final (container, router) = await _mount(

@@ -9,12 +9,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mushukistan_frontend/core/analytics/app_analytics.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
+import 'package:mushukistan_frontend/core/navigation/tab_actions.dart';
 import 'package:mushukistan_frontend/core/network/api_error.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/core/routing/auth_navigation.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
+import 'package:mushukistan_frontend/features/forum/application/forum_providers.dart';
 import 'package:mushukistan_frontend/features/forum/application/forum_topic_draft_controller.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_detail_screen.dart';
@@ -87,6 +89,7 @@ ProviderContainer _container(
   List<Uri>? launched,
   bool launchSucceeds = true,
   List<Map<String, Object>>? events,
+  DateTime Function()? refreshClock,
 }) {
   return ProviderContainer(overrides: [
     if (events != null)
@@ -106,6 +109,8 @@ ProviderContainer _container(
         .overrideWithValue(FakeGoogleIdentityTokenProvider()),
     appLanguageProvider.overrideWith((ref) => language),
     forumClockProvider.overrideWithValue(() => _now),
+    if (refreshClock != null)
+      forumRefreshClockProvider.overrideWithValue(refreshClock),
     forumLinkLauncherProvider.overrideWithValue((uri) async {
       launched?.add(uri);
       return launchSucceeds;
@@ -258,6 +263,55 @@ void main() {
       // QA P13: the Feed and the Forum used two different offline texts.
       expect(find.text('No connection. Check your internet and try again.'),
           findsOneWidget);
+    });
+
+    group('refresh (E2E-06)', () {
+      int listLoads(FakeApiClient client) => client.calls
+          .where((call) => call.method == 'GET' && call.path == 'forum/topics')
+          .length;
+
+      testWidgets('coming back after 30 s reloads, sooner does not',
+          (tester) async {
+        var clock = DateTime.utc(2026, 12, 1, 12);
+        final client = _client(topics: [_topic('t1', title: 'First topic')]);
+        final container = _container(client, refreshClock: () => clock);
+        await _pump(tester, container);
+        expect(listLoads(client), 1);
+
+        clock = clock.add(const Duration(seconds: 20));
+        container.read(forumTabEntriesProvider.notifier).state++;
+        await tester.pumpAndSettle();
+        expect(listLoads(client), 1);
+
+        clock = clock.add(const Duration(seconds: 20));
+        container.read(forumTabEntriesProvider.notifier).state++;
+        await tester.pump();
+        // The old topics stay on screen while the new page loads.
+        expect(find.text('First topic'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(listLoads(client), 2);
+      });
+
+      testWidgets('a tap on the open Forum tab scrolls up and reloads',
+          (tester) async {
+        final client = _client(topics: [
+          for (var i = 0; i < 12; i++) _topic('t$i', title: 'Topic $i'),
+        ]);
+        final container = _container(client);
+        await _pump(tester, container);
+        final scrollable = find.byType(CustomScrollView);
+        await tester.drag(scrollable, const Offset(0, -600));
+        await tester.pumpAndSettle();
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position;
+        expect(position.pixels, greaterThan(0));
+
+        container.read(forumScrollToTopRequestsProvider.notifier).state++;
+        await tester.pumpAndSettle();
+        expect(position.pixels, 0);
+        expect(listLoads(client), 2);
+      });
     });
 
     testWidgets('My topics opens the Forum tab of Your activities (UX-01)',
