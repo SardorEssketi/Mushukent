@@ -1061,6 +1061,31 @@ class AppStrings {
     };
   }
 
+  /// Legal pages (QA P3): Russian and Uzbek are translations of the English original.
+  String legalEffectiveDate(String version) => switch (this) {
+        _UzbekStrings() => 'Kuchga kirish sanasi: $version',
+        _RussianStrings() => 'Дата вступления в силу: $version',
+        _ => 'Effective date: $version',
+      };
+
+  String get legalTranslationNote => switch (this) {
+        _UzbekStrings() => 'Bu tarjima. Hujjatning asl nusxasi ingliz tilida.',
+        _RussianStrings() => 'Это перевод. Оригинал документа — на английском.',
+        _ => '',
+      };
+
+  String get legalShowOriginal => switch (this) {
+        _UzbekStrings() => 'Asl nusxani ingliz tilida koʻrsatish',
+        _RussianStrings() => 'Показать оригинал на английском',
+        _ => 'Show the English original',
+      };
+
+  String get legalShowTranslation => switch (this) {
+        _UzbekStrings() => 'Oʻzbek tilida koʻrsatish',
+        _RussianStrings() => 'Показать на русском',
+        _ => 'Show the translation',
+      };
+
   String get privacyPolicy {
     return switch (this) {
       _UzbekStrings() => 'Maxfiylik siyosati',

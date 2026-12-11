@@ -581,6 +581,11 @@ The `/leaderboards` link still works.
 - Interaction:
   - tapping Privacy Policy opens the in-app Privacy Policy screen.
   - tapping Terms of Service opens the in-app Terms of Service screen.
+  - both screens open in the app's language (QA P3). Russian and Uzbek are translations of the
+    English original (`frontend/lib/features/legal/presentation/screens/legal_documents_ru.dart`,
+    `legal_documents_uz.dart`); the screen says so and a button shows the English original. A
+    change to the English text must be made in all three, with the same version (a test checks the
+    versions and the section shape). The static web page `/privacy` stays English.
   - tapping Account deletion opens a confirmation dialog.
   - the confirmation dialog disables the final delete action for 5 seconds.
   - confirming deletion deactivates the account through the backend and signs the user out.

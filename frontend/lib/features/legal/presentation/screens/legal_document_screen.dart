@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/localization/language_controller.dart';
+
+part 'legal_documents_ru.dart';
+part 'legal_documents_uz.dart';
 
 enum LegalDocumentType {
   privacyPolicy,
   termsOfService,
 }
 
-class LegalDocumentScreen extends StatelessWidget {
+/// Terms and Privacy in the app's language (QA P3). Russian and Uzbek are translations of the
+/// English original, which stays one tap away.
+class LegalDocumentScreen extends ConsumerStatefulWidget {
   const LegalDocumentScreen({
     required this.documentType,
     super.key,
@@ -14,8 +23,22 @@ class LegalDocumentScreen extends StatelessWidget {
   final LegalDocumentType documentType;
 
   @override
+  ConsumerState<LegalDocumentScreen> createState() =>
+      _LegalDocumentScreenState();
+}
+
+class _LegalDocumentScreenState extends ConsumerState<LegalDocumentScreen> {
+  var _showOriginal = false;
+
+  @override
   Widget build(BuildContext context) {
-    final document = _documentFor(documentType);
+    final strings = ref.watch(appStringsProvider);
+    final language = ref.watch(appLanguageProvider);
+    final translated = language != AppLanguage.english;
+    final document = _documentFor(
+      widget.documentType,
+      _showOriginal ? AppLanguage.english : language,
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(document.title)),
@@ -31,11 +54,33 @@ class LegalDocumentScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Effective date: ${document.version}',
+                _showOriginal
+                    ? 'Effective date: ${document.version}'
+                    : strings.legalEffectiveDate(document.version),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
               ),
+              if (translated) ...[
+                const SizedBox(height: 12),
+                if (!_showOriginal)
+                  Text(
+                    strings.legalTranslationNote,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    key: const ValueKey('legal-language-toggle'),
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: () =>
+                        setState(() => _showOriginal = !_showOriginal),
+                    child: Text(_showOriginal
+                        ? strings.legalShowTranslation
+                        : strings.legalShowOriginal),
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               for (final section in document.sections) ...[
                 if (section.heading != null) ...[
@@ -105,14 +150,41 @@ class LegalDocumentScreen extends StatelessWidget {
   }
 }
 
-_LegalDocument _documentFor(LegalDocumentType documentType) {
-  switch (documentType) {
-    case LegalDocumentType.privacyPolicy:
-      return _privacyPolicy;
-    case LegalDocumentType.termsOfService:
-      return _termsOfService;
-  }
-}
+_LegalDocument _documentFor(
+  LegalDocumentType documentType,
+  AppLanguage language,
+) =>
+    switch ((documentType, language)) {
+      (LegalDocumentType.privacyPolicy, AppLanguage.russian) =>
+        _privacyPolicyRu,
+      (LegalDocumentType.privacyPolicy, AppLanguage.uzbek) => _privacyPolicyUz,
+      (LegalDocumentType.privacyPolicy, _) => _privacyPolicy,
+      (LegalDocumentType.termsOfService, AppLanguage.russian) =>
+        _termsOfServiceRu,
+      (LegalDocumentType.termsOfService, AppLanguage.uzbek) =>
+        _termsOfServiceUz,
+      (LegalDocumentType.termsOfService, _) => _termsOfService,
+    };
+
+/// Every version of a document, for tests that keep the translations in step with the English.
+@visibleForTesting
+List<({String language, String version, List<int> shape})> legalDocumentShapes(
+  LegalDocumentType type,
+) =>
+    [
+      for (final language in AppLanguage.values)
+        (
+          language: language.name,
+          version: _documentFor(type, language).version,
+          shape: [
+            for (final section in _documentFor(type, language).sections) ...[
+              section.heading == null ? 0 : 1,
+              section.paragraphs.length,
+              section.bullets.length,
+            ],
+          ],
+        ),
+    ];
 
 class _LegalDocument {
   const _LegalDocument({
