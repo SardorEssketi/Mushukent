@@ -25,6 +25,8 @@ class AuthUser:
     email_verified: bool = False
     is_active: bool = True
     is_moderator: bool = False
+    # A moderator suspended the account (SEC-06); it is inactive but not deleted.
+    suspended: bool = False
     registered_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     last_login_at: datetime | None = None
 

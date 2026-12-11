@@ -122,6 +122,9 @@ class NotificationService:
                 )
             except (ValueError, KeyError, TypeError) as exc:
                 raise api_error(422, "INVALID_CURSOR", "Invalid notification cursor.") from exc
+            titles = NotificationRepository(session).removed_target_titles(
+                [item for item, _ in rows if item.kind == "publication_removed"]
+            )
             return NotificationPage(
                 items=[
                     NotificationItem(
@@ -133,6 +136,8 @@ class NotificationService:
                         comment_id=item.comment_id,
                         created_at=item.created_at,
                         read_at=item.read_at,
+                        removal_reason=item.removal_reason,
+                        target_title=titles.get((item.target_kind, item.target_id)),
                     )
                     for item, actor_name in rows
                 ],

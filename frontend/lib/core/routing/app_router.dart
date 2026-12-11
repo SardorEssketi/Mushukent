@@ -559,8 +559,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/notifications',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) =>
-            const DetailPageScope(child: NotificationCenterScreen()),
+        builder: (context, state) => DetailPageScope(
+          child: NotificationCenterScreen(
+            openNotificationId: state.uri.queryParameters['open'],
+          ),
+        ),
         routes: [
           GoRoute(
             path: 'settings',

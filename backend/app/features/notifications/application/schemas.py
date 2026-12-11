@@ -62,6 +62,11 @@ class NotificationItem(BaseModel):
     comment_id: UUID | None
     created_at: datetime
     read_at: datetime | None
+    # publication_removed only (QA P9, PLAN_BATCH3B 0.2): the moderator's category, when one
+    # was chosen, and the removed item's own name (topic title, pet name or cat name) for the
+    # owner, who wrote it. Null for every other kind.
+    removal_reason: str | None = None
+    target_title: str | None = None
 
 
 class NotificationPage(BaseModel):

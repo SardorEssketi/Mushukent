@@ -15,6 +15,9 @@ enum AuthNoticeCode {
   sessionCheckTimedOut,
   sessionExpired,
   accountDisabled,
+
+  /// A moderator suspended the account (QA P9): why, and where to appeal.
+  accountSuspended,
   googleNotConfigured,
   googleUnavailable,
   googleFailed,
@@ -36,13 +39,16 @@ class AuthNotice {
     this.text,
   });
 
-  factory AuthNotice.fromApi(MushukistanApiException error) => AuthNotice(
-        AuthNoticeCode.apiError,
-        isError: true,
-        apiCode: error.code,
-        statusCode: error.statusCode,
-        retryAfter: error.retryAfter,
-      );
+  factory AuthNotice.fromApi(MushukistanApiException error) =>
+      error.isAccountSuspended
+          ? const AuthNotice(AuthNoticeCode.accountSuspended, isError: true)
+          : AuthNotice(
+              AuthNoticeCode.apiError,
+              isError: true,
+              apiCode: error.code,
+              statusCode: error.statusCode,
+              retryAfter: error.retryAfter,
+            );
 
   factory AuthNotice.localized(String text, {bool isError = true}) =>
       AuthNotice(AuthNoticeCode.localizedText, isError: isError, text: text);

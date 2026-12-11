@@ -3927,6 +3927,19 @@ class AppStrings {
     };
   }
 
+  /// Moderator removal dialog (QA P9).
+  String get removalReasonTitle => switch (this) {
+        _UzbekStrings() => 'Olib tashlash sababi',
+        _RussianStrings() => 'Причина удаления',
+        _ => 'Reason for removal',
+      };
+
+  String get removalReasonHint => switch (this) {
+        _UzbekStrings() => 'Muallif bu sababni koʻradi.',
+        _RussianStrings() => 'Автор увидит эту причину.',
+        _ => 'The author will see this reason.',
+      };
+
   /// Under the embedded map of the lost-pet form (QA P8).
   String get twoFingersMoveMap => switch (this) {
         _UzbekStrings() => 'Xaritani ikki barmoq bilan surish mumkin.',

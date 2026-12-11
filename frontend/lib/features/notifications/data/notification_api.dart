@@ -80,6 +80,8 @@ class NotificationEntry {
     this.commentId,
     this.actorName,
     this.readAt,
+    this.removalReason,
+    this.targetTitle,
   });
 
   final String id;
@@ -90,6 +92,25 @@ class NotificationEntry {
   final String? actorName;
   final DateTime createdAt;
   final DateTime? readAt;
+
+  /// publication_removed only (QA P9): the moderator's category code, or null.
+  final String? removalReason;
+
+  /// publication_removed only: the removed item's name (topic title, pet or cat name).
+  final String? targetTitle;
+
+  NotificationEntry markedRead(DateTime at) => NotificationEntry(
+        id: id,
+        kind: kind,
+        targetKind: targetKind,
+        targetId: targetId,
+        createdAt: createdAt,
+        commentId: commentId,
+        actorName: actorName,
+        readAt: at,
+        removalReason: removalReason,
+        targetTitle: targetTitle,
+      );
 
   factory NotificationEntry.fromJson(Object? json) {
     final map = json as Map;
@@ -104,6 +125,8 @@ class NotificationEntry {
       readAt: map['read_at'] == null
           ? null
           : DateTime.parse(map['read_at'] as String),
+      removalReason: map['removal_reason'] as String?,
+      targetTitle: map['target_title'] as String?,
     );
   }
 }

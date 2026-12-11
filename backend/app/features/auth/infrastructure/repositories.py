@@ -327,6 +327,7 @@ class SqlAlchemyAuthUserRepository(AuthUserRepository):
             email_verified=model.email_verified,
             is_active=model.is_active,
             is_moderator=model.is_moderator,
+            suspended=model.suspended_at is not None,
             registered_at=model.registered_at,
             last_login_at=model.last_login_at,
         )

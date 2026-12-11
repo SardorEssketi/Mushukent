@@ -227,7 +227,12 @@ class ForumService:
             assert row is not None
             return ForumTopicResponse(**to_topic_response(row, detail=True))
 
-    def delete_topic(self, topic_id: UUID, user: AuthUser) -> None:
+    def delete_topic(
+        self,
+        topic_id: UUID,
+        user: AuthUser,
+        removal_reason: str | None = None,
+    ) -> None:
         """Author or moderator soft-deletes a topic; repeating it is a no-op."""
         with self.db_session_manager.session_scope() as session:
             repository = self.repository_factory(session)
@@ -260,6 +265,7 @@ class ForumService:
                         moderator_id=user.id,
                         target_kind="forum_topic",
                         target_id=topic_id,
+                        removal_reason=removal_reason,
                     )
                 logger.info(
                     "forum_topic_removed_by_moderator",

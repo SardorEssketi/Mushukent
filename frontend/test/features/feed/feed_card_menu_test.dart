@@ -173,6 +173,9 @@ void main() {
     expect(find.text('Report'), findsOneWidget);
     await tester.tap(find.text('Remove as moderator'));
     await tester.pumpAndSettle();
+    // QA P9: a moderator says why; Delete is disabled until then.
+    await tester.tap(find.byKey(const ValueKey('removal-reason-spam')));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(

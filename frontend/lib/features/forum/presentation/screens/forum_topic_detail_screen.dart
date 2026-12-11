@@ -18,6 +18,7 @@ import '../../application/forum_providers.dart';
 import '../forum_strings.dart';
 import 'forum_screen.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
+import '../../../moderation/presentation/widgets/removal_reason.dart';
 
 enum _TopicAction { edit, delete, pin, unpin, report }
 
@@ -98,25 +99,21 @@ class _ForumTopicDetailScreenState
         ).toString());
         return;
       case _TopicAction.delete:
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(strings.get('delete_title')),
-            content: Text(strings.get('delete_body')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: Text(strings.get('cancel')),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(strings.get('delete')),
-              ),
-            ],
-          ),
+        final asModerator =
+            topic.author?.id != ref.read(currentUserProvider)?.id;
+        final choice = await confirmRemoval(
+          context,
+          asModerator: asModerator,
+          title: strings.get('delete_title'),
+          message: strings.get('delete_body'),
+          cancelLabel: strings.get('cancel'),
+          deleteLabel: strings.get('delete'),
         );
-        if (confirmed != true || !mounted) return;
-        await _run(() => api.deleteForumTopic(topic.id), strings.get('deleted'),
+        if (choice == null || !mounted) return;
+        await _run(
+            () => api.deleteForumTopic(topic.id,
+                removalReason: choice.reason?.code),
+            strings.get('deleted'),
             leave: true);
       case _TopicAction.pin:
       case _TopicAction.unpin:

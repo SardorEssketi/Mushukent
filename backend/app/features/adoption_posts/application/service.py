@@ -363,7 +363,12 @@ class AdoptionPostsService:
             self._cleanup_uploaded_objects(uploaded_keys)
             raise
 
-    def delete_adoption_post(self, adoption_post_id: UUID, user: AuthUser) -> None:
+    def delete_adoption_post(
+        self,
+        adoption_post_id: UUID,
+        user: AuthUser,
+        removal_reason: str | None = None,
+    ) -> None:
         """Owner or moderator soft-deletes an adoption post; repeating it is a no-op."""
         with self.db_session_manager.session_scope() as session:
             repository = self.repository_factory(session)
@@ -388,6 +393,7 @@ class AdoptionPostsService:
                         moderator_id=user.id,
                         target_kind="adoption_post",
                         target_id=adoption_post_id,
+                        removal_reason=removal_reason,
                     )
                 logger.info(
                     "adoption_post_removed_by_moderator",

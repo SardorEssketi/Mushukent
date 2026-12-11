@@ -387,7 +387,12 @@ class LostPetsService:
             self._cleanup_uploaded_objects(uploaded_keys)
             raise
 
-    def delete_lost_pet(self, lost_pet_id: UUID, user: AuthUser) -> None:
+    def delete_lost_pet(
+        self,
+        lost_pet_id: UUID,
+        user: AuthUser,
+        removal_reason: str | None = None,
+    ) -> None:
         """Owner or moderator soft-deletes a lost-pet post; repeating it is a no-op."""
         with self.db_session_manager.session_scope() as session:
             repository = self.repository_factory(session)
@@ -412,6 +417,7 @@ class LostPetsService:
                         moderator_id=user.id,
                         target_kind="lost_pet",
                         target_id=lost_pet_id,
+                        removal_reason=removal_reason,
                     )
                 logger.info(
                     "lost_pet_removed_by_moderator",

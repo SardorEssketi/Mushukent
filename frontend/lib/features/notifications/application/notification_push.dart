@@ -427,8 +427,16 @@ class _NotificationLifecycleState extends ConsumerState<NotificationLifecycle>
       return;
     }
     if (message.data['kind'] == 'publication_removed') {
-      // The publication was removed; show the notice instead of a dead link.
-      openNotificationDestination(widget.router, '/notifications');
+      // The publication was removed: open the inbox with its notice (reason, rules, QA P9)
+      // instead of a dead link.
+      final id = message.data['notification_id'];
+      openNotificationDestination(
+        widget.router,
+        id == null
+            ? '/notifications'
+            : Uri(path: '/notifications', queryParameters: {'open': id})
+                .toString(),
+      );
       return;
     }
     final kind = message.data['target_kind'];

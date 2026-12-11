@@ -10,10 +10,13 @@ import 'package:mushukistan_frontend/features/notifications/presentation/notific
 import 'package:mushukistan_frontend/features/notifications/presentation/notification_strings.dart';
 
 class _NotificationClient extends Fake implements MushukistanApiClient {
-  _NotificationClient({this.item});
+  _NotificationClient({this.item, this.empty = false});
 
   /// Replaces the default comment notification when set.
   final Map<String, Object?>? item;
+
+  /// An inbox with no notifications at all.
+  final bool empty;
   final requestedPaths = <String>[];
   bool markedAll = false;
   bool markedOne = false;
@@ -29,7 +32,9 @@ class _NotificationClient extends Fake implements MushukistanApiClient {
     if (path == 'notifications') {
       return decoder({
         'items': [
-          if (item != null)
+          if (empty)
+            ...<Map<String, Object?>>[]
+          else if (item != null)
             {
               ...item!,
               'read_at': markedAll || markedOne ? '2026-10-07T13:00:00Z' : null,
@@ -143,6 +148,89 @@ void main() {
     }
     expect(const NotificationStrings('en').forEntry(entry('lost_pet')),
         'A moderator removed your lost pet post');
+  });
+
+  // QA P9, PLAN_BATCH3B 0.2: the notice explains what was removed and why, and links the rules.
+  testWidgets('a removal notice opens a sheet with the item, reason and rules',
+      (tester) async {
+    final client = _NotificationClient(item: {
+      'id': '11111111-1111-1111-1111-111111111111',
+      'kind': 'publication_removed',
+      'actor_name': null,
+      'target_kind': 'forum_topic',
+      'target_id': '22222222-2222-2222-2222-222222222222',
+      'comment_id': null,
+      'created_at': '2026-11-01T12:00:00Z',
+      'removal_reason': 'spam',
+      'target_title': 'Selling kittens cheap',
+    });
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        notificationApiProvider.overrideWithValue(NotificationApi(client)),
+        mushukistanApiProvider
+            .overrideWithValue(MushukistanApi(client: client)),
+        appLanguageProvider.overrideWith((ref) => AppLanguage.russian),
+      ],
+      child: const MaterialApp(home: NotificationCenterScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Модератор удалил вашу тему на форуме'));
+    await tester.pumpAndSettle();
+    expect(find.text('«Selling kittens cheap»'), findsOneWidget);
+    expect(
+        find.text(
+            'Модератор удалил эту публикацию, потому что она нарушает правила.'),
+        findsOneWidget);
+    expect(find.text('Причина: Спам'), findsOneWidget);
+    expect(find.byKey(const ValueKey('removed-rules')), findsOneWidget);
+    expect(find.text('Правила'), findsOneWidget);
+    await tester.tap(find.text('Закрыть'));
+    await tester.pumpAndSettle();
+    expect(find.text('«Selling kittens cheap»'), findsNothing);
+  });
+
+  testWidgets('a removal notice without a reason shows no reason line',
+      (tester) async {
+    final client = _NotificationClient(item: {
+      'id': '11111111-1111-1111-1111-111111111111',
+      'kind': 'publication_removed',
+      'actor_name': null,
+      'target_kind': 'post',
+      'target_id': '22222222-2222-2222-2222-222222222222',
+      'comment_id': null,
+      'created_at': '2026-11-01T12:00:00Z',
+    });
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        notificationApiProvider.overrideWithValue(NotificationApi(client)),
+        mushukistanApiProvider
+            .overrideWithValue(MushukistanApi(client: client)),
+      ],
+      // A tapped removal push opens the inbox with this notice (QA P9).
+      child: const MaterialApp(
+        home: NotificationCenterScreen(
+            openNotificationId: '11111111-1111-1111-1111-111111111111'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('A moderator removed this because it breaks the rules.'),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('removed-reason')), findsNothing);
+    expect(find.byKey(const ValueKey('removed-title')), findsNothing);
+  });
+
+  testWidgets('the empty inbox says what will appear there', (tester) async {
+    final client = _NotificationClient(empty: true);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        notificationApiProvider.overrideWithValue(NotificationApi(client)),
+      ],
+      child: const MaterialApp(home: NotificationCenterScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('No notifications yet'), findsOneWidget);
+    expect(find.textContaining('Replies to your posts and comments'),
+        findsOneWidget);
   });
 
   testWidgets('opening a removal notice only marks it read', (tester) async {

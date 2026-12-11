@@ -748,9 +748,11 @@ class AuthController extends StateNotifier<AuthState> {
       AuthNotice(AuthNoticeCode.sessionCheckFailed, isError: true);
 
   AuthNotice _invalidSessionNotice(SessionRestoreInvalid result) => AuthNotice(
-        result.accountDisabled
-            ? AuthNoticeCode.accountDisabled
-            : AuthNoticeCode.sessionExpired,
+        result.accountSuspended
+            ? AuthNoticeCode.accountSuspended
+            : result.accountDisabled
+                ? AuthNoticeCode.accountDisabled
+                : AuthNoticeCode.sessionExpired,
         isError: true,
       );
 

@@ -20,6 +20,7 @@ import '../../../posts/application/post_view_recorder.dart';
 import '../../../posts/presentation/widgets/publication_detail_parts.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
+import '../../../moderation/presentation/widgets/removal_reason.dart';
 
 final lostPetDetailProvider = FutureProvider.autoDispose
     .family<LostPetData, String>((ref, lostPetId) async {
@@ -145,28 +146,20 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
     LostPetData lostPet,
   ) async {
     final asModerator = lostPet.author?.id != ref.read(currentUserProvider)?.id;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(asModerator
-            ? strings.removePostAsModerator
-            : strings.deleteLostPet),
-        content: Text(strings.deleteLostPetMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(strings.delete),
-          ),
-        ],
-      ),
+    final choice = await confirmRemoval(
+      context,
+      asModerator: asModerator,
+      title:
+          asModerator ? strings.removePostAsModerator : strings.deleteLostPet,
+      message: strings.deleteLostPetMessage,
+      cancelLabel: strings.cancel,
+      deleteLabel: strings.delete,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (choice == null || !context.mounted) return;
     try {
-      await ref.read(mushukistanApiProvider).deleteLostPet(lostPet.id);
+      await ref
+          .read(mushukistanApiProvider)
+          .deleteLostPet(lostPet.id, removalReason: choice.reason?.code);
       ref.read(deletedLostPetIdsProvider.notifier).state = {
         ...ref.read(deletedLostPetIdsProvider),
         lostPet.id,

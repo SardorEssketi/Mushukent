@@ -290,7 +290,7 @@ class ReportsService:
             payload.action == ReportAction.SOFT_DELETE_POST
             and target_type == ReportTargetType.FORUM_TOPIC
         ):
-            self._remove_forum_topic(session, user, target_id)
+            self._remove_forum_topic(session, user, target_id, payload.removal_reason)
             return
 
         if payload.action == ReportAction.SOFT_DELETE_POST and target_type in (
@@ -298,7 +298,9 @@ class ReportsService:
             ReportTargetType.ADOPTION_POST,
         ):
             # "Soft delete post" removes the reported publication of any kind.
-            self._remove_special_publication(session, user, target_type, target_id)
+            self._remove_special_publication(
+                session, user, target_type, target_id, payload.removal_reason
+            )
             return
 
         if payload.action == ReportAction.SOFT_DELETE_POST:
@@ -345,6 +347,7 @@ class ReportsService:
                         owner_id=post.user_id,
                         target_kind="post",
                         target_id=target_id,
+                        removal_reason=payload.removal_reason,
                     )
             return
 
@@ -412,7 +415,12 @@ class ReportsService:
         logger.info("user_unsuspended", user_id=str(user_id), moderator_id=str(moderator.id))
 
     def _remove_special_publication(
-        self, session, user: AuthUser, target_type: ReportTargetType, target_id: UUID
+        self,
+        session,
+        user: AuthUser,
+        target_type: ReportTargetType,
+        target_id: UUID,
+        removal_reason: str | None = None,
     ) -> None:
         """Soft-delete a reported lost-pet or adoption post once; later reports are no-ops."""
         if target_type == ReportTargetType.LOST_PET:
@@ -433,10 +441,17 @@ class ReportsService:
             reason=PUBLICATION_REMOVED,
         )
         self._notify_publication_removed(
-            session, user, owner_id=current.user_id, target_kind=target_kind, target_id=target_id
+            session,
+            user,
+            owner_id=current.user_id,
+            target_kind=target_kind,
+            target_id=target_id,
+            removal_reason=removal_reason,
         )
 
-    def _remove_forum_topic(self, session, user: AuthUser, target_id: UUID) -> None:
+    def _remove_forum_topic(
+        self, session, user: AuthUser, target_id: UUID, removal_reason: str | None = None
+    ) -> None:
         """Soft-delete a reported forum topic once (ADR-0026); later reports are no-ops."""
         topic = session.scalars(
             select(schema.ForumTopic).where(schema.ForumTopic.id == target_id).with_for_update()
@@ -454,11 +469,23 @@ class ReportsService:
             reason=PUBLICATION_REMOVED,
         )
         self._notify_publication_removed(
-            session, user, owner_id=topic.user_id, target_kind="forum_topic", target_id=target_id
+            session,
+            user,
+            owner_id=topic.user_id,
+            target_kind="forum_topic",
+            target_id=target_id,
+            removal_reason=removal_reason,
         )
 
     def _notify_publication_removed(
-        self, session, user: AuthUser, *, owner_id: UUID | None, target_kind: str, target_id: UUID
+        self,
+        session,
+        user: AuthUser,
+        *,
+        owner_id: UUID | None,
+        target_kind: str,
+        target_id: UUID,
+        removal_reason: str | None = None,
     ) -> None:
         if self.notification_repository_factory is not None:
             self.notification_repository_factory(session).create_publication_removed(
@@ -466,6 +493,7 @@ class ReportsService:
                 moderator_id=user.id,
                 target_kind=target_kind,
                 target_id=target_id,
+                removal_reason=removal_reason,
             )
 
     def _load_target_previews(

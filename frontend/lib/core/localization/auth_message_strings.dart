@@ -105,6 +105,16 @@ class AuthMessageStrings {
         uz: 'Sessiya muddati tugadi. Qaytadan kiring.',
       );
 
+  /// QA P9: a suspended user learns why and where to appeal (the contact of the Terms).
+  String get accountSuspended => _pick(
+        en: 'A moderator suspended this account for breaking the community rules. '
+            'If you think this is a mistake, write to sardor.datascience@gmail.com.',
+        ru: 'Модератор заблокировал этот аккаунт за нарушение правил сообщества. '
+            'Если это ошибка, напишите на sardor.datascience@gmail.com.',
+        uz: 'Moderator bu hisobni hamjamiyat qoidalarini buzgani uchun blokladi. '
+            'Agar bu xato boʻlsa, sardor.datascience@gmail.com manziliga yozing.',
+      );
+
   String get accountDisabled => _pick(
         en: 'Account is disabled.',
         ru: 'Этот аккаунт недоступен.',
@@ -137,6 +147,7 @@ class AuthMessageStrings {
       AuthNoticeCode.sessionCheckTimedOut => sessionCheckTimedOut,
       AuthNoticeCode.sessionExpired => sessionExpired,
       AuthNoticeCode.accountDisabled => accountDisabled,
+      AuthNoticeCode.accountSuspended => accountSuspended,
       AuthNoticeCode.googleNotConfigured => _app.googleSignInNotConfigured,
       AuthNoticeCode.googleUnavailable => _app.googleSignInUnavailable,
       AuthNoticeCode.googleFailed => _app.googleSignInFailed,
@@ -150,11 +161,13 @@ class AuthMessageStrings {
   }
 
   /// Localized text for a failed API call, chosen by its code and status only.
-  String apiError(MushukistanApiException error) => _apiCodeText(
-        error.code,
-        statusCode: error.statusCode,
-        retryAfter: error.retryAfter,
-      );
+  String apiError(MushukistanApiException error) => error.isAccountSuspended
+      ? accountSuspended
+      : _apiCodeText(
+          error.code,
+          statusCode: error.statusCode,
+          retryAfter: error.retryAfter,
+        );
 
   String _apiCodeText(String code, {int? statusCode, Duration? retryAfter}) {
     if (statusCode == 429 || code == 'RATE_LIMITED' || code == 'SERVICE_BUSY') {

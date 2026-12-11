@@ -76,6 +76,7 @@ class NotificationRepository:
         event_key: str,
         comment_id: UUID | None = None,
         push_enabled: bool,
+        removal_reason: str | None = None,
     ) -> UUID | None:
         user = self.session.get(schema.User, recipient_id)
         if user is None or not user.is_active or recipient_id == actor_id:
@@ -93,6 +94,7 @@ class NotificationRepository:
                 target_id=target_id,
                 comment_id=comment_id,
                 event_key=event_key,
+                removal_reason=removal_reason,
             )
             .on_conflict_do_nothing(index_elements=["event_key"])
             .returning(schema.Notification.id)
@@ -115,8 +117,12 @@ class NotificationRepository:
         moderator_id: UUID,
         target_kind: str,
         target_id: UUID,
+        removal_reason: str | None = None,
     ) -> UUID | None:
         """Tell an owner that a moderator removed their publication (once per publication).
+
+        ``removal_reason`` is the category the moderator chose (QA P9), or None when the
+        moderator's app did not send one.
 
         The moderator is not stored as the actor, so the owner never learns who acted and a
         block between them does not suppress the notice. Nothing is sent when the owner removed
@@ -133,6 +139,7 @@ class NotificationRepository:
             target_id=target_id,
             event_key=f"publication_removed:{target_kind}:{target_id}",
             push_enabled=True,
+            removal_reason=removal_reason,
         )
 
     def enqueue_for_devices(
@@ -318,6 +325,38 @@ class NotificationRepository:
             )
             rows = rows[:limit]
         return rows, next_cursor
+
+    def removed_target_titles(self, notifications: list) -> dict[tuple[str, UUID], str]:
+        """The names of removed publications for their owner's inbox (PLAN_BATCH3B 0.2).
+
+        One query per target kind. A cat post is named after its cat; a cat without a name gives
+        no title. The rows are soft-deleted, which is the point: only their owner sees this.
+        """
+        wanted: dict[str, set[UUID]] = {}
+        for notification in notifications:
+            wanted.setdefault(notification.target_kind, set()).add(notification.target_id)
+        sources = {
+            "forum_topic": (schema.ForumTopic.id, schema.ForumTopic.title, None),
+            "lost_pet": (schema.LostPet.id, schema.LostPet.pet_name, None),
+            "adoption_post": (schema.AdoptionPost.id, schema.AdoptionPost.pet_name, None),
+            "post": (
+                schema.Post.id,
+                schema.Cat.name,
+                (schema.Cat, schema.Cat.id == schema.Post.cat_id),
+            ),
+        }
+        titles: dict[tuple[str, UUID], str] = {}
+        for kind, ids in wanted.items():
+            if kind not in sources:
+                continue
+            id_column, title_column, join = sources[kind]
+            statement = select(id_column, title_column).where(id_column.in_(ids))
+            if join is not None:
+                statement = statement.join(*join)
+            for target_id, title in self.session.execute(statement):
+                if title and title.strip():
+                    titles[(kind, target_id)] = title.strip()
+        return titles
 
     def unread_count(self, user_id: UUID) -> int:
         return int(

@@ -12,6 +12,7 @@ final class SessionRestoreInvalid extends SessionRestoreResult {
   const SessionRestoreInvalid({
     required this.message,
     this.accountDisabled = false,
+    this.accountSuspended = false,
   });
 
   /// For logs only; the user sees a localized notice.
@@ -19,6 +20,9 @@ final class SessionRestoreInvalid extends SessionRestoreResult {
 
   /// The server refused the session because the account is disabled.
   final bool accountDisabled;
+
+  /// The account is disabled because a moderator suspended it (QA P9).
+  final bool accountSuspended;
 }
 
 /// The answer to a verification link: a session when the password finished it (AZ-04).
@@ -56,6 +60,7 @@ final class SessionRestoreSuccess extends SessionRestoreResult {
 abstract interface class AuthRepository {
   Future<VerificationRequirement> register(RegisterCredentials credentials);
   Future<AuthSession> login(AuthCredentials credentials);
+
   /// [preferredLanguage] is the language shown at sign-in; the server applies
   /// it only when this sign-in creates a new account.
   Future<AuthSession> loginWithGoogleIdToken(String idToken,

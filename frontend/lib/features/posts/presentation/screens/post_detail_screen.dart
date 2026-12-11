@@ -21,6 +21,7 @@ import '../../../auth/application/auth_controller.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../profile/presentation/screens/user_activity_screen.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
+import '../../../moderation/presentation/widgets/removal_reason.dart';
 
 final postDetailProvider =
     FutureProvider.autoDispose.family<PostDetail, String>((ref, postId) async {
@@ -80,33 +81,24 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
 
     final deletingAsModerator = !isOwner && isModerator;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          deletingAsModerator
-              ? strings.removePostAsModerator
-              : strings.deletePost,
-        ),
-        content: Text(strings.deletePostMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(strings.delete),
-          ),
-        ],
-      ),
+    final choice = await confirmRemoval(
+      context,
+      asModerator: deletingAsModerator,
+      title: deletingAsModerator
+          ? strings.removePostAsModerator
+          : strings.deletePost,
+      message: strings.deletePostMessage,
+      cancelLabel: strings.cancel,
+      deleteLabel: strings.delete,
     );
-    if (confirmed != true || !mounted) {
+    if (choice == null || !mounted) {
       return;
     }
     try {
       if (deletingAsModerator) {
-        await ref.read(mushukistanApiProvider).deleteModerationPost(post.id);
+        await ref
+            .read(mushukistanApiProvider)
+            .deleteModerationPost(post.id, removalReason: choice.reason?.code);
       } else {
         await ref.read(mushukistanApiProvider).deleteObservation(post.id);
       }

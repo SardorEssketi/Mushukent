@@ -10,6 +10,7 @@ import '../../../core/widgets/app_surface.dart';
 import '../data/notification_api.dart';
 import 'notification_strings.dart';
 import '../../../core/navigation/detail_page_scope.dart';
+import 'removal_notice_sheet.dart';
 
 String? notificationTargetPath(String kind, String id) {
   if (!RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id)) return null;
@@ -46,7 +47,10 @@ class NotificationBell extends ConsumerWidget {
 }
 
 class NotificationCenterScreen extends ConsumerStatefulWidget {
-  const NotificationCenterScreen({super.key});
+  const NotificationCenterScreen({super.key, this.openNotificationId});
+
+  /// A notice to open once the list is loaded (a tapped removal push, QA P9).
+  final String? openNotificationId;
 
   @override
   ConsumerState<NotificationCenterScreen> createState() =>
@@ -65,6 +69,7 @@ class _NotificationCenterScreenState
   /// started earlier can tell that its answer is out of date.
   int _listVersion = 0;
   bool _revalidating = false;
+  late String? _pendingOpen = widget.openNotificationId;
 
   @override
   void initState() {
@@ -93,6 +98,18 @@ class _NotificationCenterScreenState
         _cursor = page.nextCursor;
         _loaded = true;
       });
+      final pending = _pendingOpen;
+      if (pending != null) {
+        _pendingOpen = null;
+        for (final entry in page.items) {
+          if (entry.id == pending) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) unawaited(_open(entry));
+            });
+            break;
+          }
+        }
+      }
     } catch (_) {
       if (mounted) setState(() => _error = true);
     } finally {
@@ -134,22 +151,16 @@ class _NotificationCenterScreenState
       final index = _items.indexOf(entry);
       if (index >= 0 && mounted) {
         _listVersion++;
-        setState(() => _items[index] = NotificationEntry(
-              id: entry.id,
-              kind: entry.kind,
-              targetKind: entry.targetKind,
-              targetId: entry.targetId,
-              commentId: entry.commentId,
-              actorName: entry.actorName,
-              createdAt: entry.createdAt,
-              readAt: DateTime.now(),
-            ));
+        setState(() => _items[index] = entry.markedRead(DateTime.now()));
       }
     } catch (_) {
       // Navigation can still work if marking read is temporarily unavailable.
     }
-    // The removed publication is gone: reading the notice is all there is to do.
-    if (entry.kind == 'publication_removed') return;
+    // The removed publication is gone: the notice explains why and links the rules (QA P9).
+    if (entry.kind == 'publication_removed') {
+      if (mounted) await showRemovalNoticeSheet(context, entry);
+      return;
+    }
     final path = notificationTargetPath(entry.targetKind, entry.targetId);
     if (path == null) return;
     final destination = entry.kind == 'comment' || entry.kind == 'reply'
@@ -242,6 +253,7 @@ class _NotificationCenterScreenState
                 child: AppStatePanel(
                   icon: Icons.notifications_none_rounded,
                   title: copy.get('empty'),
+                  message: copy.get('empty_hint'),
                 ),
               ),
             if (_error)

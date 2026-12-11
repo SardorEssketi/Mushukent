@@ -11,6 +11,7 @@ import '../../application/moderation_reports_controller.dart';
 import '../moderation_labels.dart';
 import '../widgets/moderation_badges.dart';
 import 'moderation_reports_screen.dart';
+import '../widgets/removal_reason.dart';
 
 final moderationReportProvider =
     FutureProvider.autoDispose.family<ReportData, String>((ref, reportId) {
@@ -61,15 +62,33 @@ class _ModerationReportDetailScreenState
         decision == ModerationDecision.remove ? removalFor(report) : null;
     if (decision == ModerationDecision.remove && removal == null) return;
 
+    RemovalReason? removalReason;
     if (removal != null) {
       _confirming = true;
-      final bool? confirmed;
       try {
-        confirmed = await _confirm(report, removal, strings);
+        if (removal.action == 'soft_delete_post') {
+          // QA P9: the owner is told why. The report's own category is preselected.
+          final type = reportTargetTypeLabel(strings, report.targetType);
+          final title = report.target?.title?.trim();
+          final choice = await confirmRemoval(
+            context,
+            asModerator: true,
+            title: strings.confirmRemovalTitle(type),
+            message: strings.confirmRemovalBody(
+                title == null || title.isEmpty ? type : title),
+            cancelLabel: strings.cancel,
+            deleteLabel: strings.confirmRemove,
+            initialReason: RemovalReason.fromReportReason(report.reason),
+          );
+          if (!mounted || choice == null) return;
+          removalReason = choice.reason;
+        } else {
+          final confirmed = await _confirm(report, removal, strings);
+          if (!mounted || confirmed != true) return;
+        }
       } finally {
         _confirming = false;
       }
-      if (!mounted || confirmed != true) return;
     }
 
     setState(() {
@@ -84,6 +103,7 @@ class _ModerationReportDetailScreenState
                 : 'resolved',
             action: removal?.action,
             note: _noteController.text,
+            removalReason: removalReason?.code,
           );
       invalidateModerationQueues(ref);
       ref.invalidate(moderationReportProvider(report.id));

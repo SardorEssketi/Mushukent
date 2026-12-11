@@ -19,6 +19,7 @@ import '../../../feed/presentation/widgets/feed_card_parts.dart';
 import '../../../posts/application/post_view_recorder.dart';
 import '../../../posts/presentation/widgets/publication_detail_parts.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
+import '../../../moderation/presentation/widgets/removal_reason.dart';
 
 final adoptionPostDetailProvider = FutureProvider.autoDispose
     .family<AdoptionPostData, String>((ref, adoptionPostId) async {
@@ -200,26 +201,21 @@ class _AdoptionPostDetailScreenState
   Future<void> _deletePost(
       BuildContext context, AppStrings strings, AdoptionPostData post) async {
     final asModerator = post.author?.id != ref.read(currentUserProvider)?.id;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(asModerator
-            ? strings.removePostAsModerator
-            : strings.deleteAdoptionPost),
-        content: Text(strings.deleteAdoptionPostMessage),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(strings.cancel)),
-          FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(strings.delete)),
-        ],
-      ),
+    final choice = await confirmRemoval(
+      context,
+      asModerator: asModerator,
+      title: asModerator
+          ? strings.removePostAsModerator
+          : strings.deleteAdoptionPost,
+      message: strings.deleteAdoptionPostMessage,
+      cancelLabel: strings.cancel,
+      deleteLabel: strings.delete,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (choice == null || !context.mounted) return;
     try {
-      await ref.read(mushukistanApiProvider).deleteAdoptionPost(post.id);
+      await ref
+          .read(mushukistanApiProvider)
+          .deleteAdoptionPost(post.id, removalReason: choice.reason?.code);
       ref.read(deletedAdoptionIdsProvider.notifier).state = {
         ...ref.read(deletedAdoptionIdsProvider),
         post.id,

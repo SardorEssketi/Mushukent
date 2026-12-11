@@ -657,8 +657,10 @@ class MushukistanApi {
     );
   }
 
-  Future<void> deleteForumTopic(String topicId) {
-    return _client.delete('forum/topics/$topicId');
+  /// [removalReason]: a moderator's category for the owner's notice (QA P9).
+  Future<void> deleteForumTopic(String topicId, {String? removalReason}) {
+    return _client.delete('forum/topics/$topicId',
+        queryParameters: _removalQuery(removalReason));
   }
 
   /// Moderators only. Pinning twice or unpinning an unpinned topic is harmless.
@@ -857,6 +859,7 @@ class MushukistanApi {
     required String status,
     String? action,
     String? note,
+    String? removalReason,
   }) {
     return _client.patchJson<ReportData>(
       'moderation/reports/$reportId',
@@ -864,13 +867,15 @@ class MushukistanApi {
         'status': status,
         if (action != null) 'action': action,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        if (removalReason != null) 'removal_reason': removalReason,
       },
       decoder: (json) => ReportData.fromJson(json),
     );
   }
 
-  Future<void> deleteModerationPost(String postId) {
-    return _client.delete('moderation/posts/$postId');
+  Future<void> deleteModerationPost(String postId, {String? removalReason}) {
+    return _client.delete('moderation/posts/$postId',
+        queryParameters: _removalQuery(removalReason));
   }
 
   /// Lifts a moderator suspension (SEC-06); the user's content becomes visible again.
@@ -1169,8 +1174,9 @@ class MushukistanApi {
     );
   }
 
-  Future<void> deleteLostPet(String lostPetId) {
-    return _client.delete('lost-pets/$lostPetId');
+  Future<void> deleteLostPet(String lostPetId, {String? removalReason}) {
+    return _client.delete('lost-pets/$lostPetId',
+        queryParameters: _removalQuery(removalReason));
   }
 
   Future<AdoptionPostData> createAdoptionPost({
@@ -1234,9 +1240,14 @@ class MushukistanApi {
     );
   }
 
-  Future<void> deleteAdoptionPost(String adoptionPostId) {
-    return _client.delete('adoption-posts/$adoptionPostId');
+  Future<void> deleteAdoptionPost(String adoptionPostId,
+      {String? removalReason}) {
+    return _client.delete('adoption-posts/$adoptionPostId',
+        queryParameters: _removalQuery(removalReason));
   }
+
+  static Map<String, dynamic>? _removalQuery(String? removalReason) =>
+      removalReason == null ? null : {'removal_reason': removalReason};
 }
 
 class LostPetPhotoUpload {

@@ -271,7 +271,8 @@ Account Security (authenticated)
 - Response: same as login
 - Errors:
   - 401 INVALID_REFRESH_TOKEN
-  - 403 ACCOUNT_DISABLED
+  - 403 ACCOUNT_DISABLED (`details: {"reason": "suspended"}` when a moderator suspended the
+    account, QA P9)
 - Notes: Sliding renewal keeps the same refresh token under the documented MVP policy; it is not one-time token rotation.
 
 7) POST /api/v1/auth/logout
@@ -1315,7 +1316,7 @@ Feature: Moderation
 - Auth: Bearer + moderator
 - Request model: ReportHandleRequest
   Example:
-  {"status":"resolved","action":"soft_delete_post","note":"Removed spam"}
+  {"status":"resolved","action":"soft_delete_post","note":"Removed spam","removal_reason":"spam"}
 - Response: updated ReportResponse. Its `status`, `handled_by`, `handled_at` and target preview
   (`is_active`, `deleted_at`) reflect the committed decision, so they equal an immediately
   following GET of the same report.
@@ -1337,6 +1338,16 @@ Feature: Moderation
 Moderator removals (any route above, posts included) notify the publication owner once with a
 `publication_removed` notification (no actor, so the moderator is not revealed) and a push.
 Owners deleting their own publication are not notified.
+
+Removal reason (QA P9, migration `20261211_0041`): the moderator's category for the owner's notice,
+one of `child_safety`, `inappropriate`, `harassment`, `spam`, `other` (the report form's
+categories). It is optional, so moderator apps released before it keep working and the owner then
+sees the generic text; any other value is 422 and nothing is removed.
+- Direct deletion: `?removal_reason=<category>` on `DELETE /api/v1/posts/{id}`,
+  `/moderation/posts/{id}`, `/lost-pets/{id}`, `/adoption-posts/{id}` and
+  `/forum/topics/{id}`. Ignored when the owner deletes their own publication.
+- Report decision: `"removal_reason"` in `ReportHandleRequest`, allowed only with
+  `"action": "soft_delete_post"` (422 otherwise). The app preselects the report's own category.
 
 Attribution (`deleted_by_id` on lost-pet and adoption posts, the `deleted` post-history actor and
 `reports.handled_by`) lasts while the moderator's account exists. Deleting that account clears
@@ -1386,7 +1397,9 @@ Common error response examples
 
 Notification API (authenticated)
 --------------------------------
-- `GET /api/v1/notifications?limit=20&cursor=...`: newest-first keyset page. Items contain `id`, structured `kind` (`comment`, `reply`, `nearby_lost_pet`, `publication_removed`), nullable actor name, `target_kind` (`post`, `lost_pet`, `adoption_post`, `forum_topic`), `target_id`, nullable `comment_id`, `created_at`, and nullable `read_at`. The cursor is opaque. Deleted actors display generically; unavailable targets remain in history.
+- `GET /api/v1/notifications?limit=20&cursor=...`: newest-first keyset page. Items contain `id`, structured `kind` (`comment`, `reply`, `nearby_lost_pet`, `publication_removed`), nullable actor name, `target_kind` (`post`, `lost_pet`, `adoption_post`, `forum_topic`), `target_id`, nullable `comment_id`, `created_at`, and nullable `read_at`. A `publication_removed` item also has nullable `removal_reason` (the
+moderator's category, see Moderation) and `target_title` (the removed topic's title or the pet or cat
+name, shown only to its owner); both are null for other kinds. The cursor is opaque. Deleted actors display generically; unavailable targets remain in history.
 - `GET /api/v1/notifications/unread-count`: `{count}` for the current user.
 - `POST /api/v1/notifications/{id}/read`: mark one of the caller's items read; 404 for another user's or missing item.
 - `POST /api/v1/notifications/read-all`: mark unread items read, returning `{marked}`. Opening the inbox itself does not change read state.

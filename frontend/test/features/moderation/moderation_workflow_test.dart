@@ -387,7 +387,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final patch = _patches(client).single;
-    expect(patch.body, {'status': 'resolved', 'action': 'soft_delete_post'});
+    // QA P9: the report's free-text reason preselects "Other" for the owner's notice.
+    expect(patch.body, {
+      'status': 'resolved',
+      'action': 'soft_delete_post',
+      'removal_reason': 'other',
+    });
     expect(find.text('Decision saved.'), findsOneWidget);
   });
 

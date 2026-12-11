@@ -13,6 +13,14 @@ class NotificationStrings {
 
   static const _copy = <String, Map<String, String>>{
     'en': {
+      'empty_hint':
+          'Replies to your posts and comments, lost pets near you and messages from moderators will appear here.',
+      'removed_body': 'A moderator removed this because it breaks the rules.',
+      'removed_reason': 'Reason: {reason}',
+      'rules': 'Rules',
+      'close': 'Close',
+      'rules_unavailable':
+          'Could not open the rules. Check the internet connection.',
       'title': 'Notifications',
       'bell_unread': 'Notifications, {count} unread',
       'empty': 'No notifications yet',
@@ -66,6 +74,14 @@ class NotificationStrings {
           'With your consent and Android location permission, Mushukistan privately stores only your last device location for lost-pet alerts within 500 m. It refreshes on app launch or resume, without background tracking or location history. Withdraw consent under Profile → Settings → Notifications by turning off Lost pets nearby; revoking permission also removes the point when the app next connects.',
     },
     'ru': {
+      'empty_hint':
+          'Здесь появятся ответы на ваши публикации и комментарии, пропавшие питомцы рядом и сообщения модераторов.',
+      'removed_body':
+          'Модератор удалил эту публикацию, потому что она нарушает правила.',
+      'removed_reason': 'Причина: {reason}',
+      'rules': 'Правила',
+      'close': 'Закрыть',
+      'rules_unavailable': 'Не удалось открыть правила. Проверьте интернет.',
       'title': 'Уведомления',
       'bell_unread': 'Уведомления, непрочитанных: {count}',
       'empty': 'Пока нет уведомлений',
@@ -119,6 +135,14 @@ class NotificationStrings {
           'С вашего согласия и с разрешением Android на геолокацию мы храним только последнее местоположение телефона — чтобы сообщать о пропавших питомцах в 500 м от вас. Другим пользователям оно не видно. Обновляем его, когда вы открываете приложение или возвращаетесь в него; в фоне не следим и историю перемещений не храним. Отключить можно так: Профиль → Настройки → Уведомления → Пропавшие питомцы рядом. Если вы отзовёте разрешение на геолокацию, мы удалим точку, когда приложение снова подключится.',
     },
     'uz': {
+      'empty_hint':
+          'Bu yerda postlaringiz va izohlaringizga javoblar, yaqin atrofdagi yoʻqolgan jonivorlar va moderator xabarlari paydo boʻladi.',
+      'removed_body':
+          'Moderator bu nashrni qoidalarga zid boʻlgani uchun olib tashladi.',
+      'removed_reason': 'Sabab: {reason}',
+      'rules': 'Qoidalar',
+      'close': 'Yopish',
+      'rules_unavailable': 'Qoidalarni ochib boʻlmadi. Internetni tekshiring.',
       'title': 'Bildirishnomalar',
       'bell_unread': 'Bildirishnomalar, o‘qilmagan: {count}',
       'empty': 'Hozircha bildirishnomalar yo‘q',

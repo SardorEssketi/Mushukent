@@ -20,7 +20,7 @@ from app.core.auth import (
     Role,
 )
 from app.core.config import Settings
-from app.core.security import api_error
+from app.core.security import account_disabled_error, api_error
 from app.features.auth.application.schemas import (
     CURRENT_PRIVACY_VERSION,
     CURRENT_TERMS_VERSION,
@@ -193,7 +193,7 @@ class AuthService(AuthenticationService):
                     "Invalid email or password.",
                 )
             if not user.is_active:
-                raise api_error(403, "ACCOUNT_DISABLED", "Account is disabled.")
+                raise account_disabled_error(user)
             if not user.email_verified:
                 raise api_error(
                     401,
@@ -335,7 +335,7 @@ class AuthService(AuthenticationService):
                 if email_users:
                     email_user = email_users[0]
                     if not email_user.is_active:
-                        raise api_error(403, "ACCOUNT_DISABLED", "Account is disabled.")
+                        raise account_disabled_error(email_user)
                     user = repository.get_by_id_for_update(email_user.id)
                     if user is None:
                         raise api_error(
@@ -350,7 +350,7 @@ class AuthService(AuthenticationService):
                             "Google identity could not be connected.",
                         )
                     if not user.is_active:
-                        raise api_error(403, "ACCOUNT_DISABLED", "Account is disabled.")
+                        raise account_disabled_error(user)
                     if self._normalize_email(user.email) != normalized_email:
                         raise api_error(409, "GOOGLE_IDENTITY_CONFLICT", "Unable to sign in.")
                     if user.google_subject is None:
@@ -392,7 +392,7 @@ class AuthService(AuthenticationService):
                     user.legacy_google_unbound = False
                     user = repository.save(user)
             if user is not None and not user.is_active:
-                raise api_error(403, "ACCOUNT_DISABLED", "Account is disabled.")
+                raise account_disabled_error(user)
 
             if user is None:
                 self._validate_legal_acceptance(
@@ -752,7 +752,7 @@ class AuthService(AuthenticationService):
 
         # Raise after commit so suspension revocation survives a later reactivation.
         if not user.is_active:
-            raise api_error(403, "ACCOUNT_DISABLED", "Account is disabled.")
+            raise account_disabled_error(user)
 
         access_token = self.access_token_service.issue_access_token(principal)
         return AuthSessionResult(
@@ -793,7 +793,7 @@ class AuthService(AuthenticationService):
                     "Missing or invalid Authorization header.",
                 )
             if not user.is_active:
-                raise api_error(403, "ACCOUNT_DISABLED", "Account is disabled.")
+                raise account_disabled_error(user)
 
             expected_role = Role.MODERATOR if user.is_moderator else Role.USER
             if principal.role != expected_role:

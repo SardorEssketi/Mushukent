@@ -26,6 +26,7 @@ from app.features.forum.schemas import (
     ForumTopicUpdateRequest,
 )
 from app.features.forum.service import ForumService
+from app.features.notifications.removal_reasons import RemovalReason
 from app.features.posts.application.schemas import GenericListResponse
 from app.infrastructure.db.enums import ForumCategory
 
@@ -124,8 +125,9 @@ def delete_topic(
     topic_id: UUID,
     current_user: AuthUser = Depends(get_current_active_user),
     forum_service: ForumService = Depends(get_forum_service),
+    removal_reason: RemovalReason | None = Query(default=None),
 ):
-    forum_service.delete_topic(topic_id, current_user)
+    forum_service.delete_topic(topic_id, current_user, removal_reason=removal_reason)
     return None
 
 

@@ -1253,11 +1253,18 @@ class Notification(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     comment_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
     event_key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The category a moderator chose for a removal (QA P9, migration 0041); null otherwise.
+    removal_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         CheckConstraint(
             "kind IN ('comment', 'reply', 'nearby_lost_pet', 'publication_removed')",
             name="notifications_kind_valid",
+        ),
+        CheckConstraint(
+            "removal_reason IS NULL OR (kind = 'publication_removed' AND removal_reason IN "
+            "('child_safety', 'inappropriate', 'harassment', 'spam', 'other'))",
+            name="notifications_removal_reason_valid",
         ),
         CheckConstraint(
             "target_kind IN ('post', 'lost_pet', 'adoption_post', 'forum_topic')",

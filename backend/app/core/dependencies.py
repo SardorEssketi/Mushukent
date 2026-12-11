@@ -9,7 +9,12 @@ from app.core.auth import AuthenticatedPrincipal
 from app.core.container import AppContainer
 from app.core.rbac import AuthorizationService, RoleBasedAuthorizationService
 from app.core.request_auth import decode_access_token_once
-from app.core.security import api_error, get_bearer_token, get_optional_bearer_token
+from app.core.security import (
+    account_disabled_error,
+    api_error,
+    get_bearer_token,
+    get_optional_bearer_token,
+)
 from app.core.storage import ObjectStorage
 from app.features.adoption_posts.application.service import AdoptionPostsService
 from app.features.adoption_posts.infrastructure.repositories import SqlAlchemyAdoptionPostRepository
@@ -362,7 +367,7 @@ def get_current_user(
     if user is None:
         raise api_error(401, "UNAUTHORIZED", "Missing or invalid Authorization header.")
     if not user.is_active:
-        raise api_error(403, "ACCOUNT_DISABLED", "Account is disabled.")
+        raise account_disabled_error(user)
     return user
 
 
@@ -378,7 +383,7 @@ def get_optional_current_user(
     if user is None:
         raise api_error(401, "UNAUTHORIZED", "Missing or invalid Authorization header.")
     if not user.is_active:
-        raise api_error(403, "ACCOUNT_DISABLED", "Account is disabled.")
+        raise account_disabled_error(user)
     return user
 
 

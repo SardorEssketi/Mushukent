@@ -261,7 +261,10 @@ bounded retry after an integrity violation. A locked read refreshes ORM state.
 
 8.2 Active State
 - `is_active = true` means login allowed.
-- `is_active = false` means authentication denied with 403 `ACCOUNT_DISABLED`.
+- `is_active = false` means authentication denied with 403 `ACCOUNT_DISABLED`. For a suspended
+  account (`suspended_at` set) the error carries `details: {"reason": "suspended"}` and the app
+  explains the suspension and the appeal address of the Terms instead of a bare "unavailable"
+  (QA P9). A deleted account has no `details`; the code is unchanged for released apps.
 - `email_verified = false` means password login is denied with 401 `EMAIL_NOT_VERIFIED`.
 - Google email verification follows section 2.4; an external non-hosted claim alone does not establish current mailbox ownership.
 

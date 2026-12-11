@@ -46,6 +46,15 @@ class MushukistanApiException implements Exception {
   bool get isRetryable =>
       kind == ApiFailureKind.network || kind == ApiFailureKind.server;
 
+  /// ACCOUNT_DISABLED because a moderator suspended the account (QA P9): the server says so in
+  /// `details.reason`. A deleted account has no reason.
+  bool get isAccountSuspended {
+    final value = details;
+    return code == 'ACCOUNT_DISABLED' &&
+        value is Map &&
+        value['reason'] == 'suspended';
+  }
+
   bool get isSessionInvalid =>
       kind == ApiFailureKind.unauthorized ||
       kind == ApiFailureKind.notFound ||

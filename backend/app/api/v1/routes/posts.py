@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from typing import Any, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, UploadFile, status
+from fastapi import APIRouter, Depends, Query, Request, UploadFile, status
 from pydantic import ValidationError
 
 from app.api.v1.publications import publish
@@ -18,6 +18,7 @@ from app.core.dependencies import (
 from app.core.security import api_error
 from app.features.auth.application.schemas import ApiSuccess
 from app.features.auth.domain.models import AuthUser
+from app.features.notifications.removal_reasons import RemovalReason
 from app.features.posts.application.schemas import (
     PostCreateJSONRequest,
     PostCreateMultipartRequest,
@@ -247,8 +248,11 @@ def delete_post(
     post_id: UUID,
     current_user: AuthUser = Depends(get_current_active_user),
     posts_service: PostsService = Depends(get_posts_service),
+    removal_reason: RemovalReason | None = Query(default=None),
 ):
-    posts_service.delete_post(post_id, current_user)
+    # removal_reason: the moderator's category for the owner's notice (QA P9); ignored for the
+    # owner's own deletion.
+    posts_service.delete_post(post_id, current_user, removal_reason=removal_reason)
     return None
 
 

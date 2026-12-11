@@ -34,6 +34,7 @@ from app.features.lost_pets.application.schemas import (
     LostPetUpdateRequest,
 )
 from app.features.lost_pets.application.service import LostPetsService
+from app.features.notifications.removal_reasons import RemovalReason
 from app.features.posts.application.schemas import GenericListResponse
 
 router = APIRouter(prefix="/lost-pets")
@@ -308,8 +309,9 @@ def delete_lost_pet(
     lost_pet_id: UUID,
     current_user: AuthUser = Depends(get_current_active_user),
     lost_pets_service: LostPetsService = Depends(get_lost_pets_service),
+    removal_reason: RemovalReason | None = Query(default=None),
 ) -> None:
-    lost_pets_service.delete_lost_pet(lost_pet_id, current_user)
+    lost_pets_service.delete_lost_pet(lost_pet_id, current_user, removal_reason=removal_reason)
 
 
 @router.get(
