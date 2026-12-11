@@ -10,9 +10,12 @@ import '../../application/auth_controller.dart';
 import 'session_unavailable_screen.dart';
 
 class AuthRequiredScreen extends ConsumerWidget {
-  const AuthRequiredScreen({super.key, this.redirect});
+  const AuthRequiredScreen({super.key, this.redirect, this.reason});
 
   final String? redirect;
+
+  /// What the guest was about to do; null for the general text.
+  final AuthGateReason? reason;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,7 +55,7 @@ class AuthRequiredScreen extends ConsumerWidget {
                   Text(
                     checkingSession
                         ? strings.restoringSession
-                        : strings.signInRequiredMessage,
+                        : strings.signInRequiredFor(reason),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,

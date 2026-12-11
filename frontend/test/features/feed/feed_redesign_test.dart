@@ -386,7 +386,9 @@ void main() {
         routes: [
           GoRoute(
               path: 'auth-required',
-              builder: (_, __) => const Scaffold(body: Text('Auth gate'))),
+              builder: (_, state) => Scaffold(
+                  body: Text(
+                      'Auth gate ${state.uri.queryParameters['reason']}'))),
           GoRoute(
               path: 'users/:id',
               builder: (_, __) => const Scaffold(body: Text('Author profile'))),
@@ -403,7 +405,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.favorite_outline));
     await tester.pumpAndSettle();
-    expect(find.text('Auth gate'), findsOneWidget);
+    // PLAN_BATCH3B 0.4: the gate is told the guest wanted to like.
+    expect(find.text('Auth gate like'), findsOneWidget);
     router.pop();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Amina'));

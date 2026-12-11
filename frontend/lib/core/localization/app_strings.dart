@@ -4,6 +4,7 @@ import '../location/tashkent_districts.dart';
 import '../network/api_error.dart';
 import 'auth_message_strings.dart';
 import 'language_controller.dart';
+import '../routing/auth_navigation.dart';
 
 final appStringsProvider = Provider<AppStrings>((ref) {
   return AppStrings.forLanguage(ref.watch(appLanguageProvider));
@@ -4253,6 +4254,41 @@ class AppStrings {
       _ => 'Account required',
     };
   }
+
+  /// The gate's text for what the guest was about to do (PLAN_BATCH3B 0.4, texts 0.5).
+  String signInRequiredFor(AuthGateReason? reason) => switch (reason) {
+        null => signInRequiredMessage,
+        AuthGateReason.like => switch (this) {
+            _UzbekStrings() => 'Layk bosish uchun tizimga kiring',
+            _RussianStrings() => 'Войдите, чтобы поставить лайк',
+            _ => 'Sign in to like',
+          },
+        AuthGateReason.reply => switch (this) {
+            _UzbekStrings() => 'Javob yozish uchun tizimga kiring',
+            _RussianStrings() => 'Войдите, чтобы ответить',
+            _ => 'Sign in to reply',
+          },
+        AuthGateReason.comment => switch (this) {
+            _UzbekStrings() => 'Izoh yozish uchun tizimga kiring',
+            _RussianStrings() => 'Войдите, чтобы написать комментарий',
+            _ => 'Sign in to comment',
+          },
+        AuthGateReason.newTopic => switch (this) {
+            _UzbekStrings() => 'Mavzu ochish uchun tizimga kiring',
+            _RussianStrings() => 'Войдите, чтобы создать тему',
+            _ => 'Sign in to start a topic',
+          },
+        AuthGateReason.contact => switch (this) {
+            _UzbekStrings() => 'Kontaktni koʻrish uchun tizimga kiring',
+            _RussianStrings() => 'Войдите, чтобы увидеть контакт',
+            _ => 'Sign in to see the contact',
+          },
+        AuthGateReason.block => switch (this) {
+            _UzbekStrings() => 'Foydalanuvchini bloklash uchun tizimga kiring',
+            _RussianStrings() => 'Войдите, чтобы заблокировать пользователя',
+            _ => 'Sign in to block this user',
+          },
+      };
 
   String get signInRequiredMessage {
     return switch (this) {

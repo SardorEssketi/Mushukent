@@ -57,7 +57,8 @@ class ForumScreen extends ConsumerWidget {
     );
     if (!authenticated) {
       // After signing in the guest lands on the new-topic form they asked for.
-      requestAuthentication(context, returnTo: '/forum/new');
+      requestAuthentication(context,
+          returnTo: '/forum/new', reason: AuthGateReason.newTopic);
       return;
     }
     context.push('/forum/new');

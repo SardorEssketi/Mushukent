@@ -19,18 +19,39 @@ String? validatedPostAuthRedirect(String? value) {
   return uri.toString();
 }
 
-String authenticationRequiredLocation(Uri intendedLocation) {
+/// What the guest was about to do: the sign-in gate says so (PLAN_BATCH3B 0.4, §8).
+enum AuthGateReason { like, reply, comment, newTopic, contact, block }
+
+AuthGateReason? parseAuthGateReason(String? value) {
+  for (final reason in AuthGateReason.values) {
+    if (reason.name == value) return reason;
+  }
+  return null;
+}
+
+String authenticationRequiredLocation(
+  Uri intendedLocation, {
+  AuthGateReason? reason,
+}) {
   final redirect =
       validatedPostAuthRedirect(intendedLocation.toString()) ?? '/feed';
   return Uri(
     path: '/auth-required',
-    queryParameters: {'redirect': redirect},
+    queryParameters: {
+      'redirect': redirect,
+      if (reason != null) 'reason': reason.name,
+    },
   ).toString();
 }
 
 /// Sends a guest to sign in and, afterwards, back to [returnTo] or, by default, to the page they
-/// are looking at (a pushed topic or post too, not only the tab under it).
-void requestAuthentication(BuildContext context, {String? returnTo}) {
+/// are looking at (a pushed topic or post too, not only the tab under it). [reason] picks the
+/// gate's text.
+void requestAuthentication(
+  BuildContext context, {
+  String? returnTo,
+  AuthGateReason? reason,
+}) {
   final router = GoRouter.maybeOf(context);
   if (router == null) {
     return;
@@ -38,6 +59,7 @@ void requestAuthentication(BuildContext context, {String? returnTo}) {
   router.push(
     authenticationRequiredLocation(
       returnTo == null ? visibleRouteUri(router) : Uri.parse(returnTo),
+      reason: reason,
     ),
   );
 }

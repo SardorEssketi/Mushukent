@@ -643,8 +643,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                         child: Row(
                           children: [
                             Expanded(
-                                child: Text(
-                                    strings.loadFailed(_pageErrorObject))),
+                                child:
+                                    Text(strings.loadFailed(_pageErrorObject))),
                             BusyRetryAction(
                               error: _pageErrorObject,
                               onRetry: _loadMore,
@@ -1438,7 +1438,7 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
   Future<void> _toggleLike() async {
     if (_submittingLike) return;
     if (!ref.read(authControllerProvider).isAuthenticated) {
-      requestAuthentication(context);
+      requestAuthentication(context, reason: AuthGateReason.like);
       return;
     }
     final current = ref.read(postLikeOverridesProvider)[widget.post.id];
@@ -1494,7 +1494,8 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
         _restoreLike(wasLiked, oldCount);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))));
+        ).showSnackBar(SnackBar(
+            content: Text(ref.read(appStringsProvider).apiError(error))));
       }
     } catch (_) {
       if (!mounted) return;

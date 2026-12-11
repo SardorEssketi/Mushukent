@@ -90,6 +90,11 @@ The `/leaderboards` link still works.
 - Layout:
   - the web shell shows a minimal loading surface until Flutter renders its first frame;
   - an action-level authentication screen offers Sign in, Create account, and Continue browsing.
+  - its text names the action that needs an account (PLAN_BATCH3B 0.4): «Войдите, чтобы поставить
+    лайк», «…чтобы ответить» (forum replies and replies to a comment), «…чтобы написать
+    комментарий», «…чтобы создать тему», «…чтобы увидеть контакт», «…чтобы заблокировать
+    пользователя»; the general text when the action is unknown. The gate URL carries
+    `reason=like|reply|comment|newTopic|contact|block`.
 - Interaction:
   - public routes remain usable without waiting for session restoration;
   - after successful authentication, return to the intended protected route when safe.

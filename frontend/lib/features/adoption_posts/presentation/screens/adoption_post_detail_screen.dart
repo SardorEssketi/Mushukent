@@ -161,7 +161,7 @@ class _AdoptionPostDetailScreenState
       {bool telegram = false}) async {
     if (_contactInFlight) return;
     if (!ref.read(authControllerProvider).isAuthenticated) {
-      requestAuthentication(context);
+      requestAuthentication(context, reason: AuthGateReason.contact);
       return;
     }
     _contactInFlight = true;

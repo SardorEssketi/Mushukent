@@ -283,12 +283,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             child: TrackOnShow(
               event: 'auth_gate_shown',
               properties: {
-                'trigger': authGateTrigger(state.uri.queryParameters['redirect'])
+                'trigger':
+                    authGateTrigger(state.uri.queryParameters['redirect'])
               },
               child: AuthRequiredScreen(
                 redirect: validatedPostAuthRedirect(
                   state.uri.queryParameters['redirect'],
                 ),
+                reason:
+                    parseAuthGateReason(state.uri.queryParameters['reason']),
               ),
             ),
           ),
@@ -314,7 +317,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
           child: BackToFeedScope(
             child: ForgotPasswordScreen(
-              initialEmail: state.extra is String ? state.extra as String : null,
+              initialEmail:
+                  state.extra is String ? state.extra as String : null,
             ),
           ),
         ),
@@ -325,7 +329,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
           child: BackToFeedScope(
-            child: ResetPasswordScreen(token: state.uri.queryParameters['token']),
+            child:
+                ResetPasswordScreen(token: state.uri.queryParameters['token']),
           ),
         ),
       ),

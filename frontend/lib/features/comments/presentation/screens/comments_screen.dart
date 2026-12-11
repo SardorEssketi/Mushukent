@@ -259,7 +259,9 @@ class _ForumTopicCommentsSectionState
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
-      onAuthenticationRequired: () => requestAuthentication(context),
+      onAuthenticationRequired: (reason) =>
+          requestAuthentication(context, reason: reason),
+      fieldGateReason: AuthGateReason.reply,
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: null,
@@ -309,7 +311,8 @@ class _PostCommentsSectionState extends ConsumerState<PostCommentsSection> {
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
-      onAuthenticationRequired: () => requestAuthentication(context),
+      onAuthenticationRequired: (reason) =>
+          requestAuthentication(context, reason: reason),
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: widget.now,
@@ -363,7 +366,8 @@ class _LostPetCommentsSectionState
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
-      onAuthenticationRequired: () => requestAuthentication(context),
+      onAuthenticationRequired: (reason) =>
+          requestAuthentication(context, reason: reason),
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: null,
@@ -419,7 +423,8 @@ class _AdoptionPostCommentsSectionState
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
-      onAuthenticationRequired: () => requestAuthentication(context),
+      onAuthenticationRequired: (reason) =>
+          requestAuthentication(context, reason: reason),
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: null,
@@ -447,6 +452,7 @@ class _CommentsContent extends StatefulWidget {
     required this.isModerator,
     required this.isAuthenticated,
     required this.onAuthenticationRequired,
+    this.fieldGateReason = AuthGateReason.comment,
     required this.onEdit,
     required this.onDelete,
     required this.now,
@@ -475,7 +481,12 @@ class _CommentsContent extends StatefulWidget {
   final String? currentUserId;
   final bool isModerator;
   final bool isAuthenticated;
-  final VoidCallback onAuthenticationRequired;
+
+  /// Opens the sign-in gate, saying what the guest was about to do.
+  final void Function(AuthGateReason reason) onAuthenticationRequired;
+
+  /// The gate's reason for the composer: a forum topic is answered, a post is commented.
+  final AuthGateReason fieldGateReason;
   final Future<CommentData> Function(String commentId, String content) onEdit;
   final Future<void> Function(String commentId) onDelete;
   final DateTime? now;
@@ -602,7 +613,7 @@ class _CommentsContentState extends State<_CommentsContent> {
 
   Future<void> _submit() async {
     if (!widget.isAuthenticated) {
-      widget.onAuthenticationRequired();
+      widget.onAuthenticationRequired(widget.fieldGateReason);
       return;
     }
     final content = widget.controller.text.trim();
@@ -726,7 +737,8 @@ class _CommentsContentState extends State<_CommentsContent> {
                         readOnly: !widget.isAuthenticated,
                         onTap: widget.isAuthenticated
                             ? null
-                            : widget.onAuthenticationRequired,
+                            : () => widget.onAuthenticationRequired(
+                                widget.fieldGateReason),
                         minLines: 1,
                         maxLines: 5,
                         maxLength: 1000,
@@ -799,7 +811,7 @@ class _CommentsContentState extends State<_CommentsContent> {
                   onDelete: _deleteComment,
                   onReply: (comment) {
                     if (!widget.isAuthenticated) {
-                      widget.onAuthenticationRequired();
+                      widget.onAuthenticationRequired(AuthGateReason.reply);
                       return;
                     }
                     setState(() {

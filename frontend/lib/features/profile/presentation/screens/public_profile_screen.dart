@@ -270,7 +270,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   ) async {
     if (_isBlocking) return;
     if (!ref.read(authControllerProvider).isAuthenticated) {
-      requestAuthentication(context);
+      requestAuthentication(context, reason: AuthGateReason.block);
       return;
     }
     if (!currentlyBlocked) {

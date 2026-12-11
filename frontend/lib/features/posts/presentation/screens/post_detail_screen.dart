@@ -133,7 +133,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       return;
     }
     if (!ref.read(authControllerProvider).isAuthenticated) {
-      requestAuthentication(context);
+      requestAuthentication(context, reason: AuthGateReason.like);
       return;
     }
 
