@@ -295,6 +295,8 @@ class _FeedMediaState extends State<FeedMedia> {
       // of the same photo fills the remaining space.
       final height = math.min(
           constraints.maxWidth * (mobile ? 0.9 : 0.6), mobile ? 380.0 : 420.0);
+      // The photo and its backdrop share one decode at this size (APP-04).
+      final box = Size(constraints.maxWidth, height);
       return SizedBox(
         key: const ValueKey('feed-media'),
         height: height,
@@ -315,11 +317,12 @@ class _FeedMediaState extends State<FeedMedia> {
                 child: ColoredBox(
                   color: colors.surfaceContainer,
                   child: Stack(fit: StackFit.expand, children: [
-                    _PhotoBackdrop(url: photos[index]),
+                    _PhotoBackdrop(url: photos[index], box: box),
                     AppRemoteImage(
                       photos[index],
                       fit: BoxFit.contain,
-                      width: double.infinity,
+                      width: box.width,
+                      height: box.height,
                       errorBuilder: (_, __, ___) => Center(
                         child: Icon(Icons.image_not_supported_outlined,
                             size: 36, color: colors.onSurfaceVariant),
@@ -392,16 +395,19 @@ class _FeedMediaState extends State<FeedMedia> {
 /// Soft, blurred fill behind a contained photo so letterbox space reads as
 /// part of the picture instead of an empty band.
 ///
-/// It listens to the same [NetworkImage] the foreground [Image.network] uses,
-/// so the bytes and decoded frame come from the shared image cache (no extra
-/// request or decode). The blurred fill is rendered once per photo and frame
+/// It listens to the same image provider the foreground [AppRemoteImage] uses
+/// (see [appRemoteImageProvider]), so the bytes and decoded frame come from the
+/// shared image cache (no extra request or decode). The blurred fill is rendered once per photo and frame
 /// size into a tiny bitmap (see [renderFeedBackdrop]) and then drawn as a
 /// plain scaled image: a live blur layer would cost two offscreen passes per
 /// visible photo on every frame. Failed loads simply leave the neutral frame.
 class _PhotoBackdrop extends StatefulWidget {
-  const _PhotoBackdrop({required this.url});
+  const _PhotoBackdrop({required this.url, required this.box});
 
   final String url;
+
+  /// The photo's frame, which sets the decode size shared with the photo.
+  final Size box;
 
   @override
   State<_PhotoBackdrop> createState() => _PhotoBackdropState();
@@ -469,7 +475,7 @@ class _PhotoBackdropState extends State<_PhotoBackdrop> {
   @override
   void didUpdateWidget(covariant _PhotoBackdrop oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url) {
+    if (oldWidget.url != widget.url || oldWidget.box != widget.box) {
       _info?.dispose();
       _info = null;
       _clearBlurred();
@@ -478,8 +484,12 @@ class _PhotoBackdropState extends State<_PhotoBackdrop> {
   }
 
   void _resolve() {
-    final stream = NetworkImage(widget.url)
-        .resolve(createLocalImageConfiguration(context));
+    final stream = appRemoteImageProvider(
+      widget.url,
+      logicalSize: widget.box,
+      fit: BoxFit.contain,
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+    ).resolve(createLocalImageConfiguration(context));
     if (stream.key == _stream?.key) return;
     _stream?.removeListener(_listener);
     _stream = stream..addListener(_listener);

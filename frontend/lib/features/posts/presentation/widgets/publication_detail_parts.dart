@@ -183,6 +183,8 @@ class _PublicationGalleryState extends State<PublicationGallery> {
                     child: AppRemoteImage(
                       backdrop,
                       fit: BoxFit.cover,
+                      // Blurred, so the photo's own (contained) decode is enough.
+                      decodeFit: BoxFit.contain,
                       errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                     ),
                   ),

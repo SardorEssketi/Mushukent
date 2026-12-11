@@ -105,6 +105,16 @@ Operational note:
 - Thumbnail generation is synchronous in MVP request cycle.
 - Background asynchronous media pipeline is postponed to v1.2.
 
+Client display (APP-04):
+- The app decodes every remote image at the size it is shown (its box in physical pixels; a
+  cropped image keeps enough pixels for its short side), not at the stored size. A 36 px
+  avatar no longer decodes a 512 px file at full size.
+- A quiet placeholder in the surface color fills the box until the first frame arrives.
+- Android, iOS and desktop keep downloaded images in a file cache (at most 100 MB, oldest files
+  removed first) in the app's temporary directory, which the system may clear. Stored files are
+  used without asking the server again because a media address never changes its content
+  (section 4). The web app relies on the browser's HTTP cache.
+
 7. File Size Limits and Supported Formats
 -----------------------------------------
 7.1 Upload Limits
