@@ -182,7 +182,7 @@ void main() {
 
     expect(find.text('Sardor'), findsOneWidget);
     expect(find.text('Cat lover'), findsOneWidget);
-    expect(find.text('Your activities'), findsOneWidget);
+    expect(find.text('Your posts and listings'), findsOneWidget);
     // Counts are not guessed: they show a dash until the profile arrives.
     expect(find.text('–'), findsNWidgets(3));
     expect(find.text('12'), findsNothing);

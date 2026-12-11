@@ -29,6 +29,10 @@ void main() {
     );
 
     final image = tester.widget<Image>(find.byType(Image));
-    expect((image.image as NetworkImage).url, post.thumbUrl);
+    final provider = image.image;
+    final network = (provider is ResizeImage
+        ? provider.imageProvider
+        : provider) as NetworkImage;
+    expect(network.url, post.thumbUrl);
   });
 }

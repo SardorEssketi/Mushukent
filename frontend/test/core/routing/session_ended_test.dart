@@ -226,6 +226,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Account deletion'), 200,
         scrollable: find.byType(Scrollable).last);
+    // Fully on screen: the plain-language summary above it made the page longer.
+    await tester.ensureVisible(find.text('Account deletion'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Account deletion'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 6));
