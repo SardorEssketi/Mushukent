@@ -218,7 +218,7 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
       }
     } on MushukistanApiException catch (error) {
       if (mounted) {
-        setState(() => _error = error.userMessage);
+        setState(() => _error = ref.read(appStringsProvider).apiError(error));
       }
     } catch (_) {
       if (mounted) {

@@ -121,7 +121,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     } on MushukistanApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.userMessage)),
+          SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))),
         );
       }
     }
@@ -194,7 +194,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.userMessage)),
+          SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))),
         );
       }
     } finally {

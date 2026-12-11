@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../location/tashkent_districts.dart';
 import '../network/api_error.dart';
+import 'auth_message_strings.dart';
 import 'language_controller.dart';
 
 final appStringsProvider = Provider<AppStrings>((ref) {
@@ -824,6 +825,119 @@ class AppStrings {
         _RussianStrings() => 'Нет связи. Проверьте интернет и попробуйте ещё раз.',
         _ => 'No connection. Check your internet and try again.',
       };
+
+  /// A failed request in the user's language (QA P2, APP-02): the server's own message is English
+  /// and was shown as it came. Known codes get their own text; sign-in codes and everything else
+  /// go to [AuthMessageStrings], which also covers rate limits, validation and server errors.
+  String apiError(Object? error) {
+    if (error is! MushukistanApiException) return couldNotSaveChanges;
+    if (error.kind == ApiFailureKind.network) return noConnection;
+    String pick({required String uz, required String ru, required String en}) =>
+        switch (this) {
+          _UzbekStrings() => uz,
+          _RussianStrings() => ru,
+          _ => en,
+        };
+    switch (error.code) {
+      case 'POST_NOT_FOUND':
+      case 'COMMENT_NOT_FOUND':
+      case 'CAT_NOT_FOUND':
+      case 'LOST_PET_NOT_FOUND':
+      case 'ADOPTION_POST_NOT_FOUND':
+      case 'FORUM_TOPIC_NOT_FOUND':
+      case 'PLACE_NOT_FOUND':
+      case 'REPORT_NOT_FOUND':
+      case 'NOTIFICATION_NOT_FOUND':
+        return pick(
+          uz: 'Bu sahifa oʻchirilgan yoki endi mavjud emas.',
+          ru: 'Это удалено или больше недоступно.',
+          en: 'This was removed or is no longer available.',
+        );
+      case 'LOST_PET_NOT_ACTIVE':
+      case 'ADOPTION_POST_NOT_ACTIVE':
+        return pick(
+          uz: 'Bu post allaqachon yopilgan.',
+          ru: 'Это объявление уже закрыто.',
+          en: 'This listing is already closed.',
+        );
+      case 'CONTACT_REVEAL_LIMIT':
+        return contactRevealLimit;
+      case 'ALREADY_LIKED':
+        return pick(
+          uz: 'Siz bu postga allaqachon layk bosgansiz.',
+          ru: 'Вы уже поставили лайк.',
+          en: 'You already liked this post.',
+        );
+      case 'CANNOT_SAVE_OWN_POST':
+        return pick(
+          uz: 'Oʻz postlaringiz profilingizda turadi, ularni saqlash shart emas.',
+          ru: 'Свои посты сохранять не нужно: они есть в вашем профиле.',
+          en: 'Your own posts are already in your profile.',
+        );
+      case 'POST_NOT_SAVEABLE':
+        return pick(
+          uz: 'Bu postni saqlab boʻlmaydi.',
+          ru: 'Этот пост нельзя сохранить.',
+          en: 'This post cannot be saved.',
+        );
+      case 'COMMENT_EDIT_WINDOW_EXPIRED':
+        return pick(
+          uz: 'Bu izohni tahrirlash vaqti tugagan.',
+          ru: 'Время для изменения этого комментария истекло.',
+          en: 'The time to edit this comment has passed.',
+        );
+      case 'INVALID_PARENT_COMMENT':
+        return pick(
+          uz: 'Siz javob berayotgan izoh oʻchirilgan.',
+          ru: 'Комментарий, на который вы отвечаете, удалён.',
+          en: 'The comment you are replying to was removed.',
+        );
+      case 'REPORT_ALREADY_HANDLED':
+        return pick(
+          uz: 'Bu shikoyat allaqachon koʻrib chiqilgan.',
+          ru: 'Эту жалобу уже рассмотрели.',
+          en: 'This report has already been handled.',
+        );
+      case 'ACTIVITY_PRIVATE':
+        return pick(
+          uz: 'Foydalanuvchi faoliyatini yashirgan.',
+          ru: 'Пользователь скрыл свою активность.',
+          en: 'This user keeps their activity private.',
+        );
+      case 'INVALID_PHONE_NUMBER':
+        return invalidUzbekPhone;
+      case 'INVALID_IMAGE':
+        return invalidPhoto;
+      case 'PAYLOAD_TOO_LARGE':
+        return photoTooLarge;
+      case 'FORBIDDEN':
+      case 'ADOPTION_POST_FORBIDDEN':
+      case 'FOLLOW_UP_FORBIDDEN':
+      case 'CONTACT_OWNER_FORBIDDEN':
+        return pick(
+          uz: 'Bu amal siz uchun mavjud emas.',
+          ru: 'Это действие вам недоступно.',
+          en: 'You cannot do this.',
+        );
+      case 'UNAUTHORIZED':
+      case 'SESSION_CHANGED':
+      case 'INVALID_REFRESH_TOKEN':
+        return pick(
+          uz: 'Qaytadan kiring.',
+          ru: 'Войдите снова.',
+          en: 'Please sign in again.',
+        );
+    }
+    if (error.statusCode == 413) return photoTooLarge;
+    return AuthMessageStrings.forLanguage(
+      switch (this) {
+        _UzbekStrings() => AppLanguage.uzbek,
+        _RussianStrings() => AppLanguage.russian,
+        _ => AppLanguage.english,
+      },
+      this,
+    ).apiError(error);
+  }
 
   /// [noConnection] for a network failure, otherwise [otherwise] (the screen's own message) or
   /// [couldNotLoadSection].

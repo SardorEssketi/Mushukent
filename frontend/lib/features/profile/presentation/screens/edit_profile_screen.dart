@@ -329,7 +329,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         final strings = ref.read(appStringsProvider);
         setState(() {
           _error = error is MushukistanApiException
-              ? error.userMessage
+              ? strings.apiError(error)
               : strings.couldNotSaveChanges;
         });
         _syncUnsavedChanges();

@@ -1494,7 +1494,7 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
         _restoreLike(wasLiked, oldCount);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+        ).showSnackBar(SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))));
       }
     } catch (_) {
       if (!mounted) return;

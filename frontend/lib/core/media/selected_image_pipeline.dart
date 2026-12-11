@@ -232,7 +232,7 @@ String publicationErrorMessage(AppStrings strings, Object error) =>
         ? strings.publicationCompletedUnavailable
         : error is MushukistanApiException &&
                 error.code == 'PUBLICATION_COORDINATION_UNAVAILABLE'
-            ? error.userMessage
+            ? strings.apiError(error)
             : publicationOutcomeUncertain(error)
                 ? strings.publicationOutcomeUnknown
                 : photoUploadErrorMessage(strings, error);
@@ -252,6 +252,6 @@ String photoUploadErrorMessage(AppStrings strings, Object error) {
     'IMAGE_UPLOAD_FAILED' => strings.photoUploadStorageError,
     _ => error.kind == ApiFailureKind.server
         ? strings.photoUploadStorageError
-        : error.userMessage,
+        : strings.apiError(error),
   };
 }

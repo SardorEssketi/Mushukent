@@ -140,7 +140,7 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
     } on MushukistanApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.userMessage)),
+          SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))),
         );
       }
     } catch (_) {
@@ -198,7 +198,7 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
     } on MushukistanApiException catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.userMessage)),
+          SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))),
         );
       }
     } catch (_) {

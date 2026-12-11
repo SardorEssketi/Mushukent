@@ -550,7 +550,7 @@ class _CommentsContentState extends State<_CommentsContent> {
       }
       widget.setError(
         error is MushukistanApiException
-            ? error.userMessage
+            ? widget.strings.apiError(error)
             : widget.strings.couldNotSaveChanges,
       );
     } finally {
@@ -592,7 +592,7 @@ class _CommentsContentState extends State<_CommentsContent> {
     } catch (error) {
       widget.setError(
         error is MushukistanApiException
-            ? error.userMessage
+            ? widget.strings.apiError(error)
             : widget.strings.couldNotSaveChanges,
       );
     } finally {
@@ -629,7 +629,7 @@ class _CommentsContentState extends State<_CommentsContent> {
     } catch (error) {
       widget.setError(
         error is MushukistanApiException
-            ? error.userMessage
+            ? widget.strings.apiError(error)
             : widget.strings.couldNotSaveChanges,
       );
     } finally {

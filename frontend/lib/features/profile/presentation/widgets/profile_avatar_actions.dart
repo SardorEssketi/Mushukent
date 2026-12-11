@@ -264,7 +264,7 @@ Future<void> _removeAvatar(BuildContext context, WidgetRef ref) async {
           context,
           error is MushukistanApiException &&
                   error.kind == ApiFailureKind.validation
-              ? error.userMessage
+              ? strings.apiError(error)
               : strings.couldNotRemovePhoto);
     }
   } finally {
