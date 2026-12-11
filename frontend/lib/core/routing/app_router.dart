@@ -529,6 +529,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => MyActivityScreen(
                       initialTab: MyActivityTab.fromQuery(
                           state.uri.queryParameters['tab']),
+                      openFirstWithItems:
+                          state.uri.queryParameters['tab'] == null,
                     ),
                   ),
                   GoRoute(

@@ -27,6 +27,18 @@ Map<String, Object?> _post(String id, String kind) => {
       'author': {'id': testUser().id, 'name': 'Sardor'},
     };
 
+Map<String, Object?> _lostPet() => {
+      'id': 'pet-1',
+      'pet_name': 'Mittens',
+      'author': {'id': testUser().id, 'name': 'Sardor'},
+      'photo_url': 'invalid:',
+      'photo_urls': ['invalid:'],
+      'last_seen_location': {'latitude': 41.3, 'longitude': 69.25},
+      'created_at': '2026-09-28T09:00:00Z',
+      'is_resolved': false,
+      'comment_count': 0,
+    };
+
 class _Backend {
   final client = FakeApiClient();
 
@@ -42,7 +54,10 @@ class _Backend {
 }
 
 Future<(_Backend, GoRouter)> _mount(WidgetTester tester,
-    {String initialLocation = '/profile/activity'}) async {
+    {String initialLocation = '/profile/activity',
+    bool openFirstWithItems = false,
+    bool withPosts = true,
+    bool withLostPet = false}) async {
   tester.view.physicalSize = const Size(800, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -53,13 +68,24 @@ Future<(_Backend, GoRouter)> _mount(WidgetTester tester,
       final kind = call.queryParameters?['kind'] as String?;
       return {
         'items': [
-          for (var i = 0; i < 30; i++) _post('$kind-$i', kind ?? 'observation')
+          if (withPosts)
+            for (var i = 0; i < 30; i++)
+              _post('$kind-$i', kind ?? 'observation')
         ],
         'next_cursor': null,
         'limit': 50,
       };
     })
-    ..setHandler('GET', 'lost-pets/mine', (_) => _empty)
+    ..setHandler(
+        'GET',
+        'lost-pets/mine',
+        (_) => withLostPet
+            ? {
+                'items': [_lostPet()],
+                'next_cursor': null,
+                'limit': 50,
+              }
+            : _empty)
     ..setHandler('GET', 'adoption-posts/mine', (_) => _empty);
   final container = ProviderContainer(overrides: [
     authRepositoryProvider.overrideWithValue(FakeAuthRepository(
@@ -94,6 +120,8 @@ Future<(_Backend, GoRouter)> _mount(WidgetTester tester,
           builder: (_, state) => MyActivityScreen(
             initialTab:
                 MyActivityTab.fromQuery(state.uri.queryParameters['tab']),
+            openFirstWithItems: openFirstWithItems &&
+                state.uri.queryParameters['tab'] == null,
           ),
         ),
         for (final (path, tab) in [
@@ -119,6 +147,29 @@ TabController _controller(WidgetTester tester) =>
     tester.widget<TabBar>(find.byType(TabBar)).controller!;
 
 void main() {
+  testWidgets('opened without a tab, it moves to the first tab with items',
+      (tester) async {
+    // QA P25: someone with only a lost-pet report landed on "no cat posts yet".
+    await _mount(tester,
+        openFirstWithItems: true, withPosts: false, withLostPet: true);
+    expect(_controller(tester).index, MyActivityTab.lostPets.index);
+  });
+
+  testWidgets('an explicit tab is kept even when it is empty', (tester) async {
+    await _mount(tester,
+        initialLocation: '/profile/activity?tab=cats',
+        openFirstWithItems: true,
+        withPosts: false,
+        withLostPet: true);
+    expect(_controller(tester).index, 0);
+  });
+
+  testWidgets('with nothing anywhere it stays on the first tab',
+      (tester) async {
+    await _mount(tester, openFirstWithItems: true, withPosts: false);
+    expect(_controller(tester).index, 0);
+  });
+
   testWidgets('the profile row opens Your activities on the Cats tab',
       (tester) async {
     final (backend, _) = await _mount(tester, initialLocation: '/profile');

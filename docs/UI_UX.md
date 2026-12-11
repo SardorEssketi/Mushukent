@@ -460,6 +460,9 @@ The `/leaderboards` link still works.
   - shared profile summary surface with large avatar, display name, short bio, and secondary owner-only email, phone, and Telegram details.
   - compact stats: posts, likes received, comments. Posts and Comments open their existing activity screens and carry a small open-arrow icon so they read as tappable; Likes received is static. The posts label agrees with the number ("1 пост", "3 поста", "5 постов"; "1 post").
   - Your activity section: My cat posts, My Cat needs help posts, My lost pets and My rehoming posts.
+    Its row opens `/profile/activity` with one tab per list; opened without `?tab=`, the screen
+    moves to the first tab that has something in it (one-item checks of the four lists; QA P25). A
+    `?tab=` link keeps the tab it names.
   - Saved posts in its own card directly below Your activity (other users' Cat posts saved from the ⋮ menu; private list, newest saved first, route `/profile/saved-posts`).
   - Resources and account section: adoption guidance, Settings, and Feedback (Beta badge; see 5.17.3).
   - moderator-only Moderation reports section.
