@@ -138,7 +138,7 @@ class ProfileScreen extends ConsumerWidget {
                   ProfileActionRow(
                     icon: Icons.menu_book_outlined,
                     title: strings.adoptionHelpTooltip,
-                    onTap: () => context.push('/profile/adoption-help'),
+                    onTap: () => context.push('/adoption-guide'),
                   ),
                   const Divider(height: 1),
                   ProfileActionRow(

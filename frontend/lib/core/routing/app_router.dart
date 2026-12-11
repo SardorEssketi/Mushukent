@@ -167,7 +167,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final isAuthEntryRoute = _isAuthenticationEntryRoute(location);
       final isModeratorRoute = location.startsWith('/moderation');
       final isProtectedRoute = location.startsWith('/add') ||
-          location.startsWith('/profile') ||
+          (location.startsWith('/profile') &&
+              location != '/profile/adoption-help') ||
           location.startsWith('/notifications') ||
           location == '/report' ||
           location == '/forum/new' ||
@@ -456,9 +457,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     path: 'edit',
                     builder: (context, state) => const EditProfileScreen(),
                   ),
+                  // The guide is public (QA W4): the old address opens it for guests too.
                   GoRoute(
                     path: 'adoption-help',
-                    builder: (context, state) => const AdoptionHelpScreen(),
+                    redirect: (context, state) => '/adoption-guide',
                   ),
                   // Old "My ..." list routes open the matching Your activity tab, so
                   // links and notifications pointing at them keep working.
@@ -596,6 +598,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           );
         },
+      ),
+      GoRoute(
+        path: '/adoption-guide',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) =>
+            const DetailPageScope(child: AdoptionHelpScreen()),
       ),
       // The Leaderboard left the bottom navigation; it opens from the trophy in
       // the Feed header. Same path, so existing links keep working.

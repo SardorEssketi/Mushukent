@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/localization/language_controller.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
 
 class AdoptionHelpScreen extends ConsumerWidget {
   const AdoptionHelpScreen({super.key});
@@ -22,7 +23,10 @@ class AdoptionHelpScreen extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.adoptionHelp)),
+      appBar: AppBar(
+        leading: const DetailBackButton(),
+        title: Text(strings.adoptionHelp),
+      ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

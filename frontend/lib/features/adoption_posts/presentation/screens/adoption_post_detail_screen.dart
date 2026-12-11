@@ -425,6 +425,18 @@ class _AdoptionPostDetailScreenState
                   ),
                 ],
               ],
+              // The adoption guide is public (QA W4): a guest reading a rehoming post finds it here.
+              if (!isOwner && !post.isResolved) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => context.push('/adoption-guide'),
+                    icon: const Icon(Icons.menu_book_outlined),
+                    label: Text(strings.adoptionHelp),
+                  ),
+                ),
+              ],
               if (isOwner) ...[
                 const SizedBox(height: AppSpacing.md),
                 post.isResolved

@@ -442,7 +442,7 @@ The `/leaderboards` link still works.
   - donation dialog identifies Sardor Muxtorov as the recipient and shows the existing support card number as selectable text with a copy action.
   - one column on phones; on wide screens, summary and actions sit side by side in a centered layout bounded by AppWidths.wide.
 - Interactions:
-  - tap Adoption help -> opens informational guidance about adopting a cat in Uzbekistan, including veterinary checks, identification/passport, ownership transfer, apartment/common-area rules, and official source links
+  - tap Adoption help -> opens informational guidance about adopting a cat in Uzbekistan, including veterinary checks, identification/passport, ownership transfer, apartment/common-area rules, and official source links. The guide is public at `/adoption-guide` (the old `/profile/adoption-help` opens it too): guests reach it from a rehoming post's "Как взять кошку домой" link
   - edit profile fields,
   - tap Posts to view the user's Cat posts and Cat needs help posts,
   - tap Comments to view the user's comments,

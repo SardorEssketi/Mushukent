@@ -872,4 +872,18 @@ void main() {
       expect(_path(router), '/feed');
     });
   }
+  // QA W4: the adoption guide is readable without an account, also at its old address.
+  for (final route in ['/adoption-guide', '/profile/adoption-help']) {
+    testWidgets('guest can read the adoption guide at $route', (tester) async {
+      final router = await _guestApp(tester);
+      router.go(route);
+      await tester.pumpAndSettle();
+      expect(_path(router), '/adoption-guide');
+      expect(find.text('Cat adoption help'), findsOneWidget);
+
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      expect(_path(router), '/feed');
+    });
+  }
 }
