@@ -326,31 +326,84 @@ class NotificationRepository:
             rows = rows[:limit]
         return rows, next_cursor
 
-    def removed_target_titles(self, notifications: list) -> dict[tuple[str, UUID], str]:
-        """The names of removed publications for their owner's inbox (PLAN_BATCH3B 0.2).
+    def target_titles(self, notifications: list) -> dict[tuple[str, UUID], str]:
+        """The names of the rows' targets (topic title, pet name or cat name), UX-02.
 
-        One query per target kind. A cat post is named after its cat; a cat without a name gives
-        no title. The rows are soft-deleted, which is the point: only their owner sees this.
+        A removal notice names its own removed publication for its owner, who wrote it
+        (PLAN_BATCH3B 0.2); every other row only names a target that still exists.
         """
+        removed = [item for item in notifications if item.kind == "publication_removed"]
+        live = [item for item in notifications if item.kind != "publication_removed"]
+        return {**self._titles(live, live_only=True), **self._titles(removed, live_only=False)}
+
+    def comment_snippets(self, comment_ids: set[UUID], length: int = 120) -> dict[UUID, str]:
+        """The first ``length`` characters of each comment that is not deleted and whose
+        publication still exists (UX-02: a deleted target gives no title and no snippet)."""
+        if not comment_ids:
+            return {}
+        comment = schema.Comment
+        rows = self.session.execute(
+            select(comment.id, comment.content)
+            .outerjoin(schema.Post, schema.Post.id == comment.post_id)
+            .outerjoin(schema.LostPet, schema.LostPet.id == comment.lost_pet_id)
+            .outerjoin(schema.AdoptionPost, schema.AdoptionPost.id == comment.adoption_post_id)
+            .outerjoin(schema.ForumTopic, schema.ForumTopic.id == comment.forum_topic_id)
+            .where(
+                comment.id.in_(comment_ids),
+                comment.deleted_at.is_(None),
+                or_(
+                    and_(comment.post_id.is_not(None), schema.Post.deleted_at.is_(None)),
+                    and_(comment.lost_pet_id.is_not(None), schema.LostPet.deleted_at.is_(None)),
+                    and_(
+                        comment.adoption_post_id.is_not(None),
+                        schema.AdoptionPost.deleted_at.is_(None),
+                    ),
+                    and_(
+                        comment.forum_topic_id.is_not(None),
+                        schema.ForumTopic.deleted_at.is_(None),
+                    ),
+                ),
+            )
+        )
+        snippets: dict[UUID, str] = {}
+        for comment_id, content in rows:
+            text = " ".join((content or "").split())
+            if text:
+                snippets[comment_id] = (
+                    text if len(text) <= length else text[: length - 1].rstrip() + "…"
+                )
+        return snippets
+
+    def _titles(self, notifications: list, *, live_only: bool) -> dict[tuple[str, UUID], str]:
+        """One query per target kind. A cat post is named after its cat; a cat without a name
+        gives no title."""
         wanted: dict[str, set[UUID]] = {}
         for notification in notifications:
             wanted.setdefault(notification.target_kind, set()).add(notification.target_id)
         sources = {
-            "forum_topic": (schema.ForumTopic.id, schema.ForumTopic.title, None),
-            "lost_pet": (schema.LostPet.id, schema.LostPet.pet_name, None),
-            "adoption_post": (schema.AdoptionPost.id, schema.AdoptionPost.pet_name, None),
+            "forum_topic": (schema.ForumTopic.id, schema.ForumTopic.title, None, schema.ForumTopic),
+            "lost_pet": (schema.LostPet.id, schema.LostPet.pet_name, None, schema.LostPet),
+            "adoption_post": (
+                schema.AdoptionPost.id,
+                schema.AdoptionPost.pet_name,
+                None,
+                schema.AdoptionPost,
+            ),
             "post": (
                 schema.Post.id,
                 schema.Cat.name,
                 (schema.Cat, schema.Cat.id == schema.Post.cat_id),
+                schema.Post,
             ),
         }
         titles: dict[tuple[str, UUID], str] = {}
         for kind, ids in wanted.items():
             if kind not in sources:
                 continue
-            id_column, title_column, join = sources[kind]
+            id_column, title_column, join, model = sources[kind]
             statement = select(id_column, title_column).where(id_column.in_(ids))
+            if live_only:
+                statement = statement.where(model.deleted_at.is_(None))
             if join is not None:
                 statement = statement.join(*join)
             for target_id, title in self.session.execute(statement):

@@ -1402,8 +1402,11 @@ Common error response examples
 Notification API (authenticated)
 --------------------------------
 - `GET /api/v1/notifications?limit=20&cursor=...`: newest-first keyset page. Items contain `id`, structured `kind` (`comment`, `reply`, `nearby_lost_pet`, `publication_removed`), nullable actor name, `target_kind` (`post`, `lost_pet`, `adoption_post`, `forum_topic`), `target_id`, nullable `comment_id`, `created_at`, and nullable `read_at`. A `publication_removed` item also has nullable `removal_reason` (the
-moderator's category, see Moderation) and `target_title` (the removed topic's title or the pet or cat
-name, shown only to its owner); both are null for other kinds. The cursor is opaque. Deleted actors display generically; unavailable targets remain in history.
+moderator's category, see Moderation; null for other kinds). Every item has nullable `target_title`:
+the topic's title, the pet's name or the cat's name while the target exists (a removal notice names
+the owner's own removed item), and nullable `snippet`: the first 120 characters of the comment or
+reply ("…" when cut) while it and its publication exist (UX-02; computed when read, no migration).
+The cursor is opaque. Deleted actors display generically; unavailable targets remain in history.
 - `GET /api/v1/notifications/unread-count`: `{count}` for the current user.
 - `POST /api/v1/notifications/{id}/read`: mark one of the caller's items read; 404 for another user's or missing item.
 - `POST /api/v1/notifications/read-all`: mark unread items read, returning `{marked}`. Opening the inbox itself does not change read state.
