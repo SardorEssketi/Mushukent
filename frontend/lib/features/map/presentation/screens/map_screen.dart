@@ -858,6 +858,22 @@ class _MapScreenState extends ConsumerState<MapScreen>
               const OsmAttribution(),
             ],
           ),
+          // QA P18: the status bar text sat on the map with no background.
+          Positioned(
+            key: const ValueKey('map-status-bar-scrim'),
+            top: 0,
+            left: 0,
+            right: 0,
+            height: MediaQuery.paddingOf(context).top,
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: Theme.of(context)
+                    .colorScheme
+                    .surface
+                    .withValues(alpha: 0.85),
+              ),
+            ),
+          ),
           Positioned(
             left: 12,
             right: 12,
@@ -896,7 +912,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                               const BoxConstraints(maxWidth: AppWidths.compact),
                           child: _MapLoadError(
                             error: error,
-                            message: strings.couldNotLoadSection,
+                            message: strings.loadFailed(error),
                             retryLabel: strings.retry,
                             busyLabel: strings.busyRetryingIn,
                             onRetry: _refreshMap,

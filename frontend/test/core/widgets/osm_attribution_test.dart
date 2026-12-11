@@ -45,6 +45,22 @@ void main() {
     expect(credit.hitTestable(), findsOneWidget);
   });
 
+  testWidgets('the compact credit stays visible and small on embedded maps',
+      (tester) async {
+    // QA P18: the popup covered a third of the Lost Pet picker map.
+    final opened = <Uri>[];
+    await tester.pumpWidget(_map(OsmAttribution(
+      compact: true,
+      openUri: (uri) async => opened.add(uri),
+    )));
+    await tester.pump(osmAttributionInitialDisplay * 2);
+    final credit = find.text('© OpenMapTiles © OpenStreetMap');
+    expect(credit.hitTestable(), findsOneWidget);
+    expect(tester.getSize(credit).height, lessThan(20));
+    await tester.tap(credit);
+    expect(opened, [osmCopyrightUri]);
+  });
+
   testWidgets('the credit links to the OpenStreetMap licence page', (
     tester,
   ) async {

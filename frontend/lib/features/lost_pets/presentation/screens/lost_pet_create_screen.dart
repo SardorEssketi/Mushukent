@@ -446,7 +446,7 @@ class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
                       ),
                     ],
                   ),
-                const OsmAttribution(),
+                const OsmAttribution(compact: true),
               ],
             ),
           ),

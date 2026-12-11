@@ -236,7 +236,10 @@ The `/leaderboards` link still works.
 5.5 Map Screen (Primary MVP Screen)
 - Purpose: discover recently observed cats geographically.
 - Layout:
-  - full-screen map canvas,
+  - full-screen map canvas, with a translucent surface band behind the status bar so its icons stay
+    readable over the tiles (QA P18),
+  - map labels come from the self-hosted `bright-ru` tile set and are Russian in every app language
+    (tile data, not app text; `docs/maps/TILES_RUNBOOK.md`),
   - compact floating layer control with a count when filters differ from the default; manual refresh sits in the layer sheet,
   - legible crosshair recenter control that requests location only after a tap,
   - compact icon markers with round animal and rounded-square place shapes; alert markers use stronger fills,

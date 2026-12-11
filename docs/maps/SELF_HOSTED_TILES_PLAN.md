@@ -293,6 +293,9 @@ confirmation, like the deploy scripts. The style JSON, fonts and sprites are ver
 - **Add "© OpenMapTiles"** as a second line in the same widget. The OSM Bright / Positron styles and
   the OpenMapTiles schema are CC-BY and ask for it. The exact required wording is **Not checked**
   (spike: read `LICENSE.md` of the chosen style).
+- The Lost Pet form's small embedded map uses a compact, always-visible line «© OpenMapTiles ©
+  OpenStreetMap» (tap: the OSM licence page) instead of the five-second popup, which covered a third
+  of that map (QA P18). The Map tab and the location picker keep the popup.
 - Noto fonts (OFL), Planetiler (Apache-2.0) and tileserver-gl (BSD-2) need no on-map attribution.
 - **ODbL:**
   - PNG tiles are a Produced Work, so share-alike does not apply to them.
