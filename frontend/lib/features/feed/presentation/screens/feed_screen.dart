@@ -928,6 +928,7 @@ class _FeedIntroCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   item(Icons.map_outlined, strings.feedIntroMap),
+                  item(Icons.forum_outlined, strings.feedIntroForum),
                   item(Icons.add_circle_outline, strings.feedIntroAdd),
                   item(Icons.search, strings.feedIntroLostPets),
                   item(Icons.home_outlined, strings.feedIntroAdoption),

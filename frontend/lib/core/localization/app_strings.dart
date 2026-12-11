@@ -4388,6 +4388,15 @@ class AppStrings {
     };
   }
 
+  /// The Forum line of the guest intro card (UX-04).
+  String get feedIntroForum {
+    return switch (this) {
+      _UzbekStrings() => 'Forum – savol bering yoki maslahat bering',
+      _RussianStrings() => 'Форум — задайте вопрос или помогите советом',
+      _ => 'Forum – ask and answer questions',
+    };
+  }
+
   String get feedIntroAdd {
     return switch (this) {
       _UzbekStrings() => 'Qo‘shish – ko‘rgan mushugingizni joylang',

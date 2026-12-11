@@ -429,7 +429,7 @@ The `/leaderboards` link still works.
 - Layout:
   - one lazy scrolling column, nearly full width on mobile (12px gutter, 16px from 560px) and centered at a readable maximum width on tablet/web; the header aligns with that column.
   - compact header: the Mushukistan paw and wordmark on phones, or the localized Feed title when the navigation rail already shows the brand; a trophy button that opens the Leaderboard (for everyone), then the notification bell for signed-in users, Login for guests.
-  - horizontal, scrollable filters directly under the header: Recent, Popular, Cat needs help, Lost pets, and Adoption on mobile and desktop; Recent is visibly selected by default. The compact guest welcome card (short headline and one-line purpose, Create account and Map actions) follows the filters.
+  - horizontal, scrollable filters directly under the header: Recent, Popular, Cat needs help, Lost pets, and Adoption on mobile and desktop; Recent is visibly selected by default. The compact guest welcome card «Что здесь можно делать» follows the filters: one line each for the Map, the Forum («Форум — задайте вопрос или помогите советом», UX-04), Add, Lost pets and Adoption, then Create account.
   - tapping the selected filter keeps it selected.
   - Popular alone shows compact Today, Month, All time period chips.
   - each feed card has an author/date header, bounded media frame, compact body, and icon/count actions on a subtle shared surface. The header ends with a ⋮ actions menu holding the same actions as the publication's detail page (owner: Edit, Delete; others: Report and, on others' Cat posts, Save / Remove from saved; moderators also Remove, and History on Cat posts); it renders nothing when the viewer has no action.

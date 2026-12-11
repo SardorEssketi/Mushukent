@@ -380,6 +380,8 @@ void main() {
       for (final line in [
         'What you can do here',
         'Map – cats and pet places nearby',
+        // UX-04: the Forum is named for newcomers.
+        'Forum – ask and answer questions',
         'Add – post a cat you saw',
         'Lost pets – help them get home',
         'Adoption – find or give a home',
@@ -388,8 +390,8 @@ void main() {
             findsOneWidget);
       }
       // flutter_test renders text in a wide square-glyph font, so copy wraps
-      // more than with Manrope.
-      expect(tester.getSize(card).height, lessThan(300));
+      // more than with Manrope. The Forum line (UX-04) added one row.
+      expect(tester.getSize(card).height, lessThan(350));
       // Readable size: tips use 14px body text, the title 16px.
       final tip = tester.widget<Text>(find.descendant(
           of: card, matching: find.text('Add – post a cat you saw')));
@@ -399,7 +401,7 @@ void main() {
       expect(title.style?.fontSize, greaterThanOrEqualTo(16));
       // Allows for the larger 14px tips; the first post still starts in the
       // top half of a phone screen.
-      expect(tester.getTopLeft(find.byType(FeedCardFrame)).dy, lessThan(440));
+      expect(tester.getTopLeft(find.byType(FeedCardFrame)).dy, lessThan(480));
 
       await tester.tap(find.text('Create account'));
       await tester.pumpAndSettle();
