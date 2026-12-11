@@ -1412,6 +1412,16 @@ class AppStrings {
           'Location access for Mushukistan is turned off in your phone settings. You can turn it on there.',
       };
 
+  /// On the web the browser, not the phone settings, holds the permission (UX-13).
+  String get locationBlockedInBrowserMessage => switch (this) {
+        _UzbekStrings() =>
+          'Brauzer bu saytga joylashuvni aniqlashga ruxsat bermadi. Ruxsat berish uchun sayt manzili yonidagi belgini bosing, «Joylashuv»ni yoqing va qayta urinib koʻring.',
+        _RussianStrings() =>
+          'Браузер запретил этому сайту определять местоположение. Чтобы разрешить, нажмите на значок рядом с адресом сайта, включите «Геолокация» и попробуйте ещё раз.',
+        _ =>
+          'Your browser blocked location for this site. To allow it, tap the icon next to the site address, turn on Location and try again.',
+      };
+
   String get locationServicesOffMessage => switch (this) {
         _UzbekStrings() =>
           'Telefoningizda joylashuv xizmati oʻchirilgan. Uni sozlamalarda yoqish mumkin.',

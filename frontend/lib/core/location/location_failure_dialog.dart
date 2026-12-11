@@ -16,14 +16,7 @@ Future<void> explainLocationFailure(
   VoidCallback? onChooseOnMap,
 }) async {
   final settings = service ?? LocationService();
-  final message = switch (failure) {
-    LocateFailure.denied => strings.locationDeniedMessage,
-    LocateFailure.deniedForever => strings.locationDeniedForeverMessage,
-    LocateFailure.servicesOff => strings.locationServicesOffMessage,
-    LocateFailure.unavailable ||
-    LocateFailure.unsupported =>
-      strings.locationUnavailableMessage,
-  };
+  final message = locationFailureMessage(strings, failure, web: kIsWeb);
   final Future<bool> Function()? openSettings = kIsWeb
       ? null
       : switch (failure) {
@@ -65,6 +58,26 @@ Future<void> explainLocationFailure(
     case null:
       break;
   }
+}
+
+/// The dialog text for [failure]. On the web a refusal is kept by the browser for the site, so
+/// the text says where to allow it there instead of pointing at the phone settings (UX-13).
+String locationFailureMessage(
+  AppStrings strings,
+  LocateFailure failure, {
+  required bool web,
+}) {
+  return switch (failure) {
+    LocateFailure.denied ||
+    LocateFailure.deniedForever when web =>
+      strings.locationBlockedInBrowserMessage,
+    LocateFailure.denied => strings.locationDeniedMessage,
+    LocateFailure.deniedForever => strings.locationDeniedForeverMessage,
+    LocateFailure.servicesOff => strings.locationServicesOffMessage,
+    LocateFailure.unavailable ||
+    LocateFailure.unsupported =>
+      strings.locationUnavailableMessage,
+  };
 }
 
 enum _Choice { settings, map }

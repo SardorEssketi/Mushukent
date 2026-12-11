@@ -347,7 +347,10 @@ The `/leaderboards` link still works.
   next try), it is off for Mushukistan in the phone settings, location is off on the phone, or the
   phone could not get a fix. «Открыть настройки» opens the app's settings (or the phone's location
   switch) where that helps, not on the web; the Cat forms also offer «Выбрать на карте». A second
-  refusal no longer does nothing (QA P5).
+  refusal no longer does nothing (QA P5). On the web a refusal is kept by the browser, so the
+  dialog says where to allow it there: «Браузер запретил этому сайту определять местоположение.
+  Чтобы разрешить, нажмите на значок рядом с адресом сайта, включите «Геолокация» и попробуйте
+  ещё раз.» (UX-13).
 - tapping Lost Pet checks for a valid Uzbekistan phone number; if missing or invalid, show a Lost-Pet-specific prompt with an Edit Profile action. Saving the phone there returns to the Lost Pet (or rehoming) form with its draft; leaving Edit Profile without saving returns to Add.
 - Find a new home applies the same phone check with its own requirement message before opening the existing rehoming form.
 - The owner can mark a rehoming post complete directly, with confirmation, and
