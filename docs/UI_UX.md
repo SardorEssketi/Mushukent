@@ -778,6 +778,9 @@ The `/leaderboards` link still works.
 - MVP languages: English, Russian, and Uzbek (EN / RU / UZ).
 - Every visible text, including field hints, comes in the app's language: the pet name field's example is
   «Например, Барсик» / "For example, Mittens" / «Masalan, Barsik».
+- The web loading screen (`web/index.html`, texts set by `web/flutter_bootstrap.js`) speaks Russian,
+  Uzbek or English: the first of these in the browser's languages, otherwise Russian (the app's
+  default). It cannot read the language chosen in the app, which is stored encrypted.
 
 9. Performance UX Targets
 -------------------------

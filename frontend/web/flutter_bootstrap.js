@@ -8,6 +8,64 @@
   var startupRoot = document.getElementById("flutter-startup");
   var startupStatus = document.getElementById("flutter-startup-status");
 
+  // The loading screen in the app's languages. The language chosen in the app is stored
+  // encrypted, so this follows the browser's languages and otherwise the app's default,
+  // Russian.
+  var startupText = {
+    ru: {
+      loading: "Загружаем Mushukistan…",
+      preparing: "Готовим Mushukistan…",
+      loadingApp: "Загружаем приложение…",
+      starting: "Запускаем приложение…",
+      failed: "Не удалось запустить Mushukistan.",
+      slow: "Загрузка идёт дольше обычного.",
+      retry: "Повторить",
+    },
+    uz: {
+      loading: "Mushukistan yuklanmoqda…",
+      preparing: "Mushukistan tayyorlanmoqda…",
+      loadingApp: "Ilova yuklanmoqda…",
+      starting: "Ilova ishga tushirilmoqda…",
+      failed: "Mushukistanni ishga tushirib boʻlmadi.",
+      slow: "Yuklash odatdagidan uzoq davom etmoqda.",
+      retry: "Qayta urinish",
+    },
+    en: {
+      loading: "Loading Mushukistan…",
+      preparing: "Preparing Mushukistan…",
+      loadingApp: "Loading the application…",
+      starting: "Starting the application…",
+      failed: "Mushukistan could not start.",
+      slow: "This is taking longer than expected.",
+      retry: "Try again",
+    },
+  };
+
+  function startupLanguage() {
+    var preferred = navigator.languages || [navigator.language || ""];
+    for (var i = 0; i < preferred.length; i += 1) {
+      var code = String(preferred[i] || "").toLowerCase().slice(0, 2);
+      if (startupText[code]) {
+        return code;
+      }
+    }
+    return "ru";
+  }
+
+  var startupLang = startupLanguage();
+  var text = startupText[startupLang];
+
+  function setText(id, value) {
+    var element = document.getElementById(id);
+    if (element) {
+      element.textContent = value;
+    }
+  }
+
+  setText("flutter-startup-status", text.loading);
+  setText("flutter-startup-slow", text.slow);
+  setText("flutter-startup-retry", text.retry);
+
   function logStage(stage, details) {
     if (details === undefined) {
       console.info("[Mushukistan startup] " + stage);
@@ -27,7 +85,7 @@
       return;
     }
     console.error("[Mushukistan startup] Flutter startup failed", error);
-    setStatus("Mushukistan could not start.");
+    setStatus(text.failed);
     if (startupRoot) {
       startupRoot.classList.add("startup-failed");
     }
@@ -111,16 +169,16 @@
 
   async function startFlutter() {
     logStage("web bootstrap started");
-    setStatus("Preparing Mushukistan…");
+    setStatus(text.preparing);
     if (await retireLegacyFlutterServiceWorker()) {
       return;
     }
 
-    setStatus("Loading the application…");
+    setStatus(text.loadingApp);
     await _flutter.loader.load({
       onEntrypointLoaded: async function (engineInitializer) {
         logStage("Dart entrypoint loaded");
-        setStatus("Starting the application…");
+        setStatus(text.starting);
         var appRunner = await engineInitializer.initializeEngine();
         logStage("Flutter engine initialized");
         await appRunner.runApp();

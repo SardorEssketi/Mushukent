@@ -29,6 +29,12 @@ void main() {
     expect(bootstrap, contains('retireLegacyFlutterServiceWorker'));
     expect(bootstrap, contains('startFlutter().catch(showFailure)'));
     expect(bootstrap, isNot(contains('serviceWorkerSettings:')));
+    // The loading screen speaks Russian, Uzbek or English, not English only.
+    expect(index, contains('id="flutter-startup-slow"'));
+    expect(index, contains('id="flutter-startup-retry"'));
+    expect(bootstrap, contains('Загрузка идёт дольше обычного.'));
+    expect(bootstrap, contains('Yuklash odatdagidan uzoq davom etmoqda.'));
+    expect(bootstrap, contains('setText("flutter-startup-retry", text.retry)'));
   });
 
   test('production cache rules keep executable generations compatible', () {
