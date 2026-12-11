@@ -434,6 +434,9 @@ void main() {
         findsOneWidget);
     controller.setLocation(const GeoPoint(latitude: 41.31, longitude: 69.28));
     await tester.pumpAndSettle();
+    // UX-15: the message goes once the location is set.
+    expect(find.text('A location is required for a Cat needs help post.'),
+        findsNothing);
     await tester.drag(find.byType(ListView).last, const Offset(0, -250));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Publish help request'), 200,
@@ -442,6 +445,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Describe what help the cat needs.'), findsOneWidget);
     expect(client.calls.where((call) => call.path == 'posts'), isEmpty);
+    controller.setDescription('   ');
+    await tester.pumpAndSettle();
+    expect(find.text('Describe what help the cat needs.'), findsOneWidget);
+    controller.setDescription('Injured paw');
+    await tester.pumpAndSettle();
+    expect(find.text('Describe what help the cat needs.'), findsNothing);
   });
 
   testWidgets('help request publishes and opens the new post', (tester) async {

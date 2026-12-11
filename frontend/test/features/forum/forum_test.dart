@@ -430,6 +430,21 @@ void main() {
       expect(client.calls.where((c) => c.method == 'POST'), isEmpty);
     });
 
+    testWidgets('a fixed field loses its error at once (UX-15)',
+        (tester) async {
+      final client = _client();
+      await _pump(tester, _container(client), initial: '/forum/new');
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+      expect(find.text('Write a title'), findsOneWidget);
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Title'), 'My cat sneezes');
+      await tester.pump();
+      expect(find.text('Write a title'), findsNothing);
+      // Fields that were not touched keep their message until fixed.
+      expect(find.text('Write your question'), findsOneWidget);
+    });
+
     testWidgets('Back on a started topic asks whether to keep the draft',
         (tester) async {
       // QA P4.

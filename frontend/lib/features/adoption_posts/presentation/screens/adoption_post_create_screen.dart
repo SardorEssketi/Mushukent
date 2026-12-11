@@ -173,6 +173,8 @@ class _AdoptionPostCreateScreenState
           maxWidth: AppWidths.readable,
           child: Form(
             key: _formKey,
+            // UX-15: an error goes away as soon as its field is fixed.
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.xl),
               children: [

@@ -715,6 +715,7 @@ The `/leaderboards` link still works.
 - Use optimistic updates only for likes; rollback on failure.
 - For destructive actions (delete/suspend), require confirmation dialog.
 - Toast/snackbar messaging for success/failures should be concise and user-readable.
+- A validation message shown after Publish goes away as soon as its field is fixed (UX-15): the Cat post and Cat needs help form drops «Добавьте хотя бы одно фото», the missing-location and the missing-help-text message once that part is filled in; the Lost Pet, rehoming and Forum topic forms re-check a field with an error while it is edited.
 
 7. Edge Cases and Error UX Matrix
 ---------------------------------

@@ -40,6 +40,17 @@ class _AddObservationDetailsScreenState
   /// A picker failure, shown under the photo buttons (UX-11).
   String? _photoError;
 
+  /// What Publish found missing. Shown until that part of the draft is filled in (UX-15).
+  _Missing? _missing;
+
+  static _Missing? _missingFor(AddObservationState state) {
+    if (!state.hasPhoto) return _Missing.photo;
+    if (state.kind != 'needs_help') return null;
+    if (!state.hasLocation) return _Missing.location;
+    if (state.description.trim().isEmpty) return _Missing.helpDetails;
+    return null;
+  }
+
   Future<void> _pick(ImageSource source) async {
     final attemptId = ref.read(addObservationControllerProvider).publicationId;
     if (_picking || ref.read(addObservationControllerProvider).locked) {
@@ -169,6 +180,28 @@ class _AddObservationDetailsScreenState
     final controller = ref.read(addObservationControllerProvider.notifier);
     final strings = ref.watch(appStringsProvider);
     final needsHelp = state.kind == 'needs_help';
+    // UX-15: once the missing part is filled in, its message goes (the next one, if any, is
+    // shown on the next Publish).
+    ref.listen<AddObservationState>(addObservationControllerProvider,
+        (previous, next) {
+      final missing = _missing;
+      if (missing != null && _missingFor(next) != missing) {
+        setState(() => _missing = null);
+      }
+      // A location that could not be found is no longer a problem once one is chosen.
+      if (_error != null &&
+          next.hasLocation &&
+          previous?.location != next.location) {
+        setState(() => _error = null);
+      }
+    });
+    final missingMessage = switch (_missing) {
+      _Missing.photo => strings.addAtLeastOnePhoto,
+      _Missing.location => strings.needsHelpLocationRequired,
+      _Missing.helpDetails => strings.helpDetailsRequired,
+      null => null,
+    };
+    final formError = _error ?? missingMessage ?? state.errorMessage;
 
     return DraftLeaveGuard(
       // QA P4: Back with content asks whether to keep the draft.
@@ -342,10 +375,10 @@ class _AddObservationDetailsScreenState
                 maxLines: 4,
                 onChanged: controller.setDescription,
               ),
-              if (_error != null || state.errorMessage != null) ...[
+              if (formError != null) ...[
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  _error ?? state.errorMessage!,
+                  formError,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ],
@@ -357,20 +390,18 @@ class _AddObservationDetailsScreenState
                         _locating
                     ? null
                     : () async {
-                        if (!state.hasPhoto) {
-                          setState(() => _error = strings.addAtLeastOnePhoto);
+                        final issue = _missingFor(state);
+                        if (issue != null) {
+                          setState(() {
+                            _missing = issue;
+                            _error = null;
+                          });
                           return;
                         }
-                        if (needsHelp && !state.hasLocation) {
-                          setState(
-                              () => _error = strings.needsHelpLocationRequired);
-                          return;
-                        }
-                        if (needsHelp && state.description.trim().isEmpty) {
-                          setState(() => _error = strings.helpDetailsRequired);
-                          return;
-                        }
-                        setState(() => _error = null);
+                        setState(() {
+                          _error = null;
+                          _missing = null;
+                        });
                         // Read before the await: the screen may be gone when publishing
                         // ends (APP-01).
                         final container =
@@ -428,3 +459,5 @@ class _AddObservationDetailsScreenState
     );
   }
 }
+
+enum _Missing { photo, location, helpDetails }
