@@ -131,6 +131,27 @@ void main() {
     final strings = AppStrings.forLanguage(AppLanguage.english);
     ReportData data(Map<String, Object?> json) => ReportData.fromJson(json);
 
+    test('the Russian removal dialog names the content in the right case', () {
+      final ru = AppStrings.forLanguage(AppLanguage.russian);
+      final type = reportTargetTypeLabel(ru, 'forum_topic');
+      expect(ru.confirmRemovalTitle('forum_topic', type), 'Удалить тему?');
+      expect(
+          ru.confirmRemovalBody('forum_topic', type, 'Кот чихает'),
+          'Тема «Кот чихает» будет скрыта из обычного просмотра, '
+          'а жалоба будет отмечена как решённая.');
+      expect(ru.confirmRemovalTitle('post', reportTargetTypeLabel(ru, 'post')),
+          'Удалить пост?');
+      expect(
+          ru.confirmRemovalBody(
+              'lost_pet', reportTargetTypeLabel(ru, 'lost_pet'), null),
+          startsWith('Объявление о пропаже будет скрыто'));
+      // English and Uzbek keep their wording.
+      expect(
+          strings.confirmRemovalTitle(
+              'post', reportTargetTypeLabel(strings, 'post')),
+          'Remove this post?');
+    });
+
     test('unknown enum values fall back without exposing raw codes', () {
       expect(reportStatusLabel(strings, 'escalated'), 'Unknown status');
       expect(reportTargetTypeLabel(strings, 'future_thing'), 'Other content');

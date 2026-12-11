@@ -3347,19 +3347,46 @@ class AppStrings {
           'The content is already gone, so it cannot be removed again. Resolve or dismiss the report.',
       };
 
-  String confirmRemovalTitle(String type) => switch (this) {
+  /// [targetType] is the report's target type code, [type] its label: Russian names the
+  /// content in the right case and gender («Удалить тему?»), not «Удалить: Тема на форуме?».
+  String confirmRemovalTitle(String targetType, String type) => switch (this) {
         _UzbekStrings() => '$type oʻchirilsinmi?',
-        _RussianStrings() => 'Удалить: $type?',
+        _RussianStrings() => 'Удалить ${_ruRemovalNoun(targetType).$2}?',
         _ => 'Remove this ${type.toLowerCase()}?',
       };
 
-  String confirmRemovalBody(String title) => switch (this) {
-        _UzbekStrings() =>
-          '«$title» oddiy koʻrinishdan olib tashlanadi va shikoyat hal qilingan deb belgilanadi.',
-        _RussianStrings() =>
-          '«$title» будет скрыто из обычного просмотра, а жалоба будет отмечена как решённая.',
-        _ =>
-          '“$title” will be removed from normal visibility, and the report will be marked resolved.',
+  /// [title] is the reported text or name; without it the content is named by its type.
+  String confirmRemovalBody(String targetType, String type, String? title) {
+    final subject = title == null || title.isEmpty ? type : title;
+    switch (this) {
+      case _UzbekStrings():
+        return '«$subject» oddiy koʻrinishdan olib tashlanadi va shikoyat hal qilingan deb belgilanadi.';
+      case _RussianStrings():
+        final (noun, _, hidden) = _ruRemovalNoun(targetType);
+        final named = title == null || title.isEmpty ? noun : '$noun «$title»';
+        return '$named будет $hidden из обычного просмотра, а жалоба будет отмечена как решённая.';
+      default:
+        return '“$subject” will be removed from normal visibility, and the report will be marked resolved.';
+    }
+  }
+
+  /// Russian (nominative, accusative, "hidden" in the matching gender) for removable content.
+  static (String, String, String) _ruRemovalNoun(String targetType) =>
+      switch (targetType) {
+        'post' => ('Пост', 'пост', 'скрыт'),
+        'comment' => ('Комментарий', 'комментарий', 'скрыт'),
+        'lost_pet' => (
+            'Объявление о пропаже',
+            'объявление о пропаже',
+            'скрыто'
+          ),
+        'adoption_post' => (
+            'Объявление о пристройстве',
+            'объявление о пристройстве',
+            'скрыто'
+          ),
+        'forum_topic' => ('Тема', 'тему', 'скрыта'),
+        _ => ('Публикация', 'публикацию', 'скрыта'),
       };
 
   String get liftSuspension => switch (this) {

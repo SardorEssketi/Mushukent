@@ -73,9 +73,8 @@ class _ModerationReportDetailScreenState
           final choice = await confirmRemoval(
             context,
             asModerator: true,
-            title: strings.confirmRemovalTitle(type),
-            message: strings.confirmRemovalBody(
-                title == null || title.isEmpty ? type : title),
+            title: strings.confirmRemovalTitle(report.targetType, type),
+            message: strings.confirmRemovalBody(report.targetType, type, title),
             cancelLabel: strings.cancel,
             deleteLabel: strings.confirmRemove,
             initialReason: RemovalReason.fromReportReason(report.reason),
@@ -219,10 +218,10 @@ class _ModerationReportDetailScreenState
           ),
           title: Text(removal.isSuspension
               ? strings.confirmSuspendTitle
-              : strings.confirmRemovalTitle(type)),
+              : strings.confirmRemovalTitle(report.targetType, type)),
           content: Text(removal.isSuspension
               ? strings.confirmSuspendBody(subject)
-              : strings.confirmRemovalBody(subject)),
+              : strings.confirmRemovalBody(report.targetType, type, title)),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
