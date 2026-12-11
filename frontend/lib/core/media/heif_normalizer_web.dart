@@ -20,7 +20,7 @@ Future<Uint8List?> downscaleImageInBrowser(String path) =>
     _drawBoundedJpeg(path, maxPixels: maxBrowserSourceImagePixels);
 
 /// Used by the selected-image pipeline on the web only.
-const Future<Uint8List?> Function(String path)? browserImageDownscaler =
+const Future<Uint8List?> Function(String path) browserImageDownscaler =
     downscaleImageInBrowser;
 
 Future<Uint8List?> _drawBoundedJpeg(String path,
