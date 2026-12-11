@@ -413,6 +413,11 @@ The `/leaderboards` link still works.
 - Every photo picker (posts, lost pets, rehoming, Forum; create and edit) says «Можно до 5 фото.
   Лишние не добавлены.» (3 for the Forum) when the picker returned more than fit; extra photos used
   to be dropped silently (QA P12, E2E-15).
+- A photo that cannot be used (too large, wrong type, unreadable) is reported right under the
+  photo buttons of the Cat, Lost Pet and rehoming forms, not at the end of the form, and the next
+  pick clears it; screen readers announce it. Each thumbnail's remove control is a small dark
+  circle (26 px) in its corner with a 48 px touch target, so it no longer hides half the photo
+  (UX-11).
 - A single shared form shows a type badge, purpose-specific heading, photo thumbnails with removal, optional cat name, compact location selection, and text input. Both types allow gallery and camera and require 1–5 photos. Photo processing disables duplicate picker actions.
 - Cat post uses “Add a note (optional)” and allows no location. Help text explains that a location can show the post on Map. No separate location decision page or prominent “Unnamed cat” label appears.
 - Cat needs help uses “What help does the cat need?” and requires both a location and nonblank help details, including for API callers. Both text types have a 2000-character maximum.

@@ -37,6 +37,9 @@ class _AddObservationDetailsScreenState
   bool _locating = false;
   String? _error;
 
+  /// A picker failure, shown under the photo buttons (UX-11).
+  String? _photoError;
+
   Future<void> _pick(ImageSource source) async {
     final attemptId = ref.read(addObservationControllerProvider).publicationId;
     if (_picking || ref.read(addObservationControllerProvider).locked) {
@@ -47,6 +50,7 @@ class _AddObservationDetailsScreenState
     setState(() {
       _picking = true;
       _error = null;
+      _photoError = null;
     });
     try {
       final picker = ImagePicker();
@@ -91,7 +95,7 @@ class _AddObservationDetailsScreenState
     } catch (error) {
       logPhotoPipelineFailure('cat_post_picker', error);
       if (mounted) {
-        setState(() => _error =
+        setState(() => _photoError =
             selectedImageErrorMessage(ref.read(appStringsProvider), error));
       }
     } finally {
@@ -260,6 +264,7 @@ class _AddObservationDetailsScreenState
                     const LinearProgressIndicator(),
                     Text(strings.preparingPhotoForUpload),
                   ],
+                  if (_photoError != null) PhotoPickerErrorText(_photoError!),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),

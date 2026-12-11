@@ -41,6 +41,9 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _isPickingPhotos = false;
   String? _error;
+
+  /// A picker failure, shown under the photos (UX-11).
+  String? _photoError;
   StreamSubscription<void>? _sessionChanges;
 
   PetPostDraftController get _draft => ref.read(lostPetDraftProvider.notifier);
@@ -77,6 +80,7 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
     setState(() {
       _isPickingPhotos = true;
       _error = null;
+      _photoError = null;
     });
     try {
       final files = await ImagePicker().pickMultiImage(
@@ -112,7 +116,7 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
     } catch (error) {
       logPhotoPipelineFailure('lost_pet_gallery_picker', error);
       if (mounted) {
-        setState(() => _error = selectedImageErrorMessage(strings, error));
+        setState(() => _photoError = selectedImageErrorMessage(strings, error));
       }
     } finally {
       if (mounted) {
@@ -248,6 +252,7 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
                     ),
                   ],
                 ),
+                if (_photoError != null) PhotoPickerErrorText(_photoError!),
                 const SizedBox(height: 24),
                 TextFormField(
                   key: ValueKey('${draft.publicationId}:petName'),

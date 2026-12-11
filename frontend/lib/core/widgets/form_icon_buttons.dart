@@ -49,10 +49,49 @@ class PhotoRemoveButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton.filledTonal(
+    // UX-11: a small dark circle over the photo's corner, so it covers little of the
+    // thumbnail; the tap target stays 48 px (padded around the circle).
+    return IconButton.filled(
       tooltip: strings.removePhotoNumber(position, total),
       onPressed: onPressed,
-      icon: const Icon(Icons.close, size: 16),
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.black.withValues(alpha: 0.6),
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: Colors.black.withValues(alpha: 0.3),
+        disabledForegroundColor: Colors.white70,
+        fixedSize: const Size.square(26),
+        minimumSize: const Size.square(26),
+        padding: EdgeInsets.zero,
+        iconSize: 16,
+        tapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: VisualDensity.standard,
+      ),
+      icon: const Icon(Icons.close),
+    );
+  }
+}
+
+/// A photo error shown right under the photo picker (UX-11), not at the end of the form where
+/// it was missed. Announced by screen readers when it appears.
+class PhotoPickerErrorText extends StatelessWidget {
+  const PhotoPickerErrorText(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          message,
+          key: const ValueKey('photo-picker-error'),
+          style: theme.textTheme.bodyMedium
+              ?.copyWith(color: theme.colorScheme.error),
+        ),
+      ),
     );
   }
 }
