@@ -1,0 +1,36 @@
+name: Release rehearsal
+
+# Started by hand only. Runs the real release.sh with real Docker, PostGIS and the real backend
+# images on this disposable runner (scripts/release/tests/rehearsal.sh). No secrets, no servers.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Commit that plays "production today" (its Alembic head is the starting point)'
+        required: true
+        default: '9923542'
+      target:
+        description: 'Commit to release (default: the head of the selected branch)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    name: Release rehearsal (real Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Rehearse base -> target, failed release, rollback
+        env:
+          BASE: ${{ inputs.base }}
+          TARGET: ${{ inputs.target }}
+        run: bash scripts/release/tests/rehearsal.sh "$BASE" "${TARGET:-HEAD}"
+      - name: Release logs
+        if: always()
+        run: sudo -E sh -c 'cat "$RUNNER_TEMP"/rehearsal/logs/*.log 2>/dev/null | tail -n 400' || true

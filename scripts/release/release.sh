@@ -604,8 +604,10 @@ EOF
   if [[ " $scope " == *" backend "* ]]; then
     step "4. PREFLIGHT CONFIG + MIGRATIONS"
     PHASE=migrate
-    dc "$NEW" run --rm --no-deps -T -v "$NEW:/repo:ro" --entrypoint python backend /repo/backend/scripts/prod_preflight.py \
-      --env-file /repo/.env > "$WORK/preflight.txt" 2>&1 || { tail -20 "$WORK/preflight.txt"; die "prod_preflight.py failed (names only above)"; }
+    # .env is a link to ../shared/.env, which does not exist inside the container: mount the real file
+    dc "$NEW" run --rm --no-deps -T -v "$NEW:/repo:ro" -v "$(readlink -f "$NEW/.env"):/run/release.env:ro" \
+      --entrypoint python backend /repo/backend/scripts/prod_preflight.py --env-file /run/release.env \
+      > "$WORK/preflight.txt" 2>&1 || { tail -20 "$WORK/preflight.txt"; die "prod_preflight.py failed (names only above)"; }
     tail -3 "$WORK/preflight.txt"
     local now_rev; now_rev="$(db_sql 'select version_num from alembic_version')"
     if [ "$now_rev" != "$(pj alembic_to)" ]; then
