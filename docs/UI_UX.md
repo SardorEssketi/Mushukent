@@ -699,7 +699,9 @@ The `/leaderboards` link still works.
 - Purpose: triage open/processed reports.
 - Layout:
   - filters: open/resolved/dismissed
-  - report cards with target type, reason, timestamp, reporter
+  - report cards with target type, a two-line excerpt of the reported content (the preview the list
+    already returns: post or comment text, topic title, pet, cat or user name; not shown for removed
+    or unavailable content, UX-18), reason, timestamp, reporter
 - Interactions:
   - open report detail,
   - pagination/infinite scroll.

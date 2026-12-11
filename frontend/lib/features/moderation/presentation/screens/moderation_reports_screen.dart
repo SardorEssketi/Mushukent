@@ -254,6 +254,13 @@ class ModerationReportCard extends StatelessWidget {
     final muted = theme.textTheme.bodySmall
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final targetState = reportTargetState(report);
+    // UX-18: what was reported, from the preview the list already returns (post or comment
+    // text, topic title, pet or user name). Removed content is not shown again, as on the
+    // report page.
+    final excerpt = targetState == ReportTargetState.visible ||
+            targetState == ReportTargetState.private
+        ? report.target?.title?.trim()
+        : null;
 
     Widget metaLine(IconData icon, String text) => Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,6 +296,17 @@ class ModerationReportCard extends StatelessWidget {
                         state: targetState, strings: strings),
                 ],
               ),
+              if (excerpt != null && excerpt.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  excerpt,
+                  key: const ValueKey('report-target-excerpt'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(fontStyle: FontStyle.italic),
+                ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               Text(
                 report.reason?.trim().isNotEmpty == true

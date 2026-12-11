@@ -197,6 +197,10 @@ void main() {
     expect(find.text('post'), findsNothing);
     expect(find.text('No more reports.'), findsOneWidget);
     expect(client.calls.single.queryParameters?['status'], 'open');
+    // UX-18: the card quotes what was reported; removed content is not shown again.
+    expect(find.text('Reported text of r1'), findsOneWidget);
+    expect(find.text('Reported text of r2'), findsNothing);
+    expect(find.byKey(const ValueKey('report-target-excerpt')), findsOneWidget);
   });
 
   testWidgets('status filters load resolved and dismissed history',
