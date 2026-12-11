@@ -42,7 +42,11 @@ The `/leaderboards` link still works.
 - Loading (skeletons/spinners)
 - Empty
 - Error with retry
-- Offline/no network notification
+- Offline/no network notification: a request that never reached the server reads the same on
+  every screen that uses the shared helper (Feed and its pages, Forum list and topic): «Нет связи.
+  Проверьте интернет и попробуйте ещё раз.» / "No connection. Check your internet and try again." /
+  «Aloqa yoʻq. Internetni tekshirib, qayta urinib koʻring.» (QA P13). Other failures keep the
+  screen's own message.
 
 4. Navigation Flows
 -------------------

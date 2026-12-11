@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../network/api_error.dart';
 import 'language_controller.dart';
 
 final appStringsProvider = Provider<AppStrings>((ref) {
@@ -773,6 +774,21 @@ class AppStrings {
         _RussianStrings() => 'Сервер занят. Попробуем снова через $seconds с',
         _ => 'Busy right now. Retrying in $seconds s',
       };
+
+  /// One message for "the request never reached the server", on every screen (QA P13: the Feed
+  /// and a Forum topic said it two different ways).
+  String get noConnection => switch (this) {
+        _UzbekStrings() => 'Aloqa yoʻq. Internetni tekshirib, qayta urinib koʻring.',
+        _RussianStrings() => 'Нет связи. Проверьте интернет и попробуйте ещё раз.',
+        _ => 'No connection. Check your internet and try again.',
+      };
+
+  /// [noConnection] for a network failure, otherwise [otherwise] (the screen's own message) or
+  /// [couldNotLoadSection].
+  String loadFailed(Object? error, {String? otherwise}) =>
+      error is MushukistanApiException && error.kind == ApiFailureKind.network
+          ? noConnection
+          : otherwise ?? couldNotLoadSection;
 
   String get couldNotLoadSection {
     return switch (this) {

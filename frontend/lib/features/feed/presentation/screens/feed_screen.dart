@@ -342,13 +342,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     try {
       final refreshed = ref.refresh(feedPostsProvider.future);
       await refreshed;
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       _replaceOnNextPage = false;
       if (quiet) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(ref.read(appStringsProvider).couldNotLoadSection),
+          content: Text(ref.read(appStringsProvider).loadFailed(error)),
         ),
       );
     }
@@ -582,7 +582,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     SliverToBoxAdapter(
                       child: AppStatePanel(
                         icon: Icons.error_outline,
-                        title: strings.couldNotLoadSection,
+                        title: strings.loadFailed(pageAsync.error),
                         // Busy (429/503): counts down and retries by itself (FIX-7).
                         action: BusyRetryAction(
                           error: pageAsync.error,
@@ -642,7 +642,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                         ),
                         child: Row(
                           children: [
-                            Expanded(child: Text(strings.couldNotLoadSection)),
+                            Expanded(
+                                child: Text(
+                                    strings.loadFailed(_pageErrorObject))),
                             BusyRetryAction(
                               error: _pageErrorObject,
                               onRetry: _loadMore,

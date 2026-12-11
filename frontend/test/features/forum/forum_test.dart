@@ -239,6 +239,22 @@ void main() {
       expect(fabShown(), isTrue);
     });
 
+    testWidgets('offline, the list says so in the app-wide words',
+        (tester) async {
+      final client = _client()
+        ..setHandler('GET', 'forum/topics', (_) {
+          throw const MushukistanApiException(
+            kind: ApiFailureKind.network,
+            code: 'NETWORK_ERROR',
+            message: 'Offline',
+          );
+        });
+      await _pump(tester, _container(client));
+      // QA P13: the Feed and the Forum used two different offline texts.
+      expect(find.text('No connection. Check your internet and try again.'),
+          findsOneWidget);
+    });
+
     testWidgets('guests are sent to sign in before creating a topic',
         (tester) async {
       final router = await _pump(tester, _container(_client(), userId: null));

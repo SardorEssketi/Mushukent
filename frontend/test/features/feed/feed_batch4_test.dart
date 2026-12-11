@@ -200,7 +200,7 @@ void main() {
       expect(find.text('Cat recent-1'), findsNothing);
       expect(find.text('Cat recent-2'), findsNothing);
       // A lasting error with Retry, not a passing snackbar.
-      expect(find.text('Could not load this section'), findsOneWidget);
+      expect(find.text('No connection. Check your internet and try again.'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Retry'), findsOneWidget);
 
       await _select(tester, 'Cat needs help');

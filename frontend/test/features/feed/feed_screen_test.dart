@@ -64,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(FeedScreen), findsOneWidget);
-    expect(find.text('Could not load this section'), findsOneWidget);
+    expect(find.text('No connection. Check your internet and try again.'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Retry'), findsOneWidget);
   });
 

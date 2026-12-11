@@ -17,6 +17,7 @@ import '../../../auth/application/auth_controller.dart';
 import '../../application/forum_providers.dart';
 import '../forum_strings.dart';
 import '../../../../core/legal/community_guidelines_link.dart';
+import '../../../../core/localization/app_strings.dart';
 
 /// Opens an external link (the Telegram chat); false when no app could open it.
 /// Overridden in tests.
@@ -162,7 +163,9 @@ class ForumScreen extends ConsumerWidget {
                       hasScrollBody: false,
                       child: AppStatePanel(
                         icon: Icons.cloud_off_outlined,
-                        title: strings.get('load_failed'),
+                        // QA P13: offline reads the same on every screen.
+                        title: ref.watch(appStringsProvider).loadFailed(error,
+                            otherwise: strings.get('load_failed')),
                         action: FilledButton(
                           onPressed: () =>
                               ref.invalidate(forumTopicsProvider(listKey)),

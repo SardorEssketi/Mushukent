@@ -330,7 +330,7 @@ void main() {
       // Pull-to-refresh is still there and reports its own failure.
       await tester.fling(_feedList.first, const Offset(0, 400), 1000);
       await tester.pumpAndSettle();
-      expect(find.text('Could not load this section'), findsOneWidget);
+      expect(find.text('No connection. Check your internet and try again.'), findsOneWidget);
       expect(_story('a'), findsOneWidget);
     });
 

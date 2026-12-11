@@ -126,7 +126,9 @@ void main() {
       return _page([_observation('recovered')]);
     });
     await _pumpFeed(tester, client);
-    expect(find.text('Could not load this section'), findsOneWidget);
+    // QA P13: offline reads the same on every screen.
+    expect(find.text('No connection. Check your internet and try again.'),
+        findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(requests, 2);
@@ -252,7 +254,7 @@ void main() {
     });
     await _pumpFeed(tester, client);
     expect(find.text('Cat one'), findsOneWidget);
-    expect(find.text('Could not load this section'), findsOneWidget);
+    expect(find.text('No connection. Check your internet and try again.'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(attempts, 2);

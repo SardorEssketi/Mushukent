@@ -207,7 +207,8 @@ class _ForumTopicDetailScreenState
                 ? PublicationUnavailablePanel(strings: appStrings)
                 : AppStatePanel(
                     icon: Icons.cloud_off_outlined,
-                    title: strings.get('load_failed'),
+                    title: appStrings.loadFailed(error,
+                        otherwise: strings.get('load_failed')),
                     action: FilledButton(
                       onPressed: () =>
                           ref.invalidate(forumTopicProvider(widget.topicId)),
