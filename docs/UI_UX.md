@@ -602,7 +602,7 @@ The `/leaderboards` link still works.
 - Save changes is disabled until a field or avatar changes, and becomes disabled again if text values are restored to their initial values. The empty Bio field has no example placeholder.
 - Validation:
   - name max 100,
-  - phone number optional, owner-only for MVP and must use Uzbekistan format shown with placeholder digits: +998 xx xxx xx xx,
+  - phone number optional, owner-only for MVP and must be an Uzbekistan number, shown with placeholder digits: +998 xx xxx xx xx. It may be typed with +998, with 998 and no plus, or as the local nine digits («90 777 11 22»); spaces, dashes and brackets are ignored, and it is saved as `+998 XX XXX XXXX` (E2E-17),
   - Telegram username is 5–32 letters, numbers, or underscores; a leading @ is removed before saving,
   - bio max 1000,
   - avatar type/size constraints from media policy.
