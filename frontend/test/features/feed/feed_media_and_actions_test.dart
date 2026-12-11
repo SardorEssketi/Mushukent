@@ -151,6 +151,22 @@ void main() {
           tester.getRect(viewCount('12')).right, greaterThan(plain.center.dx));
     });
 
+    testWidgets('a card is not announced starting with "Views"',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      _size(tester, 390, 1600);
+      await _pumpRouted(tester, [
+        {..._post('plain'), 'view_count': 12},
+      ]);
+      final card = tester
+          .getSemantics(find.byType(FeedCardFrame).first)
+          .getSemanticsData();
+      expect(card.tooltip, isNot(contains('Views')));
+      expect(card.label, isNot(startsWith('Views')));
+      expect(card.label, contains('Views: 12'));
+      handle.dispose();
+    });
+
     testWidgets('shares the row with View on map at 320px', (tester) async {
       for (final language in AppLanguage.values) {
         _size(tester, 320, 2400);

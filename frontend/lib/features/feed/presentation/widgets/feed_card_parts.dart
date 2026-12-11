@@ -779,6 +779,9 @@ class FeedViewCount extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Tooltip(
       message: label,
+      // E2E-18: the label below already names the count. A tooltip merged into the card
+      // made screen readers start every card with "Views".
+      excludeFromSemantics: true,
       child: Semantics(
         label: '$label: $count',
         excludeSemantics: true,

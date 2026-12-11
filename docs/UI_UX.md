@@ -752,6 +752,11 @@ The `/leaderboards` link still works.
   «Следующее фото» (QA P21).
   A comment's ⋮ menu is named «Действия с комментарием» / "Comment actions" / «Izoh amallari»,
   not the post menu's name.
+  The comments and Forum replies section is a screen-reader container whose parts are separate
+  nodes: the title is a heading, and the reply box can be focused on its own even when there are no
+  replies yet (E2E-18).
+  A Feed card's view count is announced as «Просмотры: 12» in its place in the card; its tooltip
+  is not part of the card's name, so cards no longer start with «Просмотры» (E2E-18).
 - Russian text field counters name the real count («Остался 91 символ»): the app replaces the one
   wrong string in Flutter's Russian bundle, which said «Остался 1 символ» for 21, 31 ... 91.
 - Support dynamic text scaling without layout breakage.
