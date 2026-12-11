@@ -426,6 +426,9 @@ The `/leaderboards` link still works.
 - Edit topic (`/forum/topics/:id/edit`): section, title and text; photos cannot be changed.
 - Notifications: a reply in your topic reads «… ответил(а) в вашей теме на форуме»; a reply to
   your comment there «… ответил(а) на ваш комментарий на форуме». Both open the topic at its replies.
+  Their push keeps its title and names the topic in the body: «В теме «…»», uz «… mavzusida», en
+  «In «…»», the title cut to 60 characters with «…» (PLAN_BATCH3B 0.1). The reply text is never
+  in the push.
 
 5.14 Leaderboard Screen
 - Purpose: community ranking and engagement motivation.

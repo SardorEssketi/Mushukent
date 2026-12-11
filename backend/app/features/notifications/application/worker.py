@@ -104,6 +104,23 @@ PUSH_COPY = {
 }
 
 
+# PLAN_BATCH3B 0.1: a Forum answer names the topic instead of a fixed line. Only the title the
+# recipient wrote goes into the payload, never the answer itself.
+FORUM_TOPIC_BODY = {
+    "en": "In «{title}»",
+    "ru": "В теме «{title}»",
+    "uz": "«{title}» mavzusida",
+}
+FORUM_TITLE_LIMIT = 60
+
+
+def forum_topic_body(language: str, title: str) -> str:
+    title = " ".join(title.split())
+    if len(title) > FORUM_TITLE_LIMIT:
+        title = title[: FORUM_TITLE_LIMIT - 1].rstrip() + "…"
+    return FORUM_TOPIC_BODY.get(language, FORUM_TOPIC_BODY["en"]).format(title=title)
+
+
 def push_copy_key(kind: str, target_kind: str | None) -> str:
     """Forum comments and replies have their own wording (ADR-0026); the kind stays the same."""
     if target_kind == "forum_topic" and kind in ("comment", "reply"):
@@ -468,9 +485,13 @@ class NotificationWorker:
             recipient_id, kind = job.recipient_id, job.kind
             device = session.get(schema.NotificationDevice, job.device_id)
             token = self.cipher.decrypt(device.token_encrypted.encode()).decode()
-            title, body = PUSH_COPY.get(user.preferred_language, PUSH_COPY["en"])[
-                push_copy_key(job.kind, job.target_kind)
-            ]
+            copy_key = push_copy_key(job.kind, job.target_kind)
+            title, body = PUSH_COPY.get(user.preferred_language, PUSH_COPY["en"])[copy_key]
+            if copy_key in ("forum_comment", "forum_reply"):
+                # _eligible has checked that the topic exists and is not deleted.
+                topic = session.get(schema.ForumTopic, job.target_id)
+                if topic is not None and topic.title.strip():
+                    body = forum_topic_body(user.preferred_language, topic.title)
             data = {"kind": job.kind}
             if job.notification_id:
                 data["notification_id"] = str(job.notification_id)
