@@ -568,6 +568,22 @@ void main() {
                 ]));
     }
 
+    testWidgets('with no replies the reply box is its own screen-reader node',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final client = detailClient()
+        ..setHandler('GET', 'forum/topics/t1/comments', (_) => _page([]));
+      await _pump(tester, _container(client), initial: '/forum/topics/t1');
+      // E2E-18: the field used to absorb the "Replies" title and the empty text.
+      final field =
+          tester.getSemantics(find.byType(TextField)).getSemanticsData();
+      expect(field.flagsCollection.isTextField, isTrue);
+      expect(field.label, isNot(contains('Replies')));
+      expect(field.label, isNot(contains('No replies yet')));
+      expect(find.bySemanticsLabel('Replies'), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('shows the full text and its replies', (tester) async {
       await _pump(tester, _container(detailClient()),
           initial: '/forum/topics/t1');

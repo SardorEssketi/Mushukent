@@ -746,9 +746,12 @@ class _CommentsContentState extends State<_CommentsContent> {
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  widget.title ?? widget.strings.comments,
-                  style: Theme.of(context).textTheme.titleMedium,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    widget.title ?? widget.strings.comments,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
               ],
             ),
@@ -914,10 +917,17 @@ class _CommentsContentState extends State<_CommentsContent> {
           ],
         );
 
+        // E2E-18: every part is its own screen-reader node. Without this the reply box
+        // absorbed the section title and the empty text and could not be focused.
+        final section = Semantics(
+          container: true,
+          explicitChildNodes: true,
+          child: content,
+        );
         if (!widget.showCardChrome) {
           return Padding(
             padding: widget.padding,
-            child: content,
+            child: section,
           );
         }
 
@@ -926,7 +936,7 @@ class _CommentsContentState extends State<_CommentsContent> {
           child: Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: content,
+              child: section,
             ),
           ),
         );
