@@ -2659,7 +2659,7 @@ class AppStrings {
 
   String get telegramUsername {
     return switch (this) {
-      _UzbekStrings() => 'Telegram username',
+      _UzbekStrings() => 'Telegram foydalanuvchi nomi',
       _RussianStrings() => 'Ник в Telegram',
       _ => 'Telegram username',
     };
