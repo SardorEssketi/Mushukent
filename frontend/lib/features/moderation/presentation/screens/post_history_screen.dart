@@ -47,7 +47,7 @@ class PostHistoryScreen extends ConsumerWidget {
         ),
         data: (entries) {
           if (entries.isEmpty) {
-            return Center(child: Text(strings.noObservationsYet));
+            return Center(child: Text(strings.noEditsYet));
           }
           return AppContentWidth(
             maxWidth: AppWidths.readable,

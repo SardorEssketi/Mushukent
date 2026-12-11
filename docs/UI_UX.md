@@ -368,6 +368,7 @@ The `/leaderboards` link still works.
   - optional note for Cat post, or “What help is needed” section for Cat needs help
   - compact like and comment counts, comments, and report action
   - owner edit/delete and moderator delete/history controls remain available
+  - the moderator edit history of a post that was never edited says so («Пост ещё не редактировали.»)
 - Interactions:
   - tap author -> User Profile
   - like/unlike,

@@ -465,6 +465,13 @@ class AppStrings {
     };
   }
 
+  /// Empty edit history of a post (QA P14: it used to say "no posts yet").
+  String get noEditsYet => switch (this) {
+        _UzbekStrings() => 'Bu post hali tahrirlanmagan.',
+        _RussianStrings() => 'Пост ещё не редактировали.',
+        _ => 'This post has not been edited yet.',
+      };
+
   String get postHistory {
     return switch (this) {
       _UzbekStrings() => 'Post tarixi',
