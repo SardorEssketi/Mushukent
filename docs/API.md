@@ -1187,11 +1187,16 @@ direction, are hidden and interactions answer 404 like a missing topic.
   empty or an `https://` link); it is `null` when the setting is empty and the client hides the
   chat card. Category labels are localized in the client.
 
-2) GET /api/v1/forum/topics?category=&mine=&limit=&cursor=
+2) GET /api/v1/forum/topics?category=&mine=&unanswered=&limit=&cursor=
 - Auth: optional (a token applies the viewer's blocks)
 - Query: `category` one of the five keys (422 otherwise), `limit` 1-50 (default 20), opaque `cursor`
 - `mine=true`: only the viewer's own topics in every category (or the given one), same order and
   cursor; blocks do not hide them; 401 without a token (UX-01, the "Forum" tab of "My posts").
+- `unanswered=true` (UX-07, "Без ответов"): only topics with no live reply from anyone other than
+  their author (the author's own follow-up is not an answer; a deleted reply no longer counts).
+  Pinned topics are left out. Combines with `category`; blocks apply as usual. Order: `created_at`
+  desc, then id desc, with its own cursor format (a cursor of the other order is refused with 422).
+  Ignored together with `mine=true`.
 - Order: pinned topics first, then `last_activity_at` desc, then id desc. A reply moves its topic
   up, so a topic can move between pages while a reader pages through the list.
 - Response: GenericListResponse[ForumTopicListItem]: `id`, `category`, `title`, `preview` (first

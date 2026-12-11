@@ -84,8 +84,10 @@ class ForumService:
         limit: int,
         cursor: str | None,
         mine: bool = False,
+        unanswered: bool = False,
     ) -> GenericListResponse[ForumTopicListItem]:
-        """``mine``: only the viewer's own topics, for "My posts" (UX-01); sign-in required."""
+        """``mine``: only the viewer's own topics, for "My posts" (UX-01); sign-in required.
+        ``unanswered``: topics nobody but their author has replied to (UX-07)."""
         if mine and viewer is None:
             raise api_error(401, "UNAUTHORIZED", "Missing or invalid Authorization header.")
         with self.db_session_manager.session_scope() as session:
@@ -96,6 +98,7 @@ class ForumService:
                     limit=limit,
                     cursor=cursor,
                     author_id=viewer.id if mine and viewer is not None else None,
+                    unanswered=unanswered and not mine,
                 )
             except ValueError as exc:
                 raise api_error(

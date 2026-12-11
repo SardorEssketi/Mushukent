@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import exists, func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.features.forum.schemas import (
@@ -101,11 +101,18 @@ class SqlAlchemyForumRepository:
         limit: int,
         cursor: str | None,
         author_id: UUID | None = None,
+        unanswered: bool = False,
     ) -> tuple[list[dict[str, Any]], str | None]:
         """Pinned topics first, then by last activity (newest first), then id.
 
         ``author_id`` keeps one author's topics (the author's own list): blocks do not hide them.
+        ``unanswered`` (UX-07) keeps topics without a live reply from anyone but their author,
+        pinned ones excluded, newest first by creation; its cursor has its own format.
         """
+        if unanswered:
+            return self._unanswered_page(
+                viewer_user_id=viewer_user_id, category=category, limit=limit, cursor=cursor
+            )
         statement = self._statement(viewer_user_id, full_body=False).where(
             Topic.deleted_at.is_(None)
         )
@@ -129,6 +136,38 @@ class SqlAlchemyForumRepository:
         if len(rows) > limit:
             last = rows[limit - 1]
             next_cursor = _encode_cursor(last["is_pinned"], last["last_activity_at"], last["id"])
+        return rows[:limit], next_cursor
+
+    def _unanswered_page(
+        self,
+        *,
+        viewer_user_id: UUID | None,
+        category: str | None,
+        limit: int,
+        cursor: str | None,
+    ) -> tuple[list[dict[str, Any]], str | None]:
+        answered = exists().where(
+            schema.Comment.forum_topic_id == Topic.id,
+            schema.Comment.deleted_at.is_(None),
+            schema.Comment.user_id.is_distinct_from(Topic.user_id),
+        )
+        statement = self._statement(viewer_user_id, full_body=False).where(
+            Topic.deleted_at.is_(None), Topic.is_pinned.is_(False), ~answered
+        )
+        if category is not None:
+            statement = statement.where(Topic.category == category)
+        statement = exclude_blocked(statement, viewer_user_id, Topic.user_id)
+        if cursor is not None:
+            created_at, topic_id = _decode_unanswered_cursor(cursor)
+            statement = statement.where(
+                tuple_(Topic.created_at, Topic.id) < tuple_(created_at, topic_id)
+            )
+        statement = statement.order_by(Topic.created_at.desc(), Topic.id.desc()).limit(limit + 1)
+        rows = [dict(row) for row in self.session.execute(statement).mappings().all()]
+        next_cursor = None
+        if len(rows) > limit:
+            last = rows[limit - 1]
+            next_cursor = _encode_unanswered_cursor(last["created_at"], last["id"])
         return rows[:limit], next_cursor
 
     def get_for_update(self, topic_id: UUID, *, include_deleted: bool = False):
@@ -193,6 +232,26 @@ def _decode_cursor(cursor: str) -> tuple[bool, datetime, UUID]:
         if not isinstance(pinned, bool) or parsed.tzinfo is None:
             raise ValueError("invalid cursor")
         return pinned, parsed, UUID(topic_id)
+    except Exception as exc:
+        raise ValueError("invalid cursor") from exc
+
+
+_UNANSWERED = "unanswered"
+
+
+def _encode_unanswered_cursor(created_at: datetime, topic_id: UUID) -> str:
+    raw = json.dumps([_UNANSWERED, created_at.isoformat(), str(topic_id)]).encode()
+    return base64.urlsafe_b64encode(raw).decode()
+
+
+def _decode_unanswered_cursor(cursor: str) -> tuple[datetime, UUID]:
+    """A cursor of the default order is rejected here, and this one there."""
+    try:
+        mode, created_at, topic_id = json.loads(base64.urlsafe_b64decode(cursor.encode()))
+        parsed = datetime.fromisoformat(created_at)
+        if mode != _UNANSWERED or parsed.tzinfo is None:
+            raise ValueError("invalid cursor")
+        return parsed, UUID(topic_id)
     except Exception as exc:
         raise ValueError("invalid cursor") from exc
 

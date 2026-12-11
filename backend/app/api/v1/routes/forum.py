@@ -44,6 +44,7 @@ def forum_meta(
 def list_topics(
     category: ForumCategory | None = Query(default=None),
     mine: bool = Query(default=False),
+    unanswered: bool = Query(default=False),
     limit: int = Query(default=20, ge=1, le=50),
     cursor: str | None = Query(default=None),
     current_user: AuthUser | None = Depends(get_optional_current_user),
@@ -51,7 +52,12 @@ def list_topics(
 ) -> ApiSuccess[GenericListResponse[ForumTopicListItem]]:
     return ApiSuccess(
         data=forum_service.list_topics(
-            viewer=current_user, category=category, limit=limit, cursor=cursor, mine=mine
+            viewer=current_user,
+            category=category,
+            limit=limit,
+            cursor=cursor,
+            mine=mine,
+            unanswered=unanswered,
         )
     )
 
