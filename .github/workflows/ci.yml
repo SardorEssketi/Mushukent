@@ -130,3 +130,24 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test
+
+  release-scripts:
+    # Offline tests of the release tooling: deploy scripts, the approval broker/gate, the
+    # one-command release.sh (against a stubbed docker/curl model of production) and release.py.
+    # Nothing here reaches a server.
+    name: Release scripts (offline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: '3.13'
+      - name: Deploy scripts
+        run: bash scripts/deploy/test_deploy_scripts.sh
+      - name: Approval broker and gate
+        run: python -m unittest discover -s scripts/deploy/automation/tests
+      - name: release.sh
+        run: bash scripts/release/tests/test_release_sh.sh
+      - name: release.py
+        run: python -m unittest discover -s scripts/release/tests -p "test_release_cli.py"

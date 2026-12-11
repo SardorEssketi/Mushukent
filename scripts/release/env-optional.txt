@@ -1,0 +1,2 @@
+# .env names from .env.example that production may leave unset (code defaults apply).
+# Names only, never values. release.py treats every other .env.example name as required.

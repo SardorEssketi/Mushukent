@@ -2,14 +2,14 @@
 
 **Status: INSTALLED on production (2026-10-29)** by the owner, from `main`; updated with the
 upload reliability fixes (section 12). Day-to-day use: section 13 ("Operating runbook"). The
-manual gates G0-G6 in `docs/DEPLOYMENT.md` remain the fallback.
+manual gates G0-G6 in `docs/DEPLOYMENT_MANUAL.md` remain the fallback.
 
 Goal: **the owner approves a release; the automation executes it.** The server, not the agent's
 instructions or local permission prompts, enforces that only an owner-approved artifact can be
 staged, backed up, activated or rolled back, and only within the approved scope and time.
 
 Scope of the first version: **web releases only** (Flutter web + landing + Nginx config), i.e.
-procedure A of `docs/DEPLOYMENT.md`. Backend/worker releases (procedure B), database migrations
+procedure A of `docs/DEPLOYMENT_MANUAL.md`. Backend/worker releases (procedure B), database migrations
 (G5) and Android stay manual and separately approved.
 
 ## 1. Architecture
@@ -465,8 +465,9 @@ PowerShell window and is the only one who uses root SSH. Commands below are run 
 repository root as `.\scripts\deploy\release-web.ps1 <verb>`.
 
 Scope check first: only Flutter web, landing and Nginx-config changes go this way. Anything
-touching the backend, the worker, the database or Android uses the manual procedures of
-`docs/DEPLOYMENT.md`.
+touching the backend, the worker or the database uses the one-command release
+(`docs/DEPLOYMENT.md`; section 14 below for its approval type), Android the manual procedure C of
+`docs/DEPLOYMENT_MANUAL.md`.
 
 1. **Main is ready** (owner): the change is merged to `main`, pushed, CI green.
 2. **Baseline** (agent): `status`, `health`, `tls`, `approvals`. Record the active release, the
@@ -474,7 +475,7 @@ touching the backend, the worker, the database or Android uses the manual proced
    (`cancel <id>`), which only removes rights.
 3. **Prepare** (agent): `prepare --sha <main sha> --label <short-label> --client-id-from-live`.
    If `--client-id-from-live` fails with HTTP 403, set `MUSHUKISTAN_GOOGLE_WEB_CLIENT_ID` from the
-   live bundle read with `curl` and omit the flag (`docs/DEPLOYMENT.md`, lessons learned).
+   live bundle read with `curl` and omit the flag (`docs/DEPLOYMENT_MANUAL.md`, lessons learned).
    It checks CI, builds in a clean worktree (needs about 2.5 GB free RAM), packages and writes
    `release/automation/<release>.plan.json`. No server contact. Report the release name,
    commit, artifact SHA-256 and `main.dart.js` hash to the owner.
@@ -501,7 +502,57 @@ If something goes wrong:
 | `another deployment operation is running` | Another operation holds the lock; wait (uploads are bounded to 30 min) and retry. Never kill processes on the server. |
 | `preflight failed; nothing was changed` | Read the preflight output in the report; fix in the repository, prepare again. |
 | Verification failed after activation | With `auto-rollback` approved the broker switched Nginx back already (`history` shows it). Otherwise: owner `approve-rollback <active release>`, agent `rollback <active release>`. |
-| Automation unavailable | Section 10 (manual root rollback) and the manual procedure A of `docs/DEPLOYMENT.md`. |
+| Automation unavailable | Section 10 (manual root rollback) and the manual procedure A of `docs/DEPLOYMENT_MANUAL.md`. |
 
 Updating the automation itself (owner, root): section 7, steps 3-6, from the new `main` commit.
 Revoking the executor: section 10.
+
+## 14. One-approval releases (approval type `release`, option A)
+
+Added 2026-12-11 with the one-command release (`docs/DEPLOYMENT.md`). Until the owner installs
+it, releases run under option C (the owner runs `release.ps1 run <plan id> --via root`).
+
+**Documents.** Two more signed types, same envelope, namespace and key as section 1:
+
+- `release`: `approval_id`, `environment`, `release`, `commit`, `plan_sha256` (the plan id),
+  `artifact_sha256`, `image_sha256` (empty for a release without backend), `non_additive`,
+  `issued_at`, `expires_at`. One signature covers the whole plan: backup, the migrations listed
+  in the plan, switch, verification and automatic code rollback. The owner signs it with
+  `.\scripts\release.ps1 approve <plan id>`, which shows the plan summary (including any
+  non-additive flag) and asks for `APPROVE RELEASE <plan id>`.
+- `release-rollback`: `release`, `operations: ["rollback"]`; rolls the code back from that
+  release while it is `current`. Never touches the database.
+
+**Gate verbs** (deploy account): `release-dry-run` (read-only; `{plan_b64, template_b64}` on
+stdin), `upload-plan <release>`, `upload <release>`, `upload-image <release>`,
+`release <approval-id>`, `release-rollback <approval-id>`.
+
+**What the broker checks.** `upload-plan` accepts the plan only if its SHA-256 equals the signed
+`plan_sha256`, it is canonical, and its release, commit, artifact and image hashes and
+`non_additive` flag equal the signed ones. `upload` and `upload-image` accept bytes only if their
+SHA-256 equals the signed value (same size limits, stall handling and failure counting as
+section 12; `MAX_IMAGE_MB` for images). `release <id>` then stages the source exactly like a web
+release (safe extraction, every source file compared with `git` at the approved commit, server-
+managed files refused), writes the plan marker and runs the **trusted, root-owned**
+`/usr/local/lib/mushukistan-deploy/release.sh` (never the uploaded copy) in the foreground with a
+time limit (`RELEASE_TIMEOUT`, default 3600 s). Its output, including the record between
+`RECORD-BEGIN` and `RECORD-END`, goes back to the caller; secrets are redacted as everywhere else.
+A failure during preflight leaves the approval usable (nothing changed); any other failure
+consumes it. Backups stay root-only: the owner copies them with
+`.\scripts\release.ps1 fetch-backup <plan id>`.
+
+**Installation** (owner, root, once, from a `main` checkout that contains this): run
+`install-server.sh` as in section 7, steps 3-6. It also installs `release.sh` to
+`/usr/local/lib/mushukistan-deploy/`. Add to `/etc/mushukistan-deploy/broker.conf` (all optional,
+defaults shown):
+
+```
+RELEASE_SCRIPT=/usr/local/lib/mushukistan-deploy/release.sh
+MAX_IMAGE_MB=400
+RELEASE_TIMEOUT=3600
+```
+
+Then `release.ps1 dry-run <plan id> --via deploy` must work before the first option-A release.
+
+**Tests**: `scripts/deploy/automation/tests/test_release_approval.py` (schema, gate verbs, plan and
+artifact binding, tampered source, preflight vs. later failures, rollback, read-only dry run).
