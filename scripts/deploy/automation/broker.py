@@ -1054,6 +1054,16 @@ class Broker:
         return 0 if ok else 1
 
     # ---- one-command releases ---------------------------------------------------
+    def run_release_sh(self, args: list[str], timeout: int | None = None, **extra: str) -> tuple[int, list[str]]:
+        """Run the trusted release.sh. env() already passes REL_ROOT, DOCKER_BIN, BACKUP_DIR and the
+        trusted VERIFY_SCRIPT, so the script and the broker agree on the layout."""
+        saved = dict(self.cfg.extra_env)
+        self.cfg.extra_env = {"CURL_BIN": self.cfg.curl, "TLS_CHECK_SCRIPT": self.cfg.tls_check_script, **saved, **extra}
+        try:
+            return self.run([self.cfg.bash, self.cfg.release_script, *args], timeout=timeout)
+        finally:
+            self.cfg.extra_env = saved
+
     def cmd_release_dry_run(self) -> int:
         """Read-only: the trusted release.sh checks a plan against production and changes nothing."""
         raw = self.stdin.read(65537)
@@ -1069,8 +1079,8 @@ class Broker:
             raise Refused(f"malformed dry-run request: {exc}") from None
         if len(raw) > 65536 or len(plan) > 16384:
             raise Refused("dry-run request too large")
-        rc, _ = self.run([self.cfg.bash, self.cfg.release_script, "dry-run", "--plan-b64", req["plan_b64"],
-                          "--template-b64", req["template_b64"]], timeout=300)
+        rc, _ = self.run_release_sh(["dry-run", "--plan-b64", req["plan_b64"], "--template-b64", req["template_b64"]],
+                                    timeout=300)
         return rc
 
     def stage_release(self, rec: dict, doc: dict, plan_raw: bytes) -> Path:
@@ -1123,17 +1133,12 @@ class Broker:
         rec["status"], rec["step"] = "activating", "release"
         self._write_record(rec)
         self.audit("release", "started", approval_id=approval_id, release=release)
-        argv = [self.cfg.bash, self.cfg.release_script, "run", "--plan", str(plan_path), "--plan-id", doc["plan_sha256"],
+        args = ["run", "--plan", str(plan_path), "--plan-id", doc["plan_sha256"],
                 "--artifact", str(self.artifacts_dir / f"{release}.tar.gz"), "--staged", str(rel)]
         if doc["image_sha256"]:
-            argv += ["--image", str(image)]
-        saved = dict(self.cfg.extra_env)
-        self.cfg.extra_env.update({"RELEASE_FOREGROUND": "1", "RELEASE_APPROVAL_ID": approval_id,
-                                   "TLS_CHECK_SCRIPT": self.cfg.tls_check_script, "CURL_BIN": self.cfg.curl})
-        try:
-            rc, lines = self.run(argv, timeout=self.cfg.release_timeout)
-        finally:
-            self.cfg.extra_env = saved
+            args += ["--image", str(image)]
+        rc, lines = self.run_release_sh(args, timeout=self.cfg.release_timeout,
+                                        RELEASE_FOREGROUND="1", RELEASE_APPROVAL_ID=approval_id)
         result = next((l.split("RESULT:", 1)[1].strip() for l in reversed(lines) if l.startswith("RESULT:")), "NO RESULT")
         if result.startswith("FAILED BEFORE SWITCH: preflight"):
             rec["status"] = "active"      # nothing changed and no backup was taken: the approval stays usable
@@ -1158,7 +1163,7 @@ class Broker:
         rec["status"], rec["step"] = "rolling-back", "release-rollback"
         self._write_record(rec)
         self.audit("release-rollback", "started", approval_id=approval_id, release=release)
-        rc, _ = self.run([self.cfg.bash, self.cfg.release_script, "rollback", "--release", release])
+        rc, _ = self.run_release_sh(["rollback", "--release", release])
         rec["status"] = "consumed"
         rec.pop("step", None)
         self.step(rec, "release-rollback", "ok" if rc == 0 else f"exit {rc}")
