@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
@@ -315,17 +316,22 @@ class _GalleryDots extends StatelessWidget {
   }
 }
 
-class _GalleryArrow extends StatelessWidget {
+class _GalleryArrow extends ConsumerWidget {
   const _GalleryArrow({required this.icon, required this.onPressed});
 
   final IconData icon;
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(appStringsProvider);
     return Center(
       child: IconButton.filledTonal(
         onPressed: onPressed,
+        // QA P21: screen readers announced the arrows with no name.
+        tooltip: icon == Icons.chevron_left
+            ? strings.previousPhoto
+            : strings.nextPhoto,
         icon: Icon(icon),
       ),
     );

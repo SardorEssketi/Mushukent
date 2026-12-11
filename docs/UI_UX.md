@@ -634,6 +634,10 @@ The `/leaderboards` link still works.
 - Minimum touch target size: 48dp.
 - Color contrast follows Material accessibility guidance.
 - Provide text alternatives for icons.
+  The photo gallery arrows on post, lost-pet and rehoming pages are named «Предыдущее фото» /
+  «Следующее фото» (QA P21).
+- Russian text field counters name the real count («Остался 91 символ»): the app replaces the one
+  wrong string in Flutter's Russian bundle, which said «Остался 1 символ» for 21, 31 ... 91.
 - Support dynamic text scaling without layout breakage.
 - MVP languages: English, Russian, and Uzbek (EN / RU / UZ).
 
