@@ -14,8 +14,26 @@ import '../../../../core/widgets/osm_attribution.dart';
 import '../../../map/application/map_tiles.dart';
 import '../../application/add_observation_controller.dart';
 
+/// Opens the map picker over the current page and returns the chosen point, or null when the
+/// user goes back. Used by post editing (UX-12), which keeps its own form state.
+Future<GeoPoint?> pickLocationOnMap(BuildContext context, {GeoPoint? initial}) {
+  return Navigator.of(context).push<GeoPoint>(MaterialPageRoute(
+    builder: (_) => AddObservationLocationScreen.forResult(initial: initial),
+  ));
+}
+
 class AddObservationLocationScreen extends ConsumerStatefulWidget {
-  const AddObservationLocationScreen({super.key});
+  const AddObservationLocationScreen({super.key})
+      : returnsResult = false,
+        initial = null;
+
+  /// The picker for a form other than the new Cat post: it starts at [initial] and returns the
+  /// chosen point with `Navigator.pop` instead of writing to the new-post draft.
+  const AddObservationLocationScreen.forResult({super.key, this.initial})
+      : returnsResult = true;
+
+  final bool returnsResult;
+  final GeoPoint? initial;
 
   @override
   ConsumerState<AddObservationLocationScreen> createState() =>
@@ -32,7 +50,9 @@ class _AddObservationLocationScreenState
   @override
   void initState() {
     super.initState();
-    final location = ref.read(addObservationControllerProvider).location;
+    final location = widget.returnsResult
+        ? widget.initial
+        : ref.read(addObservationControllerProvider).location;
     if (location != null) {
       _selectedPoint = LatLng(location.latitude, location.longitude);
     }
@@ -64,6 +84,10 @@ class _AddObservationLocationScreenState
         }
         return;
       }
+      if (widget.returnsResult) {
+        if (mounted) Navigator.of(context).pop(location);
+        return;
+      }
       ref.read(addObservationControllerProvider.notifier).setLocation(location);
       if (mounted) {
         _returnToForm();
@@ -82,12 +106,15 @@ class _AddObservationLocationScreenState
     if (selectedPoint == null) {
       return;
     }
-    ref.read(addObservationControllerProvider.notifier).setLocation(
-          GeoPoint(
-            latitude: selectedPoint.latitude,
-            longitude: selectedPoint.longitude,
-          ),
-        );
+    final point = GeoPoint(
+      latitude: selectedPoint.latitude,
+      longitude: selectedPoint.longitude,
+    );
+    if (widget.returnsResult) {
+      Navigator.of(context).pop(point);
+      return;
+    }
+    ref.read(addObservationControllerProvider.notifier).setLocation(point);
     _returnToForm();
   }
 

@@ -13,6 +13,7 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../add_observation/presentation/screens/add_observation_location_screen.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../profile/presentation/screens/user_activity_screen.dart';
@@ -147,6 +148,12 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
       return;
     }
     setState(() => _location = location);
+  }
+
+  Future<void> _chooseOnMap() async {
+    final picked = await pickLocationOnMap(context, initial: _location);
+    if (picked == null || !mounted) return;
+    setState(() => _location = picked);
   }
 
   Future<void> _save(AppStrings strings) async {
@@ -302,6 +309,15 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
                           _location!.latitude, _location!.longitude)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _saving ? null : () => _useCurrentLocation(strings),
+                ),
+                // UX-12: the point can be moved on the map, like in the new-post form.
+                ListTile(
+                  key: const ValueKey('post-edit-choose-on-map'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.map_outlined),
+                  title: Text(strings.chooseOnMap),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _saving ? null : _chooseOnMap,
                 ),
                 if (_location != null && _kind != 'needs_help')
                   TextButton.icon(
