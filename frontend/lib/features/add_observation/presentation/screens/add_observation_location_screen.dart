@@ -156,7 +156,8 @@ class _AddObservationLocationScreenState
       body: AppContentWidth(
         maxWidth: AppWidths.readable,
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.lg,
+              AppSpacing.screen, AppSpacing.xl),
           children: [
             Text(strings.chooseOnMap,
                 style: Theme.of(context).textTheme.headlineSmall),
@@ -167,19 +168,7 @@ class _AddObservationLocationScreenState
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
-            const SizedBox(height: AppSpacing.xl),
-            FilledButton.icon(
-              onPressed: _resolvingCurrentLocation ? null : _useCurrentLocation,
-              icon: _resolvingCurrentLocation
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.my_location),
-              label: Text(strings.useMyCurrentLocation),
-            ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
             _LocationPickerMap(
               mapController: _mapController,
               tileLayer: _tileLayer,
@@ -189,11 +178,18 @@ class _AddObservationLocationScreenState
                   _selectedPoint = point;
                 });
               },
+              // The control floats over the map, paper white with the map shadow.
+              overlay: _FloatingMapAction(
+                label: strings.useMyCurrentLocation,
+                busy: _resolvingCurrentLocation,
+                onPressed:
+                    _resolvingCurrentLocation ? null : _useCurrentLocation,
+              ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
             FilledButton.icon(
               onPressed: _selectedPoint == null ? null : _useSelectedLocation,
-              icon: const Icon(Icons.check),
+              icon: const Icon(Icons.check_rounded),
               label: Text(strings.useThisLocation),
             ),
           ],
@@ -209,9 +205,13 @@ class _LocationPickerMap extends StatelessWidget {
     required this.tileLayer,
     required this.selectedPoint,
     required this.onTap,
+    required this.overlay,
   });
 
   final MapController mapController;
+
+  /// The floating control in the top corner of the map.
+  final Widget overlay;
 
   /// Kept by the screen's state so taps (rebuilds) never reload the tiles.
   final TileLayer tileLayer;
@@ -226,9 +226,10 @@ class _LocationPickerMap extends StatelessWidget {
           point: selectedPoint!,
           width: 52,
           height: 52,
-          child: Icon(
+          // Ink on the light map tiles in both themes, like the map pins.
+          child: const Icon(
             Icons.location_on,
-            color: Theme.of(context).colorScheme.error,
+            color: AppPalette.ink,
             size: 48,
           ),
         ),
@@ -237,7 +238,7 @@ class _LocationPickerMap extends StatelessWidget {
     return SizedBox(
       height: 360,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadii.lg),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         child: Stack(
           children: [
             FlutterMap(
@@ -258,7 +259,80 @@ class _LocationPickerMap extends StatelessWidget {
                 const OsmAttribution(),
               ],
             ),
+            Positioned(
+              top: AppSpacing.md,
+              left: AppSpacing.md,
+              right: AppSpacing.md,
+              child: Align(alignment: Alignment.topRight, child: overlay),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A paper-white pill floating over the map ("Use my current location").
+class _FloatingMapAction extends StatelessWidget {
+  const _FloatingMapAction({
+    required this.label,
+    required this.busy,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool busy;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        boxShadow: AppColors.of(context).floatingShadow,
+      ),
+      child: Material(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        clipBehavior: Clip.antiAlias,
+        child: Semantics(
+          button: true,
+          enabled: onPressed != null,
+          child: InkWell(
+            onTap: onPressed,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppSizes.touch),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 14, vertical: AppSpacing.sm),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(Icons.my_location_outlined,
+                            size: 20, color: scheme.onSurface),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge
+                            ?.copyWith(color: scheme.onSurface),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
