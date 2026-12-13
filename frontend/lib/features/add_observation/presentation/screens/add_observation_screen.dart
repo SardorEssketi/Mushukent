@@ -9,6 +9,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/validation/phone_numbers.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../application/add_observation_controller.dart';
 import '../../application/pet_post_draft_controller.dart';
@@ -147,200 +148,223 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
         ),
     ];
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final tones = AppColors.of(context);
+    final rows = [
+      _CreateTypeRow(
+        icon: Icons.photo_camera_outlined,
+        title: strings.catObservation,
+        description: strings.catObservationAddSubtitle,
+        background: scheme.surfaceContainer,
+        tileColor: scheme.surface,
+        iconColor: scheme.onSurface,
+        descriptionColor: scheme.onSurfaceVariant,
+        onTap: () => unawaited(_startCatPost('observation')),
+      ),
+      _CreateTypeRow(
+        icon: Icons.favorite_outline_rounded,
+        title: strings.needsHelp,
+        description: strings.needsHelpCreateSubtitle,
+        background: tones.help.tint,
+        tileColor: tones.help.solid,
+        iconColor: tones.help.onSolid,
+        descriptionColor: tones.bodyText,
+        onTap: () => unawaited(_startCatPost('needs_help')),
+      ),
+      _CreateTypeRow(
+        icon: Icons.search_outlined,
+        title: strings.lostPet,
+        description: strings.lostPetAlertSubtitle,
+        background: tones.lost.tint,
+        tileColor: tones.lost.solid,
+        iconColor: tones.lost.onSolid,
+        descriptionColor: tones.bodyText,
+        onTap: () {
+          _started('lost');
+          unawaited(_openContactRequiredFlow(
+            path: '/add/lost-pet',
+            requirementMessage: strings.phoneNumberRequiredForLostPet,
+          ));
+        },
+      ),
+      _CreateTypeRow(
+        icon: Icons.home_outlined,
+        title: strings.findANewHome,
+        description: strings.findANewHomeSubtitle,
+        background: tones.home.tint,
+        tileColor: tones.home.solid,
+        iconColor: tones.home.onSolid,
+        descriptionColor: tones.bodyText,
+        onTap: () {
+          _started('adoption');
+          unawaited(_openContactRequiredFlow(
+            path: '/add/adoption',
+            requirementMessage: strings.phoneNumberRequiredForAdoption,
+          ));
+        },
+      ),
+    ];
+
+    // Design B: no app bar; the display heading names the page.
     return Scaffold(
-      appBar: AppBar(title: Text(strings.create)),
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-      body: AppContentWidth(
-        maxWidth: AppWidths.wide,
-        child: ListView(
-          padding: EdgeInsets.all(
-              MediaQuery.sizeOf(context).width < AppWidths.compact
-                  ? AppSpacing.lg
-                  : AppSpacing.xl),
-          children: [
-            Text(strings.createInMushukistan,
-                style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              strings.chooseShareType,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            LayoutBuilder(builder: (context, constraints) {
-              final colors = Theme.of(context).colorScheme;
-              final cards = [
-                _CreateActionCard(
-                  icon: Icons.add_a_photo_outlined,
-                  title: strings.catObservation,
-                  description: strings.catObservationAddSubtitle,
-                  accent: colors.primary,
-                  onTap: () => unawaited(_startCatPost('observation')),
+      backgroundColor: scheme.surfaceContainerLowest,
+      body: SafeArea(
+        child: AppContentWidth(
+          maxWidth: AppWidths.wide,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screen, 28, AppSpacing.screen, AppSpacing.xl),
+            children: [
+              Semantics(
+                header: true,
+                child: Text(strings.createInMushukistan,
+                    style: theme.textTheme.displaySmall),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                strings.chooseShareType,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
-                _CreateActionCard(
-                  icon: Icons.volunteer_activism_outlined,
-                  title: strings.needsHelp,
-                  description: strings.needsHelpCreateSubtitle,
-                  accent: colors.secondary,
-                  onTap: () => unawaited(_startCatPost('needs_help')),
-                ),
-                _CreateActionCard(
-                  icon: Icons.search_outlined,
-                  title: strings.lostPet,
-                  description: strings.lostPetAlertSubtitle,
-                  accent: colors.error,
-                  onTap: () {
-                    _started('lost');
-                    unawaited(_openContactRequiredFlow(
-                      path: '/add/lost-pet',
-                      requirementMessage: strings.phoneNumberRequiredForLostPet,
-                    ));
-                  },
-                ),
-                _CreateActionCard(
-                  icon: Icons.home_outlined,
-                  title: strings.findANewHome,
-                  description: strings.findANewHomeSubtitle,
-                  accent: AppPalette.adoption,
-                  onTap: () {
-                    _started('adoption');
-                    unawaited(_openContactRequiredFlow(
-                      path: '/add/adoption',
-                      requirementMessage:
-                          strings.phoneNumberRequiredForAdoption,
-                    ));
-                  },
-                ),
-              ];
-              if (constraints.maxWidth < AppWidths.readable - AppSpacing.xl) {
+              ),
+              const SizedBox(height: 22),
+              LayoutBuilder(builder: (context, constraints) {
+                if (constraints.maxWidth < AppWidths.readable - AppSpacing.xl) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < rows.length; i++) ...[
+                        if (i > 0) const SizedBox(height: _rowGap),
+                        rows[i],
+                      ],
+                    ],
+                  );
+                }
+                // Wide windows: the same rows, two in a line.
                 return Column(children: [
-                  for (final card in cards) ...[
-                    card.asCompact(),
-                    const SizedBox(height: AppSpacing.md),
+                  for (var row = 0; row < 2; row++) ...[
+                    if (row > 0) const SizedBox(height: _rowGap),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: rows[row * 2]),
+                          const SizedBox(width: _rowGap),
+                          Expanded(child: rows[row * 2 + 1]),
+                        ],
+                      ),
+                    ),
                   ],
                 ]);
-              }
-              return Column(children: [
-                for (var row = 0; row < 2; row++) ...[
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: cards[row * 2]),
-                        const SizedBox(width: AppSpacing.lg),
-                        Expanded(child: cards[row * 2 + 1]),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                ],
-              ]);
-            }),
-            if (drafts.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.xl),
-              Text(strings.continueDraft,
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              for (final draft in drafts) draft,
+              }),
+              if (drafts.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xl),
+                Semantics(
+                  header: true,
+                  child: Text(strings.continueDraft,
+                      style: theme.textTheme.titleMedium),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                for (final draft in drafts) draft,
+                Divider(height: 1, color: scheme.outlineVariant),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _CreateActionCard extends StatelessWidget {
-  const _CreateActionCard({
+const _rowGap = 10.0;
+
+/// One post type of the chooser (B-Create): a radius 18 row with a 52 px icon
+/// tile, the title, a hint and a chevron. The status rows are tinted; the
+/// colour always comes with the title and the icon.
+class _CreateTypeRow extends StatelessWidget {
+  const _CreateTypeRow({
     required this.icon,
     required this.title,
     required this.description,
-    required this.accent,
+    required this.background,
+    required this.tileColor,
+    required this.iconColor,
+    required this.descriptionColor,
     required this.onTap,
-    this.compact = false,
   });
 
   final IconData icon;
   final String title;
   final String description;
-  final Color accent;
+  final Color background;
+  final Color tileColor;
+  final Color iconColor;
+  final Color descriptionColor;
   final VoidCallback onTap;
-
-  /// Phones get a one-handed horizontal tile; wide layouts get a grid card.
-  final bool compact;
-
-  _CreateActionCard asCompact() => _CreateActionCard(
-        icon: icon,
-        title: title,
-        description: description,
-        accent: accent,
-        onTap: onTap,
-        compact: true,
-      );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final badge = DecoratedBox(
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadii.md),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Icon(icon, color: accent, size: 28),
-      ),
-    );
-    final text = [
-      Text(title, style: theme.textTheme.titleMedium),
-      const SizedBox(height: AppSpacing.xs),
-      Text(
-        description,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    ];
+    final scheme = theme.colorScheme;
     return Semantics(
       button: true,
       label: title,
-      child: AppCard(
-        onTap: onTap,
-        child: compact
-            ? Row(
-                children: [
-                  badge,
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: text,
-                    ),
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: tileColor,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ],
-              )
-            : ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 138),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    badge,
-                    const SizedBox(height: AppSpacing.lg),
-                    ...text,
-                  ],
+                  child: Icon(icon, size: 26, color: iconColor),
                 ),
-              ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(color: scheme.onSurface),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        description,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(fontSize: 14, color: descriptionColor),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-/// A "Continue draft" card plus its "Delete draft" action, shared by all types.
+/// One unfinished draft as a hairline row: its label, Continue and Delete.
 class _DraftEntry extends ConsumerWidget {
   const _DraftEntry({
     required this.label,
@@ -357,52 +381,60 @@ class _DraftEntry extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(appStringsProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppCard(
-          child: LayoutBuilder(builder: (context, constraints) {
-            final content = Row(children: [
-              const Icon(Icons.edit_note_outlined),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Icon(Icons.edit_note_outlined, color: scheme.onSurface),
               const SizedBox(width: AppSpacing.md),
-              Expanded(child: Text(label)),
-            ]);
-            final action = FilledButton.tonal(
-              onPressed: onContinue,
-              child: Text(strings.continueAction),
-            );
-            if (constraints.maxWidth < AppWidths.compact) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  content,
-                  const SizedBox(height: AppSpacing.md),
-                  action,
-                ],
-              );
-            }
-            return Row(children: [Expanded(child: content), action]);
-          }),
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ]),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              children: [
+                TextButton.icon(
+                  style: AppButtonStyles.small(context),
+                  onPressed: () async {
+                    final shouldDelete = await _confirmDeleteDraft(
+                        context, strings, deleteMessage);
+                    if (!shouldDelete) return;
+                    onDelete();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(strings.draftDeleted)),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.delete_outline, size: 20),
+                  label: Text(strings.deleteDraft),
+                ),
+                FilledButton.tonal(
+                  style: AppButtonStyles.small(context),
+                  onPressed: onContinue,
+                  child: Text(strings.continueAction),
+                ),
+              ],
+            ),
+          ],
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: () async {
-              final shouldDelete =
-                  await _confirmDeleteDraft(context, strings, deleteMessage);
-              if (!shouldDelete) return;
-              onDelete();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(strings.draftDeleted)),
-                );
-              }
-            },
-            icon: const Icon(Icons.delete_outline),
-            label: Text(strings.deleteDraft),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
