@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/lifecycle/app_resume.dart';
 import '../../../core/network/mushukistan_api.dart';
+import '../../../core/theme/app_design_tokens.dart';
 import '../../../core/widgets/app_surface.dart';
 import '../data/notification_api.dart';
 import 'notification_strings.dart';
@@ -222,6 +223,9 @@ class _NotificationCenterScreenState
   Widget build(BuildContext context) {
     listenForStaleResume(ref, () => unawaited(_revalidate()));
     final copy = ref.watch(notificationStringsProvider);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = AppColors.of(context);
     return Scaffold(
       appBar: AppBar(
         leading: const DetailBackButton(),
@@ -234,57 +238,116 @@ class _NotificationCenterScreenState
             if (_items.any((item) => item.readAt == null))
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _markAll,
-                  child: Text(copy.get('mark_all')),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                  child: TextButton(
+                    onPressed: _markAll,
+                    child: Text(copy.get('mark_all')),
+                  ),
                 ),
               ),
             for (final entry in _items)
-              ListTile(
-                leading: Icon(
-                  switch (entry.kind) {
-                    'nearby_lost_pet' => Icons.pets_outlined,
-                    'publication_removed' => Icons.remove_circle_outline,
-                    _ => Icons.chat_bubble_outline,
-                  },
-                ),
-                title: Text(
-                  copy.forEntry(entry),
-                  style: entry.readAt == null
-                      ? const TextStyle(fontWeight: FontWeight.bold)
+              // A lost pet nearby is a tinted alert row; the rest are hairline
+              // rows. Unread is the bold title plus the accent dot.
+              Padding(
+                padding: entry.kind == 'nearby_lost_pet'
+                    ? const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.screen, vertical: AppSpacing.xs)
+                    : EdgeInsets.zero,
+                child: ListTile(
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: entry.kind == 'nearby_lost_pet'
+                        ? AppSpacing.md
+                        : AppSpacing.screen,
+                    vertical: AppSpacing.xs,
+                  ),
+                  tileColor: entry.kind == 'nearby_lost_pet'
+                      ? colors.lost.tint
                       : null,
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (copy.quote(entry) case final quote?)
+                  shape: entry.kind == 'nearby_lost_pet'
+                      ? RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.card),
+                        )
+                      : Border(
+                          bottom: BorderSide(color: scheme.outlineVariant),
+                        ),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: entry.kind == 'nearby_lost_pet'
+                          ? colors.lost.solid
+                          : scheme.surfaceContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      switch (entry.kind) {
+                        'nearby_lost_pet' => Icons.pets_outlined,
+                        'publication_removed' => Icons.remove_circle_outline,
+                        _ => Icons.chat_bubble_outline,
+                      },
+                      size: 20,
+                      color: entry.kind == 'nearby_lost_pet'
+                          ? colors.lost.onSolid
+                          : scheme.onSurface,
+                    ),
+                  ),
+                  title: Text(
+                    copy.forEntry(entry),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: entry.readAt == null
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (copy.quote(entry) case final quote?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2, bottom: 2),
+                          child: Text(
+                            quote,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium
+                                ?.copyWith(color: colors.bodyText),
+                          ),
+                        ),
                       Padding(
-                        padding: const EdgeInsets.only(top: 2, bottom: 2),
+                        padding: const EdgeInsets.only(top: 2),
                         child: Text(
-                          quote,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurface),
+                          '${MaterialLocalizations.of(context).formatMediumDate(entry.createdAt.toLocal())} '
+                          '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(entry.createdAt.toLocal()))}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: entry.kind == 'nearby_lost_pet'
+                                ? colors.bodyText
+                                : scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    Text(
-                      '${MaterialLocalizations.of(context).formatMediumDate(entry.createdAt.toLocal())} '
-                      '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(entry.createdAt.toLocal()))}',
-                    ),
-                  ],
+                    ],
+                  ),
+                  trailing: _openingId == entry.id
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : entry.readAt == null
+                          ? Container(
+                              key: ValueKey('notification-unread-${entry.id}'),
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: colors.accent,
+                                shape: BoxShape.circle,
+                              ),
+                            )
+                          : null,
+                  onTap: () => _open(entry),
                 ),
-                trailing: _openingId == entry.id
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : entry.readAt == null
-                        ? Icon(Icons.circle,
-                            size: 10,
-                            color: Theme.of(context).colorScheme.primary)
-                        : null,
-                onTap: () => _open(entry),
               ),
             if (_loaded && _items.isEmpty)
               Padding(
@@ -302,7 +365,11 @@ class _NotificationCenterScreenState
                   child: Text(copy.get('error')),
                 ),
               ),
-            if (_loading) const Center(child: CircularProgressIndicator()),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: Center(child: CircularProgressIndicator()),
+              ),
             if (_cursor != null && !_loading)
               Center(
                 child: TextButton(

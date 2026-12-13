@@ -35,22 +35,27 @@ class _RemovalNoticeSheet extends ConsumerWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xl),
+            AppSpacing.screen, 0, AppSpacing.screen, AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(copy.forEntry(entry), style: theme.textTheme.titleMedium),
+            Text(copy.forEntry(entry), style: theme.textTheme.titleLarge),
             if (title != null && title.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
                 '«$title»',
                 key: const ValueKey('removed-title'),
-                style: theme.textTheme.bodyLarge,
+                style: theme.textTheme.bodyLarge
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            Text(copy.get('removed_body')),
+            Text(
+              copy.get('removed_body'),
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: AppColors.of(context).bodyText),
+            ),
             if (reason != null) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(

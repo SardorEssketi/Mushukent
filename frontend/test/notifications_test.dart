@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
+import 'package:mushukistan_frontend/core/theme/app_design_tokens.dart';
+import 'package:mushukistan_frontend/core/theme/app_theme.dart';
 import 'package:mushukistan_frontend/features/comments/presentation/screens/comments_screen.dart';
 import 'package:mushukistan_frontend/features/notifications/data/notification_api.dart';
 import 'package:mushukistan_frontend/features/notifications/presentation/notification_center_screen.dart';
@@ -355,6 +357,70 @@ void main() {
     // The fake has no lost pet, so the target is reported as unavailable.
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(client.markReadCalls, 1);
+  });
+
+  testWidgets('unread is a bold title plus an accent dot; a lost pet is tinted',
+      (tester) async {
+    const dot =
+        ValueKey('notification-unread-11111111-1111-1111-1111-111111111111');
+    for (final theme in [AppTheme.light, AppTheme.dark]) {
+      final client = _NotificationClient(item: {
+        'id': '11111111-1111-1111-1111-111111111111',
+        'kind': 'nearby_lost_pet',
+        'actor_name': null,
+        'target_kind': 'lost_pet',
+        'target_id': '22222222-2222-2222-2222-222222222222',
+        'comment_id': null,
+        'created_at': '2026-11-01T12:00:00Z',
+      });
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(ProviderScope(
+        key: ValueKey(theme.brightness),
+        overrides: [
+          notificationApiProvider.overrideWithValue(NotificationApi(client)),
+          mushukistanApiProvider
+              .overrideWithValue(MushukistanApi(client: client)),
+        ],
+        child: MaterialApp(
+          theme: theme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: const NotificationCenterScreen(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final colors = theme.extension<AppColors>()!;
+      final title = tester.widget<Text>(find.text(
+          'A lost pet was reported near your last authorized location'));
+      expect(title.style?.fontWeight, FontWeight.w700);
+      expect(
+        (tester.widget<Container>(find.byKey(dot)).decoration! as BoxDecoration)
+            .color,
+        colors.accent,
+      );
+      expect(tester.widget<ListTile>(find.byType(ListTile)).tileColor,
+          colors.lost.tint);
+      expect(tester.takeException(), isNull);
+
+      // Read: the dot goes and the title is regular weight.
+      await tester.tap(find.byType(TextButton).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(dot), findsNothing);
+      expect(
+        tester
+            .widget<Text>(find.text(
+                'A lost pet was reported near your last authorized location'))
+            .style
+            ?.fontWeight,
+        FontWeight.w400,
+      );
+    }
   });
 
   testWidgets('bell hides zero and bounds large unread counts', (tester) async {
