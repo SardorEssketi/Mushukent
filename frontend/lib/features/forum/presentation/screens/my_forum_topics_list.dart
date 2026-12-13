@@ -34,7 +34,7 @@ class MyForumTopicsList extends ConsumerWidget {
                   title: strings.get('my_topics_empty'),
                   action: FilledButton.icon(
                     onPressed: () => context.push('/forum/new'),
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(Icons.add_rounded),
                     label: Text(strings.get('create')),
                   ),
                 ),
@@ -72,9 +72,13 @@ class _Topics extends ConsumerWidget {
     final showMore = list.hasMore || list.loadMoreError != null;
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.screen, vertical: AppSpacing.xs),
       itemCount: list.items.length + (showMore ? 1 : 0),
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+      // Hairlines between topics, as in the Forum tab.
+      separatorBuilder: (_, index) => index + 1 == list.items.length
+          ? const SizedBox(height: AppSpacing.md)
+          : const Divider(height: 1),
       itemBuilder: (context, index) {
         if (index == list.items.length) {
           return Center(

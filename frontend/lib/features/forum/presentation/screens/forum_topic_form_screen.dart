@@ -13,6 +13,7 @@ import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
@@ -178,7 +179,8 @@ class _ForumTopicCreateScreenState
             // UX-15: an error goes away as soon as its field is fixed.
             autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.xl),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screen, vertical: AppSpacing.lg),
               children: [
                 ForumCategoryField(
                   key: ValueKey('${draft.publicationId}:category'),
@@ -202,7 +204,7 @@ class _ForumTopicCreateScreenState
                   ),
                   validator: (value) => validateForumTitle(strings, value),
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: AppSpacing.md),
                 TextFormField(
                   key: ValueKey('${draft.publicationId}:body'),
                   enabled: !locked,
@@ -221,57 +223,64 @@ class _ForumTopicCreateScreenState
                   validator: (value) => validateForumBody(strings, value),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                Text(strings.get('photos'),
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: AppSpacing.md),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
+                FormSection(
+                  title: strings.get('photos'),
                   children: [
-                    for (var index = 0; index < draft.photos.length; index++)
-                      Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.memory(
-                              draft.photos[index].bytes,
-                              width: 92,
-                              height: 92,
-                              fit: BoxFit.cover,
-                            ),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        for (var index = 0;
+                            index < draft.photos.length;
+                            index++)
+                          Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadii.photo),
+                                child: Image.memory(
+                                  draft.photos[index].bytes,
+                                  width: 92,
+                                  height: 92,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                right: 0,
+                                top: 0,
+                                child: PhotoRemoveButton(
+                                  position: index + 1,
+                                  total: draft.photos.length,
+                                  strings: appStrings,
+                                  onPressed: locked
+                                      ? null
+                                      : () => _draft.removePhotoAt(index),
+                                ),
+                              ),
+                            ],
                           ),
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: PhotoRemoveButton(
-                              position: index + 1,
-                              total: draft.photos.length,
-                              strings: appStrings,
-                              onPressed: locked
-                                  ? null
-                                  : () => _draft.removePhotoAt(index),
-                            ),
+                        if (draft.photos.length < forumTopicMaxPhotos)
+                          FilledButton.tonalIcon(
+                            onPressed: locked || _picking
+                                ? null
+                                : () => unawaited(_pickPhotos()),
+                            style: AppButtonStyles.small(context),
+                            icon:
+                                const Icon(Icons.add_photo_alternate_outlined),
+                            label: Text(strings.get('add_photos').replaceAll(
+                                '{count}', '${draft.photos.length}')),
                           ),
-                        ],
-                      ),
-                    if (draft.photos.length < forumTopicMaxPhotos)
-                      OutlinedButton.icon(
-                        onPressed: locked || _picking
-                            ? null
-                            : () => unawaited(_pickPhotos()),
-                        icon: const Icon(Icons.add_photo_alternate_outlined),
-                        label: Text(strings
-                            .get('add_photos')
-                            .replaceAll('{count}', '${draft.photos.length}')),
-                      ),
+                      ],
+                    ),
                   ],
                 ),
                 if (error != null) ...[
                   const SizedBox(height: AppSpacing.md),
                   Text(
                     error,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.xl),
@@ -409,7 +418,8 @@ class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
               // UX-15: an error goes away as soon as its field is fixed.
               autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.xl),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screen, vertical: AppSpacing.lg),
                 children: [
                   ForumCategoryField(
                     strings: strings,
@@ -427,7 +437,7 @@ class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
                         InputDecoration(labelText: strings.get('topic_title')),
                     validator: (value) => validateForumTitle(strings, value),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.md),
                   TextFormField(
                     controller: _body,
                     enabled: !_saving,
@@ -444,7 +454,7 @@ class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
                   if (_error != null) ...[
                     const SizedBox(height: AppSpacing.md),
                     Text(_error!,
-                        style: TextStyle(
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: Theme.of(context).colorScheme.error)),
                   ],
                   const SizedBox(height: AppSpacing.xl),
