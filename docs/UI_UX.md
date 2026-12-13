@@ -16,6 +16,7 @@ This document describes every MVP screen in detail, including navigation flows, 
 - Four contribution types: Cat post, Cat needs help, Lost Pet, and Find a new home. Cat records remain internal entities.
 - Fast perceived performance on mid-range Android devices.
 - Accessibility and readability over visual complexity.
+- Visual language: design direction B «Чистый город» (owner decision, 2026-12-13). Photos lead and are cropped to fill; one orange accent used only as a fill; a status colour always comes with a word or an icon. Tokens, type scale, colours and component rules are in `docs/design/DESIGN_SYSTEM.md`; the mockups are in `docs/design/redesign-b/mockups/`. Where a mockup and this document disagree on behaviour, this document wins.
 
 3. Global App Structure
 -----------------------
@@ -34,6 +35,7 @@ The `/leaderboards` link still works.
 3.2 Shared UI Elements
 - App bar on screens that need title/actions.
 - Bottom navigation is visible on main tab roots and hidden after entering a creation workflow. `/add` remains a normal tab with navigation visible.
+- Design B (2026-12-13): the bottom bar is paper white, 72 high, with a hairline on top. The active tab is ink with a filled icon; the others are muted with outline icons. Add is a rounded square without a text label (ink; the accent fill while Add is open and in the dark theme); its name remains as the tooltip and the screen-reader label. The navigation rail (from 720 px, extended from 1100 px) uses the same tokens.
 - Selecting a different tab opens that tab's root route. Returning to a tab does not restore a nested edit or settings screen.
 - Re-tapping the active Feed root scrolls its existing feed to the top; returning to Feed from another tab preserves its scroll position.
 - Consistent cards for cat/post summary.
@@ -280,10 +282,13 @@ The `/leaderboards` link still works.
   - map labels come from the self-hosted `bright-ru` tile set and are Russian in every app language
     (tile data, not app text; `docs/maps/TILES_RUNBOOK.md`),
   - compact floating layer control with a count when filters differ from the default; manual refresh sits in the layer sheet,
+  - Design B (2026-12-13): a row of floating layer pills sits at the top beside the round layer button: Cats, Needs help, Lost pets and Places (one pill for all place layers). Each pill switches its layer at once; the layer sheet stays for the full list. There is no search field on the map.
+  - Design B (2026-12-13): cats, needs-help posts and lost pets are round photo pins (44 px, white ring; amber ring for needs help, red for lost; the selected pin grows to 64 px with a stem). Cat pins show the cover photo the map data already carries; lost-pet pins show an icon because the map data has no photo. Publication clusters are black circles with a white count; places are small grey dots that enlarge and show their category icon when selected. Tap targets, marker names and clustering are unchanged.
   - legible crosshair recenter control that requests location only after a tap,
   - compact icon markers with round animal and rounded-square place shapes; alert markers use stronger fills,
   - zoom-aware category clusters with counts inside their marker body,
   - compact marker previews with clear actions and a bounded width on wide screens; a cat or Lost Pet preview shows the post's photo, name, date, author, text and counts, and opens the post when tapped.
+  - Design B (2026-12-13): the cat or Lost Pet preview is a floating card over the map (photo on the left, uppercase status line, title, date and author, text, counts, one compact action) without a dimmed backdrop; a tap outside closes it. The place preview stays a bottom sheet.
 - Visibility:
   - cats appear on the map only when their latest public observation is within the last 10 days.
 - older cats remain available through Feed posts.
@@ -312,6 +317,7 @@ The `/leaderboards` link still works.
 - Purpose: choose what kind of cat update or help to share.
 - Layout:
 - A short introduction sits above four compact, fully tappable action cards: Cat post, Cat needs help, Lost Pet, and Find a new home.
+- Design B (2026-12-13): the screen has no app bar. A large heading («Что добавим?» / "What shall we add?" / «Nima qoʻshamiz?») and one muted line sit above four large rows, each with an icon tile, the title, a one-line hint and a chevron: the Cat post row is grey, Cat needs help amber-tinted, Lost Pet red-tinted, Find a new home green-tinted. Draft entries are hairline rows under their heading.
 - Cards form a centered 2-by-2 grid on wide screens and one column on compact screens. Icons and restrained accents distinguish the types; Lost Pet has the strongest urgency cue.
 - An existing ordinary-post draft appears in a separate continuation section with Continue and Delete draft actions, not as a fifth creation type. Its card says what it is and how many photos it holds («Черновик: пост о кошке, 3 фото», «Черновик: кошке нужна помощь, без фото») instead of «Статус черновика» (UX-17). Drafts stay in memory only; a reload or a closed app loses them.
 - The Add tab lets the user choose a post type.
@@ -400,6 +406,7 @@ The `/leaderboards` link still works.
 - Center the gallery, title, location/contact tiles, information, owner actions, and comments in a readable column bounded by AppWidths.readable; compact screens use normal page padding.
 - Keep Edit secondary and Delete clearly destructive. Put Report in the app-bar overflow menu.
 - Share (PLAN_BATCH3B 0.3): a share icon in the app bar of the Cat post (public ones, Needs help
+  Design B (2026-12-13): on phones the Lost Pet, rehoming and Cat-needs-help pages have no app bar: Back, Share and the ⋮ menu are round white buttons over the photo and scroll away with it. These pages show the photo at full width, the status badge with the date, the name as a large heading, the text, hairline detail rows, and a bottom bar pinned to the screen with the contact action (or the owner action). Tablet and desktop keep the app bar.
   included), Lost Pet (while missing), rehoming (while not resolved) and Forum topic pages opens the
   system share sheet with a short text and the public link `https://<site>/<path>/<id>?src=share`
   («Пропал(а) {кличка}. Помогите найти:», «{кличка} ищет дом:», ««{тема}» на форуме Mushukistan:»,
@@ -428,16 +435,17 @@ The `/leaderboards` link still works.
 - Purpose: browse recent Cat posts, Cat needs help requests, Lost Pets, and rehoming posts.
 - Layout:
   - one lazy scrolling column, nearly full width on mobile (12px gutter, 16px from 560px) and centered at a readable maximum width on tablet/web; the header aligns with that column.
-  - compact header: the Mushukistan paw and wordmark on phones, or the localized Feed title when the navigation rail already shows the brand; a trophy button that opens the Leaderboard (for everyone), then the notification bell for signed-in users, Login for guests.
+  - compact header: the «Mushukistan.» wordmark with an accent dot on phones, or the localized Feed title when the navigation rail already shows the brand; a trophy button that opens the Leaderboard (for everyone), then the notification bell for signed-in users, Login for guests.
   - horizontal, scrollable filters directly under the header: Recent, Popular, Cat needs help, Lost pets, and Adoption on mobile and desktop; Recent is visibly selected by default. The compact guest welcome card «Что здесь можно делать» follows the filters: one line each for the Map, the Forum («Форум — задайте вопрос или помогите советом», UX-04), Add, Lost pets and Adoption, then Create account.
   - tapping the selected filter keeps it selected.
   - Popular alone shows compact Today, Month, All time period chips.
-  - each feed card has an author/date header, bounded media frame, compact body, and icon/count actions on a subtle shared surface. The header ends with a ⋮ actions menu holding the same actions as the publication's detail page (owner: Edit, Delete; others: Report and, on others' Cat posts, Save / Remove from saved; moderators also Remove, and History on Cat posts); it renders nothing when the viewer has no action.
+  - each feed card has an author/date header, full-width photo with no card frame, an actions row (like, comments, share, and save where saving is allowed; View on Map on the right for Cat needs help and Lost Pet), then the title and text. The header ends with a ⋮ actions menu holding the same actions as the publication's detail page (owner: Edit, Delete; others: Report and, on others' Cat posts, Save / Remove from saved; moderators also Remove, and History on Cat posts); it renders nothing when the viewer has no action.
   - a card that stays at least half on screen for one second counts as a view of its post (ADR-0024). Feed cards and post pages show the latest view count the app received, without reloading; post pages show it at the end of the comments/likes bar.
-  - media uses a contained (never cropped) image in a fixed frame: 0.9 of the card width on phones (at most 380px) and at most 420px on tablet/web. A softly blurred, dimmed copy of the same photo fills any remaining space; failed images keep the neutral frame and icon. Multiple photos have a count and compact previous/next controls (36px visual, 48px target). Only touch swipes change photos; mouse-wheel and trackpad scrolling over a photo scrolls the page (photos change with the arrows), and the detail gallery shows its arrows at every width.
+  - media is cropped to fill (design B, 2026-12-13; the earlier contained photo with a blurred backdrop is gone): a square, full-bleed frame on phones (at most 420px high), and a frame with 16px corners inside the centred column on tablet/web; failed images keep the neutral frame and icon. Multiple photos have a count and compact previous/next controls (36px visual, 48px target). Only touch swipes change photos; mouse-wheel and trackpad scrolling over a photo scrolls the page (photos change with the arrows), and the detail gallery shows its arrows at every width.
 - Post card contents:
   - author avatar/name with initials fallback and publication date; tapping the author opens their public profile.
-  - ordinary Cat posts remain neutral, showing a useful cat name and note without a kind badge; Cat needs help uses a calm semantic badge and top accent, and adds View on Map beside likes and comments when its location lies inside the Map area (the action is hidden otherwise); it opens the Map centered on the post coordinates with a tertiary focus ring.
+  - ordinary Cat posts remain neutral, showing a useful cat name and note without a kind badge; Cat needs help uses a tinted status badge, and adds View on Map beside likes and comments when its location lies inside the Map area (the action is hidden otherwise); it opens the Map centered on the post coordinates with a tertiary focus ring.
+  - Design B (2026-12-13): the view count sits in the muted author line next to the date. A liked heart is filled with the accent colour. Status posts carry a status badge by the title (solid red for Lost Pet, tinted for the others).
   - Lost Pet uses a restrained error accent and badge, pet name, additional information, comments, and View on Map; it opens the Map centered on the last-seen coordinates with the pet's focus ring.
   - View on Map (Lost Pet and Cat needs help) is shown only for a supported location: finite coordinates inside the Map's Tashkent bounds (`tashkentMapBounds`, edges inclusive), checked by the shared `mapSupportedLocation()`. Missing, malformed (parsed as 0,0), non-finite, or outside locations hide the action. The Map itself ignores an unsupported deep-link focus and keeps its default view instead of clamping it to the boundary, so it never marks a different place. An already open Map moves to a newly requested supported location; repeating the identical request after panning away does not recenter it (known limitation: the Map route keeps one page per path).
   - Adoption/Rehoming uses a tertiary accent and badge, pet name, additional information, and comments.
@@ -503,7 +511,7 @@ The `/leaderboards` link still works.
   opens the Forum tab of Your activity in Profile (UX-01); the app bar has a «Правила сообщества» button that opens the
   public page `/community-guidelines` in an in-app browser view, the browser if that is not
   available, and a snackbar if neither opens):
-  - a short subtitle;
+  - design B (2026-12-13): the page has no app bar; the title «Форум» is a large heading in the page and the two buttons («Мои темы», «Правила сообщества») are round grey buttons to its right. The subtitle is no longer shown. Topics are rows separated by hairlines (title, two-line preview, a muted line with author, category, replies and time, an optional photo thumbnail); a pinned topic has a small «ЗАКРЕПЛЕНО» label. There is no forum search.
   - horizontal category chips: «Все», «Здоровье и ветеринары», «Питание и уход», «Поведение и
     воспитание», «Уличные кошки», «О Мушукистане»; right after «Все», a «Без ответов» toggle (UX-07)
     that combines with the selected category: topics nobody but their author has answered, newest
@@ -553,6 +561,7 @@ The `/leaderboards` link still works.
 - Layout:
   - two-option segmented control: Active and Popular
   - compact period selector: Day, Week, Month, All time; Month is the default
+  - Design B (2026-12-13): the period selector is a row of chips; all entries form one hairline list, the first three with a small rank badge and a taller row; the signed-in user's own row has a grey fill and the word «вы» / "you" / «siz».
   - modest emphasis for the top three users, followed by a clean list for later ranks; the board shows the top 10
   - show avatar, name, rank, and only the metric used for that ranking: posts for Active, likes for Popular
 - Interactions:
@@ -564,8 +573,11 @@ The `/leaderboards` link still works.
 5.15 User Profile Screen (Self)
 - Purpose: manage personal profile and view contribution stats.
 - Layout:
-  - shared profile summary surface with large avatar, display name, short bio, and secondary owner-only email, phone, and Telegram details.
+  - shared profile summary surface with large avatar, display name, short bio,. Email, phone and Telegram are not shown on the profile; they stay in Edit profile and Settings (owner decision, 2026-12-13).
   - compact stats: posts, likes received, comments. Posts and Comments open their existing activity screens and carry a small open-arrow icon so they read as tappable; Likes received is static. The comments number is the number of comments the list shows (E2E-09); a forum reply in that list says «Форум: «тема»» before its date. The posts label agrees with the number ("1 пост", "3 поста", "5 постов"; "1 post").
+  - Design B (2026-12-13): the header shows the display name (the app has no @handle) with Edit profile and Settings icon buttons. Under the summary are two short buttons, «Редактировать» and «Сохранённые» (their screen-reader names are the full «Редактировать профиль» and «Сохранённые посты»).
+  - Design B (2026-12-13): below them, tabs per publication type (Cat posts, Cat needs help, Lost pets, Rehoming) with counts sit over a 3-column photo grid; this replaces the list of «Мои …» rows. A tab shows at most nine tiles and a See all link into the matching tab of Your activity; a tile opens the publication. The count is the number of loaded items («50+» when there are more). The grid loads the existing own-posts, own lost pets and own rehoming posts lists when the profile opens.
+  - Design B (2026-12-13): a hairline list under the grid keeps the other entries: Your posts and listings (also the way to My forum topics), Adoption guide, Feedback (Beta), Moderation reports (moderators only), Support the app, and Log out. Support and Log out are no longer in the app bar.
   - Your activity section: My cat posts, My Cat needs help posts, My lost pets, My rehoming posts
     and My forum topics (tab «Форум», `?tab=forum`; UX-01).
     Its row («Ваши посты и объявления» / "Your posts and listings") opens `/profile/activity` with one tab per list; opened without `?tab=`, the screen
@@ -592,7 +604,7 @@ The `/leaderboards` link still works.
 - Purpose: view another contributor.
 - Layout:
   - same identity and stats surface as the self profile, with name, avatar, short public bio, posts, likes received, and comments. No email, phone, Telegram, language, or account internals appear.
-  - Recent posts shows up to four current Feed post cards and a See all action to the existing posts screen; comments open from the stat. Signed-in viewers load the preview with their session, so like and saved state on those cards are their own and a blocked pair sees no posts (docs/BLOCKING.md).
+  - Recent posts shows up to six posts as a 3-column photo grid (design B, 2026-12-13; formerly four Feed cards) and a See all action to the existing posts screen; comments open from the stat. Signed-in viewers load the preview with their session, so like and saved state on those cards are their own and a blocked pair sees no posts (docs/BLOCKING.md).
   - on wide screens, the summary stays fixed in the left column while the recent-post list scrolls within the available viewport height; compact screens use one vertical page scroll.
   - Report and Block appear in the app bar overflow menu. The menu offers Block or Unblock depending on whether the viewer has blocked the user; both confirm with a snackbar. Blocked accounts are listed under Settings > Blocked users with an Unblock action. On a blocked user's profile the recent-posts section says «Вы заблокировали этого пользователя. Его публикации и комментарии от вас скрыты.» with an «Разблокировать» button, instead of «Постов пока нет.» under the post counter (E2E-12).
   - one column on phones; on wide screens, identity/stats and recent posts sit side by side within AppWidths.wide.
