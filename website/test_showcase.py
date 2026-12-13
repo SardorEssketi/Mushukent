@@ -35,21 +35,19 @@ class ShowcaseTest(unittest.TestCase):
                     # The app navigation ends on a white surface, not Android's black bar.
                     self.assertGreater(sum(image.convert("RGB").getpixel((image.width // 2, image.height - 3))), 700)
 
-    def test_identity_regions_and_unapproved_photo_are_opaque(self):
-        # Inner rectangles within the full-size covers, expressed after 1/2 resize
-        # and the 104px status crop. Text/photo detail must not survive encoding.
-        patches = {
-            "profile": [(200, 157, 330, 161), (190, 204, 350, 208), (70, 179, 126, 196)],
-            "feed": [(130, 124, 299, 127), (130, 809, 225, 812),
-                     (63, 126, 89, 153), (64, 813, 87, 835), (150, 900, 390, 960)],
-            "leaderboard": [(195, 271, 338, 276), (195, 380, 295, 384), (190, 489, 315, 493)],
-        }
-        for name, regions in patches.items():
-            with Image.open(ROOT / f"src/screenshots/app-{name}-540.webp") as image:
-                for box in regions:
-                    patch = image.convert("RGB").crop(box)
-                    for low, high in patch.getextrema():
-                        self.assertLessEqual(high - low, 8, (name, box))  # lossy WebP quantization
+    def test_published_captures_are_the_reviewed_demo_data_set(self):
+        # Recipe 2 publishes captures of a local stack with demo accounts and
+        # generated pictures, so it has no redaction covers. Captures with real
+        # users or photographs need a new recipe (and covers) and a new review.
+        review = json.loads((ROOT / "src/screenshots/publication.json").read_text())
+        self.assertEqual(review["recipe_version"], 2)
+        self.assertEqual(review["source_size"], [1170, 2397])
+        self.assertIn("Demo accounts and generated placeholder cat pictures only",
+                      review["publication_review"])
+        self.assertEqual(set(review["source_sha256"]), {"map", "feed", "leaderboard", "profile"})
+        for content in CONTENT.values():
+            for name, _title, _caption, alt in content["screens"]:
+                self.assertNotRegex(alt, "concealed|скрыты|yashirilgan", name)
 
     def test_localized_showcase_is_complete_without_javascript(self):
         for lang, content in CONTENT.items():
