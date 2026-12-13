@@ -2387,6 +2387,13 @@ class AppStrings {
         _ => '$count ${count == 1 ? 'like' : 'likes'}',
       };
 
+  /// Marks the signed-in user's own row in the leaderboard.
+  String get leaderboardYou => switch (this) {
+        _UzbekStrings() => 'siz',
+        _RussianStrings() => 'вы',
+        _ => 'you',
+      };
+
   /// Russian noun form for [count]: one (1, 21, 101), few (2-4, 22-24) or
   /// many (0, 5-20, 25, 111-114).
   static String _russianPlural(int count, String one, String few, String many) {
