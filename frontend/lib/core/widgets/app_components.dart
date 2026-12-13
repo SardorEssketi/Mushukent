@@ -293,7 +293,11 @@ class PhotoPin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final ring = status == null ? Colors.white : colors.tone(status!).solid;
+    // A selected pin without a status gets an ink ring and stem: white would be
+    // lost on the light map tiles.
+    final ring = status != null
+        ? colors.tone(status!).solid
+        : (selected ? AppPalette.ink : Colors.white);
     final diameter = selected ? selectedSize : size;
     final circle = Container(
       width: diameter,
