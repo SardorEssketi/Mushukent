@@ -885,14 +885,18 @@ class PublicationEngagementBar extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-        child: Row(
+        // The link drops to its own line when large counts, a long
+        // translation or a large system font leave no room beside them.
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             // The targets keep their padding; shift them so the first icon
             // lines up with the text above.
             Transform.translate(
               offset: const Offset(-10, 0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (likeCount != null)
                     _EngagementButton(
@@ -917,15 +921,7 @@ class PublicationEngagementBar extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing != null)
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: trailing!,
-                ),
-              )
-            else
-              const Spacer(),
+            if (trailing != null) trailing!,
           ],
         ),
       ),
