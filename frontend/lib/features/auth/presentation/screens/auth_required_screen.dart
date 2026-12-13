@@ -44,10 +44,21 @@ class AuthRequiredScreen extends ConsumerWidget {
                   // A page opened by its address parks here while a stored session is checked:
                   // a signed-in user must not read "Account required" meanwhile (E2E-13).
                   if (!checkingSession) ...[
-                    Icon(
-                      Icons.lock_outline,
-                      size: 44,
-                      color: Theme.of(context).colorScheme.primary,
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color:
+                              Theme.of(context).colorScheme.surfaceContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.lock_outline,
+                          size: 32,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(

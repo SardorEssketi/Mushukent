@@ -1,13 +1,14 @@
-// The Posts and Comments counts on the profile card open lists, so they carry
-// an "open" arrow; the Likes received count is static and does not.
+// The Posts and Comments counts in the profile header open lists, so they are
+// buttons; the Likes received count is static and is not.
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mushukistan_frontend/core/localization/app_strings.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/features/profile/presentation/widgets/profile_components.dart';
 
 void main() {
-  testWidgets('tappable stats show an open icon and stay the same height',
+  testWidgets('tappable stats are buttons, sit in one row and open lists',
       (tester) async {
     var postsTaps = 0;
     var commentsTaps = 0;
@@ -28,26 +29,21 @@ void main() {
         ),
       ),
     ));
-    final icons = find.byKey(const ValueKey('profile-stat-open-icon'));
-    expect(icons, findsNWidgets(2));
+    final handle = tester.ensureSemantics();
+    bool isButton(String value) => tester
+        .getSemantics(find.text(value))
+        .getSemanticsData()
+        .hasAction(SemanticsAction.tap);
+    expect(isButton('4'), isTrue);
+    expect(isButton('2'), isTrue);
+    expect(isButton('7'), isFalse);
+    handle.dispose();
 
-    // Icons sit on the Posts and Comments tiles, not on Likes received.
-    final likes = tester.getRect(find.text('7'));
-    for (final rect in icons
-        .evaluate()
-        .map((e) => tester.getRect(find.byWidget(e.widget)))) {
-      expect((rect.center.dx - likes.center.dx).abs(), greaterThan(60));
-    }
-
-    final heights = [
-      for (final value in ['4', '7', '2'])
-        tester
-            .getSize(find
-                .ancestor(of: find.text(value), matching: find.byType(Material))
-                .first)
-            .height,
+    // The three counts share one row, next to the avatar.
+    final tops = [
+      for (final value in ['4', '7', '2']) tester.getTopLeft(find.text(value)).dy,
     ];
-    expect(heights.toSet(), hasLength(1));
+    expect(tops.toSet(), hasLength(1));
 
     await tester.tap(find.text('4'));
     await tester.tap(find.text('2'));

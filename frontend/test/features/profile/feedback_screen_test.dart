@@ -80,7 +80,9 @@ void main() {
     ));
     await tester.pumpAndSettle();
     if (openFeedback) {
-      await tester.scrollUntilVisible(find.text(_entryTitle(language)), 200);
+      // The page list; the publication tabs are a scrollable of their own.
+      await tester.scrollUntilVisible(find.text(_entryTitle(language)), 200,
+          scrollable: find.byType(Scrollable).first);
       await tester.ensureVisible(find.text(_entryTitle(language)));
       await tester.pumpAndSettle();
       await tester.tap(find.text(_entryTitle(language)));
@@ -106,7 +108,7 @@ void main() {
     await mount(tester, openFeedback: false);
     expect(find.text('Feedback'), findsOneWidget);
     expect(find.text('Beta'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
     expect(find.byIcon(Icons.rate_review_outlined), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -179,7 +181,7 @@ void main() {
 
     await tester.tap(find.text('Back to Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
   testWidgets('shows progress and ignores repeat taps while sending',
@@ -285,7 +287,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Discard changes'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('feedback-message')), findsNothing);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
   testWidgets('an untouched form closes without a prompt', (tester) async {

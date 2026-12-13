@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/theme/app_theme.dart';
 
 /// Opens the circular crop editor for [source] and returns the cropped
 /// square as PNG bytes, or null when the user cancels.
@@ -273,12 +274,10 @@ class _AvatarCropEditorState extends ConsumerState<AvatarCropEditor> {
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
     final image = _image;
+    // The editor is always dark, whatever the app theme: the photo is the
+    // only bright thing on the screen.
     return Theme(
-      data: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorSchemeSeed: Theme.of(context).colorScheme.primary,
-      ),
+      data: AppTheme.dark,
       child: Builder(builder: (context) {
         return Scaffold(
           backgroundColor: Colors.black,
@@ -359,7 +358,8 @@ class _AvatarCropEditorState extends ConsumerState<AvatarCropEditor> {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(strings.cropHint,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70)),
+            // The state's context is outside the editor's dark theme.
+            style: AppTheme.dark.textTheme.bodySmall),
         Row(children: [
           IconButton(
             tooltip: strings.cropRotate,

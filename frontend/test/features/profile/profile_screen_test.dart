@@ -12,7 +12,7 @@ import 'package:mushukistan_frontend/features/profile/presentation/screens/profi
 import '../../support/fakes.dart';
 
 void main() {
-  testWidgets('profile shows donation before edit and the support card',
+  testWidgets('profile header has edit and settings; the support card opens',
       (tester) async {
     final container = ProviderContainer(
       overrides: [
@@ -53,13 +53,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Moderation reports'), findsNothing);
+    // Design B: the header carries Edit and Settings; Support is a row.
     final appBar = tester.widget<AppBar>(find.byType(AppBar));
-    expect(appBar.actions![0], isA<Tooltip>());
-    expect((appBar.actions![0] as Tooltip).message, 'Support the app');
-    expect(find.widgetWithText(TextButton, 'Support the app'), findsOneWidget);
-    expect((appBar.actions![1] as IconButton).tooltip, 'Edit profile');
+    expect((appBar.actions![0] as IconButton).tooltip, 'Edit profile');
+    expect((appBar.actions![1] as IconButton).tooltip, 'Settings');
 
-    await tester.tap(find.byTooltip('Support the app'));
+    final support = find.byKey(const ValueKey('profile-donate-row'));
+    await tester.ensureVisible(support);
+    await tester.pumpAndSettle();
+    await tester.tap(support);
     await tester.pumpAndSettle();
 
     expect(find.text('Support the app'), findsNWidgets(2));
@@ -100,8 +102,13 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sardor'), findsOneWidget);
+    // The name is in the header and under the avatar.
+    expect(find.text('Sardor'), findsNWidgets(2));
     expect(find.text('Helping neighborhood cats'), findsOneWidget);
+    // Contacts stay in Edit profile and Settings, not on the profile.
+    expect(find.text('owner@example.com'), findsNothing);
+    expect(find.text('+998901234567'), findsNothing);
+    expect(find.textContaining('sardor_cat'), findsNothing);
     expect(find.text('12'), findsOneWidget);
     expect(find.text('45'), findsOneWidget);
     expect(find.text('17'), findsOneWidget);
@@ -118,8 +125,10 @@ void main() {
       expect(find.text(old), findsNothing);
     }
     expect(find.text('Saved posts'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Moderation reports'), findsNWidgets(2));
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.text('Moderation reports'), findsOneWidget);
+    expect(find.text('Support the app'), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-logout')), findsOneWidget);
   });
 
   testWidgets('compact self profile keeps app bar and stats in bounds',
@@ -154,7 +163,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Support the app'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
     expect(find.byTooltip('Edit profile'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -180,7 +189,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Sardor'), findsOneWidget);
+    expect(find.text('Sardor'), findsNWidgets(2));
     expect(find.text('Cat lover'), findsOneWidget);
     expect(find.text('Your posts and listings'), findsOneWidget);
     // Counts are not guessed: they show a dash until the profile arrives.

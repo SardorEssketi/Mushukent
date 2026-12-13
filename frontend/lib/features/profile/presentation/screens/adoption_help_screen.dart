@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/localization/language_controller.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
+import '../../../../core/theme/app_design_tokens.dart';
 
 class AdoptionHelpScreen extends ConsumerWidget {
   const AdoptionHelpScreen({super.key});
@@ -32,7 +33,8 @@ class AdoptionHelpScreen extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screen, AppSpacing.md, AppSpacing.screen, AppSpacing.xxl),
             children: [
               _Notice(text: strings.adoptionHelpDisclaimer),
               const SizedBox(height: 16),
@@ -56,9 +58,7 @@ class AdoptionHelpScreen extends ConsumerWidget {
               const SizedBox(height: 18),
               Text(
                 strings.adoptionOfficialSources,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
               _SourceTile(
@@ -99,8 +99,8 @@ class _Notice extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(8),
+        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadii.card),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -109,14 +109,14 @@ class _Notice extends StatelessWidget {
           children: [
             Icon(
               Icons.info_outline,
-              color: colorScheme.onPrimaryContainer,
+              color: colorScheme.onSurface,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 text,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onPrimaryContainer,
+                      color: AppColors.of(context).bodyText,
                     ),
               ),
             ),
@@ -144,9 +144,9 @@ class _Section extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Material(
-      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
+      color: colorScheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
       child: Padding(
@@ -156,14 +156,12 @@ class _Section extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, color: colorScheme.primary),
+                Icon(icon, color: colorScheme.onSurface),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: theme.textTheme.titleMedium,
                   ),
                 ),
               ],
@@ -189,12 +187,23 @@ class _Bullet extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Icon(Icons.circle, size: 6),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Icon(
+              Icons.circle,
+              size: 6,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(width: 10),
-          Expanded(child: Text(text)),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.of(context).bodyText,
+                  ),
+            ),
+          ),
         ],
       ),
     );

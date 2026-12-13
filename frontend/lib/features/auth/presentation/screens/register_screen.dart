@@ -96,7 +96,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             shrinkWrap: true,
             children: [
               BrandHeader(title: strings.joinMushukistan),
@@ -117,7 +117,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   const Expanded(child: Divider()),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(strings.orRegisterWithEmail),
+                    child: Text(
+                      strings.orRegisterWithEmail,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ),
                   const Expanded(child: Divider()),
                 ],

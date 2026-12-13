@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
 import 'profile_screen.dart';
@@ -72,7 +73,7 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
       appBar: AppBar(title: Text(strings.aboutAccount)),
       body: profileAsync.when(
         data: (profile) => ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.screen),
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -107,7 +108,7 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
               leading: const Icon(Icons.policy_outlined),
               title: Text(strings.privacyPolicy),
               subtitle: Text(strings.privacyPolicySummary),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/legal/privacy'),
             ),
             ListTile(
@@ -115,7 +116,7 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
               leading: const Icon(Icons.article_outlined),
               title: Text(strings.termsOfService),
               subtitle: Text(strings.termsOfServiceSummary),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/legal/terms'),
             ),
             ListTile(
@@ -131,7 +132,7 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Icon(Icons.chevron_right, color: colorScheme.error),
+                  : Icon(Icons.chevron_right_rounded, color: colorScheme.error),
               onTap: _isDeleting ? null : _deleteAccount,
             ),
           ],

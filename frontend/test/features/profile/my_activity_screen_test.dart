@@ -213,6 +213,14 @@ void main() {
   testWidgets('the profile row opens Your activities on the Cats tab',
       (tester) async {
     final (backend, _) = await _mount(tester, initialLocation: '/profile');
+    // The profile shows the first page of each photo type in its own tabs.
+    const profileLoads = [
+      'posts:observation',
+      'posts:needs_help',
+      'lost-pets/mine',
+      'adoption-posts/mine',
+    ];
+    expect(backend.loads, profileLoads);
     await tester.tap(find.byKey(const ValueKey('profile-my-activity-row')));
     await tester.pumpAndSettle();
     expect(find.byType(MyActivityScreen), findsOneWidget);
@@ -221,7 +229,9 @@ void main() {
     }
     expect(_controller(tester).index, 0);
     expect(find.text('Post observation-0'), findsOneWidget);
-    expect(backend.loads, ['posts:observation']);
+    // Opening the screen loads nothing more: the Cats tab reuses the list the
+    // profile loaded, and the other tabs wait until they are opened.
+    expect(backend.loads, profileLoads);
   });
 
   testWidgets('tabs switch lists and each loads only when first opened',
