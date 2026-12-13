@@ -58,8 +58,10 @@ class ShowcaseTest(unittest.TestCase):
                 document = page.read_text(encoding="utf-8")
                 parsed = Tags()
                 parsed.feed(document)
-                self.assertLess(document.index('id="about"'), document.index('id="showcase"'))
+                # The strip follows the hero, then the three points, then the other sections.
+                self.assertLess(document.index('class="hero"'), document.index('id="showcase"'))
                 self.assertLess(document.index('id="showcase"'), document.index('id="how"'))
+                self.assertLess(document.index('id="how"'), document.index('id="about"'))
                 self.assertIn(content["showcase_title"], " ".join(parsed.text))
                 self.assertNotIn('class="showcase-note"', document)
                 images = [p for p in parsed.all("img") if "app-" in p["src"]]
