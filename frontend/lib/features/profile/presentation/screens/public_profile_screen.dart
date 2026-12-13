@@ -7,9 +7,9 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
-import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../application/blocking.dart';
 import '../widgets/profile_components.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
@@ -38,14 +38,14 @@ final publicProfileProvider =
     if (!profile.allowPublicActivityView) {
       return PublicProfileBundle(
         profile: profile,
-        posts: const ApiPage<PostSummary>(items: [], limit: 4),
+        posts: const ApiPage<PostSummary>(items: [], limit: _previewLimit),
         activityAvailable: false,
       );
     }
     try {
       final posts = await api.listPublicProfilePosts(
         userId,
-        limit: 4,
+        limit: _previewLimit,
         includeViewerContext: signedIn,
       );
       return PublicProfileBundle(
@@ -57,12 +57,15 @@ final publicProfileProvider =
       if (error.code != 'ACTIVITY_PRIVATE') rethrow;
       return PublicProfileBundle(
         profile: profile,
-        posts: const ApiPage<PostSummary>(items: [], limit: 4),
+        posts: const ApiPage<PostSummary>(items: [], limit: _previewLimit),
         activityAvailable: false,
       );
     }
   },
 );
+
+/// Two rows of the three-column grid.
+const _previewLimit = 6;
 
 enum _PublicProfileAction { report, block }
 
@@ -150,84 +153,66 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             title: strings.recentObservations,
             action: activityAvailable && result.posts.items.isNotEmpty
                 ? TextButton(
+                    style: AppButtonStyles.compact(context),
                     onPressed: () =>
                         context.push('/users/${profile.id}/observations'),
                     child: Text(strings.seeAll),
                   )
                 : null,
           );
-          final recentContent = blocked
-              ? AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        Icon(Icons.block_outlined,
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(child: Text(strings.blockedProfileNotice)),
-                      ]),
+          Widget notice(IconData icon, String text, {Widget? action}) =>
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Icon(icon,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(child: Text(text)),
+                    ]),
+                    if (action != null) ...[
                       const SizedBox(height: AppSpacing.md),
                       Align(
                         alignment: AlignmentDirectional.centerEnd,
-                        child: OutlinedButton(
-                          onPressed: _isBlocking
-                              ? null
-                              : () => _toggleBlock(profile.id, true, strings),
-                          child: Text(strings.unblockUser),
-                        ),
+                        child: action,
                       ),
                     ],
+                  ],
+                ),
+              );
+          final hasPosts = activityAvailable && result.posts.items.isNotEmpty;
+          final recentNotice = blocked
+              ? notice(
+                  Icons.block_outlined,
+                  strings.blockedProfileNotice,
+                  action: OutlinedButton(
+                    style: AppButtonStyles.small(context),
+                    onPressed: _isBlocking
+                        ? null
+                        : () => _toggleBlock(profile.id, true, strings),
+                    child: Text(strings.unblockUser),
                   ),
                 )
               : !activityAvailable
-                  ? AppCard(
-                      child: Row(children: [
-                        Icon(Icons.visibility_off_outlined,
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(child: Text(strings.noActivityVisible)),
-                      ]),
-                    )
-                  : result.posts.items.isEmpty
-                      ? AppCard(
-                          child: Row(children: [
-                            Icon(Icons.pets_outlined,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(child: Text(strings.noObservationsYet)),
-                          ]),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                          itemCount: result.posts.items.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: AppSpacing.md),
-                          itemBuilder: (context, index) {
-                            final post = result.posts.items[index];
-                            return FeedPostCard(
-                              key: ValueKey(post.id),
-                              post: post,
-                              onTap: () => context.push('/posts/${post.id}'),
-                            );
-                          },
-                        );
-          final recent = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+                  ? notice(Icons.visibility_off_outlined,
+                      strings.noActivityVisible)
+                  : notice(Icons.pets_outlined, strings.noObservationsYet);
+          // The recent posts as a photo grid (design B). A tile opens the
+          // post; "See all" opens the full list.
+          final recentGrid = ProfilePublicationGrid(
             children: [
-              recentHeading,
-              // Only the scrolling list fills the height; the empty and private
-              // states keep their natural size instead of stretching.
-              if (!activityAvailable || result.posts.items.isEmpty)
-                recentContent
-              else
-                Expanded(child: recentContent),
+              for (final post in result.posts.items)
+                ProfilePublicationTile(
+                  key: ValueKey(post.id),
+                  title: post.cat.name ?? strings.unnamedCat,
+                  photoUrl: post.thumbUrl ?? post.photoUrl,
+                  onTap: () => context.push('/posts/${post.id}'),
+                ),
             ],
           );
+          const side = EdgeInsets.symmetric(horizontal: AppSpacing.screen);
           return AppContentWidth(
             maxWidth: AppWidths.wide,
             child: LayoutBuilder(builder: (context, constraints) {
@@ -240,28 +225,44 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                     children: [
                       Expanded(flex: 5, child: summary),
                       const SizedBox(width: AppSpacing.xl),
-                      Expanded(flex: 6, child: recent),
+                      Expanded(
+                        flex: 6,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            recentHeading,
+                            // Only the grid scrolls; the summary and the
+                            // notices keep their place.
+                            if (hasPosts)
+                              Expanded(
+                                child: ListView(
+                                  padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.lg),
+                                  children: [recentGrid],
+                                ),
+                              )
+                            else
+                              recentNotice,
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 );
               }
               return ListView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.only(
+                  top: AppSpacing.sm,
+                  bottom: AppSpacing.xl,
+                ),
                 children: [
-                  summary,
+                  Padding(padding: side, child: summary),
                   const SizedBox(height: AppSpacing.xl),
-                  recentHeading,
-                  if (!activityAvailable || result.posts.items.isEmpty)
-                    recentContent
+                  Padding(padding: side, child: recentHeading),
+                  if (hasPosts)
+                    recentGrid
                   else
-                    ...result.posts.items.expand((post) => [
-                          FeedPostCard(
-                            key: ValueKey(post.id),
-                            post: post,
-                            onTap: () => context.push('/posts/${post.id}'),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                        ]),
+                    Padding(padding: side, child: recentNotice),
                 ],
               );
             }),

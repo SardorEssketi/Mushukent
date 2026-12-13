@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
 import 'package:mushukistan_frontend/core/network/api_error.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
-import 'package:mushukistan_frontend/features/feed/presentation/screens/feed_screen.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
@@ -155,7 +154,8 @@ void main() {
             .where((call) => call.path == 'users/other/posts')
             .single
             .queryParameters?['limit'],
-        4);
+        // Two rows of the three-column photo grid.
+        6);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.textContaining('Momiq', findRichText: true));
@@ -179,7 +179,8 @@ void main() {
 
   testWidgets('wide profile keeps summary fixed while recent posts scroll',
       (tester) async {
-    tester.view.physicalSize = const Size(1440, 900);
+    // Short window: the two rows of the photo grid do not fit, so they scroll.
+    tester.view.physicalSize = const Size(1440, 420);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -190,29 +191,32 @@ void main() {
     expect(find.byType(ListView), findsOneWidget);
     final summaryTopBefore = tester.getTopLeft(summary).dy;
     final firstPostTopBefore =
-        tester.getTopLeft(find.byType(FeedPostCard).first).dy;
+        tester.getTopLeft(find.byType(ProfilePublicationTile).first).dy;
     await tester.drag(find.byType(ListView).first, const Offset(0, -560));
     await tester.pumpAndSettle();
 
     expect(tester.getTopLeft(summary).dy, summaryTopBefore);
-    expect(tester.getTopLeft(find.byType(FeedPostCard).first).dy,
+    expect(tester.getTopLeft(find.byType(ProfilePublicationTile).first).dy,
         lessThan(firstPostTopBefore));
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('compact profile keeps a single vertical scroll region',
       (tester) async {
-    tester.view.physicalSize = const Size(390, 850);
+    // Short window: the summary and the photo grid scroll together.
+    tester.view.physicalSize = const Size(390, 420);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await mount(tester, publicActivity: true, postCount: 4);
 
     expect(find.byType(ListView), findsOneWidget);
+    final summary = find.byType(ProfileSummaryCard);
+    final summaryTopBefore = tester.getTopLeft(summary).dy;
     await tester.drag(find.byType(ListView).first, const Offset(0, -560));
     await tester.pumpAndSettle();
-    expect(find.byType(ProfileSummaryCard), findsNothing);
-    expect(find.byType(FeedPostCard), findsWidgets);
+    expect(tester.getTopLeft(summary).dy, lessThan(summaryTopBefore));
+    expect(find.byType(ProfilePublicationTile), findsNWidgets(4));
     expect(tester.takeException(), isNull);
   });
 

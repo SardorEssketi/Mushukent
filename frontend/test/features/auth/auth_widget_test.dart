@@ -1349,8 +1349,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sardor'), findsWidgets);
-    expect(find.text('user@example.com'), findsOneWidget);
+    // Design B: the email is not shown on the profile (it is in Settings).
+    expect(find.text('user@example.com'), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('profile-logout')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('profile-logout')));
     await tester.pumpAndSettle();
 
@@ -1361,6 +1364,8 @@ void main() {
     expect(find.text('Sardor'), findsWidgets);
     expect(repo.logoutCalled, isFalse);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('profile-logout')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('profile-logout')));
     await tester.pumpAndSettle();
 

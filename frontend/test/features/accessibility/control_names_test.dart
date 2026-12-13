@@ -367,12 +367,11 @@ void main() {
       return router;
     }
 
-    testWidgets('app bar has a direct Logout button, not a one-item menu',
+    testWidgets('Logout is a direct row, not an item of a one-item menu',
         (tester) async {
       final handle = tester.ensureSemantics();
       await mountProfile(tester);
       expect(find.byTooltip('Profile actions'), findsNothing);
-      expect(find.byTooltip('Settings'), findsNothing);
       final logout = find.byKey(const ValueKey('profile-logout'));
       expect(logout, findsOneWidget);
       expect(find.descendant(of: logout, matching: find.text('Log out')),
@@ -383,15 +382,16 @@ void main() {
               .getSemanticsData()
               .hasAction(SemanticsAction.tap),
           isTrue);
-      // The only control named Settings is the page row that opens settings.
-      expect(find.text('Settings'), findsOneWidget);
-      await tester.tap(find.text('Settings'));
+      // The only control named Settings is the header button (design B).
+      expect(find.text('Settings'), findsNothing);
+      expect(find.byTooltip('Settings'), findsOneWidget);
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Settings destination'), findsOneWidget);
       handle.dispose();
     });
 
-    testWidgets('Saved posts has its own card, apart from own activity',
+    testWidgets('Saved posts has its own button, apart from own activity',
         (tester) async {
       await mountProfile(tester);
       final card = find.byKey(const ValueKey('profile-saved-posts-card'));
@@ -403,12 +403,13 @@ void main() {
       expect(find.text('Saved posts'), findsOneWidget);
     });
 
-    testWidgets('on phones Logout is an icon button named Logout',
+    testWidgets('on phones Logout is the same row, named Log out',
         (tester) async {
       await mountProfile(tester, width: 390);
       final logout = find.byKey(const ValueKey('profile-logout'));
       expect(logout, findsOneWidget);
-      expect(tester.widget<IconButton>(logout).tooltip, 'Log out');
+      expect(find.descendant(of: logout, matching: find.text('Log out')),
+          findsOneWidget);
       expect(find.byTooltip('Profile actions'), findsNothing);
     });
 
