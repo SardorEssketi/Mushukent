@@ -7,6 +7,7 @@ import '../analytics/app_analytics.dart';
 import '../config/app_environment.dart';
 import '../localization/app_strings.dart';
 import '../navigation/new_publication.dart';
+import '../widgets/app_components.dart';
 
 /// What can be shared (PLAN_BATCH3B 0.3). [event] is the closed `target` value of the
 /// `content_shared` event; [path] the public web path of the page.
@@ -171,8 +172,9 @@ class _PublishedShareBannerState extends ConsumerState<PublishedShareBanner> {
               ),
             ),
             Builder(
-              builder: (buttonContext) => FilledButton.tonalIcon(
+              builder: (buttonContext) => FilledButton.icon(
                 key: const ValueKey('published-share-button'),
+                style: AppButtonStyles.small(buttonContext),
                 icon: const Icon(Icons.share_outlined),
                 label: Text(strings.share),
                 onPressed: () => shareContent(buttonContext, ref,

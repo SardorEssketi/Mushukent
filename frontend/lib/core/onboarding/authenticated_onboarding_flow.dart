@@ -8,6 +8,7 @@ import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../localization/app_strings.dart';
 import '../localization/language_controller.dart';
 import '../network/mushukistan_api.dart';
+import '../theme/app_design_tokens.dart';
 import 'authenticated_onboarding_store.dart';
 import '../navigation/app_dialog_queue.dart';
 
@@ -200,14 +201,14 @@ class _LanguageOption extends StatelessWidget {
     return Material(
       color: selected ? colorScheme.primaryContainer : colorScheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         side: BorderSide(
           color: selected ? colorScheme.primary : colorScheme.outlineVariant,
         ),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
