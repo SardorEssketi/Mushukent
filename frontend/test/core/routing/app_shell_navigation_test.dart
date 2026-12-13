@@ -184,7 +184,8 @@ void main() {
     router.go('/map');
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsOneWidget);
-    await tester.tap(_tab('Add'));
+    // Add is the square button without a text label; its name is the tooltip.
+    await tester.tap(find.byTooltip('Add'));
     await tester.pumpAndSettle();
 
     expect(router.routeInformationProvider.value.uri.path, '/add');

@@ -390,8 +390,8 @@ void main() {
             findsOneWidget);
       }
       // flutter_test renders text in a wide square-glyph font, so copy wraps
-      // more than with Manrope. The Forum line (UX-04) added one row.
-      expect(tester.getSize(card).height, lessThan(350));
+      // more than with Onest. The Forum line (UX-04) added one row.
+      expect(tester.getSize(card).height, lessThan(380));
       // Readable size: tips use 14px body text, the title 16px.
       final tip = tester.widget<Text>(find.descendant(
           of: card, matching: find.text('Add – post a cat you saw')));

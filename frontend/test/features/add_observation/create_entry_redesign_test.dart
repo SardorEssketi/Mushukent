@@ -428,6 +428,9 @@ void main() {
         findsOneWidget);
     await tester.scrollUntilVisible(find.text('Publish help request'), 200,
         scrollable: find.byType(Scrollable).first);
+    // Bring the whole button into view, not only its first pixels.
+    await tester.ensureVisible(find.text('Publish help request'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Publish help request'));
     await tester.pumpAndSettle();
     expect(find.text('A location is required for a Cat needs help post.'),

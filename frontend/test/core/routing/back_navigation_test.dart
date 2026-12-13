@@ -182,10 +182,12 @@ Future<GoRouter> _guestApp(WidgetTester tester) async {
 }
 
 Future<void> _tapTab(WidgetTester tester, String label) async {
-  await tester.tap(find.descendant(
+  final text = find.descendant(
     of: find.byType(NavigationBar),
     matching: find.text(label),
-  ));
+  );
+  // Add is the square button without a text label; its name is the tooltip.
+  await tester.tap(text.evaluate().isEmpty ? find.byTooltip(label) : text);
   await tester.pumpAndSettle();
 }
 
@@ -212,8 +214,9 @@ void main() {
     final android = _AndroidBack(tester);
     final router = await _signedInApp(tester);
     final labels = [
+      // Add is a NavigationDestination subclass (the square button).
       for (final destination in tester.widgetList<NavigationDestination>(
-          find.byType(NavigationDestination)))
+          find.byWidgetPredicate((widget) => widget is NavigationDestination)))
         destination.label,
     ];
     expect(labels, ['Feed', 'Map', 'Add', 'Forum', 'Profile']);
