@@ -12,6 +12,8 @@ import 'package:mushukistan_frontend/core/localization/app_strings.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
+import 'package:mushukistan_frontend/core/theme/app_design_tokens.dart';
+import 'package:mushukistan_frontend/core/theme/app_theme.dart';
 import 'package:mushukistan_frontend/features/notifications/application/notification_push.dart';
 import 'package:mushukistan_frontend/features/add_observation/application/add_observation_controller.dart';
 import 'package:mushukistan_frontend/features/add_observation/presentation/screens/add_observation_details_screen.dart';
@@ -156,6 +158,58 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('design B rows fit 360 dp in every language, theme and at 1.3',
+      (tester) async {
+    _size(tester, 360);
+    for (final language in AppLanguage.values) {
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        final strings = AppStrings.forLanguage(language);
+        await tester.pumpWidget(ProviderScope(
+          key: ValueKey('${language.code}-${theme.brightness}'),
+          overrides: [
+            appLanguageProvider.overrideWith((ref) => language),
+          ],
+          child: MaterialApp(
+            theme: theme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: const AddObservationScreen(),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        // The four types, each with its hint, in the fixed order.
+        final titles = [
+          strings.catObservation,
+          strings.needsHelp,
+          strings.lostPet,
+          strings.findANewHome,
+        ];
+        for (var i = 1; i < titles.length; i++) {
+          await tester.ensureVisible(find.text(titles[i]));
+          expect(tester.getTopLeft(find.text(titles[i])).dy,
+              greaterThan(tester.getTopLeft(find.text(titles[i - 1])).dy));
+        }
+        // The status rows are tinted; the plain cat post is the grey Surface.
+        final colors = theme.extension<AppColors>()!;
+        Color rowColor(String title) => tester
+            .widget<Material>(find
+                .ancestor(
+                    of: find.text(title), matching: find.byType(Material))
+                .first)
+            .color!;
+        expect(rowColor(strings.catObservation),
+            theme.colorScheme.surfaceContainer);
+        expect(rowColor(strings.needsHelp), colors.help.tint);
+        expect(rowColor(strings.lostPet), colors.lost.tint);
+        expect(rowColor(strings.findANewHome), colors.home.tint);
+      }
+    }
   });
 
   testWidgets('Cat post gallery keeps five-photo limit and kind',
