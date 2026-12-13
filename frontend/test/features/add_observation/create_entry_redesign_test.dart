@@ -102,7 +102,7 @@ void main() {
     expect(find.text('Lost pet'), findsOneWidget);
     expect(find.text('Find a new home'), findsOneWidget);
     expect(
-        find.text('Choose the kind of cat help or update you want to share.'),
+        find.text('Choose a type: it decides who sees the post.'),
         findsOneWidget);
     final first = tester.getTopLeft(find.text('Cat post'));
     final second = tester.getTopLeft(find.text('Cat needs help'));

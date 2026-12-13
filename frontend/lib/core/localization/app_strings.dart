@@ -399,6 +399,19 @@ class AppStrings {
         _ => 'Saved posts',
       };
 
+  /// Short labels of the two buttons under the profile summary.
+  String get profileEditShort => switch (this) {
+        _UzbekStrings() => 'Tahrirlash',
+        _RussianStrings() => 'Редактировать',
+        _ => 'Edit',
+      };
+
+  String get profileSavedShort => switch (this) {
+        _UzbekStrings() => 'Saqlanganlar',
+        _RussianStrings() => 'Сохранённые',
+        _ => 'Saved',
+      };
+
   String get noSavedPostsYet => switch (this) {
         _UzbekStrings() =>
           'Hali saqlangan postlar yoʻq. Postdagi ⋮ menyusidan «Saqlash»ni tanlang.',
@@ -778,20 +791,20 @@ class AppStrings {
     };
   }
 
+  /// Heading of the Add screen.
   String get createInMushukistan {
     return switch (this) {
-      _UzbekStrings() => 'Mushukistanda yaratish',
-      _RussianStrings() => 'Новый пост',
-      _ => 'Create in Mushukistan',
+      _UzbekStrings() => 'Nima qoʻshamiz?',
+      _RussianStrings() => 'Что добавим?',
+      _ => 'What shall we add?',
     };
   }
 
   String get chooseShareType {
     return switch (this) {
-      _UzbekStrings() =>
-        'Ulashmoqchi boʻlgan mushuk yordami yoki yangilik turini tanlang.',
-      _RussianStrings() => 'Выберите, чем хотите поделиться.',
-      _ => 'Choose the kind of cat help or update you want to share.',
+      _UzbekStrings() => 'Turini tanlang: postni kim koʻrishi shunga bogʻliq.',
+      _RussianStrings() => 'Выберите тип: от него зависит, кто увидит пост.',
+      _ => 'Choose a type: it decides who sees the post.',
     };
   }
 
