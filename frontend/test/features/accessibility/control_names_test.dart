@@ -396,11 +396,11 @@ void main() {
       await mountProfile(tester);
       final card = find.byKey(const ValueKey('profile-saved-posts-card'));
       expect(card, findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text('Saved posts')),
+      expect(find.descendant(of: card, matching: find.text('Saved')),
           findsOneWidget);
       expect(find.descendant(of: card, matching: find.text('Your posts and listings')),
           findsNothing);
-      expect(find.text('Saved posts'), findsOneWidget);
+      expect(find.text('Saved'), findsOneWidget);
     });
 
     testWidgets('on phones Logout is the same row, named Log out',

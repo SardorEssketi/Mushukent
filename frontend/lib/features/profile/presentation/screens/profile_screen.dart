@@ -67,9 +67,10 @@ class ProfileScreen extends ConsumerWidget {
                 avatarUrl: profile.avatarUrl),
         avatarBusy: ref.watch(profileAvatarBusyProvider),
       );
-      Widget buttonLabel(String text) => FittedBox(
+      // The visible label is short; assistive technology hears the full name.
+      Widget buttonLabel(String text, String fullName) => FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(text, maxLines: 1),
+            child: Text(text, semanticsLabel: fullName, maxLines: 1),
           );
       final buttons = Row(
         children: [
@@ -78,7 +79,7 @@ class ProfileScreen extends ConsumerWidget {
               key: const ValueKey('profile-edit-button'),
               style: AppButtonStyles.small(context),
               onPressed: () => context.push('/profile/edit'),
-              child: buttonLabel(strings.profileEditShort),
+              child: buttonLabel(strings.profileEditShort, strings.editProfile),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -89,7 +90,7 @@ class ProfileScreen extends ConsumerWidget {
               key: const ValueKey('profile-saved-posts-card'),
               style: AppButtonStyles.small(context),
               onPressed: () => context.push('/profile/saved-posts'),
-              child: buttonLabel(strings.profileSavedShort),
+              child: buttonLabel(strings.profileSavedShort, strings.savedPosts),
             ),
           ),
         ],

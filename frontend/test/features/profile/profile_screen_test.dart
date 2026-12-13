@@ -124,7 +124,7 @@ void main() {
     ]) {
       expect(find.text(old), findsNothing);
     }
-    expect(find.text('Saved posts'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
     expect(find.byTooltip('Settings'), findsOneWidget);
     expect(find.text('Moderation reports'), findsOneWidget);
     expect(find.text('Support the app'), findsOneWidget);
