@@ -150,39 +150,41 @@ class _AdoptionPostEditScreenState
             // UX-15: an error goes away as soon as its field is fixed.
             autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.xl),
+              padding: const EdgeInsets.all(AppSpacing.screen),
               children: [
-                Text(strings.photos,
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 96,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _replacementPhotos?.length ?? photoUrls.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final replacement = _replacementPhotos;
-                      return ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadii.sm),
-                        child: replacement == null
-                            ? AppRemoteImage(photoUrls[index],
-                                width: 96,
-                                height: 96,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) =>
-                                    const Icon(Icons.broken_image_outlined))
-                            : Image.memory(replacement[index].bytes,
-                                width: 96, height: 96, fit: BoxFit.cover),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: _saving || _picking ? null : () => _pick(strings),
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(strings.replacePhotos),
+                FormSection(
+                  title: strings.photos,
+                  children: [
+                    SizedBox(
+                      height: 96,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _replacementPhotos?.length ?? photoUrls.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final replacement = _replacementPhotos;
+                          return ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadii.photo),
+                            child: replacement == null
+                                ? AppRemoteImage(photoUrls[index],
+                                    width: 96,
+                                    height: 96,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        const Icon(Icons.broken_image_outlined))
+                                : Image.memory(replacement[index].bytes,
+                                    width: 96, height: 96, fit: BoxFit.cover),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _saving || _picking ? null : () => _pick(strings),
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: Text(strings.replacePhotos),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 TextFormField(
@@ -193,6 +195,7 @@ class _AdoptionPostEditScreenState
                       ? null
                       : strings.enterPetsName,
                 ),
+                const SizedBox(height: AppSpacing.sm),
                 TextFormField(
                   controller: _info,
                   maxLines: 5,
@@ -200,6 +203,7 @@ class _AdoptionPostEditScreenState
                   decoration:
                       InputDecoration(labelText: strings.additionalInformation),
                 ),
+                const SizedBox(height: AppSpacing.sm),
                 TextFormField(
                   controller: _phone,
                   decoration: InputDecoration(labelText: strings.phoneNumber),
@@ -207,6 +211,7 @@ class _AdoptionPostEditScreenState
                       ? null
                       : strings.phoneNumberRequired,
                 ),
+                const SizedBox(height: AppSpacing.sm),
                 TextFormField(
                   controller: _telegram,
                   decoration:

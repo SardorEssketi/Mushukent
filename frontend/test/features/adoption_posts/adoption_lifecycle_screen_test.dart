@@ -67,7 +67,8 @@ void main() {
           home: AdoptionPostDetailScreen(adoptionPostId: 'adoption-1')),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Rehomed'), findsOneWidget);
+    // The status badge shows its word in capitals.
+    expect(find.text('REHOMED'), findsOneWidget);
     expect(find.textContaining('hidden from others'), findsOneWidget);
     expect(find.text('Contact Owner'), findsNothing);
     expect(find.text('Mark as rehomed'), findsNothing);

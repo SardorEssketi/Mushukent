@@ -77,7 +77,8 @@ void main() {
       child: const MaterialApp(home: LostPetDetailScreen(lostPetId: 'pet-1')),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Reunited'), findsOneWidget);
+    // The status badge shows its word in capitals.
+    expect(find.text('REUNITED'), findsOneWidget);
     expect(find.textContaining('hidden from others'), findsOneWidget);
     expect(find.text('Contact Owner'), findsNothing);
     expect(find.text('View on Map'), findsNothing);
@@ -146,7 +147,7 @@ void main() {
       child: const MaterialApp(home: LostPetDetailScreen(lostPetId: 'pet-1')),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Reunited'), findsOneWidget);
+    expect(find.text('REUNITED'), findsOneWidget);
     expect(find.text('Mark as found'), findsNothing);
   });
 

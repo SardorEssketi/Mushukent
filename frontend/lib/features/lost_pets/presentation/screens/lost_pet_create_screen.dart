@@ -18,6 +18,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/storage/token_store.dart';
 import '../../../../core/storage/token_store_provider.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../notifications/application/notification_push.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
@@ -191,12 +192,15 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
             // UX-15: an error goes away as soon as its field is fixed.
             autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.xl),
+              padding: const EdgeInsets.all(AppSpacing.screen),
               children: [
-                AppBadge(
-                  label: strings.lostPet,
-                  icon: Icons.search_outlined,
-                  color: Theme.of(context).colorScheme.error,
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StatusBadge(
+                    label: strings.lostPet,
+                    status: AppStatus.lost,
+                    solid: true,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
@@ -211,51 +215,54 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
                       ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                Text(strings.photos,
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                FormSection(
+                  title: strings.photos,
                   children: [
-                    for (var index = 0; index < photos.length; index++)
-                      Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.memory(
-                              photos[index].bytes,
-                              width: 92,
-                              height: 92,
-                              fit: BoxFit.cover,
-                            ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var index = 0; index < photos.length; index++)
+                          Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(AppRadii.photo),
+                                child: Image.memory(
+                                  photos[index].bytes,
+                                  width: 92,
+                                  height: 92,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                right: 0,
+                                top: 0,
+                                child: PhotoRemoveButton(
+                                  position: index + 1,
+                                  total: photos.length,
+                                  strings: strings,
+                                  onPressed: draftLocked
+                                      ? null
+                                      : () => _draft.removePhotoAt(index),
+                                ),
+                              ),
+                            ],
                           ),
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: PhotoRemoveButton(
-                              position: index + 1,
-                              total: photos.length,
-                              strings: strings,
-                              onPressed: draftLocked
+                        OutlinedButton.icon(
+                          onPressed:
+                              draftLocked || _isPickingPhotos || photos.length >= 5
                                   ? null
-                                  : () => _draft.removePhotoAt(index),
-                            ),
-                          ),
-                        ],
-                      ),
-                    OutlinedButton.icon(
-                      onPressed:
-                          draftLocked || _isPickingPhotos || photos.length >= 5
-                              ? null
-                              : _pickPhotos,
-                      icon: const Icon(Icons.add_photo_alternate_outlined),
-                      label: Text('${strings.addPhotos} (${photos.length}/5)'),
+                                  : _pickPhotos,
+                          icon: const Icon(Icons.add_photo_alternate_outlined),
+                          label: Text('${strings.addPhotos} (${photos.length}/5)'),
+                        ),
+                      ],
                     ),
+                    if (_photoError != null)
+                      PhotoPickerErrorText(_photoError!),
                   ],
                 ),
-                if (_photoError != null) PhotoPickerErrorText(_photoError!),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.lg),
                 TextFormField(
                   key: ValueKey('${draft.publicationId}:petName'),
                   enabled: !draftLocked,
@@ -275,23 +282,25 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
                   },
                 ),
                 const SizedBox(height: 12),
-                Text(strings.lastSeen,
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                IgnorePointer(
-                  ignoring: draftLocked,
-                  child: LostPetLocationPicker(
-                    key: ValueKey(draft.publicationId),
-                    strings: strings,
-                    selectedLocation: draft.location,
-                    onSelected: (location) {
-                      if (ref.read(lostPetDraftProvider).locked) return;
-                      setState(() => _error = null);
-                      _draft.setLocation(location);
-                    },
-                  ),
+                FormSection(
+                  title: strings.lastSeen,
+                  children: [
+                    IgnorePointer(
+                      ignoring: draftLocked,
+                      child: LostPetLocationPicker(
+                        key: ValueKey(draft.publicationId),
+                        strings: strings,
+                        selectedLocation: draft.location,
+                        onSelected: (location) {
+                          if (ref.read(lostPetDraftProvider).locked) return;
+                          setState(() => _error = null);
+                          _draft.setLocation(location);
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.lg),
                 TextFormField(
                   key: ValueKey('${draft.publicationId}:info'),
                   enabled: !draftLocked,
@@ -411,7 +420,7 @@ class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
+          borderRadius: BorderRadius.circular(AppRadii.card),
           child: SizedBox(
             height: 320,
             child: FlutterMap(
@@ -455,7 +464,7 @@ class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
                         height: 44,
                         child: Icon(
                           Icons.location_on,
-                          color: colorScheme.error,
+                          color: AppColors.of(context).lost.solid,
                           size: 40,
                         ),
                       ),

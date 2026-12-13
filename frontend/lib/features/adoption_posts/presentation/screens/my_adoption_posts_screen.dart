@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_remote_image.dart';
+import '../../../../core/widgets/app_surface.dart';
 
 class MyAdoptionPostsScreen extends ConsumerStatefulWidget {
   const MyAdoptionPostsScreen({super.key, this.embedded = false});
@@ -72,6 +74,8 @@ class _MyAdoptionPostsScreenState extends ConsumerState<MyAdoptionPostsScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
+    final theme = Theme.of(context);
+    final colors = AppColors.of(context);
     final overrides = ref.watch(adoptionMutationOverridesProvider);
     final deletedIds = ref.watch(deletedAdoptionIdsProvider);
     ref.listen<int>(postMutationRevisionProvider, (previous, next) {
@@ -110,24 +114,64 @@ class _MyAdoptionPostsScreenState extends ConsumerState<MyAdoptionPostsScreen> {
             )
           : ListView(
               key: const PageStorageKey('my-adoption-posts-list'),
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.screen),
               children: [
                 for (final post in visibleItems)
-                  Card(
-                    child: ListTile(
-                      leading: AppRemoteImage(
-                        post.thumbUrl ?? post.photoUrl,
-                        width: 52,
-                        height: 52,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.pets),
-                      ),
-                      title: Text(post.petName),
-                      subtitle: Text(post.isResolved
-                          ? strings.rehomedAdoptionPost
-                          : strings.activeAdoptionPost),
-                      trailing: const Icon(Icons.chevron_right),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.md),
                       onTap: () => context.push('/adoption-posts/${post.id}'),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadii.photo),
+                            child: AppRemoteImage(
+                              post.thumbUrl ?? post.photoUrl,
+                              width: 56,
+                              height: 56,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const SizedBox(
+                                width: 56,
+                                height: 56,
+                                child: Icon(Icons.pets_outlined),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  post.petName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                                const SizedBox(height: AppSpacing.xxs),
+                                // The status is a word; the colour only supports it.
+                                Text(
+                                  post.isResolved
+                                      ? strings.rehomedAdoptionPost
+                                      : strings.activeAdoptionPost,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: (post.isResolved
+                                            ? colors.home
+                                            : colors.home)
+                                        .onTint,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 if (_error)

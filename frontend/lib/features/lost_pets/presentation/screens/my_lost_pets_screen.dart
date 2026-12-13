@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_remote_image.dart';
+import '../../../../core/widgets/app_surface.dart';
 import '../../../notifications/application/notification_push.dart';
 
 class MyLostPetsScreen extends ConsumerStatefulWidget {
@@ -78,6 +80,8 @@ class _MyLostPetsScreenState extends ConsumerState<MyLostPetsScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
+    final theme = Theme.of(context);
+    final colors = AppColors.of(context);
     final lostPetOverrides = ref.watch(lostPetMutationOverridesProvider);
     final deletedLostPetIds = ref.watch(deletedLostPetIdsProvider);
     ref.listen<int>(postMutationRevisionProvider, (previous, next) {
@@ -117,26 +121,64 @@ class _MyLostPetsScreenState extends ConsumerState<MyLostPetsScreen> {
             )
           : ListView(
               key: const PageStorageKey('my-lost-pets-list'),
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.screen),
               children: [
                 for (final pet in visibleItems)
-                  Card(
-                    child: ListTile(
-                      leading: AppRemoteImage(
-                        pet.thumbUrl ?? pet.photoUrl,
-                        width: 52,
-                        height: 52,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.pets),
-                      ),
-                      title: Text(pet.petName),
-                      subtitle: Text(
-                        pet.isResolved
-                            ? strings.reunitedLostPet
-                            : strings.activeLostPet,
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.md),
                       onTap: () => context.push('/lost-pets/${pet.id}'),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadii.photo),
+                            child: AppRemoteImage(
+                              pet.thumbUrl ?? pet.photoUrl,
+                              width: 56,
+                              height: 56,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const SizedBox(
+                                width: 56,
+                                height: 56,
+                                child: Icon(Icons.pets_outlined),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  pet.petName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                                const SizedBox(height: AppSpacing.xxs),
+                                // The status is a word; the colour only supports it.
+                                Text(
+                                  pet.isResolved
+                                      ? strings.reunitedLostPet
+                                      : strings.activeLostPet,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: (pet.isResolved
+                                            ? colors.home
+                                            : colors.lost)
+                                        .onTint,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 if (_error)
