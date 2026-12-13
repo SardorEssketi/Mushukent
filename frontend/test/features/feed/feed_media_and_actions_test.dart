@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -145,10 +144,11 @@ void main() {
       for (final count in ['12', '7', '3']) {
         expect(viewCount(count), findsOneWidget);
       }
-      // Without a map action the count sits at the right edge of the row.
-      final plain = tester.getRect(find.byType(FeedCardFrame).first);
-      expect(
-          tester.getRect(viewCount('12')).right, greaterThan(plain.center.dx));
+      // The count sits on the muted line of the author row, above the photo.
+      final media =
+          tester.getRect(find.byKey(const ValueKey('feed-media')).first);
+      expect(tester.getRect(viewCount('12')).bottom,
+          lessThanOrEqualTo(media.top));
     });
 
     testWidgets('a card is not announced starting with "Views"',
@@ -220,7 +220,7 @@ void main() {
         _lost('samarkand', {'latitude': 39.65, 'longitude': 66.96}),
         _lost('just-outside', {'latitude': 41.1799, 'longitude': 69.2}),
       ]);
-      expect(find.text('Lost pet'), findsWidgets);
+      expect(find.text('LOST PET'), findsWidgets);
       expect(find.byKey(const ValueKey('lost-pet-view-on-map')), findsNothing);
       expect(find.text('View on map'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -259,7 +259,7 @@ void main() {
             kind: 'needs_help',
             location: {'latitude': 39.65, 'longitude': 66.96}),
       ]);
-      expect(find.text('Cat needs help'), findsWidgets);
+      expect(find.text('CAT NEEDS HELP'), findsWidgets);
       expect(
           find.byKey(const ValueKey('needs-help-view-on-map')), findsNothing);
       expect(find.text('View on map'), findsNothing);
@@ -318,7 +318,7 @@ void main() {
       _post('multi', photos: ['invalid:1', 'invalid:2', 'invalid:3'])
     ]);
     final media = find.byKey(const ValueKey('feed-media'));
-    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
 
     // Two-finger trackpad gesture that drifts sideways: photo stays.
     final trackpad =
@@ -331,22 +331,22 @@ void main() {
     }
     await trackpad.panZoomEnd();
     await tester.pumpAndSettle();
-    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
 
     await tester.dragFrom(tester.getCenter(media), const Offset(-250, 0),
         kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
 
     // A finger swipe on a phone still changes the photo.
     await tester.dragFrom(tester.getCenter(media), const Offset(-250, 0));
     await tester.pumpAndSettle();
-    expect(find.text('2/3'), findsOneWidget);
+    expect(find.text('2 / 3'), findsOneWidget);
 
     // And the arrow button still works for desktop users.
     await tester.tap(find.byTooltip('Next photo'));
     await tester.pumpAndSettle();
-    expect(find.text('3/3'), findsOneWidget);
+    expect(find.text('3 / 3'), findsOneWidget);
   });
 
   testWidgets('wheel or web-trackpad scroll over photos scrolls the feed',
@@ -365,7 +365,7 @@ void main() {
     await tester.sendEventToBinding(pointer.hover(tester.getCenter(media)));
     await tester.sendEventToBinding(pointer.scroll(const Offset(80, 120)));
     await tester.pumpAndSettle();
-    expect(find.text('1/3'), findsOneWidget, reason: 'photo must not change');
+    expect(find.text('1 / 3'), findsOneWidget, reason: 'photo must not change');
     expect(tester.getTopLeft(media).dy, lessThan(topBefore),
         reason: 'feed scrolled down');
   });
@@ -442,37 +442,6 @@ void main() {
   });
 
   group('Feed media frame', () {
-    test('backdrop renders once into a small bitmap at device resolution',
-        () async {
-      // A half-red, half-blue portrait source.
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder);
-      canvas.drawRect(const Rect.fromLTWH(0, 0, 30, 80),
-          Paint()..color = const Color(0xFFFF0000));
-      canvas.drawRect(const Rect.fromLTWH(30, 0, 30, 80),
-          Paint()..color = const Color(0xFF0000FF));
-      final source = await recorder.endRecording().toImage(60, 80);
-
-      for (final (frame, ratio) in [
-        (const Size(366, 329), 2.625),
-        (const Size(728, 420), 1.0),
-      ]) {
-        final image = await renderFeedBackdrop(source, frame, ratio);
-        expect(
-            image.width, (frame.width / feedBackdropDownscale * ratio).ceil());
-        expect(image.height,
-            (frame.height / feedBackdropDownscale * ratio).ceil());
-        // The blur blends the two halves at the seam instead of a hard edge.
-        final bytes = (await image.toByteData())!;
-        final mid = image.height ~/ 2;
-        final seam = (mid * image.width + image.width ~/ 2) * 4;
-        expect(bytes.getUint8(seam), inExclusiveRange(10, 245)); // red
-        expect(bytes.getUint8(seam + 2), inExclusiveRange(10, 245)); // blue
-        image.dispose();
-      }
-      source.dispose();
-    });
-
     Future<void> pumpMedia(WidgetTester tester, double width,
         {List<String> photos = const ['invalid:a', 'invalid:b']}) async {
       _size(tester, width, 1200);
@@ -495,19 +464,21 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('frame is fixed, contained, and responsive', (tester) async {
+    testWidgets('frame is fixed, cropped to fill, and responsive',
+        (tester) async {
       for (final width in [320.0, 360.0, 390.0, 430.0, 800.0, 1280.0]) {
         await pumpMedia(tester, width);
         final frame = tester.getSize(find.byKey(const ValueKey('feed-media')));
         final cardWidth = width - 24;
-        final expected = width < 700
-            ? (cardWidth * 0.9).clamp(0, 380)
-            : (cardWidth * 0.6).clamp(0, 420);
+        // Square without the navigation rail, wide beside it; never taller
+        // than 420.
+        final expected =
+            (width < 720 ? cardWidth : cardWidth * 0.6).clamp(0, 420);
         expect(frame.height, moreOrLessEquals(expected.toDouble()),
             reason: '$width');
-        // Photos are never cropped.
+        // Photos fill the frame (design B): no letterbox.
         final image = tester.widget<Image>(find.byType(Image).first);
-        expect(image.fit, BoxFit.contain);
+        expect(image.fit, BoxFit.cover);
         expect(tester.takeException(), isNull);
       }
     });
@@ -525,7 +496,7 @@ void main() {
       await pumpMedia(tester, 390);
       final next = find.byTooltip('Next photo');
       expect(next, findsOneWidget);
-      expect(find.text('1/2'), findsOneWidget);
+      expect(find.text('1 / 2'), findsOneWidget);
       final hit = tester.getSize(
           find.ancestor(of: next, matching: find.byType(IconButton)).first);
       expect(hit.width, greaterThanOrEqualTo(48));
@@ -538,7 +509,7 @@ void main() {
 
       await tester.tap(next);
       await tester.pumpAndSettle();
-      expect(find.text('2/2'), findsOneWidget);
+      expect(find.text('2 / 2'), findsOneWidget);
       expect(find.byTooltip('Previous photo'), findsOneWidget);
     });
   });

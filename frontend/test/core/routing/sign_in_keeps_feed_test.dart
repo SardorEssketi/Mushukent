@@ -123,6 +123,17 @@ Future<(ProviderContainer, GoRouter, FakeApiClient)> _guestOnFeed(
 Finder _card(String id) => find.ancestor(
     of: find.text('Cat $id'), matching: find.byType(FeedPostCard));
 
+/// Scrolls the Feed to the post and brings its like, which sits under the photo and above the
+/// title, into view.
+Future<void> _scrollToLike(WidgetTester tester, String id) async {
+  await tester.scrollUntilVisible(find.text('Cat $id'), 400,
+      scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(find.descendant(
+      of: _card(id), matching: find.byIcon(Icons.favorite_outline)));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _signInThroughTheGate(WidgetTester tester) async {
   await tester.tap(find.widgetWithText(FilledButton, 'Login'));
   await tester.pumpAndSettle();
@@ -138,9 +149,7 @@ void main() {
   testWidgets('a guest likes mid-feed, signs in, and is back at the same post',
       (tester) async {
     final (container, router, client) = await _guestOnFeed(tester);
-    await tester.scrollUntilVisible(find.text('Cat p12'), 400,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
+    await _scrollToLike(tester, 'p12');
     final before = tester.getTopLeft(find.text('Cat p12')).dy;
 
     await tester.tap(find.descendant(
@@ -173,9 +182,7 @@ void main() {
             kind: ApiFailureKind.conflict,
             code: 'ALREADY_LIKED',
             message: 'Already liked'));
-    await tester.scrollUntilVisible(find.text('Cat p12'), 400,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
+    await _scrollToLike(tester, 'p12');
     await tester.tap(find.descendant(
         of: _card('p12'), matching: find.byIcon(Icons.favorite_outline)));
     await tester.pumpAndSettle();
@@ -199,9 +206,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Login'));
     await tester.pumpAndSettle();
     expect(container.read(authControllerProvider).isAuthenticated, isTrue);
-    await tester.scrollUntilVisible(find.text('Cat p12'), 400,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
+    await _scrollToLike(tester, 'p12');
     int feedLoads() =>
         client.calls.where((c) => c.method == 'GET' && c.path == 'feed').length;
     final loadsBefore = feedLoads();

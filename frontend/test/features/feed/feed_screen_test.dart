@@ -133,7 +133,8 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Cat needs help'), findsOneWidget);
+    // The status badge shows the word in capitals.
+    expect(find.text('CAT NEEDS HELP'), findsOneWidget);
   });
 
   testWidgets('mobile Recent is visible and selected-filter taps are stable',
