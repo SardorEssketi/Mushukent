@@ -160,7 +160,7 @@ void main() {
                 of: find.byType(CustomScrollView),
                 matching: find.byType(Scrollable))
             .first);
-    expect(find.text('Lost pet'), findsOneWidget);
+    expect(find.text('LOST PET'), findsOneWidget);
     expect(find.text('View on map'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Rehome Luna'), 350,
         scrollable: find
@@ -168,8 +168,8 @@ void main() {
                 of: find.byType(CustomScrollView),
                 matching: find.byType(Scrollable))
             .first);
-    expect(find.text('Adoption'), findsWidgets);
-    expect(find.byType(FeedKindBadge), findsWidgets);
+    expect(find.text('ADOPTION'), findsWidgets);
+    expect(find.byType(FeedStatusBadge), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -363,11 +363,11 @@ void main() {
             ]));
     await _pumpFeed(tester, client);
     expect(find.text('A'), findsOneWidget);
-    expect(find.text('1/2'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
     expect(find.text('Read more'), findsOneWidget);
     await tester.tap(find.byTooltip('Next photo'));
     await tester.pumpAndSettle();
-    expect(find.text('2/2'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
     await tester.tap(find.text('Read more'));
     await tester.pumpAndSettle();
     expect(find.text('Show less'), findsOneWidget);

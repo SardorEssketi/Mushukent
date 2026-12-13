@@ -103,7 +103,7 @@ void main() {
     _size(tester, 390, 1400);
     await _pump(tester, _client([_observation('one')]));
 
-    final title = find.text('Mushukistan');
+    final title = find.text('Mushukistan.');
     expect(title, findsOneWidget);
     expect(find.text('Login'), findsOneWidget);
     expect(find.byType(NotificationBell), findsNothing);
@@ -126,7 +126,7 @@ void main() {
     _size(tester, 390, 1000);
     await _pump(tester, _client([_observation('one')]), authenticated: true);
 
-    expect(find.text('Mushukistan'), findsOneWidget);
+    expect(find.text('Mushukistan.'), findsOneWidget);
     expect(find.byType(NotificationBell), findsOneWidget);
     expect(find.text('Login'), findsNothing);
     // Signed-in users get the introduction too, without the sign-up button.
@@ -140,7 +140,7 @@ void main() {
     await _pump(tester, _client([_observation('one')]), authenticated: true);
 
     // The navigation rail carries the brand on wide screens.
-    expect(find.text('Mushukistan'), findsNothing);
+    expect(find.text('Mushukistan.'), findsNothing);
     final title =
         find.descendant(of: find.byType(AppBar), matching: find.text('Feed'));
     expect(title, findsOneWidget);
@@ -178,12 +178,18 @@ void main() {
       expect(tester.takeException(), isNull, reason: '$width ${language.code}');
       final card = find.byType(FeedCardFrame).first;
       final cardLeft = tester.getTopLeft(card).dx;
-      final gutter = width < 560 ? 12.0 : 16.0;
-      if (width < 720) expect(cardLeft, gutter);
       final media =
-          tester.getSize(find.byKey(const ValueKey('feed-media')).first);
-      // Phones: 0.9 of the card width, at most 380; wider: at most 420.
-      expect(media.height, lessThanOrEqualTo(width < 700 ? 380 : 420));
+          tester.getRect(find.byKey(const ValueKey('feed-media')).first);
+      if (width < 720) {
+        // Without the navigation rail posts run edge to edge: the photo
+        // spans the screen and only the text keeps the 16px gutter.
+        expect(cardLeft, 0);
+        expect(media.left, 0);
+        expect(media.width, width);
+        expect(tester.getTopLeft(find.text('Cat one')).dx, 16);
+      }
+      // Square on phones, wide beside the rail; never taller than 420.
+      expect(media.height, lessThanOrEqualTo(420));
       expect(media.height, lessThan(media.width + 1));
     }
   });
@@ -194,7 +200,7 @@ void main() {
     await _pump(tester, _client([_observation('one'), _lost('lost')]),
         language: AppLanguage.russian, textScale: 1.3);
     expect(tester.takeException(), isNull);
-    expect(find.text('Mushukistan'), findsOneWidget);
+    expect(find.text('Mushukistan.'), findsOneWidget);
     expect(find.text('Войти'), findsOneWidget);
   });
 }
