@@ -486,3 +486,33 @@ Rejected: a reset by signed JWT without a table (no single use, no per-account l
 6-digit code (needs attempt limits per code and more UI); expiring old unverified accounts (Q9:
 left as they are); letting Google take over accounts with content or a past sign-in (the email
 flag is not proof that the earlier activity was the Google owner's).
+
+## ADR-0030: Visual identity B «Чистый город» with the Onest typeface
+
+- Status: Proposed (drafted with the redesign; waits for the owner's confirmation)
+- Date: 2026-12-13
+
+The owner chose design direction B on 2026-12-13. It replaces the warm paper palette, the
+persimmon accent and the Manrope typeface in the app and on the public homepage.
+
+Decisions:
+
+- **Typeface.** Onest (SIL Open Font License 1.1) replaces Manrope. It is bundled as one variable
+  font file with its licence in `frontend/assets/fonts/` and `website/src/`, and is never fetched
+  at runtime. It covers Russian Cyrillic and Uzbek Latin, including `ʻ` and `ʼ`.
+- **Colour.** White paper, near-black ink, one orange accent used only as a fill, and three
+  status colours (lost, needs help, home) that always come with a word or an icon. Primary
+  buttons and selected chips are ink, not the accent.
+- **Photos are cropped to fill.** The Feed's contained photo with a blurred backdrop is removed.
+  A photo can lose its edges in the Feed; the post page still shows the gallery.
+- **The own profile shows no email, phone or Telegram.** They stay in Edit profile and Settings.
+  The list of «Мои …» rows is replaced by tabs per publication type over a photo grid.
+- **No new packages and no architecture change.** The work is a theme, shared widgets and
+  screen layouts. Tokens and rules are in `docs/design/DESIGN_SYSTEM.md`.
+
+Not included: the app icon and its green launch colour (unchanged), map tile styling, and the
+mockups' rank stat and follow button, which are features that do not exist.
+
+Consequences: the profile makes four list requests it did not make before (own posts by kind, own
+lost pets, own rehoming posts); cat pins on the map load the cover photo that the map data
+already carries, which is a full photo and not a thumbnail.
