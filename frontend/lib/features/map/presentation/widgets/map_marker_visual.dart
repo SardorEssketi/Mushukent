@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_remote_image.dart';
+
 enum MapMarkerVisualKind {
   observations,
   needsHelp,
@@ -19,43 +23,27 @@ bool _isPlace(MapMarkerVisualKind kind) => switch (kind) {
       _ => false,
     };
 
-bool _isUrgent(MapMarkerVisualKind kind) =>
-    kind == MapMarkerVisualKind.needsHelp ||
-    kind == MapMarkerVisualKind.lostPets;
+/// The status colour of a publication marker; ordinary cats and places have
+/// none.
+AppStatus? mapVisualStatus(MapMarkerVisualKind kind) => switch (kind) {
+      MapMarkerVisualKind.needsHelp => AppStatus.help,
+      MapMarkerVisualKind.lostPets => AppStatus.lost,
+      _ => null,
+    };
 
 IconData mapVisualIcon(MapMarkerVisualKind kind) => switch (kind) {
-      MapMarkerVisualKind.observations => Icons.pets_rounded,
+      MapMarkerVisualKind.observations => Icons.pets_outlined,
       MapMarkerVisualKind.needsHelp => Icons.warning_amber_rounded,
       MapMarkerVisualKind.lostPets => Icons.search_rounded,
-      MapMarkerVisualKind.veterinary => Icons.medical_services_rounded,
-      MapMarkerVisualKind.veterinaryPharmacy => Icons.local_pharmacy_rounded,
-      MapMarkerVisualKind.petShop => Icons.storefront_rounded,
-      MapMarkerVisualKind.shelter => Icons.home_rounded,
+      MapMarkerVisualKind.veterinary => Icons.medical_services_outlined,
+      MapMarkerVisualKind.veterinaryPharmacy => Icons.local_pharmacy_outlined,
+      MapMarkerVisualKind.petShop => Icons.storefront_outlined,
+      MapMarkerVisualKind.shelter => Icons.home_outlined,
     };
 
-Color mapVisualAccent(MapMarkerVisualKind kind, ColorScheme colors) =>
-    switch (kind) {
-      MapMarkerVisualKind.observations => colors.secondary,
-      MapMarkerVisualKind.needsHelp => colors.tertiary,
-      MapMarkerVisualKind.lostPets => colors.error,
-      MapMarkerVisualKind.veterinary => colors.primary,
-      MapMarkerVisualKind.veterinaryPharmacy => colors.primary,
-      MapMarkerVisualKind.petShop => colors.tertiary,
-      MapMarkerVisualKind.shelter => colors.secondary,
-    };
-
-Color _fill(MapMarkerVisualKind kind, ColorScheme colors) => switch (kind) {
-      MapMarkerVisualKind.needsHelp => colors.tertiaryContainer,
-      MapMarkerVisualKind.lostPets => colors.errorContainer,
-      _ => colors.surface,
-    };
-
-Color _ink(MapMarkerVisualKind kind, ColorScheme colors) => switch (kind) {
-      MapMarkerVisualKind.needsHelp => colors.onTertiaryContainer,
-      MapMarkerVisualKind.lostPets => colors.onErrorContainer,
-      _ => mapVisualAccent(kind, colors),
-    };
-
+/// One marker. A publication is a round photo pin (the photo the marker
+/// already carries, or the kind's icon); a place is a quiet grey dot. The tap
+/// target is the whole marker box, whatever the size of the graphic.
 class MapMarkerVisual extends StatelessWidget {
   const MapMarkerVisual({
     super.key,
@@ -63,6 +51,7 @@ class MapMarkerVisual extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.selected = false,
+    this.photoUrl,
   });
 
   final MapMarkerVisualKind kind;
@@ -70,13 +59,61 @@ class MapMarkerVisual extends StatelessWidget {
   final VoidCallback onTap;
   final bool selected;
 
+  /// Photo of a publication pin, when the marker data has one.
+  final String? photoUrl;
+
+  Widget _photo(BuildContext context) {
+    final placeholder = Center(
+      child: Icon(
+        mapVisualIcon(kind),
+        size: selected ? 28 : 20,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+    final url = photoUrl?.trim();
+    if (url == null || url.isEmpty) return placeholder;
+    // Decoded for the pin, not at full size.
+    final side = selected ? PhotoPin.selectedSize : PhotoPin.size;
+    return AppRemoteImage(
+      url,
+      width: side,
+      height: side,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => placeholder,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final place = _isPlace(kind);
-    final radius = BorderRadius.circular(place ? 11 : 24);
-    final accent = mapVisualAccent(kind, colors);
-    final graphicSize = _isUrgent(kind) ? 36.0 : 33.0;
+    final Widget graphic;
+    if (_isPlace(kind)) {
+      graphic = PlaceDot(
+        key: const ValueKey('map-marker-graphic'),
+        selected: selected,
+        icon: mapVisualIcon(kind),
+      );
+    } else {
+      final pin = PhotoPin(
+        key: const ValueKey('map-marker-graphic'),
+        photo: _photo(context),
+        status: mapVisualStatus(kind),
+        selected: selected,
+      );
+      // The selected pin is larger than the marker box and stands on its
+      // stem, whose tip marks the place.
+      graphic = selected
+          ? SizedBox.shrink(
+              child: OverflowBox(
+                minWidth: 0,
+                minHeight: 0,
+                maxWidth: double.infinity,
+                maxHeight: double.infinity,
+                alignment: Alignment.bottomCenter,
+                child: pin,
+              ),
+            )
+          : pin;
+    }
     return Semantics(
       button: true,
       selected: selected,
@@ -87,50 +124,16 @@ class MapMarkerVisual extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Center(
-            child: Container(
-              width: selected ? 44 : graphicSize,
-              height: selected ? 44 : graphicSize,
-              alignment: Alignment.center,
-              decoration: selected
-                  ? BoxDecoration(
-                      borderRadius: BorderRadius.circular(place ? 15 : 24),
-                      border: Border.all(color: accent, width: 2),
-                    )
-                  : null,
-              child: Container(
-                key: const ValueKey('map-marker-graphic'),
-                width: graphicSize,
-                height: graphicSize,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _fill(kind, colors),
-                  borderRadius: radius,
-                  border: Border.all(
-                    color: _isUrgent(kind)
-                        ? accent.withValues(alpha: 0.75)
-                        : colors.outlineVariant,
-                    width: 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colors.shadow.withValues(alpha: 0.22),
-                      blurRadius: 5,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Icon(mapVisualIcon(kind),
-                    color: _ink(kind, colors), size: 20),
-              ),
-            ),
-          ),
+          child: Center(child: graphic),
         ),
       ),
     );
   }
 }
 
+/// Several markers of one kind. Publications are a black circle with a white
+/// count, with a status dot for lost pets and cats that need help; places are
+/// a larger grey dot with the count, so they stay behind the cats.
 class MapClusterVisual extends StatelessWidget {
   const MapClusterVisual({
     super.key,
@@ -147,8 +150,59 @@ class MapClusterVisual extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final accent = mapVisualAccent(kind, colors);
+    final colors = AppColors.of(context);
+    final status = mapVisualStatus(kind);
+    final Widget graphic;
+    if (_isPlace(kind)) {
+      graphic = Container(
+        key: const ValueKey('map-cluster-graphic'),
+        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: ShapeDecoration(
+          color: colors.placeDot,
+          shape: const StadiumBorder(
+            side: BorderSide(color: Colors.white, width: 2),
+          ),
+        ),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            '$count',
+            maxLines: 1,
+            textScaler: TextScaler.noScaling,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              height: 1,
+              color: AppPalette.ink,
+            ),
+          ),
+        ),
+      );
+    } else {
+      graphic = Stack(
+        key: const ValueKey('map-cluster-graphic'),
+        clipBehavior: Clip.none,
+        children: [
+          ClusterPin(label: '$count'),
+          if (status != null)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: colors.tone(status).solid,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     return Semantics(
       button: true,
       label: '$label: $count',
@@ -160,36 +214,7 @@ class MapClusterVisual extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Center(
-            child: Container(
-              key: const ValueKey('map-cluster-graphic'),
-              constraints: const BoxConstraints(minWidth: 46, minHeight: 34),
-              padding: const EdgeInsets.symmetric(horizontal: 7),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: accent, width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.shadow.withValues(alpha: 0.23),
-                    blurRadius: 5,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(mapVisualIcon(kind), color: accent, size: 16),
-                  const SizedBox(width: 4),
-                  Text('$count',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: colors.onSurface,
-                          fontWeight: FontWeight.w800)),
-                ],
-              ),
-            ),
-          ),
+          child: Center(child: graphic),
         ),
       ),
     );
