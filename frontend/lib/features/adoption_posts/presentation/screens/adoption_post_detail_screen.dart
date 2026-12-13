@@ -10,13 +10,13 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/contact_choice_sheet.dart';
 import '../../../../core/widgets/publication_unavailable.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../comments/presentation/screens/comments_screen.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
-import '../../../feed/presentation/widgets/feed_card_parts.dart';
 import '../../../posts/application/post_view_recorder.dart';
 import '../../../posts/presentation/widgets/publication_detail_parts.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
@@ -317,233 +317,268 @@ class _AdoptionPostDetailScreenState
     final loadedIsOwner = viewerId != null && loaded?.author?.id == viewerId;
     final viewerIsModerator =
         ref.watch(currentUserProvider)?.isModerator == true;
+    final overPhoto = loaded != null &&
+        MediaQuery.sizeOf(context).width < kPublicationBleedWidth;
+    final pageActions = <Widget>[
+      // PLAN_BATCH3B 0.3: share while the pet still needs a home.
+      if (loaded != null && !loaded.isResolved)
+        overPhoto
+            ? PublicationShareCircle(
+                target: ShareTarget.adoptionPost,
+                id: loaded.id,
+                text: strings.shareRehomingText(loaded.petName),
+              )
+            : ShareContentButton(
+                target: ShareTarget.adoptionPost,
+                id: loaded.id,
+                text: strings.shareRehomingText(loaded.petName),
+              ),
+      if (loaded != null)
+        PublicationActionsMenu<_AdoptionDetailAction>(
+          tooltip: strings.postActions,
+          overPhoto: overPhoto,
+          entries: [
+            if (!loaded.isResolved)
+              PublicationMenuEntry(
+                value: _AdoptionDetailAction.copyLink,
+                label: strings.copyLink,
+                icon: Icons.link,
+              ),
+            if (loadedIsOwner) ...[
+              PublicationMenuEntry(
+                value: _AdoptionDetailAction.edit,
+                label: strings.editAdoptionPost,
+                icon: Icons.edit_outlined,
+              ),
+              // QA P23: reopening sits in this menu, away from the bottom of the screen
+              // where a stray tap used to reopen it, and asks first.
+              if (loaded.isResolved)
+                PublicationMenuEntry(
+                  value: _AdoptionDetailAction.reopen,
+                  label: strings.reopenRehoming,
+                  icon: Icons.replay_outlined,
+                ),
+              PublicationMenuEntry(
+                value: _AdoptionDetailAction.delete,
+                label: strings.deleteAdoptionPost,
+                icon: Icons.delete_outline,
+                destructive: true,
+              ),
+            ] else ...[
+              PublicationMenuEntry(
+                value: _AdoptionDetailAction.report,
+                label: strings.report,
+                icon: Icons.flag_outlined,
+              ),
+              // The server allows moderators to remove other users' posts.
+              if (viewerIsModerator)
+                PublicationMenuEntry(
+                  value: _AdoptionDetailAction.delete,
+                  label: strings.removePostAsModerator,
+                  icon: Icons.delete_outline,
+                  destructive: true,
+                ),
+            ],
+          ],
+          onSelected: (action) => switch (action) {
+            _AdoptionDetailAction.copyLink => copyContentLink(context, ref,
+                target: ShareTarget.adoptionPost, id: loaded.id),
+            _AdoptionDetailAction.report => _report(loaded),
+            _AdoptionDetailAction.edit => _editPost(loaded),
+            _AdoptionDetailAction.reopen => _setResolution(loaded, strings),
+            _AdoptionDetailAction.delete =>
+              _deletePost(context, strings, loaded),
+          },
+        ),
+    ];
 
     return Scaffold(
-      appBar: AppBar(
-        leading: const DetailBackButton(),
-        title: Text(strings.adoption),
-        actions: [
-          // PLAN_BATCH3B 0.3: share while the pet still needs a home.
-          if (loaded != null && !loaded.isResolved)
-            ShareContentButton(
-              target: ShareTarget.adoptionPost,
-              id: loaded.id,
-              text: strings.shareRehomingText(loaded.petName),
+      // On phones the photo runs edge to edge and the actions float over it.
+      appBar: overPhoto
+          ? null
+          : AppBar(
+              leading: const DetailBackButton(),
+              title: Text(strings.adoption),
+              actions: pageActions,
             ),
-          if (loaded != null)
-            PublicationActionsMenu<_AdoptionDetailAction>(
-              tooltip: strings.postActions,
-              entries: [
-                if (!loaded.isResolved)
-                  PublicationMenuEntry(
-                    value: _AdoptionDetailAction.copyLink,
-                    label: strings.copyLink,
-                    icon: Icons.link,
-                  ),
-                if (loadedIsOwner) ...[
-                  PublicationMenuEntry(
-                    value: _AdoptionDetailAction.edit,
-                    label: strings.editAdoptionPost,
-                    icon: Icons.edit_outlined,
-                  ),
-                  // QA P23: reopening sits in this menu, away from the bottom of the screen
-                  // where a stray tap used to reopen it, and asks first.
-                  if (loaded.isResolved)
-                    PublicationMenuEntry(
-                      value: _AdoptionDetailAction.reopen,
-                      label: strings.reopenRehoming,
-                      icon: Icons.replay_outlined,
-                    ),
-                  PublicationMenuEntry(
-                    value: _AdoptionDetailAction.delete,
-                    label: strings.deleteAdoptionPost,
-                    icon: Icons.delete_outline,
-                    destructive: true,
-                  ),
-                ] else ...[
-                  PublicationMenuEntry(
-                    value: _AdoptionDetailAction.report,
-                    label: strings.report,
-                    icon: Icons.flag_outlined,
-                  ),
-                  // The server allows moderators to remove other users' posts.
-                  if (viewerIsModerator)
-                    PublicationMenuEntry(
-                      value: _AdoptionDetailAction.delete,
-                      label: strings.removePostAsModerator,
-                      icon: Icons.delete_outline,
-                      destructive: true,
-                    ),
-                ],
-              ],
-              onSelected: (action) => switch (action) {
-                _AdoptionDetailAction.copyLink => copyContentLink(context, ref,
-                    target: ShareTarget.adoptionPost, id: loaded.id),
-                _AdoptionDetailAction.report => _report(loaded),
-                _AdoptionDetailAction.edit => _editPost(loaded),
-                _AdoptionDetailAction.reopen => _setResolution(loaded, strings),
-                _AdoptionDetailAction.delete =>
-                  _deletePost(context, strings, loaded),
-              },
-            ),
-        ],
+      bottomNavigationBar: loaded == null ||
+              // The bar would sit on top of the keyboard while writing a comment.
+              MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : _bottomBar(context, strings, loaded, isOwner: loadedIsOwner),
+      body: SafeArea(
+        bottom: false,
+        child: _body(
+          context,
+          strings,
+          adoptionAsync,
+          photoBar:
+              overPhoto ? PublicationPhotoBar(actions: pageActions) : null,
+        ),
       ),
-      body: adoptionAsync.when(
-        skipError: true,
-        // Keep the page (and scroll position) while a mutation reloads it.
-        skipLoadingOnReload: true,
-        data: (post) {
-          final info = post.additionalInfo?.trim();
-          final isOwner = viewerId != null && post.author?.id == viewerId;
-          final canContact = !post.isResolved &&
-              post.contactAvailable &&
-              post.author?.id != null &&
-              post.author?.id != viewerId;
-          final authorId = post.author?.id;
-          return PublicationDetailLayout(
-            commentsKey: _commentsKey,
-            gallery: PublicationGallery(photoUrls: post.photoUrls),
-            details: [
-              if (isOwner && !post.isResolved)
-                PublishedShareBanner(
-                  target: ShareTarget.adoptionPost,
-                  id: post.id,
-                  text: strings.shareRehomingText(post.petName),
-                ),
-              PublicationAuthorRow(
-                author: post.author,
-                createdAt: post.createdAt,
-                strings: strings,
-                onAuthorTap: authorId == null
-                    ? null
-                    : () => context.push('/users/$authorId'),
+    );
+  }
+
+  /// Contact actions for other people, "rehomed" for the owner; nothing once
+  /// the pet has a home.
+  Widget? _bottomBar(
+    BuildContext context,
+    AppStrings strings,
+    AdoptionPostData post, {
+    required bool isOwner,
+  }) {
+    final viewerId = ref.watch(currentUserProvider)?.id;
+    final canContact = !post.isResolved &&
+        post.contactAvailable &&
+        post.author?.id != null &&
+        post.author?.id != viewerId;
+    if (canContact) {
+      final telegram = _revealed?.telegramUsername ?? post.ownerTelegramUsername;
+      return PublicationBottomBar(
+        primary: PublicationContactButton(
+          icon: Icons.phone_outlined,
+          label: strings.contactOwner,
+          value: _revealed?.phoneNumber ?? post.ownerPhoneNumber,
+          onPressed: () => _contactOwner(context, strings, post),
+        ),
+        secondary: telegram == null
+            ? null
+            : PublicationContactButton(
+                primary: false,
+                icon: Icons.alternate_email,
+                label: 'Telegram',
+                value: '@$telegram',
+                onPressed: () =>
+                    _contactOwner(context, strings, post, telegram: true),
               ),
+      );
+    }
+    if (isOwner && !post.isResolved) {
+      return PublicationBottomBar(
+        primary: FilledButton.icon(
+          onPressed:
+              _statusInFlight ? null : () => _setResolution(post, strings),
+          icon: const Icon(Icons.check_circle_outline),
+          label: Text(strings.markRehomed),
+        ),
+      );
+    }
+    return null;
+  }
+
+  Widget _body(
+    BuildContext context,
+    AppStrings strings,
+    AsyncValue<AdoptionPostData> adoptionAsync, {
+    required Widget? photoBar,
+  }) {
+    final adoptionPostId = widget.adoptionPostId;
+    final viewerId = ref.watch(currentUserProvider)?.id;
+    return adoptionAsync.when(
+      skipError: true,
+      // Keep the page (and scroll position) while a mutation reloads it.
+      skipLoadingOnReload: true,
+      data: (post) {
+        final info = post.additionalInfo?.trim();
+        final isOwner = viewerId != null && post.author?.id == viewerId;
+        final authorId = post.author?.id;
+        return PublicationDetailLayout(
+          commentsKey: _commentsKey,
+          photoBar: photoBar,
+          gallery: PublicationGallery(photoUrls: post.photoUrls),
+          details: [
+            if (isOwner && !post.isResolved)
+              PublishedShareBanner(
+                target: ShareTarget.adoptionPost,
+                id: post.id,
+                text: strings.shareRehomingText(post.petName),
+              ),
+            PublicationStatusLine(
+              createdAt: post.createdAt,
+              badge: post.isResolved
+                  ? StatusBadge(
+                      label: strings.rehomedAdoptionPost,
+                      status: AppStatus.home,
+                      icon: Icons.check_circle_outline,
+                    )
+                  : StatusBadge(
+                      label: strings.activeAdoptionPost,
+                      status: AppStatus.home,
+                    ),
+            ),
+            const SizedBox(height: 10),
+            PublicationTitle(title: post.petName, display: true),
+            if (info != null && info.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              PublicationBodyText(info),
+            ],
+            if (post.isResolved) ...[
               const SizedBox(height: AppSpacing.md),
-              PublicationTitle(
-                title: post.petName,
-                badge: post.isResolved
-                    ? AppBadge(
-                        label: strings.rehomedAdoptionPost,
-                        icon: Icons.check_circle_outline,
-                        color: AppPalette.found,
-                      )
-                    : FeedKindBadge(
-                        kind: FeedKind.rehoming,
-                        label: strings.adoption,
-                      ),
-              ),
-              if (post.isResolved) ...[
-                const SizedBox(height: AppSpacing.md),
-                PublicationCallout(
-                  icon: Icons.home_outlined,
-                  color: AppPalette.found,
-                  body: strings.rehomedPostPrivateDetails,
-                ),
-              ],
-              if (info != null && info.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  strings.additionalInformation,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  info,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyLarge
-                      ?.copyWith(height: 1.45),
-                ),
-              ],
-              if (canContact) ...[
-                const SizedBox(height: AppSpacing.lg),
-                PublicationContactButton(
-                  icon: Icons.phone_outlined,
-                  label: strings.contactOwner,
-                  value: _revealed?.phoneNumber ?? post.ownerPhoneNumber,
-                  onPressed: () => _contactOwner(context, strings, post),
-                ),
-                if ((_revealed?.telegramUsername ??
-                        post.ownerTelegramUsername) !=
-                    null) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  PublicationContactButton(
-                    primary: false,
-                    icon: Icons.alternate_email,
-                    label: 'Telegram',
-                    value:
-                        '@${_revealed?.telegramUsername ?? post.ownerTelegramUsername}',
-                    onPressed: () =>
-                        _contactOwner(context, strings, post, telegram: true),
-                  ),
-                ],
-              ],
-              // The adoption guide is public (QA W4): a guest reading a rehoming post finds it here.
-              if (!isOwner && !post.isResolved) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    onPressed: () => context.push('/adoption-guide'),
-                    icon: const Icon(Icons.menu_book_outlined),
-                    label: Text(strings.adoptionHelp),
-                  ),
-                ),
-              ],
-              if (isOwner && !post.isResolved) ...[
-                const SizedBox(height: AppSpacing.md),
-                FilledButton.tonalIcon(
-                  onPressed: _statusInFlight
-                      ? null
-                      : () => _setResolution(post, strings),
-                  icon: const Icon(Icons.check_circle_outline),
-                  label: Text(strings.markRehomed),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              PublicationEngagementBar(
-                strings: strings,
-                commentCount: post.commentCount,
-                viewCount: liveViewCount(
-                  ref,
-                  PostViewCollection.adoption,
-                  post.id,
-                  post.viewCount,
-                ),
-                onComments: _openComments,
+              PublicationCallout(
+                icon: Icons.home_outlined,
+                status: AppStatus.home,
+                body: strings.rehomedPostPrivateDetails,
               ),
             ],
-            comments: CommentDeepLinkFocus(
-              focus: widget.focusComments,
-              ready: !widget.focusComments ||
-                  !ref
-                      .watch(adoptionPostCommentsProvider(adoptionPostId))
-                      .isLoading,
-              child: AdoptionPostCommentsSection(
-                adoptionPostId: adoptionPostId,
-                padding: EdgeInsets.zero,
+            const SizedBox(height: 14),
+            // The adoption guide is public (QA W4): a guest reading a rehoming post finds it here.
+            if (!isOwner && !post.isResolved)
+              PublicationFactRow(
+                label: strings.adoptionHelp,
+                onTap: () => context.push('/adoption-guide'),
+                last: true,
               ),
+            PublicationAuthorRow(
+              author: post.author,
+              createdAt: post.createdAt,
+              strings: strings,
+              showDate: false,
+              onAuthorTap: authorId == null
+                  ? null
+                  : () => context.push('/users/$authorId'),
             ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        // Gone for good (deleted, removed, hidden, blocked or unknown id):
-        // explain neutrally and offer the Feed; other failures keep Retry.
-        error: (error, stackTrace) =>
-            isPublicationUnavailable(error, 'ADOPTION_POST_NOT_FOUND')
-                ? PublicationUnavailablePanel(strings: strings)
-                : AppStatePanel(
-                    icon: Icons.error_outline,
-                    title: strings.adoption,
-                    message: strings.loadFailed(error),
-                    action: FilledButton(
-                      onPressed: () => ref.invalidate(
-                        adoptionPostDetailProvider(adoptionPostId),
-                      ),
-                      child: Text(strings.retry),
+            PublicationEngagementBar(
+              strings: strings,
+              commentCount: post.commentCount,
+              viewCount: liveViewCount(
+                ref,
+                PostViewCollection.adoption,
+                post.id,
+                post.viewCount,
+              ),
+              onComments: _openComments,
+            ),
+          ],
+          comments: CommentDeepLinkFocus(
+            focus: widget.focusComments,
+            ready: !widget.focusComments ||
+                !ref
+                    .watch(adoptionPostCommentsProvider(adoptionPostId))
+                    .isLoading,
+            child: AdoptionPostCommentsSection(
+              adoptionPostId: adoptionPostId,
+              padding: EdgeInsets.zero,
+            ),
+          ),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      // Gone for good (deleted, removed, hidden, blocked or unknown id):
+      // explain neutrally and offer the Feed; other failures keep Retry.
+      error: (error, stackTrace) =>
+          isPublicationUnavailable(error, 'ADOPTION_POST_NOT_FOUND')
+              ? PublicationUnavailablePanel(strings: strings)
+              : AppStatePanel(
+                  icon: Icons.error_outline,
+                  title: strings.adoption,
+                  message: strings.loadFailed(error),
+                  action: FilledButton(
+                    onPressed: () => ref.invalidate(
+                      adoptionPostDetailProvider(adoptionPostId),
                     ),
+                    child: Text(strings.retry),
                   ),
-      ),
+                ),
     );
   }
 }

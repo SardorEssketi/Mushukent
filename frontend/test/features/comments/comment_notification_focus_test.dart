@@ -190,13 +190,15 @@ Future<void> _waitForPublication(WidgetTester tester) async {
 }
 
 /// The discussion heading sits in the upper part of the screen, below the
-/// app bar, instead of far below the visible area. A short page cannot scroll
+/// app bar (on phones the status publications have none: their actions sit
+/// over the photo), instead of far below the visible area. A short page cannot scroll
 /// past its end: then it is scrolled to the end, with the discussion visible.
 void _expectDiscussionInView(WidgetTester tester) {
   final page = _page(tester);
   expect(page.pixels, greaterThan(0));
   final top = _discussionTop(tester);
-  expect(top, greaterThanOrEqualTo(kToolbarHeight - 1));
+  final hasAppBar = find.byType(AppBar).evaluate().isNotEmpty;
+  expect(top, greaterThanOrEqualTo(hasAppBar ? kToolbarHeight - 1 : 0));
   if (page.pixels < page.maxScrollExtent - 1) {
     expect(top, lessThan(800 * 0.3));
   } else {
