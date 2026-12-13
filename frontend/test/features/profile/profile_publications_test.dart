@@ -43,6 +43,8 @@ Map<String, Object?> _lostPet() => {
       'comment_count': 0,
     };
 
+FakeApiClient? _lastClient;
+
 const _empty = {'items': <Object>[], 'next_cursor': null, 'limit': 50};
 
 Future<FakeApiClient> _mount(
@@ -135,16 +137,27 @@ Future<FakeApiClient> _mount(
     ),
   ));
   await tester.pumpAndSettle();
+  _lastClient = client;
   return client;
 }
 
 void main() {
-  testWidgets('each type has a tab named with the type and its count',
+  testWidgets('each type has a tab; only the open tab is loaded and counted',
       (tester) async {
-    await _mount(tester);
-    for (final label in ['Cats 2', 'Needs help 0', 'Lost 1', 'Rehoming 0']) {
+    final client = await _mount(tester);
+    for (final label in ['Cats 2', 'Needs help', 'Lost', 'Rehoming']) {
       expect(find.widgetWithText(Tab, label), findsOneWidget);
     }
+    // Opening the profile asks for the first tab's list only.
+    final kinds = [
+      for (final call in client.calls)
+        if (call.path == 'users/${testUser().id}/posts')
+          call.queryParameters?['kind'],
+    ];
+    expect(kinds, ['observation']);
+    expect(client.calls.where((call) => call.path == 'lost-pets/mine'), isEmpty);
+    expect(client.calls.where((call) => call.path == 'adoption-posts/mine'),
+        isEmpty);
     // The first tab is open: one tile per cat post, three columns.
     final tiles = find.byType(ProfilePublicationTile);
     expect(tiles, findsNWidgets(2));
@@ -179,8 +192,15 @@ void main() {
 
   testWidgets('another tab shows its own list and route', (tester) async {
     await _mount(tester);
-    await tester.tap(find.widgetWithText(Tab, 'Lost 1'));
+    final client = _lastClient!;
+    int loads() =>
+        client.calls.where((call) => call.path == 'lost-pets/mine').length;
+    expect(loads(), 0);
+    await tester.tap(find.widgetWithText(Tab, 'Lost'));
     await tester.pumpAndSettle();
+    // The tab loads when first chosen, then shows its count.
+    expect(loads(), 1);
+    expect(find.widgetWithText(Tab, 'Lost 1'), findsOneWidget);
     expect(find.byType(ProfilePublicationTile), findsOneWidget);
     expect(find.text('Mittens'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('profile-publication-pet-1')));
@@ -191,9 +211,10 @@ void main() {
   testWidgets('an empty tab says so; a failed tab can be retried',
       (tester) async {
     final client = await _mount(tester, failRehoming: true);
-    await tester.tap(find.widgetWithText(Tab, 'Needs help 0'));
+    await tester.tap(find.widgetWithText(Tab, 'Needs help'));
     await tester.pumpAndSettle();
     expect(find.text('No “Cat needs help” posts yet.'), findsOneWidget);
+    expect(find.widgetWithText(Tab, 'Needs help 0'), findsOneWidget);
 
     // No count is shown for a list that did not load.
     // In the test font the tabs do not fit side by side, so they scroll.

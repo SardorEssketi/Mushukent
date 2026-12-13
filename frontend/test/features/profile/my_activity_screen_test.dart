@@ -213,13 +213,8 @@ void main() {
   testWidgets('the profile row opens Your activities on the Cats tab',
       (tester) async {
     final (backend, _) = await _mount(tester, initialLocation: '/profile');
-    // The profile shows the first page of each photo type in its own tabs.
-    const profileLoads = [
-      'posts:observation',
-      'posts:needs_help',
-      'lost-pets/mine',
-      'adoption-posts/mine',
-    ];
+    // The profile loads only its open tab; the others wait until chosen.
+    const profileLoads = ['posts:observation'];
     expect(backend.loads, profileLoads);
     await tester.tap(find.byKey(const ValueKey('profile-my-activity-row')));
     await tester.pumpAndSettle();

@@ -513,6 +513,6 @@ Decisions:
 Not included: the app icon and its green launch colour (unchanged), map tile styling, and the
 mockups' rank stat and follow button, which are features that do not exist.
 
-Consequences: the profile makes four list requests it did not make before (own posts by kind, own
-lost pets, own rehoming posts); cat pins on the map load the cover photo that the map data
+Consequences: the profile makes one list request for its open tab (own cat posts) and one more
+for each other tab the user opens; cat pins on the map load the cover photo that the map data
 already carries, which is a full photo and not a thumbnail.

@@ -146,8 +146,8 @@ final profilePublicationsProvider = FutureProvider.autoDispose
   }
 });
 
-/// The user's own publications on the profile (design B): one tab per type
-/// with its count, over a three-column photo grid. The grid shows the newest
+/// The user's own publications on the profile (design B): one tab per type,
+/// with its count once loaded, over a three-column photo grid. The grid shows the newest
 /// few; "See all" opens the full list in Your activities.
 class ProfilePublicationTabs extends ConsumerStatefulWidget {
   const ProfilePublicationTabs({super.key, required this.userId});
@@ -170,8 +170,16 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
   )..addListener(_onTabChanged);
   int _index = 0;
 
+  /// The tabs opened so far. Only their lists are requested: the profile
+  /// opens with one request, and each other tab loads when first chosen.
+  final _opened = <ProfilePublicationType>{ProfilePublicationType.values.first};
+
   void _onTabChanged() {
-    if (_tabs.index != _index) setState(() => _index = _tabs.index);
+    if (_tabs.index == _index) return;
+    setState(() {
+      _index = _tabs.index;
+      _opened.add(ProfilePublicationType.values[_index]);
+    });
   }
 
   @override
@@ -221,14 +229,15 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final pages = {
-      for (final type in ProfilePublicationType.values)
+      for (final type in _opened)
         type: ref.watch(profilePublicationsProvider(_query(type))),
     };
+    // A tab shows its count once its list has loaded.
     final labels = [
       for (final type in ProfilePublicationType.values)
         [
           type.activityTab.label(strings),
-          if (pages[type]!.valueOrNull case final page?) page.countLabel,
+          if (pages[type]?.valueOrNull case final page?) page.countLabel,
         ].join(' '),
     ];
     final selected = ProfilePublicationType.values[_index];
