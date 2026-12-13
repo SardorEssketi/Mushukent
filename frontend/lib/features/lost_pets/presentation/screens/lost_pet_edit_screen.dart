@@ -179,60 +179,62 @@ class _LostPetEditScreenState extends ConsumerState<LostPetEditScreen> {
               // UX-15: an error goes away as soon as its field is fixed.
               autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.xl),
+                padding: const EdgeInsets.all(AppSpacing.screen),
                 children: [
-                  Text(strings.photos,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 96,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _replacementPhotos?.length ?? photoUrls.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final replacement = _replacementPhotos;
-                        if (replacement != null) {
-                          return ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadii.sm),
-                            child: Image.memory(
-                              replacement[index].bytes,
-                              width: 96,
-                              height: 96,
-                              fit: BoxFit.cover,
-                            ),
-                          );
-                        }
-                        return ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadii.sm),
-                          child: AppRemoteImage(
-                            photoUrls[index],
-                            width: 96,
-                            height: 96,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const SizedBox(
-                              width: 96,
-                              height: 96,
-                              child: Icon(Icons.broken_image_outlined),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: _saving || _pickingPhotos
-                        ? null
-                        : () => _replacePhotos(strings),
-                    icon: _pickingPhotos
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.photo_library_outlined),
-                    label: Text(strings.replacePhotos),
+                  FormSection(
+                    title: strings.photos,
+                    children: [
+                      SizedBox(
+                        height: 96,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _replacementPhotos?.length ?? photoUrls.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          itemBuilder: (context, index) {
+                            final replacement = _replacementPhotos;
+                            if (replacement != null) {
+                              return ClipRRect(
+                                borderRadius: BorderRadius.circular(AppRadii.photo),
+                                child: Image.memory(
+                                  replacement[index].bytes,
+                                  width: 96,
+                                  height: 96,
+                                  fit: BoxFit.cover,
+                                ),
+                              );
+                            }
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(AppRadii.photo),
+                              child: AppRemoteImage(
+                                photoUrls[index],
+                                width: 96,
+                                height: 96,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const SizedBox(
+                                  width: 96,
+                                  height: 96,
+                                  child: Icon(Icons.broken_image_outlined),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: _saving || _pickingPhotos
+                            ? null
+                            : () => _replacePhotos(strings),
+                        icon: _pickingPhotos
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.photo_library_outlined),
+                        label: Text(strings.replacePhotos),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   TextFormField(
@@ -244,14 +246,16 @@ class _LostPetEditScreenState extends ConsumerState<LostPetEditScreen> {
                         : strings.enterPetsName,
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  Text(strings.lastSeen,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.sm),
-                  LostPetLocationPicker(
-                    strings: strings,
-                    selectedLocation: _location,
-                    onSelected: (location) =>
-                        setState(() => _location = location),
+                  FormSection(
+                    title: strings.lastSeen,
+                    children: [
+                      LostPetLocationPicker(
+                        strings: strings,
+                        selectedLocation: _location,
+                        onSelected: (location) =>
+                            setState(() => _location = location),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   TextFormField(

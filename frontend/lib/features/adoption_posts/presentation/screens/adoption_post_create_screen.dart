@@ -12,6 +12,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/storage/token_store.dart';
 import '../../../../core/storage/token_store_provider.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
@@ -176,12 +177,15 @@ class _AdoptionPostCreateScreenState
             // UX-15: an error goes away as soon as its field is fixed.
             autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.xl),
+              padding: const EdgeInsets.all(AppSpacing.screen),
               children: [
-                AppBadge(
-                  label: strings.rehoming,
-                  icon: Icons.home_outlined,
-                  color: AppPalette.adoption,
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StatusBadge(
+                    label: strings.rehoming,
+                    status: AppStatus.home,
+                    icon: Icons.home_outlined,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
@@ -196,51 +200,54 @@ class _AdoptionPostCreateScreenState
                       ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                Text(strings.photos,
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                FormSection(
+                  title: strings.photos,
                   children: [
-                    for (var index = 0; index < photos.length; index++)
-                      Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.memory(
-                              photos[index].bytes,
-                              width: 92,
-                              height: 92,
-                              fit: BoxFit.cover,
-                            ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var index = 0; index < photos.length; index++)
+                          Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(AppRadii.photo),
+                                child: Image.memory(
+                                  photos[index].bytes,
+                                  width: 92,
+                                  height: 92,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                right: 0,
+                                top: 0,
+                                child: PhotoRemoveButton(
+                                  position: index + 1,
+                                  total: photos.length,
+                                  strings: strings,
+                                  onPressed: draftLocked
+                                      ? null
+                                      : () => _draft.removePhotoAt(index),
+                                ),
+                              ),
+                            ],
                           ),
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: PhotoRemoveButton(
-                              position: index + 1,
-                              total: photos.length,
-                              strings: strings,
-                              onPressed: draftLocked
+                        OutlinedButton.icon(
+                          onPressed:
+                              draftLocked || _isPickingPhotos || photos.length >= 5
                                   ? null
-                                  : () => _draft.removePhotoAt(index),
-                            ),
-                          ),
-                        ],
-                      ),
-                    OutlinedButton.icon(
-                      onPressed:
-                          draftLocked || _isPickingPhotos || photos.length >= 5
-                              ? null
-                              : _pickPhotos,
-                      icon: const Icon(Icons.add_photo_alternate_outlined),
-                      label: Text(strings.addPhotosCount(photos.length)),
+                                  : _pickPhotos,
+                          icon: const Icon(Icons.add_photo_alternate_outlined),
+                          label: Text(strings.addPhotosCount(photos.length)),
+                        ),
+                      ],
                     ),
+                    if (_photoError != null)
+                      PhotoPickerErrorText(_photoError!),
                   ],
                 ),
-                if (_photoError != null) PhotoPickerErrorText(_photoError!),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.lg),
                 TextFormField(
                   key: ValueKey('${draft.publicationId}:petName'),
                   enabled: !draftLocked,
