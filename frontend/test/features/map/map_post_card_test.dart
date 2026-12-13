@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/core/widgets/app_remote_image.dart';
 import 'package:mushukistan_frontend/features/map/presentation/screens/map_screen.dart';
+import 'package:mushukistan_frontend/features/map/presentation/widgets/map_post_preview.dart';
 
 import 'package:mushukistan_frontend/features/posts/application/post_view_recorder.dart';
 
@@ -101,10 +102,24 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(find.text('31'), findsOneWidget);
     expect(find.text('Open post'), findsOneWidget);
-    // The post's own photo, not the cat's cover photo.
+    // The post's own photo, not the cat's cover photo (which the pin shows).
     expect(
-      tester.widget<AppRemoteImage>(find.byType(AppRemoteImage)).url,
+      tester
+          .widget<AppRemoteImage>(find.descendant(
+            of: find.byType(MapPostPreview),
+            matching: find.byType(AppRemoteImage),
+          ))
+          .url,
       'https://example.com/photo.jpg',
+    );
+    expect(
+      tester
+          .widget<AppRemoteImage>(find.descendant(
+            of: find.byKey(const ValueKey('marker:observations:cat-1')),
+            matching: find.byType(AppRemoteImage),
+          ))
+          .url,
+      'https://example.com/cover.jpg',
     );
     // A view recorded in this session shows without reopening the card.
     ProviderScope.containerOf(tester.element(find.text('31')))

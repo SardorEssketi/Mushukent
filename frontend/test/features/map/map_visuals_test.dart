@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mushukistan_frontend/core/widgets/app_components.dart';
 import 'package:mushukistan_frontend/features/map/presentation/widgets/map_floating_controls.dart';
 import 'package:mushukistan_frontend/features/map/presentation/widgets/map_marker_visual.dart';
 
@@ -9,54 +10,107 @@ void main() {
     expect(icons, hasLength(MapMarkerVisualKind.values.length));
   });
 
-  testWidgets('individual marker is compact inside a 52 pixel target',
-      (tester) async {
+  testWidgets(
+      'publications are photo pins and places are dots inside a 52 pixel '
+      'target', (tester) async {
+    const places = {
+      MapMarkerVisualKind.veterinary,
+      MapMarkerVisualKind.veterinaryPharmacy,
+      MapMarkerVisualKind.petShop,
+      MapMarkerVisualKind.shelter,
+    };
     for (final kind in MapMarkerVisualKind.values) {
-      await tester.pumpWidget(MaterialApp(
-        home: Center(
-          child: SizedBox.square(
-            dimension: 52,
-            child: MapMarkerVisual(
-              kind: kind,
-              label: kind.name,
-              onTap: () {},
+      for (final selected in [false, true]) {
+        var taps = 0;
+        await tester.pumpWidget(MaterialApp(
+          home: Center(
+            child: SizedBox.square(
+              dimension: 52,
+              child: MapMarkerVisual(
+                kind: kind,
+                label: kind.name,
+                selected: selected,
+                onTap: () => taps++,
+              ),
             ),
           ),
-        ),
-      ));
-      final graphic = find.byKey(const ValueKey('map-marker-graphic'));
-      expect(tester.getSize(graphic).width, lessThanOrEqualTo(36));
-      expect(find.byIcon(mapVisualIcon(kind)), findsOneWidget);
+        ));
+        final graphic = find.byKey(const ValueKey('map-marker-graphic'));
+        final place = places.contains(kind);
+        expect(find.byType(place ? PlaceDot : PhotoPin), findsOneWidget);
+        expect(
+          tester.getSize(graphic).width,
+          place ? (selected ? 28 : 12) : (selected ? 64 : 44),
+        );
+        // Without a photo the pin shows the kind's icon; a place shows it
+        // once selected.
+        expect(find.byIcon(mapVisualIcon(kind)),
+            place && !selected ? findsNothing : findsOneWidget);
+        // The whole 52 pixel box is the tap target, whatever the graphic.
+        expect(tester.getSize(find.byType(MapMarkerVisual)),
+            const Size.square(52));
+        await tester.tapAt(
+            tester.getTopLeft(find.byType(MapMarkerVisual)) +
+                const Offset(3, 3));
+        expect(taps, 1);
+        expect(find.byTooltip(kind.name), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
     }
   });
 
-  testWidgets('cluster integrates category and count in one graphic',
+  testWidgets('a selected pin stands on its stem at the marked place',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Center(
-        child: SizedBox(
-          width: 64,
-          height: 52,
-          child: MapClusterVisual(
-            kind: MapMarkerVisualKind.veterinary,
-            label: 'Vets',
-            count: 12,
+        child: SizedBox.square(
+          dimension: 52,
+          child: MapMarkerVisual(
+            kind: MapMarkerVisualKind.lostPets,
+            label: 'Lost pets',
+            selected: true,
             onTap: () {},
           ),
         ),
       ),
     ));
-    final graphic = find.byKey(const ValueKey('map-cluster-graphic'));
-    expect(graphic, findsOneWidget);
-    expect(find.descendant(of: graphic, matching: find.text('12')),
-        findsOneWidget);
-    expect(
-        find.descendant(
-            of: graphic,
-            matching:
-                find.byIcon(mapVisualIcon(MapMarkerVisualKind.veterinary))),
-        findsOneWidget);
-    expect(find.byTooltip('Vets: 12'), findsOneWidget);
+    final box = tester.getRect(find.byType(MapMarkerVisual));
+    final pin = tester.getRect(find.byType(PhotoPin));
+    expect(pin.bottomCenter.dx, closeTo(box.center.dx, 0.01));
+    expect(pin.bottom, closeTo(box.center.dy, 0.01));
+    expect(pin.height, PhotoPin.selectedSize + PhotoPin.stemHeight);
+  });
+
+  testWidgets('cluster shows its count; the category is in its name',
+      (tester) async {
+    for (final kind in MapMarkerVisualKind.values) {
+      await tester.pumpWidget(MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 64,
+            height: 52,
+            child: MapClusterVisual(
+              kind: kind,
+              label: 'Vets',
+              count: 12,
+              onTap: () {},
+            ),
+          ),
+        ),
+      ));
+      final graphic = find.byKey(const ValueKey('map-cluster-graphic'));
+      expect(graphic, findsOneWidget);
+      expect(find.descendant(of: graphic, matching: find.text('12')),
+          findsOneWidget);
+      expect(find.byTooltip('Vets: 12'), findsOneWidget);
+      // Publications cluster into the black pin; places stay a quiet dot.
+      final publication = kind.index < 3;
+      expect(find.byType(ClusterPin),
+          publication ? findsOneWidget : findsNothing);
+      expect(tester.getSize(graphic).width,
+          publication ? 44 : lessThan(44));
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('filtered layers are visible without a wide toolbar',
@@ -74,7 +128,7 @@ void main() {
     ));
     expect(find.text('4'), findsOneWidget);
     expect(find.byTooltip('Filters · 4/6'), findsOneWidget);
-    expect(tester.getSize(find.byType(MapLayersControl)).width, 64);
+    expect(tester.getSize(find.byType(MapLayersControl)).width, 48);
   });
 
   testWidgets('location glyph remains present in light and dark themes',
@@ -94,12 +148,15 @@ void main() {
         ),
       ));
       expect(find.byTooltip('Center on user'), findsOneWidget);
+      // Outline until the map knows where the user is, filled after.
       expect(
           find.descendant(
               of: find.byType(MapLocationControl),
-              matching: find.byType(CustomPaint)),
-          findsWidgets);
-      expect(tester.getSize(find.byType(MapLocationControl)).width, 52);
+              matching: find.byIcon(brightness == Brightness.dark
+                  ? Icons.near_me
+                  : Icons.near_me_outlined)),
+          findsOneWidget);
+      expect(tester.getSize(find.byType(MapLocationControl)).width, 48);
     }
   });
 }

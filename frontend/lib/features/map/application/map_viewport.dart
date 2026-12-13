@@ -44,8 +44,8 @@ MapMarkerKind mapMarkerKindForPostKind(String? postKind) {
 
 IconData mapMarkerIconForKind(MapMarkerKind kind) {
   return switch (kind) {
-    MapMarkerKind.observation => Icons.pets,
-    MapMarkerKind.needsHelp => Icons.warning_amber,
+    MapMarkerKind.observation => Icons.pets_outlined,
+    MapMarkerKind.needsHelp => Icons.warning_amber_rounded,
     MapMarkerKind.lostPet => Icons.priority_high,
   };
 }
