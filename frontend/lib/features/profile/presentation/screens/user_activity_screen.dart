@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../auth/application/auth_controller.dart';
@@ -159,7 +160,20 @@ class _UserPostsScreenState extends ConsumerState<UserPostsScreen> {
               slivers: [
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(child: Text(_emptyMessage(strings))),
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      child: Text(
+                        _emptyMessage(strings),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -247,32 +261,37 @@ class UserCommentsScreen extends ConsumerWidget {
           if (page.items.isEmpty) {
             return Center(child: Text(strings.noCommentsYet));
           }
+          // A hairline list (design B), not a card per comment.
           return ListView.separated(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
             itemCount: page.items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final comment = page.items[index];
               final route = commentActivityRoute(comment);
-              return Card(
-                child: ListTile(
-                  leading: const Icon(Icons.chat_bubble_outline),
-                  title: Text(
-                    comment.content,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text([
-                    // E2E-09: a forum reply says which topic it is in.
-                    if (comment.forumTopicTitle != null)
-                      strings.inForumTopic(comment.forumTopicTitle!),
-                    MaterialLocalizations.of(context)
-                        .formatMediumDate(comment.createdAt.toLocal()),
-                  ].join(' · ')),
-                  trailing:
-                      route == null ? null : const Icon(Icons.chevron_right),
-                  onTap: route == null ? null : () => context.push(route),
+              return ListTile(
+                shape: const RoundedRectangleBorder(),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screen,
+                  vertical: AppSpacing.xs,
                 ),
+                leading: const Icon(Icons.chat_bubble_outline),
+                title: Text(
+                  comment.content,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text([
+                  // E2E-09: a forum reply says which topic it is in.
+                  if (comment.forumTopicTitle != null)
+                    strings.inForumTopic(comment.forumTopicTitle!),
+                  MaterialLocalizations.of(context)
+                      .formatMediumDate(comment.createdAt.toLocal()),
+                ].join(' · ')),
+                trailing: route == null
+                    ? null
+                    : const Icon(Icons.chevron_right_rounded),
+                onTap: route == null ? null : () => context.push(route),
               );
             },
           );

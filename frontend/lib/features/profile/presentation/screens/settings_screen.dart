@@ -283,7 +283,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.notifications_outlined),
                   title: Text(notificationStrings.get('title')),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: _isSaving ? null : _openNotifications,
                 ),
               const SizedBox(height: AppSpacing.md),
@@ -291,7 +291,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.block_outlined),
                 title: Text(strings.blockedUsers),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: _isSaving ? null : _openBlockedUsers,
               ),
               const SizedBox(height: AppSpacing.md),
@@ -299,7 +299,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.security_outlined),
                 title: Text(securityStrings.title),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: _isSaving ? null : _openAccountSecurity,
               ),
               const SizedBox(height: AppSpacing.md),
@@ -307,7 +307,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.info_outline),
                 title: Text(strings.aboutAccount),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: _isSaving ? null : _openAboutAccount,
               ),
             ],
@@ -383,8 +383,9 @@ class _SaveChangesBar extends StatelessWidget {
             )
           : Material(
               key: const ValueKey('settings-save-bar'),
-              color: colors.surfaceContainer,
-              elevation: 8,
+              color: colors.surface,
+              // Flat (design B): a hairline separates the bar from the list.
+              shape: Border(top: BorderSide(color: colors.outlineVariant)),
               child: SafeArea(
                 top: false,
                 child: Center(

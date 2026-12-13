@@ -155,8 +155,8 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
                 Text(strings.emailAddress,
-                    style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: AppSpacing.lg),
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.sm),
                 AppCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,25 +171,27 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
                                 : Icons.info_outline,
                             size: 18,
                             color: methods.emailVerified
-                                ? Theme.of(context).colorScheme.primary
+                                ? AppColors.of(context).home.onTint
                                 : Theme.of(context)
                                     .colorScheme
                                     .onSurfaceVariant,
                           ),
                           const SizedBox(width: AppSpacing.xs),
-                          Text(methods.emailVerified
-                              ? strings.emailVerified
-                              : strings.emailNeedsVerification),
+                          Expanded(
+                            child: Text(methods.emailVerified
+                                ? strings.emailVerified
+                                : strings.emailNeedsVerification),
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.xl),
                 if (methods.hasPassword) ...[
                   Text(strings.password,
-                      style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: AppSpacing.lg),
+                      style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.sm),
                   AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

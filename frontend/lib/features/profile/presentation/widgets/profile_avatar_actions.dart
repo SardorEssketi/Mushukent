@@ -89,10 +89,10 @@ Future<ProfileAvatarAction?> showProfileAvatarActions(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(strings.profilePhoto,
-                  style: Theme.of(sheetContext).textTheme.titleLarge),
+                  style: Theme.of(sheetContext).textTheme.titleMedium),
               const SizedBox(height: AppSpacing.sm),
               if (hasPhoto)
-                option(Icons.fullscreen, strings.openPhoto,
+                option(Icons.fullscreen_outlined, strings.openPhoto,
                     ProfileAvatarAction.open),
               option(Icons.photo_library_outlined, strings.chooseFromGallery,
                   ProfileAvatarAction.gallery),

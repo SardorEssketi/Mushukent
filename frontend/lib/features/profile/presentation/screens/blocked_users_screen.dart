@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_surface.dart';
 import '../../application/blocking.dart';
 
 final blockedUsersProvider =
@@ -51,11 +54,9 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
       body: blocked.when(
         data: (users) {
           if (users.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(strings.blockedUsersEmpty),
-              ),
+            return AppStatePanel(
+              icon: Icons.block_outlined,
+              title: strings.blockedUsersEmpty,
             );
           }
           return RefreshIndicator(
@@ -68,6 +69,11 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
                 final user = users[index];
                 final name = user.name ?? strings.unnamedUser;
                 return ListTile(
+                  shape: const RoundedRectangleBorder(),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screen,
+                    vertical: AppSpacing.xs,
+                  ),
                   leading: CircleAvatar(
                     backgroundImage: user.avatarUrl == null
                         ? null
@@ -78,6 +84,7 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
                   ),
                   title: Text(name),
                   trailing: OutlinedButton(
+                    style: AppButtonStyles.small(context),
                     onPressed: _unblocking.contains(user.id)
                         ? null
                         : () => _unblock(user),
@@ -89,17 +96,12 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(strings.couldNotLoadSection),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => ref.invalidate(blockedUsersProvider),
-                child: Text(strings.retry),
-              ),
-            ],
+        error: (_, __) => AppStatePanel(
+          icon: Icons.error_outline,
+          title: strings.couldNotLoadSection,
+          action: FilledButton(
+            onPressed: () => ref.invalidate(blockedUsersProvider),
+            child: Text(strings.retry),
           ),
         ),
       ),
