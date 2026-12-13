@@ -91,7 +91,7 @@ echo "Packaged $out ($(wc -c < "$out") bytes), main.dart.js sha256 $js_sha"
 cat <<EOF
 
 NOT UPLOADED. After the user approves, stage it (replace <server> with the SSH target
-documented in docs/DEPLOYMENT.md):
+documented in docs/DEPLOYMENT_MANUAL.md):
   scp $out $out.sha256 <server>:/opt/mushukistan-releases/
   ssh <server> 'cd /opt/mushukistan-releases && sha256sum -c $name.tar.gz.sha256 && tar -xzf $name.tar.gz'
 Then, on the server, copy the private files from the ACTIVE release into the new directory

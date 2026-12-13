@@ -10,7 +10,7 @@
 #   user mushukistan-deploy        system account, no password, not in the docker group
 #   /usr/local/lib/mushukistan-deploy/   root-owned: deploy-gate, broker, approval_schema.py,
 #                                        activate-web-release.sh, backup-db.sh, verify-public.sh,
-#                                        approval-token.sh
+#                                        approval-token.sh, release.sh (one-command releases)
 #   /etc/mushukistan-deploy/       broker.conf, allowed_signers (owner key), authorized_keys
 #   /etc/sudoers.d/mushukistan-deploy    exactly one command: the broker
 #   /etc/ssh/sshd_config.d/60-mushukistan-deploy.conf   ForceCommand deploy-gate, no TTY/forwarding,
@@ -20,6 +20,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DEPLOY_DIR="$HERE/.."
+RELEASE_SH="$HERE/../../release/release.sh"
 USER_NAME="mushukistan-deploy"
 LIB=/usr/local/lib/mushukistan-deploy
 ETC=/etc/mushukistan-deploy
@@ -63,6 +64,7 @@ okey="$(head -1 "$owner_key")"; dkey="$(head -1 "$deploy_key")"
 [ "$(echo "$okey" | awk '{print $2}')" != "$(echo "$dkey" | awk '{print $2}')" ] || die "owner and deploy keys must differ"
 for f in deploy_gate.py broker.py approval_schema.py; do [ -f "$HERE/$f" ] || die "missing $HERE/$f"; done
 for f in activate-web-release.sh backup-db.sh verify-public.sh approval-token.sh; do [ -f "$DEPLOY_DIR/$f" ] || die "missing $f"; done
+[ -f "$RELEASE_SH" ] || die "missing scripts/release/release.sh"
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' || die "python3 >= 3.12 required"
 
 echo "plan:"
@@ -87,6 +89,7 @@ install -o root -g root -m 0755 "$HERE/broker.py" "$LIB/broker"
 install -o root -g root -m 0644 "$HERE/approval_schema.py" "$LIB/approval_schema.py"
 for f in activate-web-release.sh backup-db.sh verify-public.sh; do install -o root -g root -m 0755 "$DEPLOY_DIR/$f" "$LIB/$f"; done
 install -o root -g root -m 0644 "$DEPLOY_DIR/approval-token.sh" "$LIB/approval-token.sh"
+install -o root -g root -m 0755 "$RELEASE_SH" "$LIB/release.sh"
 [ -f "$ETC/broker.conf" ] || install -o root -g root -m 0644 "$config" "$ETC/broker.conf"
 printf 'mushukistan-owner namespaces="mushukistan-deploy-approval" %s\n' "$okey" > "$ETC/allowed_signers.new"
 install -o root -g root -m 0644 "$ETC/allowed_signers.new" "$ETC/allowed_signers"; rm -f "$ETC/allowed_signers.new"

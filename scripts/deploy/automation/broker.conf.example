@@ -20,6 +20,11 @@ ACTIVATE_SCRIPT=/usr/local/lib/mushukistan-deploy/activate-web-release.sh
 BACKUP_SCRIPT=/usr/local/lib/mushukistan-deploy/backup-db.sh
 VERIFY_SCRIPT=/usr/local/lib/mushukistan-deploy/verify-public.sh
 TLS_CHECK_SCRIPT=/usr/local/lib/mushukistan-tls/check-tls.sh
+# One-command releases (approval type `release`): the trusted release.sh, the largest backend image
+# upload, and the time limit for a whole release (backup + migrations + switch + checks), in seconds.
+RELEASE_SCRIPT=/usr/local/lib/mushukistan-deploy/release.sh
+MAX_IMAGE_MB=400
+RELEASE_TIMEOUT=3600
 BACKUP_DIR=/root/mushukistan-backups
 DOCKER=/usr/bin/docker
 SSH_KEYGEN=/usr/bin/ssh-keygen

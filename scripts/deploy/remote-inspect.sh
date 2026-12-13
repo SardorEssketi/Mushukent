@@ -4,7 +4,7 @@
 # printenv/ps/grep/psql inside READ ONLY transactions),
 # no backup, no secret values (configuration is reported as set/unset only).
 #
-# Run it from the operator's machine (see docs/DEPLOYMENT.md, "Server access"):
+# Run it from the operator's machine (see docs/DEPLOYMENT_MANUAL.md, "Server access"):
 #   ssh "$(bash scripts/deploy/ssh-target.sh)" 'sh -s' < scripts/deploy/remote-inspect.sh > prod_inspect.txt
 # The output contains no secrets. Review the script first.
 #

@@ -34,6 +34,12 @@ VERBS: dict[str, tuple[re.Pattern[str], ...]] = {
     "deploy": (APPROVAL_ID,),
     "rollback": (APPROVAL_ID,),
     "cancel": (APPROVAL_ID,),
+    # one-command releases (scripts/release/release.sh, docs/DEPLOYMENT.md)
+    "release-dry-run": (),          # {"plan_b64", "template_b64"} on stdin; read-only
+    "upload-plan": (RELEASE,),      # canonical plan JSON on stdin
+    "upload-image": (RELEASE,),     # backend image tarball on stdin
+    "release": (APPROVAL_ID,),
+    "release-rollback": (APPROVAL_ID,),
 }
 
 

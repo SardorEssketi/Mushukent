@@ -22,7 +22,7 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Notification worker: see `docs/DEPLOYMENT.md` for the optional `notifications` Compose profile, private Firebase credential mount, encryption key, migration, and validation steps. It must be deployed from the same backend release image as the API.
+Notification worker: see `docs/DEPLOYMENT_MANUAL.md` for the optional `notifications` Compose profile, private Firebase credential mount, encryption key, migration, and validation steps. It must be deployed from the same backend release image as the API.
 
 ## Production deployment
 > **Do not run this section on the production host.** Production uses versioned
@@ -47,7 +47,7 @@ Notification worker: see `docs/DEPLOYMENT.md` for the optional `notifications` C
    docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
    ```
 
-See `docs/DEPLOYMENT.md` for the mandatory backup, migration, artifact
+See `docs/DEPLOYMENT.md` (and `docs/DEPLOYMENT_MANUAL.md`) for the mandatory backup, migration, artifact
 inspection, deployment, and post-deployment verification gates.
 
 Required production settings:

@@ -106,11 +106,11 @@ against the real HTTPS origin without `--capture-only`.
 For this website-only refinement, preserve the complete deployed Flutter bundle
 and verify all its hashes instead of rebuilding Flutter. Mount that preserved
 directory in the HTTP gate. See the website-only procedure in
-`docs/DEPLOYMENT.md`; unrelated application services must not be replaced.
+`docs/DEPLOYMENT_MANUAL.md`; unrelated application services must not be replaced.
 
 The HTTP harness above tests the production HTTPS configuration against complete
 built artifacts on random localhost ports. It requires Docker, Python
-`cryptography`, and the Nginx/Python images listed in `docs/DEPLOYMENT.md`.
+`cryptography`, and the Nginx/Python images listed in `docs/DEPLOYMENT_MANUAL.md`.
 After an authorized release, `website/tool/check_production_http.py` accepts
 the same artifact/report arguments and compares the real public HTTPS
 responses to the validated release. Neither harness uses account credentials.

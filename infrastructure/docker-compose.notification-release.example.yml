@@ -1,13 +1,19 @@
 # TEMPLATE for the private, per-release overlay `docker-compose.notification-release.yml`.
-# The real file is NOT in Git and lives in every server release directory; copy it from the
-# active release and change only the image tag. It contains no secrets (verified 2026-10-19).
-# It pins backend + worker to one immutable image tag (sha7 of the release commit) and starts
-# the backend WITHOUT `alembic upgrade head`, so migrations are always an explicit step.
+# scripts/release/release.sh renders it into every new release directory, replacing <sha7> with the
+# backend image tag (sha7 of the release commit); comment lines are dropped. Older (manual) releases
+# copied it from the active release and changed only the tag. It contains no secrets.
+# It pins backend + worker to one immutable image tag and starts the backend WITHOUT
+# `alembic upgrade head`, so migrations are always an explicit step. APP_RELEASE lives here (not in
+# the shared .env) because it changes with every release; `environment:` wins over `env_file:`.
 services:
   backend:
     image: mushukistan-backend:<sha7>
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      APP_RELEASE: "<sha7>"
     healthcheck:
       start_interval: 2s
   notification-worker:
     image: mushukistan-backend:<sha7>
+    environment:
+      APP_RELEASE: "<sha7>"
