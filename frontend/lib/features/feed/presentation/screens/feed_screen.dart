@@ -912,18 +912,19 @@ class _FeedIntroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    // 14px, not the 13px caption: the tips are the first thing new users
-    // read.
-    final itemStyle = theme.textTheme.labelLarge?.copyWith(
+    // Compact on purpose: on a phone the card must leave room for the first
+    // photo. 13px in the body colour, not the muted caption colour.
+    final itemStyle = theme.textTheme.bodySmall?.copyWith(
       color: AppColors.of(context).bodyText,
       fontWeight: FontWeight.w500,
+      height: 1.3,
     );
     Widget item(IconData icon, String text) => Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.xs),
+          padding: const EdgeInsets.only(top: 3),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 18, color: colors.onSurface),
+              Icon(icon, size: 16, color: colors.onSurface),
               const SizedBox(width: AppSpacing.sm),
               Expanded(child: Text(text, style: itemStyle)),
             ],
@@ -952,7 +953,7 @@ class _FeedIntroCard extends StatelessWidget {
                     header: true,
                     child: Text(
                       strings.feedIntroTitle,
-                      style: theme.textTheme.titleMedium,
+                      style: theme.textTheme.titleMedium?.copyWith(fontSize: 16),
                     ),
                   ),
                 ),
@@ -960,7 +961,12 @@ class _FeedIntroCard extends StatelessWidget {
                   key: const ValueKey('feed-intro-close'),
                   tooltip: strings.feedIntroClose,
                   onPressed: onClose,
-                  icon: const Icon(Icons.close_rounded, size: 20),
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(
+                    width: AppSizes.touch,
+                    height: AppSizes.touch,
+                  ),
+                  icon: const Icon(Icons.close_rounded, size: 18),
                 ),
               ],
             ),

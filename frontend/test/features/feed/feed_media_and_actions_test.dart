@@ -391,17 +391,16 @@ void main() {
       }
       // flutter_test renders text in a wide square-glyph font, so copy wraps
       // more than with Onest. The Forum line (UX-04) added one row.
-      expect(tester.getSize(card).height, lessThan(380));
-      // Readable size: tips use 14px body text, the title 16px.
+      expect(tester.getSize(card).height, lessThan(320));
+      // Owner decision, 2026-12-13: the card is compact so the first photo
+      // shows on a phone. Tips are 13px in the body colour, the title 16px.
       final tip = tester.widget<Text>(find.descendant(
           of: card, matching: find.text('Add – post a cat you saw')));
-      expect(tip.style?.fontSize, greaterThanOrEqualTo(14));
+      expect(tip.style?.fontSize, greaterThanOrEqualTo(13));
       final title = tester.widget<Text>(find.descendant(
           of: card, matching: find.text('What you can do here')));
       expect(title.style?.fontSize, greaterThanOrEqualTo(16));
-      // Allows for the larger 14px tips; the first post still starts in the
-      // top half of a phone screen.
-      expect(tester.getTopLeft(find.byType(FeedCardFrame)).dy, lessThan(480));
+      expect(tester.getTopLeft(find.byType(FeedCardFrame)).dy, lessThan(440));
 
       await tester.tap(find.text('Create account'));
       await tester.pumpAndSettle();

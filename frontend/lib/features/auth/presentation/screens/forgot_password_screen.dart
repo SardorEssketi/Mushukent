@@ -104,6 +104,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             shrinkWrap: true,
             children: [
               AppCard(
+                framelessOnPhone: true,
                 child: Form(
                   key: _formKey,
                   child: Column(

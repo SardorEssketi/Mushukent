@@ -87,6 +87,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               BrandHeader(title: strings.signInToMushukistan),
               const SizedBox(height: AppSpacing.xl),
               AppCard(
+                framelessOnPhone: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

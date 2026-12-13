@@ -33,6 +33,7 @@ class AppCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.onTap,
     this.color,
+    this.framelessOnPhone = false,
   });
 
   final Widget child;
@@ -40,9 +41,18 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? color;
 
+  /// For a card that is the whole page (a sign-in form): on a phone it drops
+  /// the frame and its padding, so the content uses the full width.
+  final bool framelessOnPhone;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (framelessOnPhone &&
+        onTap == null &&
+        MediaQuery.sizeOf(context).width < AppBreakpoints.medium) {
+      return child;
+    }
     final content = Padding(
       padding: padding,
       child: child,

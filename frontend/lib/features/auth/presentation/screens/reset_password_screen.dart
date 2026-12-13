@@ -121,6 +121,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             shrinkWrap: true,
             children: [
               AppCard(
+                framelessOnPhone: true,
                 child: _invalidLink || !hasToken
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
