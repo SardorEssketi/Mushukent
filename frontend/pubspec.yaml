@@ -59,9 +59,9 @@ flutter:
   assets:
     - assets/app_icon.png
   fonts:
-    - family: Manrope
+    - family: Onest
       fonts:
-        - asset: assets/fonts/Manrope.ttf
+        - asset: assets/fonts/Onest.ttf
 
 flutter_launcher_icons:
   android: true

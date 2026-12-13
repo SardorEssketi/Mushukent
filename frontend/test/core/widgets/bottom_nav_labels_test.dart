@@ -8,8 +8,8 @@ import 'package:mushukistan_frontend/core/theme/app_theme.dart';
 void main() {
   setUpAll(() async {
     // The app font is not loaded in widget tests by default; text widths would be wrong without it.
-    final loader = FontLoader('Manrope')
-      ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
+    final loader = FontLoader('Onest')
+      ..addFont(rootBundle.load('assets/fonts/Onest.ttf'));
     await loader.load();
   });
 
