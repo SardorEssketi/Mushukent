@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mushukistan_frontend/core/localization/app_strings.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
+import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/leaderboards/presentation/screens/leaderboard_screen.dart';
 
 import '../../support/fakes.dart';
@@ -35,6 +36,8 @@ Future<void> _pump(
   final container = ProviderContainer(overrides: [
     leaderboardProvider.overrideWith((ref) async => entries),
     appLanguageProvider.overrideWith((ref) => language),
+    // A guest: the screen reads the signed-in user to mark their own row.
+    currentUserProvider.overrideWithValue(null),
   ]);
   container.read(leaderboardTypeProvider.notifier).state = type;
   addTearDown(container.dispose);

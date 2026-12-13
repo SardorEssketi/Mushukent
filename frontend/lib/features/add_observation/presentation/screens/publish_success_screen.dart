@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../application/add_observation_controller.dart';
 
@@ -23,17 +24,27 @@ class PublishSuccessScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(strings.published)),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen, AppSpacing.xl, AppSpacing.screen, AppSpacing.xl),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.check_circle_outline,
-                    size: 56,
-                    color: Theme.of(context).colorScheme.primary,
+                  // Success is the green tone plus the check and the words.
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: AppColors.of(context).home.tint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 36,
+                      color: AppColors.of(context).home.onTint,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -45,11 +56,14 @@ class PublishSuccessScreen extends ConsumerWidget {
                   Text(
                     strings.observationSentToBackend,
                     textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                   ),
                   const SizedBox(height: 24),
                   if (createdPost != null) ...[
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadii.lg),
+                      borderRadius: BorderRadius.circular(AppRadii.card),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxHeight: 240),
                         child: AspectRatio(
@@ -61,7 +75,7 @@ class PublishSuccessScreen extends ConsumerWidget {
                               return ColoredBox(
                                 color: Theme.of(context)
                                     .colorScheme
-                                    .surfaceContainerHighest,
+                                    .surfaceContainer,
                                 child: Icon(
                                   Icons.image_not_supported_outlined,
                                   color: Theme.of(context)
@@ -77,37 +91,45 @@ class PublishSuccessScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 24),
                     if (createdPost.cat.name?.trim().isNotEmpty == true) ...[
-                      _SummaryRow(
+                      DetailRow(
                           label: strings.cats,
-                          value: createdPost.cat.name!.trim()),
+                          value: createdPost.cat.name!.trim(),
+                          last: true),
                       const SizedBox(height: 24),
                     ],
                   ],
-                  FilledButton(
-                    onPressed: () {
-                      ref
-                          .read(addObservationControllerProvider.notifier)
-                          .reset();
-                      context.go('/feed');
-                    },
-                    child: Text(strings.viewFeed),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () {
+                        ref
+                            .read(addObservationControllerProvider.notifier)
+                            .reset();
+                        context.go('/feed');
+                      },
+                      child: Text(strings.viewFeed),
+                    ),
                   ),
                   const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () {
-                      ref
-                          .read(addObservationControllerProvider.notifier)
-                          .reset();
-                      context.go('/add/entry');
-                    },
-                    child: Text(strings.addAnother),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () {
+                        ref
+                            .read(addObservationControllerProvider.notifier)
+                            .reset();
+                        context.go('/add/entry');
+                      },
+                      child: Text(strings.addAnother),
+                    ),
                   ),
                   if (state.errorMessage != null) ...[
                     const SizedBox(height: 16),
                     Text(
                       state.errorMessage!,
-                      style:
-                          TextStyle(color: Theme.of(context).colorScheme.error),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                     ),
                   ],
                 ],
@@ -115,29 +137,6 @@ class PublishSuccessScreen extends ConsumerWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
-    required this.label,
-    required this.value,
-  });
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(child: Text(label)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
-        ],
       ),
     );
   }

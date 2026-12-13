@@ -13,6 +13,7 @@ import '../../../../core/media/photo_limit_notice.dart';
 import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
@@ -216,41 +217,50 @@ class _AddObservationDetailsScreenState
         body: AppContentWidth(
           maxWidth: AppWidths.readable,
           child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.screen,
+                AppSpacing.lg, AppSpacing.screen, AppSpacing.xl),
             children: [
               Align(
                   alignment: Alignment.centerLeft,
-                  child: AppBadge(
-                    label:
-                        needsHelp ? strings.needsHelp : strings.catObservation,
-                    icon: needsHelp
-                        ? Icons.volunteer_activism_outlined
-                        : Icons.photo_outlined,
-                    color: needsHelp
-                        ? Theme.of(context).colorScheme.tertiary
-                        : Theme.of(context).colorScheme.primary,
-                  )),
+                  child: needsHelp
+                      ? StatusBadge(
+                          label: strings.needsHelp,
+                          status: AppStatus.help,
+                          icon: Icons.favorite_outline_rounded,
+                        )
+                      : AppBadge(
+                          label: strings.catObservation,
+                          icon: Icons.photo_camera_outlined,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        )),
               const SizedBox(height: AppSpacing.md),
               Text(
                 needsHelp ? strings.helpThisCat : strings.shareCatPost,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: AppSpacing.sm),
-              Text(needsHelp
-                  ? strings.helpThisCatSubtitle
-                  : strings.shareCatPostSubtitle),
+              Text(
+                needsHelp
+                    ? strings.helpThisCatSubtitle
+                    : strings.shareCatPostSubtitle,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
               const SizedBox(height: AppSpacing.xl),
               FormSection(
                 title: strings.photos,
                 trailing: Text('${state.photos.length}/5',
-                    style: Theme.of(context).textTheme.labelMedium),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        )),
                 children: [
                   if (state.photos.isNotEmpty) ...[
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (var index = 0; index < state.photos.length; index++)
                         Stack(children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadii.md),
+                            borderRadius: BorderRadius.circular(AppRadii.photo),
                             child: Image.memory(state.photos[index].bytes,
                                 width: 96, height: 96, fit: BoxFit.cover),
                           ),
@@ -295,7 +305,9 @@ class _AddObservationDetailsScreenState
                   if (_picking) ...[
                     const SizedBox(height: AppSpacing.sm),
                     const LinearProgressIndicator(),
-                    Text(strings.preparingPhotoForUpload),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(strings.preparingPhotoForUpload,
+                        style: Theme.of(context).textTheme.bodySmall),
                   ],
                   if (_photoError != null) PhotoPickerErrorText(_photoError!),
                 ],
@@ -379,7 +391,9 @@ class _AddObservationDetailsScreenState
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   formError,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                 ),
               ],
               const SizedBox(height: AppSpacing.xl),
