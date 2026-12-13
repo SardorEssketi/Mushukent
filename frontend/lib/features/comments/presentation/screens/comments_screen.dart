@@ -1402,15 +1402,9 @@ class _CommentAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final colors = AppColors.of(context);
-    final tints = [
-      (colors.home.tint, colors.home.onTint),
-      (colors.help.tint, colors.help.onTint),
-      (scheme.surfaceContainer, scheme.onSurface),
-    ];
-    final (background, foreground) =
-        tints[name.runes.fold<int>(0, (sum, rune) => sum + rune) %
-            tints.length];
+    // Neutral, like every other avatar: status tints are kept for statuses.
+    final background = scheme.surfaceContainer;
+    final foreground = scheme.onSurface;
     final initial = Text(
       _avatarInitial(name),
       textScaler: TextScaler.noScaling,
