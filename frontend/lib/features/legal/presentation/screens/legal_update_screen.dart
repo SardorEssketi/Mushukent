@@ -61,13 +61,22 @@ class _LegalUpdateScreenState extends ConsumerState<LegalUpdateScreen> {
           child: AppContentWidth(
             maxWidth: 520,
             child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.xl),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screen, vertical: AppSpacing.xl),
               children: [
-                Text(strings.legalUpdateTitle,
-                    style: theme.textTheme.headlineSmall),
+                Semantics(
+                  header: true,
+                  child: Text(strings.legalUpdateTitle,
+                      style: theme.textTheme.headlineSmall),
+                ),
                 const SizedBox(height: AppSpacing.md),
-                Text(strings.legalUpdateBody,
-                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.45)),
+                Text(
+                  strings.legalUpdateBody,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    height: 1.5,
+                    color: AppColors.of(context).bodyText,
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.lg),
                 OutlinedButton(
                   onPressed: () => context.push('/legal/terms'),
@@ -82,7 +91,8 @@ class _LegalUpdateScreenState extends ConsumerState<LegalUpdateScreen> {
                   const SizedBox(height: AppSpacing.md),
                   Text(
                     _error!,
-                    style: TextStyle(color: theme.colorScheme.error),
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: theme.colorScheme.error),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.lg),

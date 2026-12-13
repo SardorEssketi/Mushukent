@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/localization/language_controller.dart';
+import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_surface.dart';
 
 part 'legal_documents_ru.dart';
 part 'legal_documents_uz.dart';
@@ -40,39 +42,58 @@ class _LegalDocumentScreenState extends ConsumerState<LegalDocumentScreen> {
       _showOriginal ? AppLanguage.english : language,
     );
 
+    final theme = Theme.of(context);
+    // Long-form reading text: Ink 2 with open line spacing.
+    final body = theme.textTheme.bodyLarge?.copyWith(
+      height: 1.5,
+      color: AppColors.of(context).bodyText,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(document.title)),
       body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+        child: AppContentWidth(
+          maxWidth: AppWidths.readable,
           child: ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.screen, vertical: AppSpacing.xl),
             children: [
-              Text(
-                document.title,
-                style: Theme.of(context).textTheme.headlineSmall,
+              Semantics(
+                header: true,
+                child: Text(
+                  document.title,
+                  style: theme.textTheme.headlineMedium,
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 _showOriginal
                     ? 'Effective date: ${document.version}'
                     : strings.legalEffectiveDate(document.version),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               if (translated) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 if (!_showOriginal)
                   Text(
                     strings.legalTranslationNote,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.of(context).bodyText,
+                    ),
                   ),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton(
                     key: const ValueKey('legal-language-toggle'),
-                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    // A link: ink with an underline.
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: theme.colorScheme.onSurface,
+                      textStyle: theme.textTheme.labelLarge?.copyWith(
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
                     onPressed: () =>
                         setState(() => _showOriginal = !_showOriginal),
                     child: Text(_showOriginal
@@ -81,26 +102,22 @@ class _LegalDocumentScreenState extends ConsumerState<LegalDocumentScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
               for (final section in document.sections) ...[
                 if (section.heading != null) ...[
-                  Text(
-                    section.heading!,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      section.heading!,
+                      style: theme.textTheme.headlineSmall,
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                 ],
                 ...section.paragraphs.map(
                   (paragraph) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      paragraph,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            height: 1.35,
-                          ),
-                    ),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: Text(paragraph, style: body),
                   ),
                 ),
                 if (section.bullets.isNotEmpty)
@@ -115,24 +132,13 @@ class _LegalDocumentScreenState extends ConsumerState<LegalDocumentScreen> {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 1),
-                                  child: Icon(
-                                    Icons.check_circle_outline,
-                                    size: 18,
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                  ),
+                                // A quiet list dot; the text carries the meaning.
+                                ExcludeSemantics(
+                                  child: Text('•', style: body),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: Text(
-                                    bullet,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyLarge
-                                        ?.copyWith(height: 1.35),
-                                  ),
+                                  child: Text(bullet, style: body),
                                 ),
                               ],
                             ),
@@ -140,7 +146,7 @@ class _LegalDocumentScreenState extends ConsumerState<LegalDocumentScreen> {
                       ],
                     ),
                   ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
               ],
             ],
           ),
