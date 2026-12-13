@@ -46,14 +46,6 @@ class AppPalette {
 
   /// Places on the map (vets, shops, pharmacies): quiet grey dots.
   static const placeDot = Color(0xFFA3A3A8);
-
-  // Names from the previous palette, kept only until every screen reads
-  // [AppColors]. Do not use them in new code.
-  static const found = homeText;
-  static const adoption = helpText;
-  static const sage = home;
-  static const sageDark = homeText;
-  static const terracottaDark = accentText;
 }
 
 /// One status colour set. [solid] is a fill (badge, pin ring, icon tile) with

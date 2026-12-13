@@ -455,40 +455,6 @@ IconData feedKindIcon(FeedKind kind) => switch (kind) {
       FeedKind.rehoming => Icons.home_outlined,
     };
 
-/// Tinted kind label with its icon, used next to a title on detail screens
-/// and the map. Feed posts use the [StatusBadge] of the same status.
-class FeedKindBadge extends StatelessWidget {
-  const FeedKindBadge({super.key, required this.kind, required this.label});
-
-  final FeedKind kind;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppColors.of(context).tone(feedKindStatus(kind));
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tone.tint,
-        borderRadius: BorderRadius.circular(AppRadii.badge),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(feedKindIcon(kind), size: 14, color: tone.onTint),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: tone.onTint,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
 /// The status of a feed post (lost, needs help, looking for a home): the
 /// word with its icon. Only "lost" is urgent enough for the solid badge.
 class FeedStatusBadge extends StatelessWidget {
