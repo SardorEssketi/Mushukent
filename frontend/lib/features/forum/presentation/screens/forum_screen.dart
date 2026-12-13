@@ -99,35 +99,7 @@ class ForumScreen extends ConsumerWidget {
     final listEmpty = topicsAsync.valueOrNull?.items.isEmpty ?? false;
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surfaceContainerLowest,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: Text(strings.get('title')),
-        actions: [
-          // UX-01: own topics live in "Your activities" (Profile), Forum tab.
-          if (ref.watch(
-              authControllerProvider.select((state) => state.isAuthenticated)))
-            IconButton(
-              key: const ValueKey('forum-my-topics'),
-              icon: const Icon(Icons.person_outline),
-              tooltip: strings.get('my_topics'),
-              onPressed: () => context.go('/profile/activity?tab=forum'),
-            ),
-          // PLAN_BATCH3B 0.7: the public Community Guidelines page.
-          IconButton(
-            key: const ValueKey('forum-guidelines'),
-            icon: const Icon(Icons.gavel_outlined),
-            tooltip: strings.get('guidelines'),
-            onPressed: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              if (!await openCommunityGuidelines(ref)) {
-                messenger.showSnackBar(
-                    SnackBar(content: Text(strings.get('guidelines_failed'))));
-              }
-            },
-          ),
-        ],
-      ),
+      backgroundColor: theme.colorScheme.surface,
       floatingActionButton: listEmpty
           ? null
           : IgnorePointer(
@@ -138,12 +110,15 @@ class ForumScreen extends ConsumerWidget {
                 child: FloatingActionButton.extended(
                   heroTag: 'forum-create-topic',
                   onPressed: () => _createTopic(context, ref),
-                  icon: const Icon(Icons.edit_outlined),
+                  icon: const Icon(Icons.add_rounded),
                   label: Text(strings.get('create')),
                 ),
               ),
             ),
-      body: NotificationListener<UserScrollNotification>(
+      // Design B: the title is a Display heading in the page, not an app bar.
+      body: SafeArea(
+        bottom: false,
+        child: NotificationListener<UserScrollNotification>(
         onNotification: (notification) {
           if (notification.metrics.axis != Axis.vertical) return false;
           final visible = ref.read(_forumFabVisibleProvider.notifier);
@@ -170,20 +145,61 @@ class ForumScreen extends ConsumerWidget {
               controller: scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
-                  sliver: SliverList.list(children: [
-                    Text(
-                      strings.get('subtitle'),
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.screen, AppSpacing.lg, AppSpacing.md, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              strings.get('title'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.displaySmall,
+                            ),
+                          ),
+                        ),
+                        // UX-01: own topics live in "Your activities" (Profile), Forum tab.
+                        if (ref.watch(authControllerProvider
+                            .select((state) => state.isAuthenticated))) ...[
+                          IconButton(
+                            key: const ValueKey('forum-my-topics'),
+                            style: _headerButtonStyle(theme),
+                            icon: const Icon(Icons.person_outline_rounded),
+                            tooltip: strings.get('my_topics'),
+                            onPressed: () =>
+                                context.go('/profile/activity?tab=forum'),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                        // PLAN_BATCH3B 0.7: the public Community Guidelines page.
+                        IconButton(
+                          key: const ValueKey('forum-guidelines'),
+                          style: _headerButtonStyle(theme),
+                          icon: const Icon(Icons.gavel_outlined),
+                          tooltip: strings.get('guidelines'),
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            if (!await openCommunityGuidelines(ref)) {
+                              messenger.showSnackBar(SnackBar(
+                                  content:
+                                      Text(strings.get('guidelines_failed'))));
+                            }
+                          },
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                  ]),
+                  ),
                 ),
                 SliverToBoxAdapter(
-                  child: _CategoryFilter(selected: category, strings: strings),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child:
+                        _CategoryFilter(selected: category, strings: strings),
+                  ),
                 ),
                 ...topicsAsync.when(
                   data: (list) => _topicSlivers(context, ref, list, strings,
@@ -217,9 +233,21 @@ class ForumScreen extends ConsumerWidget {
             ),
           ),
         ),
+        ),
       ),
     );
   }
+
+  /// The round grey 44 px buttons beside the title.
+  static ButtonStyle _headerButtonStyle(ThemeData theme) =>
+      IconButton.styleFrom(
+        backgroundColor: theme.colorScheme.surfaceContainer,
+        foregroundColor: theme.colorScheme.onSurface,
+        fixedSize: const Size.square(AppSizes.touch),
+        minimumSize: const Size.square(AppSizes.touch),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+      );
 
   List<Widget> _topicSlivers(
     BuildContext context,
@@ -250,7 +278,7 @@ class ForumScreen extends ConsumerWidget {
                           : 'empty_category'),
                   action: FilledButton.icon(
                     onPressed: () => _createTopic(context, ref),
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(Icons.add_rounded),
                     label: Text(strings.get('create')),
                   ),
                 ),
@@ -274,12 +302,21 @@ class ForumScreen extends ConsumerWidget {
     return [
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+            AppSpacing.screen, AppSpacing.xs, AppSpacing.screen, 0),
         sliver: SliverList.separated(
           itemCount: list.items.length + (chatIndex == null ? 0 : 1),
-          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+          // Hairlines between topics; the chat row brings its own spacing.
+          separatorBuilder: (_, index) =>
+              index == chatIndex || index + 1 == chatIndex
+                  ? const SizedBox.shrink()
+                  : const Divider(height: 1),
           itemBuilder: (context, index) {
-            if (index == chatIndex) return ForumChatCard(url: chatUrl!);
+            if (index == chatIndex) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: ForumChatCard(url: chatUrl!),
+              );
+            }
             final topicIndex =
                 chatIndex != null && index > chatIndex ? index - 1 : index;
             return ForumTopicTile(
@@ -344,30 +381,42 @@ class ForumChatCard extends ConsumerWidget {
       container: true,
       button: true,
       link: true,
-      child: AppCard(
-        onTap: () => unawaited(_open(context, ref)),
-        color: AppPalette.sage.withValues(alpha: 0.10),
-        child: Row(
-          children: [
-            const Icon(Icons.send_rounded, color: AppPalette.sageDark),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(strings.get('chat_title'),
-                      style: theme.textTheme.titleSmall),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    strings.get('chat_subtitle'),
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      child: Material(
+        color: theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => unawaited(_open(context, ref)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+            child: Row(
+              children: [
+                Icon(Icons.send_outlined, color: theme.colorScheme.onSurface),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(strings.get('chat_title'),
+                          style: theme.textTheme.titleSmall),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        strings.get('chat_subtitle'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                ExcludeSemantics(
+                  child: Icon(Icons.open_in_new_rounded,
+                      size: 18, color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
             ),
-            const ExcludeSemantics(child: Icon(Icons.open_in_new, size: 18)),
-          ],
+          ),
         ),
       ),
     );
@@ -388,10 +437,10 @@ class _CategoryFilter extends ConsumerWidget {
       height: 48,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
         // "All", then the "Unanswered" toggle (UX-07), then the categories.
         itemCount: options.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
         itemBuilder: (context, position) {
           if (position == 1) {
             return FilterChip(
@@ -417,7 +466,8 @@ class _CategoryFilter extends ConsumerWidget {
   }
 }
 
-/// One topic in the list: category, title, preview, author, replies, time.
+/// One topic in the list, a flat row between hairlines: the pinned label, title, preview and
+/// a muted line with the author, category, replies and time; a thumbnail when it has a photo.
 class ForumTopicTile extends StatelessWidget {
   const ForumTopicTile({
     super.key,
@@ -433,85 +483,107 @@ class ForumTopicTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall
-        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final author = topic.author?.name?.trim();
-    return AppCard(
+    final preview = topic.preview.trim();
+    return InkWell(
       onTap: () => context.push('/forum/topics/${topic.id}'),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    ForumCategoryChip(label: strings.category(topic.category)),
-                    if (topic.isPinned)
-                      AppBadge(
-                        label: strings.get('pinned'),
-                        icon: Icons.push_pin_outlined,
-                        color: AppPalette.terracottaDark,
-                      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (topic.isPinned) ...[
+                    ForumPinnedLabel(label: strings.get('pinned')),
+                    const SizedBox(height: 3),
                   ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  topic.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium,
-                ),
-                if (topic.preview.trim().isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
                   Text(
-                    topic.preview.trim(),
+                    topic.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium,
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontSize: 16, height: 1.3),
+                  ),
+                  if (preview.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      preview,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 14,
+                        height: 1.4,
+                        color: AppColors.of(context).bodyText,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  Text(
+                    [
+                      author == null || author.isEmpty
+                          ? strings.get('deleted_author')
+                          : author,
+                      strings.category(topic.category),
+                      topic.replyCount == 0
+                          ? strings.get('no_replies')
+                          : strings.replyCount(topic.replyCount),
+                      strings.relativeTime(topic.lastActivityAt, now),
+                    ].join(' · '),
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ],
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  [
-                    author == null || author.isEmpty
-                        ? strings.get('deleted_author')
-                        : author,
-                    topic.replyCount == 0
-                        ? strings.get('no_replies')
-                        : strings.replyCount(topic.replyCount),
-                    strings.relativeTime(topic.lastActivityAt, now),
-                  ].join(' · '),
-                  style: muted,
-                ),
-              ],
-            ),
-          ),
-          if (topic.thumbUrl != null) ...[
-            const SizedBox(width: AppSpacing.md),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: ExcludeSemantics(
-                child: AppRemoteImage(
-                  topic.thumbUrl!,
-                  width: 64,
-                  height: 64,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) =>
-                      const SizedBox(width: 64, height: 64),
-                ),
               ),
             ),
+            if (topic.thumbUrl != null) ...[
+              const SizedBox(width: AppSpacing.md),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.photo),
+                child: ExcludeSemantics(
+                  child: AppRemoteImage(
+                    topic.thumbUrl!,
+                    width: 64,
+                    height: 64,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        const SizedBox(width: 64, height: 64),
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
+/// The small uppercase "pinned" label: the one accent-coloured text of the Forum.
+class ForumPinnedLabel extends StatelessWidget {
+  const ForumPinnedLabel({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label.toUpperCase(),
+      semanticsLabel: label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.4,
+            color: AppColors.of(context).accentText,
+          ),
+    );
+  }
+}
+
+/// The topic's section as a quiet grey badge.
 class ForumCategoryChip extends StatelessWidget {
   const ForumCategoryChip({super.key, required this.label});
 
@@ -522,7 +594,7 @@ class ForumCategoryChip extends StatelessWidget {
     return AppBadge(
       label: label,
       icon: Icons.forum_outlined,
-      color: AppPalette.sageDark,
+      color: Theme.of(context).colorScheme.onSurface,
     );
   }
 }

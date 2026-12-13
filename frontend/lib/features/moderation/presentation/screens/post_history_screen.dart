@@ -47,7 +47,13 @@ class PostHistoryScreen extends ConsumerWidget {
         ),
         data: (entries) {
           if (entries.isEmpty) {
-            return Center(child: Text(strings.noEditsYet));
+            return Center(
+              child: Text(
+                strings.noEditsYet,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            );
           }
           return AppContentWidth(
             maxWidth: AppWidths.readable,
@@ -81,9 +87,12 @@ class _HistoryCard extends StatelessWidget {
       (item) => !historyValuesEqual(item.value, entry.after[item.key]),
     );
     final deleted = entry.action == 'deleted';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+    final muted = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return AppCard(
+      child: DefaultTextStyle.merge(
+        // Long values read as body text (Ink 2).
+        style: TextStyle(color: AppColors.of(context).bodyText),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -92,10 +101,10 @@ class _HistoryCard extends StatelessWidget {
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text(_formatTimestamp(entry.createdAt)),
+            Text(_formatTimestamp(entry.createdAt), style: muted),
             if (entry.actorName?.trim().isNotEmpty == true) ...[
               const SizedBox(height: AppSpacing.xs),
-              Text(entry.actorName!),
+              Text(entry.actorName!, style: muted),
             ],
             if (deleted) ...[
               const SizedBox(height: AppSpacing.md),

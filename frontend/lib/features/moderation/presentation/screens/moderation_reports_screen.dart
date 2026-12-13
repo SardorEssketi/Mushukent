@@ -30,7 +30,7 @@ class ModerationReportsScreen extends ConsumerWidget {
           IconButton(
             tooltip: strings.refresh,
             onPressed: () => ref.invalidate(moderationReportsProvider(status)),
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
@@ -46,7 +46,7 @@ class ModerationReportsScreen extends ConsumerWidget {
                 label: strings.reportStatus,
                 container: true,
                 child: Wrap(
-                  spacing: AppSpacing.sm,
+                  spacing: 6,
                   runSpacing: AppSpacing.sm,
                   children: [
                     for (final value in moderationReportStatuses)
@@ -213,7 +213,10 @@ class _ListFooter extends ConsumerWidget {
             child: Text(
               moderationLoadErrorMessage(strings, list.loadMoreError!),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
             ),
           ),
         OutlinedButton.icon(
@@ -271,13 +274,9 @@ class ModerationReportCard extends StatelessWidget {
           ],
         );
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
+    return AppCard(
+      onTap: onTap,
+      child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Wrap(
@@ -303,8 +302,10 @@ class ModerationReportCard extends StatelessWidget {
                   key: const ValueKey('report-target-excerpt'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(fontStyle: FontStyle.italic),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontStyle: FontStyle.italic,
+                    color: AppColors.of(context).bodyText,
+                  ),
                 ),
               ],
               const SizedBox(height: AppSpacing.sm),
@@ -314,7 +315,8 @@ class ModerationReportCard extends StatelessWidget {
                     : strings.noReasonProvided,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: AppColors.of(context).bodyText),
               ),
               const SizedBox(height: AppSpacing.sm),
               metaLine(
@@ -335,8 +337,6 @@ class ModerationReportCard extends StatelessWidget {
                 ),
               ],
             ],
-          ),
-        ),
       ),
     );
   }

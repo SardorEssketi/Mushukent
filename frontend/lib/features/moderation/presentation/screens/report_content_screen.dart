@@ -131,20 +131,25 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(_targetIcon(targetType)),
-                title: Text(_targetLabel(targetType, strings)),
-                subtitle: Text(
-                  widget.initialTargetLabel?.trim().isNotEmpty == true
-                      ? widget.initialTargetLabel!.trim()
-                      : strings.reportTargetSummary,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+              // What is being reported: a flat grey row.
+              Material(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(AppRadii.card),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+                  leading: Icon(_targetIcon(targetType)),
+                  title: Text(_targetLabel(targetType, strings)),
+                  subtitle: Text(
+                    widget.initialTargetLabel?.trim().isNotEmpty == true
+                        ? widget.initialTargetLabel!.trim()
+                        : strings.reportTargetSummary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
-              const Divider(),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.xl),
               Text(
                 strings.reason,
                 style: Theme.of(context).textTheme.titleMedium,
@@ -189,7 +194,8 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.error),
                 ),
               ],
               const SizedBox(height: AppSpacing.xl),

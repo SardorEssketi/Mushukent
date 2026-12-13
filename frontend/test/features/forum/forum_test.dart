@@ -13,6 +13,7 @@ import 'package:mushukistan_frontend/core/navigation/tab_actions.dart';
 import 'package:mushukistan_frontend/core/network/api_error.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/core/routing/auth_navigation.dart';
+import 'package:mushukistan_frontend/core/theme/app_theme.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
@@ -176,6 +177,57 @@ List<String> _titles(WidgetTester tester) => [
     ];
 
 void main() {
+  group('forum list layout (design B)', () {
+    for (final language in AppLanguage.values) {
+      for (final dark in [false, true]) {
+        testWidgets(
+            'fits 360 dp at text scale 1.3: ${language.name}, ${dark ? 'dark' : 'light'}',
+            (tester) async {
+          tester.view.physicalSize = const Size(360, 1400);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final container = _container(
+            _client(topics: [
+              _topic('t1',
+                  title: 'A long pinned starter title that needs two lines '
+                      'on a narrow phone screen',
+                  pinned: true,
+                  category: 'behavior'),
+              _topic('t2', title: 'My cat sneezes', replies: 12),
+              _topic('t3', title: 'Best food?', category: 'about_app'),
+              _topic('t4', title: 'Winter shelters', category: 'street_cats'),
+            ]),
+            language: language,
+          );
+          addTearDown(container.dispose);
+          await tester.pumpWidget(UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: dark ? AppTheme.dark : AppTheme.light,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(1.3)),
+                child: child!,
+              ),
+              home: const ForumScreen(),
+            ),
+          ));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.byType(ForumTopicTile), findsNWidgets(4));
+          expect(find.byType(ForumChatCard), findsOneWidget);
+          expect(find.byKey(const ValueKey('forum-my-topics')), findsOneWidget);
+          expect(find.byKey(const ValueKey('forum-guidelines')), findsOneWidget);
+          // The header buttons keep at least a 44 px touch target.
+          final target =
+              tester.getSize(find.byKey(const ValueKey('forum-guidelines')));
+          expect(target.width, greaterThanOrEqualTo(44));
+          expect(target.height, greaterThanOrEqualTo(44));
+        });
+      }
+    }
+  });
+
   group('forum list', () {
     testWidgets('shows topics in server order with the pinned badge',
         (tester) async {
@@ -187,7 +239,9 @@ void main() {
       await _pump(tester, _container(client));
       expect(_titles(tester),
           ['Starter: how to use the forum', 'My cat sneezes', 'Best food?']);
-      expect(find.text('Pinned'), findsOneWidget);
+      // Design B: a small uppercase label; screen readers get the plain word.
+      expect(find.text('PINNED'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('PINNED')).semanticsLabel, 'Pinned');
       expect(find.textContaining('3 replies'), findsOneWidget);
       // PLAN_BATCH3B 0.7: the rules are one tap away, without pushing the list down.
       expect(find.byTooltip('Community guidelines'), findsOneWidget);

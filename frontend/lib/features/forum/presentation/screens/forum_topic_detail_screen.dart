@@ -264,19 +264,17 @@ class _TopicBody extends ConsumerWidget {
         onRefresh: onRefresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.screen, vertical: AppSpacing.lg),
           children: [
             Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 ForumCategoryChip(label: strings.category(topic.category)),
                 if (topic.isPinned)
-                  AppBadge(
-                    label: strings.get('pinned'),
-                    icon: Icons.push_pin_outlined,
-                    color: AppPalette.terracottaDark,
-                  ),
+                  ForumPinnedLabel(label: strings.get('pinned')),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -288,12 +286,17 @@ class _TopicBody extends ConsumerWidget {
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.lg),
-            SelectableText(topic.body ?? topic.preview,
-                style: theme.textTheme.bodyLarge),
+            SelectableText(
+              topic.body ?? topic.preview,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                height: 1.5,
+                color: AppColors.of(context).bodyText,
+              ),
+            ),
             for (final photo in topic.photos) ...[
               const SizedBox(height: AppSpacing.md),
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadii.photo),
                 child: AppRemoteImage(
                   photo.photoUrl,
                   fit: BoxFit.cover,
@@ -302,6 +305,8 @@ class _TopicBody extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: AppSpacing.xl),
+            const Divider(height: 1),
+            const SizedBox(height: AppSpacing.lg),
             CommentDeepLinkFocus(
               focus: focusComments,
               ready: !focusComments ||
