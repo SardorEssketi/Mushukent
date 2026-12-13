@@ -101,7 +101,7 @@ def main():
             values = evaluate(r'''(() => {
               const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
               const l=c=>c.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
-              return ['.hero-intro','.showcase-intro','.showcase-screen p','.button-primary'].map(selector=>{
+              return ['.hero-intro','.steps p','.showcase-screen p','.button-primary','.button-tonal','.section-kicker','.step-number'].map(selector=>{
                 const node=document.querySelector(selector);let parent=node,bg;
                 while(parent){bg=getComputedStyle(parent).backgroundColor;if(bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent')break;parent=parent.parentElement;}
                 const a=l(rgb(getComputedStyle(node).color)),b=l(rgb(bg));
@@ -134,7 +134,7 @@ def main():
                 time.sleep(.3)
                 metric = evaluate('(() => {const b=document.querySelector(".hero-actions .button-primary").getBoundingClientRect();return {lang:document.documentElement.lang,width:innerWidth,scroll:document.documentElement.scrollWidth,hero_font:parseFloat(getComputedStyle(document.querySelector("h1")).fontSize),cta_bottom:b.bottom,cta_top:b.top,cta_href:document.querySelector(".hero-actions .button-primary").getAttribute("href")}})()')
                 assert metric["lang"] == lang and metric["scroll"] <= width + 1, metric
-                assert metric["cta_href"] == "/feed"
+                assert metric["cta_href"] == "https://play.google.com/store/apps/details?id=uz.mushukistan.app"
                 if not args.capture_only and width >= 1000:
                     assert 0 <= metric["cta_top"] < metric["cta_bottom"] <= height - 8, metric
                 if width in (1366, 390):
