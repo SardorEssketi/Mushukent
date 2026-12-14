@@ -59,7 +59,10 @@ void main() {
 
     expect(find.text('password-user@example.com'), findsOneWidget);
     expect(find.text('Needs verification'), findsOneWidget);
-    expect(find.text('Enabled'), findsOneWidget);
+    // «Пароль: Включён» read oddly; the row says the password is set.
+    expect(find.text('Enabled'), findsNothing);
+    expect(find.text('Password is set'), findsOneWidget);
+    expect(find.byKey(const ValueKey('security-logout')), findsOneWidget);
     expect(find.text('Google'), findsNothing);
     await tester.ensureVisible(find.text('Change password'));
     await tester.tap(find.text('Change password'));

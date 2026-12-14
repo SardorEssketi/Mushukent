@@ -132,6 +132,7 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(accountSecurityStringsProvider);
+    final appStrings = ref.watch(appStringsProvider);
     final user = ref.watch(currentUserProvider);
     return Scaffold(
       appBar: AppBar(
@@ -203,8 +204,9 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.lock_outline),
-                          title: Text(strings.password),
-                          subtitle: Text(strings.passwordSet),
+                          // The heading above already says «Пароль»; the
+                          // row states the fact in one line.
+                          title: Text(appStrings.passwordIsSet),
                         ),
                         const SizedBox(height: AppSpacing.md),
                         if (!_editingPassword)
@@ -242,7 +244,7 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
                                     labelText: strings.newPassword,
                                     suffixIcon: PasswordVisibilityButton(
                                       obscured: !_showPassword,
-                                      strings: ref.watch(appStringsProvider),
+                                      strings: appStrings,
                                       onPressed: _busy
                                           ? null
                                           : () => setState(() =>
@@ -280,16 +282,28 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
                     ),
                   ),
                 ],
-                TextButton(
-                  onPressed: _busy
+                if (methods.hasPassword) const SizedBox(height: AppSpacing.lg),
+                // A full row instead of a small text link, in the error
+                // colour like the other account actions that end something.
+                const Divider(height: 1),
+                ListTile(
+                  key: const ValueKey('security-logout'),
+                  contentPadding: EdgeInsets.zero,
+                  minTileHeight: 56,
+                  iconColor: Theme.of(context).colorScheme.error,
+                  textColor: Theme.of(context).colorScheme.error,
+                  leading: const Icon(Icons.logout_outlined),
+                  title: Text(appStrings.logout),
+                  enabled: !_busy,
+                  onTap: _busy
                       ? null
                       : () async {
                           await ref
                               .read(authControllerProvider.notifier)
                               .logout();
                         },
-                  child: Text(ref.watch(appStringsProvider).logout),
                 ),
+                const Divider(height: 1),
                 if (_error != null) ...[
                   const SizedBox(height: AppSpacing.md),
                   Text(_error!,

@@ -111,18 +111,30 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.policy_outlined),
               title: Text(strings.privacyPolicy),
-              subtitle: Text(strings.privacyPolicySummary),
+              // What the document is, in one line; the text itself is one
+              // tap away.
+              subtitle: Text(
+                strings.privacyPolicyRowHint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/legal/privacy'),
             ),
+            const Divider(),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.article_outlined),
               title: Text(strings.termsOfService),
-              subtitle: Text(strings.termsOfServiceSummary),
+              subtitle: Text(
+                strings.termsOfServiceRowHint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/legal/terms'),
             ),
+            const Divider(),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.delete_outline, color: colorScheme.error),

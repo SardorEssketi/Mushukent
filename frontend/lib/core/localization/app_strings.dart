@@ -1194,6 +1194,30 @@ class AppStrings {
     };
   }
 
+  /// Account security: the account has a password (the row above «Изменить
+  /// пароль»). An account without one (Google sign-in only) has no password
+  /// section at all.
+  String get passwordIsSet => switch (this) {
+        _UzbekStrings() => 'Parol oʻrnatilgan',
+        _RussianStrings() => 'Пароль задан',
+        _ => 'Password is set',
+      };
+
+  /// One line under «Политика конфиденциальности» in About account: what the
+  /// document is. The document itself opens from the row.
+  String get privacyPolicyRowHint => switch (this) {
+        _UzbekStrings() => 'Qaysi maʼlumotlarni saqlaymiz va nima uchun',
+        _RussianStrings() => 'Какие данные мы храним и зачем',
+        _ => 'What data we keep and why',
+      };
+
+  /// One line under «Условия использования» in About account.
+  String get termsOfServiceRowHint => switch (this) {
+        _UzbekStrings() => 'Ilovadan foydalanish qoidalari',
+        _RussianStrings() => 'Правила пользования приложением',
+        _ => 'The rules for using the app',
+      };
+
   String get aboutAccount {
     return switch (this) {
       _UzbekStrings() => 'Hisob haqida',
