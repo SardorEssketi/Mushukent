@@ -1283,16 +1283,12 @@ class AppStrings {
     };
   }
 
-  String get accountDeletionSummary {
-    return switch (this) {
-      _UzbekStrings() =>
-        'Hisob oʻchirilsa, kirish oʻchadi, profil shaxsiy maʼlumotlari olib tashlanadi, postlar, izohlar va yoʻqolgan jonivor postlari yashiriladi va anonimlashtiriladi, telefon nusxalari hamda layklar oʻchiriladi, media fayllarni tozalashga urinish qilinadi.',
-      _RussianStrings() =>
-        'Удаление аккаунта отключает вход, удаляет персональные данные профиля, скрывает и анонимизирует ваши посты, комментарии и посты о потерянных питомцах, удаляет сохраненные копии телефона и лайки, а также пытается очистить медиафайлы.',
-      _ =>
-        'Deleting your account disables login, removes profile personal data, hides and anonymizes your posts, comments, and lost-pet posts, removes copied phone numbers, deletes likes, and attempts media cleanup.',
-    };
-  }
+  // A one-line hint like the other rows; the confirmation dialog says what is deleted.
+  String get accountDeletionRowHint => switch (this) {
+        _UzbekStrings() => 'Butunlay, tasdiqlaganingizdan keyin',
+        _RussianStrings() => 'Навсегда, после подтверждения',
+        _ => 'Permanent, after you confirm',
+      };
 
   String get chooseYourLanguage {
     return switch (this) {

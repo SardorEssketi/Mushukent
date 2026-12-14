@@ -36,6 +36,8 @@ void main() {
     // QA P22: the registration date uses the app's date style, as posts do.
     expect(find.text('Jan 1, 2026'), findsOneWidget);
     expect(find.text('2026-01-01'), findsNothing);
+    // The row has a one-line hint; the dialog says what is deleted.
+    expect(find.text('Permanent, after you confirm'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

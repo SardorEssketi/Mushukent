@@ -142,7 +142,11 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
                 strings.accountDeletion,
                 style: TextStyle(color: colorScheme.error),
               ),
-              subtitle: Text(strings.accountDeletionSummary),
+              subtitle: Text(
+                strings.accountDeletionRowHint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: _isDeleting
                   ? const SizedBox.square(
                       dimension: 18,
