@@ -174,6 +174,32 @@ void main() {
         const Rect.fromLTWH(0, 0, 360, 360));
   });
 
+  for (final entry in screens.entries.take(2)) {
+    testWidgets(
+        '${entry.key}: scrolled to the end, the comment field is above the '
+        'pinned bar', (tester) async {
+      await _mount(tester, entry.value);
+      final bar = find.byType(PublicationBottomBar);
+      expect(bar, findsOneWidget);
+      final scrollable = find
+          .descendant(
+              of: find.byType(PublicationDetailLayout),
+              matching: find.byType(Scrollable))
+          .first;
+      final position = tester.state<ScrollableState>(scrollable).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      final barTop = tester.getTopLeft(bar).dy;
+      final composer = tester.getRect(find.byType(TextField));
+      expect(composer.top, greaterThanOrEqualTo(0));
+      expect(composer.bottom, lessThanOrEqualTo(barTop));
+      // The last line of the discussion is clear of the bar too.
+      final empty = tester.getRect(find.text('No comments yet.'));
+      expect(empty.bottom, lessThanOrEqualTo(barTop));
+    });
+  }
+
   testWidgets('owner: the bottom bar offers the resolution, not contacts',
       (tester) async {
     await _mount(
