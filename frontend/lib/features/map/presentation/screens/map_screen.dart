@@ -808,7 +808,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 : MapMarkerVisualKind.observations,
             label: needsHelp ? strings.needsHelp : strings.cats,
             selected: selected,
-            photoUrl: cat.coverPhotoUrl,
+            photoUrl: cat.previewThumbUrl ?? cat.coverPhotoUrl,
             onTap: () => _selectMarker(
                 key,
                 LatLng(location.latitude, location.longitude),
@@ -844,6 +844,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 lastSeenLocation: override.lastSeenLocation!,
                 createdAt: lostPet.createdAt,
                 isResolved: override.isResolved,
+                thumbUrl: override.thumbUrl ?? lostPet.thumbUrl,
               );
         if (visiblePet.isResolved) continue;
         lostPetSpecs.add(
@@ -860,6 +861,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 kind: MapMarkerVisualKind.lostPets,
                 label: strings.lostPets,
                 selected: selected,
+                photoUrl: visiblePet.thumbUrl,
                 onTap: () => _selectMarker(
                     'pet:${visiblePet.id}',
                     LatLng(
@@ -1221,7 +1223,10 @@ Future<void> _showCatSheet(
                         '${dates.formatShortDate(seenAt.toLocal())}',
                 // The post's own photo once it is known; the cat's cover
                 // photo until then, or if the post cannot be loaded.
-                photoUrl: post?.thumbUrl ?? post?.photoUrl ?? cat.coverPhotoUrl,
+                photoUrl: post?.thumbUrl ??
+                    post?.photoUrl ??
+                    cat.previewThumbUrl ??
+                    cat.coverPhotoUrl,
                 description: post?.description,
                 authorName: post?.author?.name,
                 likeCount: post?.likeCount,

@@ -1336,12 +1336,17 @@ class CatSummary {
     this.lastSeenAt,
     this.latestPostKind,
     this.distanceMeters,
+    this.previewThumbUrl,
   });
 
   final String id;
   final String? name;
   final String status;
   final String? coverPhotoUrl;
+
+  /// Thumbnail of the first photo of the cat's latest post the viewer may
+  /// see: the map pin picture. Null when that photo has no thumbnail.
+  final String? previewThumbUrl;
   final GeoPoint? canonicalLocation;
   final DateTime? lastSeenAt;
   final String? latestPostKind;
@@ -1360,6 +1365,7 @@ class CatSummary {
       latestPostKind: _readStringOrNull(map['latest_post_kind']),
       totalObservations: _readInt(map['total_observations']),
       distanceMeters: _readDoubleOrNull(map['distance_meters']),
+      previewThumbUrl: _readStringOrNull(map['preview_thumb_url']),
     );
   }
 }
@@ -1782,6 +1788,7 @@ class LostPetMapData extends FeedItem {
     required this.lastSeenLocation,
     required this.createdAt,
     this.isResolved = false,
+    this.thumbUrl,
   }) : super();
 
   @override
@@ -1791,6 +1798,9 @@ class LostPetMapData extends FeedItem {
   final String petName;
   final GeoPoint lastSeenLocation;
   final bool isResolved;
+
+  /// Thumbnail of the announcement's first photo, for the map pin.
+  final String? thumbUrl;
   @override
   final DateTime createdAt;
 
@@ -1802,6 +1812,7 @@ class LostPetMapData extends FeedItem {
       lastSeenLocation: GeoPoint.fromJson(map['last_seen_location']),
       isResolved: _readBoolOrNull(map['is_resolved']) ?? false,
       createdAt: _readDateTime(map['created_at']),
+      thumbUrl: _readStringOrNull(map['thumb_url']),
     );
   }
 }
