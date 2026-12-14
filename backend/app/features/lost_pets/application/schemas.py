@@ -104,6 +104,8 @@ class LostPetMapListItem(BaseModel):
     last_seen_location: GeoPoint
     is_resolved: bool = False
     created_at: datetime
+    # Thumbnail of the first photo, for the map pin. Omitted when there is none.
+    thumb_url: str | None = None
 
 
 class LostPetFollowUpItem(BaseModel):

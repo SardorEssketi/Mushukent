@@ -54,6 +54,7 @@ class LostPetMapMarker:
     last_seen_location: GeoPoint
     is_resolved: bool
     created_at: datetime
+    thumb_url: str | None = None
 
 
 @dataclass(slots=True)
