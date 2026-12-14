@@ -133,8 +133,10 @@ void main() {
     );
     await tester.pump();
 
-    // The status badge shows the word in capitals.
-    expect(find.text('CAT NEEDS HELP'), findsOneWidget);
+    // The status badge on the photo shows the short word in capitals and
+    // keeps the full status name for screen readers.
+    expect(find.text('NEEDS HELP'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Cat needs help')), findsOneWidget);
   });
 
   testWidgets('mobile Recent is visible and selected-filter taps are stable',

@@ -220,7 +220,7 @@ void main() {
         _lost('samarkand', {'latitude': 39.65, 'longitude': 66.96}),
         _lost('just-outside', {'latitude': 41.1799, 'longitude': 69.2}),
       ]);
-      expect(find.text('LOST PET'), findsWidgets);
+      expect(find.text('LOST'), findsWidgets);
       expect(find.byKey(const ValueKey('lost-pet-view-on-map')), findsNothing);
       expect(find.text('View on map'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -259,7 +259,7 @@ void main() {
             kind: 'needs_help',
             location: {'latitude': 39.65, 'longitude': 66.96}),
       ]);
-      expect(find.text('CAT NEEDS HELP'), findsWidgets);
+      expect(find.text('NEEDS HELP'), findsWidgets);
       expect(
           find.byKey(const ValueKey('needs-help-view-on-map')), findsNothing);
       expect(find.text('View on map'), findsNothing);

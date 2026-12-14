@@ -260,12 +260,17 @@ class FeedMedia extends StatefulWidget {
     required this.photoUrls,
     required this.strings,
     this.thumbUrl,
+    this.badge,
   });
 
   final String photoUrl;
   final String? thumbUrl;
   final List<String> photoUrls;
   final AppStrings strings;
+
+  /// The status of the post ([FeedStatusBadge]), drawn over the top-left
+  /// corner of the photo so it reads before anything else.
+  final Widget? badge;
 
   @override
   State<FeedMedia> createState() => _FeedMediaState();
@@ -287,13 +292,13 @@ class _FeedMediaState extends State<FeedMedia> {
     return urls;
   }
 
+  int _count = 1;
+
   @override
   void didUpdateWidget(covariant FeedMedia oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.photoUrl != widget.photoUrl ||
         oldWidget.photoUrls != widget.photoUrls) {
-  int _count = 1;
-
       _index = 0;
       if (_controller.hasClients) _controller.jumpToPage(0);
     }
@@ -318,12 +323,12 @@ class _FeedMediaState extends State<FeedMedia> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final fullBleed = feedIsFullBleed(context);
+    final photos = _photos(useThumb: fullBleed);
+    _count = photos.length;
     return LayoutBuilder(builder: (context, constraints) {
       // The API has no photo dimensions, so the frame is fixed (no layout
       // shift when images arrive): square on phones, height-capped on wider
       // layouts. Photos are cropped to fill it.
-    final photos = _photos(useThumb: fullBleed);
-    _count = photos.length;
       final height = math.min(
           constraints.maxWidth * (fullBleed ? 1.0 : 0.6), feedMediaMaxHeight);
       final media = SizedBox(
@@ -400,6 +405,20 @@ class _FeedMediaState extends State<FeedMedia> {
                 ),
               ),
           ],
+          if (widget.badge != null)
+            PositionedDirectional(
+              top: AppSpacing.md,
+              start: AppSpacing.md,
+              // Leaves room for the corner on the other side; taps and
+              // swipes go through to the photo.
+              end: AppSpacing.md,
+              child: IgnorePointer(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: widget.badge,
+                ),
+              ),
+            ),
         ]),
       );
       if (fullBleed) return media;
@@ -461,43 +480,81 @@ IconData feedKindIcon(FeedKind kind) => switch (kind) {
       FeedKind.rehoming => Icons.home_outlined,
     };
 
-/// The status of a feed post (lost, needs help, looking for a home): the
-/// word with its icon. Only "lost" is urgent enough for the solid badge.
+/// The status of a feed post (lost, needs help, looking for a home) on its
+/// photo: a short word with its icon on the solid status colour, so it reads
+/// over any photo in both themes. Badge shape as [StatusBadge]: 26 high,
+/// radius 6, 12px bold uppercase.
 class FeedStatusBadge extends StatelessWidget {
-  const FeedStatusBadge({super.key, required this.kind, required this.label});
+  const FeedStatusBadge({
+    super.key,
+    required this.kind,
+    required this.label,
+    required this.semanticsLabel,
+  });
 
   final FeedKind kind;
+
+  /// The short word on the badge ("Lost").
   final String label;
 
+  /// The full status name for screen readers ("Lost pet").
+  final String semanticsLabel;
+
   @override
-  Widget build(BuildContext context) => StatusBadge(
-        label: label,
-        status: feedKindStatus(kind),
-        solid: kind == FeedKind.lostPet,
-        icon: feedKindIcon(kind),
-      );
+  Widget build(BuildContext context) {
+    final tone = AppColors.of(context).tone(feedKindStatus(kind));
+    // White does not reach 4.5:1 on the green or amber fill; ink does. Only
+    // the red badge keeps white text.
+    final foreground =
+        kind == FeedKind.lostPet ? tone.onSolid : AppPalette.ink;
+    return Semantics(
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: AppSizes.badge),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: tone.solid,
+          borderRadius: BorderRadius.circular(AppRadii.badge),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(feedKindIcon(kind), size: 14, color: foreground),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.3,
+                      height: 1.2,
+                      color: foreground,
+                    ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
+/// The pet's or cat's name under the actions row. The status is the badge on
+/// the photo ([FeedStatusBadge]).
 class FeedPetTitle extends StatelessWidget {
-  const FeedPetTitle({super.key, required this.name, this.badge});
+  const FeedPetTitle({super.key, required this.name});
 
   final String name;
-  final Widget? badge;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          if (badge != null) badge!,
-        ],
+  Widget build(BuildContext context) => Text(
+        name,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.titleMedium,
       );
 }
 

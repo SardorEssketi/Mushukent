@@ -1394,6 +1394,11 @@ class _LostPetCard extends StatelessWidget {
           thumbUrl: lostPet.thumbUrl,
           photoUrls: lostPet.photoUrls,
           strings: strings,
+          badge: FeedStatusBadge(
+            kind: FeedKind.lostPet,
+            label: strings.feedStatusLost,
+            semanticsLabel: strings.lostPet,
+          ),
         ),
         Padding(
           padding: feedActionsPadding(context),
@@ -1428,13 +1433,7 @@ class _LostPetCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              FeedPetTitle(
-                name: lostPet.petName,
-                badge: FeedStatusBadge(
-                  kind: FeedKind.lostPet,
-                  label: strings.lostPet,
-                ),
-              ),
+              FeedPetTitle(name: lostPet.petName),
               if (info != null && info.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.xxs),
                 FeedBodyText(text: info, strings: strings),
@@ -1481,6 +1480,11 @@ class _AdoptionPostCard extends StatelessWidget {
           thumbUrl: post.thumbUrl,
           photoUrls: post.photoUrls,
           strings: strings,
+          badge: FeedStatusBadge(
+            kind: FeedKind.rehoming,
+            label: strings.feedStatusLookingForHome,
+            semanticsLabel: strings.adoption,
+          ),
         ),
         Padding(
           padding: feedActionsPadding(context),
@@ -1505,13 +1509,7 @@ class _AdoptionPostCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              FeedPetTitle(
-                name: post.petName,
-                badge: FeedStatusBadge(
-                  kind: FeedKind.rehoming,
-                  label: strings.adoption,
-                ),
-              ),
+              FeedPetTitle(name: post.petName),
               if (info != null && info.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.xxs),
                 FeedBodyText(text: info, strings: strings),
@@ -1759,6 +1757,14 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
           thumbUrl: widget.post.thumbUrl,
           photoUrls: widget.post.photoUrls,
           strings: strings,
+          // A plain cat post has no status and no badge.
+          badge: needsHelp
+              ? FeedStatusBadge(
+                  kind: FeedKind.needsHelp,
+                  label: strings.feedStatusNeedsHelp,
+                  semanticsLabel: strings.needsHelp,
+                )
+              : null,
         ),
         Padding(
           padding: feedActionsPadding(context),
@@ -1804,29 +1810,17 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // The needs-help status is the badge on the photo.
               if (hasName)
-                FeedPetTitle(
-                  name: catName,
-                  badge: needsHelp
-                      ? FeedStatusBadge(
-                          kind: FeedKind.needsHelp,
-                          label: strings.needsHelp,
-                        )
-                      : null,
-                )
-              else if (needsHelp)
-                FeedStatusBadge(
-                  kind: FeedKind.needsHelp,
-                  label: strings.needsHelp,
-                )
-              else if (description == null || description.isEmpty)
+                FeedPetTitle(name: catName)
+              else if (!needsHelp &&
+                  (description == null || description.isEmpty))
                 Text(
                   strings.catObservation,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               if (description != null && description.isNotEmpty) ...[
-                if (hasName || needsHelp)
-                  const SizedBox(height: AppSpacing.xxs),
+                if (hasName) const SizedBox(height: AppSpacing.xxs),
                 FeedBodyText(text: description, strings: strings),
               ],
             ],

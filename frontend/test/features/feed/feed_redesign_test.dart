@@ -155,7 +155,8 @@ void main() {
     await _pumpFeed(tester, client);
 
     expect(find.text('Milo'), findsOneWidget);
-    expect(find.text('Cat needs help'), findsWidgets);
+    // The status is a short badge on the photo.
+    expect(find.text('NEEDS HELP'), findsOneWidget);
     expect(find.byType(FeedPostCard), findsWidgets);
     expect(find.byIcon(Icons.favorite_outline), findsWidgets);
     await tester.scrollUntilVisible(find.text('Lost Milo'), 350,
@@ -164,7 +165,7 @@ void main() {
                 of: find.byType(CustomScrollView),
                 matching: find.byType(Scrollable))
             .first);
-    expect(find.text('LOST PET'), findsOneWidget);
+    expect(find.text('LOST'), findsOneWidget);
     expect(find.text('View on map'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Rehome Luna'), 350,
         scrollable: find
@@ -172,7 +173,7 @@ void main() {
                 of: find.byType(CustomScrollView),
                 matching: find.byType(Scrollable))
             .first);
-    expect(find.text('ADOPTION'), findsWidgets);
+    expect(find.text('LOOKING FOR A HOME'), findsOneWidget);
     expect(find.byType(FeedStatusBadge), findsWidgets);
     expect(tester.takeException(), isNull);
   });

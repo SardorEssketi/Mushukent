@@ -201,19 +201,103 @@ void main() {
       _adoption('adopt'),
       _post('plain'),
     ]);
-    final badges =
-        tester.widgetList<StatusBadge>(find.byType(StatusBadge)).toList();
+    final badges = tester
+        .widgetList<FeedStatusBadge>(find.byType(FeedStatusBadge))
+        .toList();
+    // A short word on the badge, the full status name for screen readers.
+    // A plain cat post has no badge.
     expect(
-      [for (final badge in badges) (badge.status, badge.label, badge.solid)],
+      [for (final badge in badges) (badge.kind, badge.label)],
       [
-        (AppStatus.help, 'Cat needs help', false),
-        // Only "lost" is the solid badge.
-        (AppStatus.lost, 'Lost pet', true),
-        (AppStatus.home, 'Adoption', false),
+        (FeedKind.needsHelp, 'Needs help'),
+        (FeedKind.lostPet, 'Lost'),
+        (FeedKind.rehoming, 'Looking for a home'),
       ],
     );
-    // Never colour alone: each badge carries an icon next to its word.
-    expect(badges.every((badge) => badge.icon != null), isTrue);
+    // (The label is part of the post's merged description.)
+    expect(find.bySemanticsLabel(RegExp('Cat needs help')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('Lost pet')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('Adoption')), findsWidgets);
+    // The long badge under the photo is gone.
+    expect(find.byType(StatusBadge), findsNothing);
+    for (final badge in find.byType(FeedStatusBadge).evaluate()) {
+      final finder = find.byWidget(badge.widget);
+      // Never colour alone: each badge carries an icon next to its word.
+      expect(find.descendant(of: finder, matching: find.byType(Icon)),
+          findsOneWidget);
+      // On the photo, 12px from its top-left corner, 26 high.
+      final media = tester.getRect(find
+          .ancestor(
+              of: finder, matching: find.byKey(const ValueKey('feed-media')))
+          .first);
+      final rect = tester.getRect(find
+          .descendant(of: finder, matching: find.byType(Container))
+          .first);
+      expect(rect.left - media.left, 12);
+      expect(rect.top - media.top, 12);
+      expect(rect.height, 26);
+    }
+  });
+
+  testWidgets(
+      'the photo badge is a solid status fill with readable text in both '
+      'themes and every language at 360px', (tester) async {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      final hi = la > lb ? la : lb;
+      final lo = la > lb ? lb : la;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    for (final language in AppLanguage.values) {
+      for (final dark in [false, true]) {
+        _size(tester, 360, 4000);
+        final reason = '${language.code} dark=$dark';
+        await _pump(
+          tester,
+          [_post('help', kind: 'needs_help'), _lost('lost'), _adoption('a')],
+          language: language,
+          theme: dark ? AppTheme.dark : AppTheme.light,
+          key: ValueKey(reason),
+        );
+        expect(tester.takeException(), isNull, reason: reason);
+        final badges = find.byType(FeedStatusBadge);
+        expect(badges, findsNWidgets(3), reason: reason);
+        for (final element in badges.evaluate()) {
+          final finder = find.byWidget(element.widget);
+          final box = tester.widget<Container>(find
+              .descendant(of: finder, matching: find.byType(Container))
+              .first);
+          final fill = (box.decoration! as BoxDecoration).color!;
+          // Solid, so it reads over any photo.
+          expect(fill.a, 1.0, reason: reason);
+          final text = tester.widget<Text>(
+              find.descendant(of: finder, matching: find.byType(Text)));
+          expect(text.style!.fontSize, 12, reason: reason);
+          expect(text.style!.fontWeight, FontWeight.w700, reason: reason);
+          expect(contrast(fill, text.style!.color!), greaterThanOrEqualTo(4.5),
+              reason: '$reason ${text.data}');
+          // The whole word fits on a 360px photo.
+          final media =
+              tester.getRect(find.byKey(const ValueKey('feed-media')).first);
+          expect(tester.getRect(finder).right, lessThanOrEqualTo(media.right),
+              reason: reason);
+          final painter = TextPainter(
+            text: TextSpan(text: text.data, style: text.style),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          expect(
+              tester
+                  .getSize(find.descendant(
+                      of: finder, matching: find.byType(Text)))
+                  .width,
+              greaterThanOrEqualTo(painter.width - 0.5),
+              reason: '$reason ${text.data} is not cut');
+          painter.dispose();
+        }
+      }
+    }
   });
 
   testWidgets('the liked heart is filled with the accent, the outline is ink',

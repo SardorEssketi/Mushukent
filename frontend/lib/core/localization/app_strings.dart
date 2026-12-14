@@ -1341,6 +1341,25 @@ class AppStrings {
     };
   }
 
+  /// Short status words of the badge on a Feed photo.
+  String get feedStatusLost => switch (this) {
+        _UzbekStrings() => 'Yoʻqolgan',
+        _RussianStrings() => 'Потерялся',
+        _ => 'Lost',
+      };
+
+  String get feedStatusNeedsHelp => switch (this) {
+        _UzbekStrings() => 'Yordam kerak',
+        _RussianStrings() => 'Нужна помощь',
+        _ => 'Needs help',
+      };
+
+  String get feedStatusLookingForHome => switch (this) {
+        _UzbekStrings() => 'Uy izlayapti',
+        _RussianStrings() => 'Ищет дом',
+        _ => 'Looking for a home',
+      };
+
   String get create {
     return switch (this) {
       _UzbekStrings() => 'Yaratish',
