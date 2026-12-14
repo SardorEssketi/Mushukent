@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../localization/app_strings.dart';
 
@@ -13,6 +14,7 @@ class DraftLeaveGuard extends ConsumerWidget {
     required this.onDiscard,
     required this.keptMessage,
     required this.child,
+    this.fallbackLocation,
   });
 
   /// True when the form holds something the user typed or picked.
@@ -25,6 +27,10 @@ class DraftLeaveGuard extends ConsumerWidget {
   final String keptMessage;
 
   final Widget child;
+
+  /// Where the form closes to when it was opened by its address and has no page underneath
+  /// (the same location as the form's `AppBackButton`). Without it the form is popped.
+  final String? fallbackLocation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,7 +62,13 @@ class DraftLeaveGuard extends ConsumerWidget {
         );
         if (choice == null || !context.mounted) return;
         if (choice == _DraftChoice.discard) onDiscard();
-        Navigator.of(context).pop();
+        final navigator = Navigator.of(context);
+        final fallback = fallbackLocation;
+        if (fallback != null && !navigator.canPop()) {
+          context.go(fallback);
+          return;
+        }
+        navigator.pop();
       },
       child: child,
     );

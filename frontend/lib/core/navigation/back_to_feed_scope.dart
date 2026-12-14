@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../widgets/app_back_button.dart';
+
 /// Android Back on a sign-in or session page that a redirect left as the only page.
 ///
 /// A guest who opens Add or Profile is redirected to "Account required"; the redirect replaces
@@ -36,12 +38,6 @@ class BackToFeedButton extends StatelessWidget {
   const BackToFeedButton({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    if (ModalRoute.of(context)?.canPop ?? false) return const BackButton();
-    return IconButton(
-      icon: const BackButtonIcon(),
-      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-      onPressed: () => context.go('/feed'),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const AppBackButton(fallbackLocation: '/feed');
 }
