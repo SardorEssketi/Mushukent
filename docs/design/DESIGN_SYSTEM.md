@@ -135,12 +135,22 @@ Rules:
 
 - Phones: a paper-white bottom bar, 72 high, with a 1 px hairline on top and five items: Feed, Map, Add, Forum,
   Profile. Labels are 11 px. The active item is ink with a filled icon; inactive items are muted with outline
-  icons. Add is a rounded square (52 × 40, radius 14) without a text label: ink in the light theme, the accent
-  fill while Add is open and always in the dark theme (an ink square would disappear on the dark bar). Its name
+  icons. Add is a rounded square (52 × 40, radius 14) without a text label; see "«+» button" below. Its name
   stays as the tooltip and the screen-reader label.
 - From 720 px: a navigation rail. From 1100 px: the extended rail with labels. Same tokens; the active item has
   a Surface-grey pill behind it.
 - The wordmark is "Mushukistan" with an accent-coloured dot (`BrandWordmark`).
+
+### «+» button
+
+One rule in both themes, on the bottom bar and on the rail (44 × 34, radius 12, there):
+
+| State | Fill | Glyph | In code |
+| --- | --- | --- | --- |
+| Another tab is open | Primary: ink `#0F0F10` (light), near-white `#F5F5F6` (dark) | White (light), ink (dark) | `colorScheme.primary` / `onPrimary` |
+| Add is open | Accent `#FF6A3D` | Ink | `AppColors.accent` / `onAccent` |
+
+The accent is a fill for the active state only, so the button is never orange while another tab is open.
 
 ## Decisions and known differences from the mockups
 

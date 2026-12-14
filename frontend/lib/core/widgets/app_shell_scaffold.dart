@@ -193,27 +193,29 @@ class _NavItem {
   final bool primary;
 
   /// Add is the product's primary action: a rounded square instead of a plain
-  /// glyph. Ink in the light theme; the accent fill while Add is open, and
-  /// always in the dark theme, where an ink square would disappear.
+  /// glyph. One rule in both themes, on the bottom bar and the rail: the
+  /// theme's primary fill (ink with a white glyph in the light theme,
+  /// near-white with an ink glyph in the dark theme) while another tab is
+  /// open, and the accent fill only while Add itself is open.
   Widget navIcon(
     BuildContext context, {
     required bool selected,
     bool rail = false,
   }) {
     if (!primary) return Icon(selected ? selectedIcon : icon);
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final colors = AppColors.of(context);
-    final accent = selected || theme.brightness == Brightness.dark;
     return Container(
+      key: const ValueKey('nav-add-button'),
       width: rail ? 44 : 52,
       height: rail ? 34 : 40,
       decoration: BoxDecoration(
-        color: accent ? colors.accent : AppPalette.ink,
+        color: selected ? colors.accent : scheme.primary,
         borderRadius: BorderRadius.circular(rail ? 12 : 14),
       ),
       child: Icon(
         icon,
-        color: accent ? colors.onAccent : Colors.white,
+        color: selected ? colors.onAccent : scheme.onPrimary,
         size: 24,
       ),
     );
