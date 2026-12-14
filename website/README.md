@@ -81,9 +81,10 @@ The new Nginx location ships with the next web release (the release package incl
 ## Real application showcase
 
 The four app previews use only the reviewed derivatives under
-`src/screenshots/`. They are captures of the design B web build with demo data.
-See `SCREENSHOTS.md` for the review, the source handling, and the exact
-reproduction command. The static build verifies their review hashes and copies an explicit
+`src/screenshots/`, one set per page language. They are captures of the design B
+web build with demo data. See `SCREENSHOTS.md` for the review, the source
+handling, and the exact reproduction command, and `SOURCES.md` for the stock
+photographs that appear in them. The static build verifies their review hashes and copies an explicit
 allowlist; it does not publish the source captures or review manifest.
 WebP/JPEG sources at 270px and 540px use native image ratios, lazy loading, and
 reserved dimensions. The mobile gallery uses CSS scroll snapping and native

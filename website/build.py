@@ -167,19 +167,23 @@ def favicon_ico(png: bytes) -> bytes:
 def screenshot_assets() -> dict:
     source = ROOT / "src/screenshots"
     reviewed = json.loads((source / "publication.json").read_text(encoding="utf-8"))
-    expected = {f"app-{name}-{width}.{ext}" for name in ("map", "feed", "leaderboard", "profile")
+    names = ("map", "feed", "leaderboard", "profile")
+    expected = {f"app-{lang}-{name}-{width}.{ext}" for lang in CONTENT for name in names
                 for width in (270, 540) for ext in ("webp", "jpg")}
     assert set(reviewed["variants"]) == expected, "Screenshot allowlist changed; review required"
+    # One set per page language: each page shows the app in its own language.
     result = {}
-    for name in ("map", "feed", "leaderboard", "profile"):
-        result[name] = {}
-        for extension in ("webp", "jpg"):
-            result[name][extension] = {}
-            for width in (270, 540):
-                filename = f"app-{name}-{width}.{extension}"
-                data = (source / filename).read_bytes()
-                assert hashlib.sha256(data).hexdigest() == reviewed["variants"][filename]["sha256"], filename
-                result[name][extension][width] = asset(filename, data)
+    for lang in CONTENT:
+        result[lang] = {}
+        for name in names:
+            result[lang][name] = {}
+            for extension in ("webp", "jpg"):
+                result[lang][name][extension] = {}
+                for width in (270, 540):
+                    filename = f"app-{lang}-{name}-{width}.{extension}"
+                    data = (source / filename).read_bytes()
+                    assert hashlib.sha256(data).hexdigest() == reviewed["variants"][filename]["sha256"], filename
+                    result[lang][name][extension][width] = asset(filename, data)
     return result
 
 
@@ -198,7 +202,7 @@ def page(lang: str, c: dict, assets: dict[str, str]) -> str:
     screens = []
     sizes = "(max-width: 1100px) 280px, (min-width: 1248px) 291px, calc((100vw - 84px) / 4)"
     for name, title, caption, alt in c["screens"]:
-        files = assets["screens"][name]
+        files = assets["screens"][lang][name]
         webp = ", ".join(f"{files['webp'][width]} {width}w" for width in (270, 540))
         jpeg = ", ".join(f"{files['jpg'][width]} {width}w" for width in (270, 540))
         screens.append(f'''<li class="showcase-screen" id="screen-{name}"><figure><div class="phone-preview"><picture><source type="image/webp" srcset="{webp}" sizes="{sizes}"><img src="{files['jpg'][540]}" srcset="{jpeg}" sizes="{sizes}" width="540" height="1106" alt="{e(alt)}" loading="lazy" decoding="async"></picture></div><figcaption><h3>{e(title)}</h3><p>{e(caption)}</p></figcaption></figure></li>''')

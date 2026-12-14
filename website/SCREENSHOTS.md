@@ -1,24 +1,27 @@
 # Application screenshot publication review
 
 The four homepage screenshots (`map`, `feed`, `leaderboard`, `profile`) show the
-design B app. They are captures of the web build in the phone layout (390 x 799
-at 3x, 1170 x 2397 PNG) running against a local stack with demo data, with the
-application interface in Uzbek. The inputs live in the ignored
-`.data/redesign-b-qa/site-captures/` and are not committed.
+design B app. Each page language has its own set, with the application interface
+in that language: Russian on `/`, English on `/en/`, Uzbek on `/uz/`. They are
+captures of the web build in the phone layout (390 x 799 at 3x, 1170 x 2397 PNG)
+running against a local stack with demo data. The inputs live in the ignored
+`.data/redesign-b-qa/site-captures/<lang>/` and are not committed.
 
-## Review: 2026-12-13
+## Review: 2026-12-14
 
-- The captures replace the Android captures reviewed on 2026-10-12, which
-  showed the old look.
-- Every account is a demo account and every cat picture is a generated
-  placeholder. No real user, photograph, contact or location is shown, so
-  nothing is cropped or redacted.
+- The captures replace the set reviewed on 2026-12-13, which showed the Uzbek
+  interface on every page and generated placeholder pictures.
+- Every account is a demo account. The cat photographs are free-licence stock
+  photographs, listed in `SOURCES.md`. No real user, user photograph, contact
+  or location is shown, so nothing is cropped or redacted.
+- The demo posts are written in Russian on all three pages; only the interface
+  language changes.
 - Map: the public basemap of Tashkent with demo pins. No current-position dot
   and no coordinates.
 - The image descriptions in the three page languages say that the data is demo
-  data. The Uzbek interface is disclosed as before.
-- Owner follow-up: replace the placeholder pictures with captures that show
-  real, permitted cat photographs when such content is available.
+  data.
+- Owner follow-up: replace the stock photographs with captures that show real,
+  permitted photographs of Tashkent cats when such content is available.
 
 ## Repeatable processing
 
@@ -35,11 +38,12 @@ Pillow 11.2.1 is pinned for the asset workflow. No image dependency is needed
 for the static site build itself.
 
 Only 270px/540px WebP and progressive JPEG derivatives, plus a review manifest,
-live under `website/src/screenshots/`. Image metadata is discarded. The builder
-copies an explicit allowlist of these sixteen images into hashed
-`/landing-assets/` filenames; it never copies the inputs or the review
-manifest. WebP is preferred, JPEG is the fallback, and below-fold images are
-lazy-loaded. No runtime image service or external asset origin is added.
+live under `website/src/screenshots/`: 48 images, 16 per language. Image
+metadata is discarded. The builder copies an explicit allowlist of these images
+into hashed `/landing-assets/` filenames; it never copies the inputs or the
+review manifest. A page loads only the images of its own language. WebP is
+preferred, JPEG is the fallback, and below-fold images are lazy-loaded. No
+runtime image service or external asset origin is added.
 
 ## Refinement integration decision
 

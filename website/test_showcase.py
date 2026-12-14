@@ -19,7 +19,7 @@ class ShowcaseTest(unittest.TestCase):
     def test_all_reviewed_derivatives_are_bounded_and_metadata_free(self):
         source = ROOT / "src/screenshots"
         review = json.loads((source / "publication.json").read_text())
-        self.assertEqual(len(review["variants"]), 16)
+        self.assertEqual(len(review["variants"]), 48)
         self.assertEqual({p.name for p in source.iterdir()}, set(review["variants"]) | {"publication.json"})
         for name, info in review["variants"].items():
             with self.subTest(name=name):
@@ -36,15 +36,17 @@ class ShowcaseTest(unittest.TestCase):
                     self.assertGreater(sum(image.convert("RGB").getpixel((image.width // 2, image.height - 3))), 700)
 
     def test_published_captures_are_the_reviewed_demo_data_set(self):
-        # Recipe 2 publishes captures of a local stack with demo accounts and
-        # generated pictures, so it has no redaction covers. Captures with real
+        # Recipe 3 publishes captures of a local stack with demo accounts and
+        # free-licence stock photographs, so it has no redaction covers. Captures with real
         # users or photographs need a new recipe (and covers) and a new review.
         review = json.loads((ROOT / "src/screenshots/publication.json").read_text())
-        self.assertEqual(review["recipe_version"], 2)
+        self.assertEqual(review["recipe_version"], 3)
         self.assertEqual(review["source_size"], [1170, 2397])
-        self.assertIn("Demo accounts and generated placeholder cat pictures only",
+        self.assertIn("Demo accounts and free-licence stock cat photographs only",
                       review["publication_review"])
-        self.assertEqual(set(review["source_sha256"]), {"map", "feed", "leaderboard", "profile"})
+        self.assertEqual(set(review["source_sha256"]),
+                         {f"{lang}/{name}" for lang in CONTENT
+                          for name in ("map", "feed", "leaderboard", "profile")})
         for content in CONTENT.values():
             for name, _title, _caption, alt in content["screens"]:
                 self.assertNotRegex(alt, "concealed|скрыты|yashirilgan", name)
@@ -66,7 +68,9 @@ class ShowcaseTest(unittest.TestCase):
                 self.assertEqual(len(images), 4)
                 self.assertEqual(len(parsed.all("picture")), 4)
                 for image, (name, title, caption, alt) in zip(images, content["screens"]):
-                    self.assertIn(f"app-{name}-540", image["src"])
+                    # Each page shows the app in the page's own language.
+                    self.assertIn(f"app-{lang}-{name}-540", image["src"])
+                    self.assertIn(f"app-{lang}-{name}-270", image["srcset"])
                     self.assertEqual(image["alt"], alt)
                     self.assertEqual((image["width"], image["height"]), ("540", "1106"))
                     self.assertEqual(image["loading"], "lazy")
@@ -89,7 +93,7 @@ class ShowcaseTest(unittest.TestCase):
         review = json.loads((ROOT / "src/screenshots/publication.json").read_text())
         public = list(OUT.rglob("*"))
         images = [p for p in public if p.is_file() and p.name.startswith("app-")]
-        self.assertEqual(len(images), 16)
+        self.assertEqual(len(images), 48)
         for file in public:
             self.assertNotIn("original", file.name)
             self.assertNotIn("private", file.name)
