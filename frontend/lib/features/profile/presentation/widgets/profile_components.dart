@@ -43,6 +43,25 @@ class ProfileSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final description = bio?.trim();
+    final stats = [
+      _ProfileStat(
+        value: observationCount,
+        label: strings.postCountLabel(observationCount ?? 0),
+        onTap: onObservationsTap,
+      ),
+      _ProfileStat(
+        value: likesReceived,
+        label: strings.likeCountLabel(likesReceived ?? 0),
+        // The short word is enough next to the number; a screen reader
+        // hears that these are likes the user received.
+        semanticsLabel: strings.likesReceived,
+      ),
+      _ProfileStat(
+        value: commentCount,
+        label: strings.commentCountLabel(commentCount ?? 0),
+        onTap: onCommentsTap,
+      ),
+    ];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -63,26 +82,11 @@ class ProfileSummaryCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _ProfileStat(
-                      value: observationCount,
-                      label: strings.postCountLabel(observationCount ?? 0),
-                      onTap: onObservationsTap,
-                    ),
-                  ),
-                  Expanded(
-                    child: _ProfileStat(
-                      value: likesReceived,
-                      label: strings.likesReceived,
-                    ),
-                  ),
-                  Expanded(
-                    child: _ProfileStat(
-                      value: commentCount,
-                      label: strings.comments,
-                      onTap: onCommentsTap,
-                    ),
-                  ),
+                  for (final stat in stats)
+                    // A long word («комментариев») gets a wider column than
+                    // a short one («пост»), so every label keeps one line
+                    // at full size on a 360 px phone.
+                    Expanded(flex: stat.flex, child: stat),
                 ],
               ),
             ),
@@ -241,15 +245,28 @@ class ProfileAvatar extends StatelessWidget {
   }
 }
 
-/// One count in the profile header: the number over its label. A count that
-/// opens a list ([onTap]) is a button for assistive technology.
+/// One count in the profile header: the number over a short, lower-case
+/// noun on one line. A count that opens a list ([onTap]) is a button for
+/// assistive technology.
 class _ProfileStat extends StatelessWidget {
-  const _ProfileStat({required this.value, required this.label, this.onTap});
+  const _ProfileStat({
+    required this.value,
+    required this.label,
+    this.semanticsLabel,
+    this.onTap,
+  });
 
   /// Null while loading.
   final int? value;
   final String label;
+
+  /// What a screen reader hears instead of [label], when the short visible
+  /// word leaves something out.
+  final String? semanticsLabel;
   final VoidCallback? onTap;
+
+  /// The share of the row this stat takes: by the length of its word.
+  int get flex => label.trim().length.clamp(6, 12);
 
   @override
   Widget build(BuildContext context) {
@@ -258,9 +275,6 @@ class _ProfileStat extends StatelessWidget {
     final labelStyle = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
-    // A one-word label ("Комментарии") cannot wrap, so it shrinks to the
-    // column instead of breaking in the middle of the word.
-    final oneWord = !label.trim().contains(' ');
     final content = Padding(
       padding: const EdgeInsets.symmetric(
         vertical: AppSpacing.xs,
@@ -274,19 +288,17 @@ class _ProfileStat extends StatelessWidget {
             maxLines: 1,
             style: theme.textTheme.titleLarge,
           ),
-          if (oneWord)
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label, maxLines: 1, style: labelStyle),
-            )
-          else
-            Text(
+          // One line always: with a large system font the word shrinks to
+          // the column instead of wrapping or breaking.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
               label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
+              maxLines: 1,
+              semanticsLabel: semanticsLabel,
               style: labelStyle,
             ),
+          ),
         ],
       ),
     );

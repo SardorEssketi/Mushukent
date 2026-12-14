@@ -196,15 +196,13 @@ class ProfileScreen extends ConsumerWidget {
       );
     }
 
-    final headerName = profileAsync.valueOrNull?.name ??
-        currentUser?.name ??
-        strings.unnamedUser;
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
         titleSpacing: AppSpacing.screen,
-        // The app has no @handle, so the header carries the display name.
-        title: Text(headerName, maxLines: 1, overflow: TextOverflow.ellipsis),
+        // The display name is shown once, under the avatar; the bar names the
+        // screen (also the page heading for assistive technology).
+        title: Text(strings.profile, maxLines: 1),
         actions: [
           IconButton(
             tooltip: strings.editProfile,

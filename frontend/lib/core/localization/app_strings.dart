@@ -2384,11 +2384,28 @@ class AppStrings {
       };
 
   /// The word under a post counter: "post" / "posts"; Russian "пост / поста / постов" (QA P11).
-  /// Uzbek keeps "postlar", which reads as a heading after any number.
+  /// Uzbek uses the singular after a number ("3 post").
   String postCountLabel(int count) => switch (this) {
-        _UzbekStrings() => observations,
+        _UzbekStrings() => 'post',
         _RussianStrings() => _russianPlural(count, 'пост', 'поста', 'постов'),
         _ => count == 1 ? 'post' : 'posts',
+      };
+
+  /// The word under the profile's likes counter: "like" / "likes"; Russian
+  /// "лайк / лайка / лайков"; Uzbek "layk". Screen readers hear [likesReceived].
+  String likeCountLabel(int count) => switch (this) {
+        _UzbekStrings() => 'layk',
+        _RussianStrings() => _russianPlural(count, 'лайк', 'лайка', 'лайков'),
+        _ => count == 1 ? 'like' : 'likes',
+      };
+
+  /// The word under the profile's comments counter: "comment" / "comments";
+  /// Russian "комментарий / комментария / комментариев"; Uzbek "izoh".
+  String commentCountLabel(int count) => switch (this) {
+        _UzbekStrings() => 'izoh',
+        _RussianStrings() => _russianPlural(
+            count, 'комментарий', 'комментария', 'комментариев'),
+        _ => count == 1 ? 'comment' : 'comments',
       };
 
   /// "1 like", "2 likes"; Russian "1 лайк / 2 лайка / 5 лайков"; Uzbek

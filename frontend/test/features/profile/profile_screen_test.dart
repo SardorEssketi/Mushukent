@@ -102,8 +102,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // The name is in the header and under the avatar.
-    expect(find.text('Sardor'), findsNWidgets(2));
+    // The name is shown once, under the avatar; the bar names the screen.
+    expect(find.text('Sardor'), findsOneWidget);
     expect(find.text('Helping neighborhood cats'), findsOneWidget);
     // Contacts stay in Edit profile and Settings, not on the profile.
     expect(find.text('owner@example.com'), findsNothing);
@@ -189,7 +189,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Sardor'), findsNWidgets(2));
+    expect(find.text('Sardor'), findsOneWidget);
     expect(find.text('Cat lover'), findsOneWidget);
     expect(find.text('Your posts and listings'), findsOneWidget);
     // Counts are not guessed: they show a dash until the profile arrives.
