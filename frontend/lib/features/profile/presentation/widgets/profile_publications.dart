@@ -19,6 +19,11 @@ enum ProfilePublicationType {
 
   const ProfilePublicationType(this.activityTab);
 
+  /// The types another user's profile can show: only posts have a list that
+  /// is public per author (`users/{id}/posts`); lost-pet and rehoming
+  /// listings are listed per author for their owner alone.
+  static const public = [cats, needsHelp];
+
   /// The full list of this type in Your activities.
   final MyActivityTab activityTab;
 
@@ -80,8 +85,9 @@ String? _photo(String? thumbUrl, String photoUrl) {
   return photo.isEmpty ? null : photo;
 }
 
-/// The signed-in user's own publications of one type, from the same
-/// endpoints as the Your activities lists (first page only).
+/// A user's publications of one type (first page only): posts from the
+/// per-author list, which is public; lost-pet and rehoming listings from the
+/// signed-in user's own "my ..." lists, so those two are for the own profile.
 final profilePublicationsProvider = FutureProvider.autoDispose
     .family<ProfilePublicationPage, ProfilePublicationsQuery>(
         (ref, query) async {
@@ -146,16 +152,29 @@ final profilePublicationsProvider = FutureProvider.autoDispose
   }
 });
 
-/// The user's own publications on the profile (design B): one tab per type,
+/// A user's publications on a profile (design B): one tab per type,
 /// with its count once loaded, over a three-column photo grid. The grid shows the newest
-/// few; "See all" opens the full list in Your activities.
+/// few; "See all" opens the full list (Your activities on the own profile).
 class ProfilePublicationTabs extends ConsumerStatefulWidget {
-  const ProfilePublicationTabs({super.key, required this.userId});
+  const ProfilePublicationTabs({
+    super.key,
+    required this.userId,
+    this.types = ProfilePublicationType.values,
+    this.seeAllLocation,
+  });
 
   /// Tiles shown per tab before "See all": three rows.
   static const previewCount = 9;
 
   final String userId;
+
+  /// The tabs, in order. Another user's profile passes
+  /// [ProfilePublicationType.public].
+  final List<ProfilePublicationType> types;
+
+  /// Where "See all" of a tab leads. Null opens the tab's list in Your
+  /// activities, which is right for the user's own profile only.
+  final String Function(ProfilePublicationType type)? seeAllLocation;
 
   @override
   ConsumerState<ProfilePublicationTabs> createState() =>
@@ -165,20 +184,20 @@ class ProfilePublicationTabs extends ConsumerStatefulWidget {
 class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(
-    length: ProfilePublicationType.values.length,
+    length: widget.types.length,
     vsync: this,
   )..addListener(_onTabChanged);
   int _index = 0;
 
   /// The tabs opened so far. Only their lists are requested: the profile
   /// opens with one request, and each other tab loads when first chosen.
-  final _opened = <ProfilePublicationType>{ProfilePublicationType.values.first};
+  late final _opened = <ProfilePublicationType>{widget.types.first};
 
   void _onTabChanged() {
     if (_tabs.index == _index) return;
     setState(() {
       _index = _tabs.index;
-      _opened.add(ProfilePublicationType.values[_index]);
+      _opened.add(widget.types[_index]);
     });
   }
 
@@ -234,13 +253,13 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
     };
     // A tab shows its count once its list has loaded.
     final labels = [
-      for (final type in ProfilePublicationType.values)
+      for (final type in widget.types)
         [
           type.activityTab.label(strings),
           if (pages[type]?.valueOrNull case final page?) page.countLabel,
         ].join(' '),
     ];
-    final selected = ProfilePublicationType.values[_index];
+    final selected = widget.types[_index];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -256,7 +275,7 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
                 ? EdgeInsets.zero
                 : const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             tabs: [
-              for (final (index, type) in ProfilePublicationType.values.indexed)
+              for (final (index, type) in widget.types.indexed)
                 Tab(
                   key: ValueKey(
                       'profile-publications-tab-${type.activityTab.query}'),
@@ -315,8 +334,10 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
                     child: Center(
                       child: TextButton(
                         key: const ValueKey('profile-publications-see-all'),
-                        onPressed: () =>
-                            context.push(selected.activityTab.location),
+                        onPressed: () => context.push(
+                          widget.seeAllLocation?.call(selected) ??
+                              selected.activityTab.location,
+                        ),
                         child: Text(strings.seeAll),
                       ),
                     ),
