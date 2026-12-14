@@ -115,6 +115,27 @@ void main() {
         reason: 'other places are still shown');
   });
 
+  testWidgets(
+      'the top scrim runs under the layer pills and lets taps through',
+      (tester) async {
+    await _pump(tester);
+    final scrim = find.byKey(const ValueKey('map-status-bar-scrim'));
+    final pills = find.byKey(const ValueKey('map-layer-pills'));
+    // A pin that slides under the pills sits under the scrim, not beside them.
+    expect(tester.getRect(scrim).top, 0);
+    expect(tester.getRect(scrim).bottom,
+        greaterThan(tester.getRect(pills).bottom));
+    expect(
+        find.descendant(of: scrim, matching: find.byType(IgnorePointer)),
+        findsOneWidget);
+    final gradient = (tester
+            .widget<DecoratedBox>(
+                find.descendant(of: scrim, matching: find.byType(DecoratedBox)))
+            .decoration as BoxDecoration)
+        .gradient! as LinearGradient;
+    expect(gradient.colors.last.a, 0);
+  });
+
   testWidgets('a layer pill has a 48 pixel target and says its state',
       (tester) async {
     final handle = tester.ensureSemantics();

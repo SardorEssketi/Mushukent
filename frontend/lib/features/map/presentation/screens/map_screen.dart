@@ -68,6 +68,9 @@ const _layerPillsHeight = 48.0;
 /// Width of the fade at the end of the row of layer pills.
 const _layerPillsFade = 24.0;
 
+/// How far the top scrim fades out below the layer pills.
+const _topScrimFade = 20.0;
+
 /// Half of the selected place dot.
 const _selectedPlaceDotRadius = 14.0;
 
@@ -960,18 +963,20 @@ class _MapScreenState extends ConsumerState<MapScreen>
             ],
           ),
           // QA P18: the status bar text sat on the map with no background.
+          // The same scrim runs on under the layer pills and fades out below
+          // them, so a pin that slides under the pills reads as under a bar,
+          // not as one of the pills.
           Positioned(
             key: const ValueKey('map-status-bar-scrim'),
             top: 0,
             left: 0,
             right: 0,
-            height: MediaQuery.paddingOf(context).top,
+            height: _topScrimHeight(context),
             child: IgnorePointer(
-              child: ColoredBox(
-                color: Theme.of(context)
-                    .colorScheme
-                    .surface
-                    .withValues(alpha: 0.85),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: _topScrimGradient(context),
+                ),
               ),
             ),
           ),
@@ -1102,6 +1107,35 @@ class _MapScreenState extends ConsumerState<MapScreen>
           ),
         ],
       ),
+    );
+  }
+
+  /// The status bar, the layer pills and a fade below them.
+  static double _topScrimHeight(BuildContext context) =>
+      MediaQuery.paddingOf(context).top +
+      AppSpacing.md +
+      _layerPillsHeight +
+      _topScrimFade;
+
+  static LinearGradient _topScrimGradient(BuildContext context) {
+    final surface = Theme.of(context).colorScheme.surface;
+    final height = _topScrimHeight(context);
+    final statusBar = MediaQuery.paddingOf(context).top;
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        surface.withValues(alpha: 0.85),
+        surface.withValues(alpha: 0.85),
+        surface.withValues(alpha: 0.6),
+        surface.withValues(alpha: 0),
+      ],
+      stops: [
+        0,
+        statusBar / height,
+        (statusBar + AppSpacing.md + _layerPillsHeight / 2) / height,
+        1,
+      ],
     );
   }
 
