@@ -98,6 +98,8 @@ Rules:
   The rare accent-coloured label (a pinned topic, the numbered points on the homepage) uses "accent as text".
 - White text on the green or amber solid does not reach 4.5:1. Text goes on the tint; only "lost" uses a solid
   badge with white text. On the amber solid, icons are ink.
+- Exception, on a photo: the Feed status badge sits on the photo, where a tint would not hold its contrast. There
+  all three statuses use the solid fill: white text on red, ink text on amber and green (at least 4.5:1).
 - Text contrast is at least 4.5:1, including 11 to 13 px labels (3:1 for large display text).
 
 ## Shape, space, elevation
@@ -128,6 +130,10 @@ Rules:
 | Photo counter | Dark translucent chip, "1 / 3" | `PhotoCounter` |
 | Detail list row | Hairline above, muted label, semibold value | `DetailRow` |
 | Card | Paper, hairline, radius 16, no shadow | `AppCard`, `Card` |
+| Photo picker | 80 px thumbnails (radius 12) with a round remove button, then a dashed tonal add tile with "n/limit". With a camera the tile opens a sheet: gallery or camera | `AppPhotoPicker` |
+| Text field | Surface fill; the label is always shown above the text (`labelText`), a placeholder goes to `hintText`; the counter shows from 80% of the limit | `InputDecoration`, `appFieldCounter` |
+| Back button of a pushed page | Pops when a page is underneath; otherwise opens the page's logical parent | `AppBackButton(fallbackLocation:)` |
+| Feed status badge | On the photo, top left, 12 px in; 26 high, radius 6, solid status fill, short uppercase label with an icon | `FeedStatusBadge` |
 | Icons | Material outline icons, 24 px. Filled only for the active state (active tab, liked heart, saved) | |
 | Touch targets | At least 44 × 44 | |
 
