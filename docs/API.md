@@ -531,6 +531,10 @@ Feature: Cats
   }
 - Validation: either radius OR bbox provided for geo queries; lat/lon ranges enforced
 - Pydantic models: CatListItem
+- Map pin picture: `preview_thumb_url` is the 480 px thumbnail of the first photo of the cat's
+  latest post that this viewer may see (public, not deleted, author neither blocked nor
+  suspended), the same post that sets `latest_post_kind`. It is `null` when that photo has no
+  thumbnail; the full-size photo is never sent here.
 - Notes: Use PostGIS queries. Default limit: 20, max 100.
 
 Feature: Posts (Observations)
@@ -773,7 +777,8 @@ Feature: Lost Pets
 - Purpose: return compact public lost-pet markers for one visible map viewport.
 - Auth: optional
 - Query params: `bbox=minLon,minLat,maxLon,maxLat`, `limit` (max 100)
-- Behavior: returns only unresolved, public, non-deleted records created in the last 30 days inside the bbox. The response excludes photos, phone numbers, descriptions, and author data; open the detail endpoint for those fields.
+- Behavior: returns only unresolved, public, non-deleted records created in the last 30 days inside the bbox. The response excludes full-size photos, phone numbers, descriptions, and author data; open the detail endpoint for those fields.
+- Map pin picture: `thumb_url` is the thumbnail of the record's first photo. The field is left out when that photo has no thumbnail.
 
 5) POST /api/v1/lost-pets/{lost_pet_id}/contact
 - Auth: Bearer required; only another user may contact an active Lost Pet owner.
@@ -1441,3 +1446,4 @@ Change log
 - 2026-12-05: AZ-01: `POST /posts` no longer accepts `photo_url`; `POST`/`PATCH /cats` no longer accept `cover_photo_url`. Photos and covers arrive only as uploads.
 - 2026-12-06: Audit batch 2: `POST /moderation/users/{user_id}/unsuspend`; report target `status: "suspended"`; suspended accounts' content is hidden; a cat with no visible post answers 404 and is not listed (except for its creator and moderators); cat totals count public posts only.
 - 2026-12-04: Client analytics events (ADR-0027): `POST /analytics/events`, `X-Client-Platform`, `X-App-Version`, `X-Install-Id`.
+- 2026-12-14: Map photo pins: `GET /cats` items carry `preview_thumb_url`; `GET /lost-pets/map` items carry `thumb_url`.
