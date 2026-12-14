@@ -10,6 +10,7 @@ import '../../../../core/widgets/app_surface.dart';
 import '../../application/moderation_reports_controller.dart';
 import '../moderation_labels.dart';
 import '../widgets/moderation_badges.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 export '../../application/moderation_reports_controller.dart'
     show moderationReportsProvider, moderationStatusFilterProvider;
@@ -25,6 +26,7 @@ class ModerationReportsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile'),
         title: Text(strings.moderationReports),
         actions: [
           IconButton(

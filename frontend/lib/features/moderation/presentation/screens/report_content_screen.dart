@@ -7,6 +7,7 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 class ReportContentScreen extends ConsumerStatefulWidget {
   const ReportContentScreen({
@@ -73,7 +74,10 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
 
     if (!_hasValidTarget || targetType == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(strings.reportContent)),
+        appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/feed'),
+        title: Text(strings.reportContent),
+      ),
         body: AppStatePanel(
           icon: Icons.report_outlined,
           title: strings.reportContent,
@@ -101,7 +105,10 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
               child: Text(strings.feed),
             );
       return Scaffold(
-        appBar: AppBar(title: Text(strings.reportContent)),
+        appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/feed'),
+        title: Text(strings.reportContent),
+      ),
         body: AppStatePanel(
           icon: Icons.check_circle_outline,
           title: strings.reportSubmitted,
@@ -123,7 +130,10 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.reportContent)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/feed'),
+        title: Text(strings.reportContent),
+      ),
       body: AppContentWidth(
         maxWidth: AppWidths.compact,
         child: Form(

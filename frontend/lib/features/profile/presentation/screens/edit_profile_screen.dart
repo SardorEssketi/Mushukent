@@ -12,6 +12,7 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/validation/phone_numbers.dart';
 import '../../../../core/widgets/app_surface.dart';
 import 'profile_screen.dart';
+import '../../../../core/widgets/app_field_counter.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key, this.returnTo});
@@ -169,6 +170,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     decoration:
                         InputDecoration(labelText: strings.nameOptional),
                     maxLength: 100,
+                    buildCounter: appFieldCounter,
                     textCapitalization: TextCapitalization.words,
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -190,6 +192,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     ),
                     keyboardType: TextInputType.phone,
                     maxLength: 32,
+                    buildCounter: appFieldCounter,
                     validator: (value) {
                       final phone = value?.trim() ?? '';
                       if (phone.isEmpty) return null;
@@ -206,6 +209,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       prefixText: '@',
                     ),
                     maxLength: 32,
+                    buildCounter: appFieldCounter,
                     validator: (value) {
                       final username =
                           value?.trim().replaceFirst('@', '') ?? '';
@@ -224,6 +228,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     minLines: 3,
                     maxLines: 5,
                     maxLength: 1000,
+                    buildCounter: appFieldCounter,
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: AppSpacing.md),

@@ -12,17 +12,20 @@ import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../application/blocking.dart';
 import '../widgets/profile_components.dart';
+import '../widgets/profile_publications.dart';
+import 'user_activity_screen.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
 
 class PublicProfileBundle {
   const PublicProfileBundle({
     required this.profile,
-    required this.posts,
     required this.activityAvailable,
   });
 
   final UserPublicData profile;
-  final ApiPage<PostSummary> posts;
+
+  /// False when the user hides their posts and comments from others
+  /// (`allow_public_activity_view`): no post list is requested then.
   final bool activityAvailable;
 }
 
@@ -30,42 +33,23 @@ final publicProfileProvider =
     FutureProvider.autoDispose.family<PublicProfileBundle, String>(
   (ref, userId) async {
     ref.watch(postMutationRevisionProvider);
-    final signedIn = ref.watch(
+    // The signed-in viewer gets their own block state with the profile.
+    ref.watch(
       authControllerProvider.select((state) => state.isAuthenticated),
     );
-    final api = ref.watch(mushukistanApiProvider);
-    final profile = await api.getPublicProfile(userId);
-    if (!profile.allowPublicActivityView) {
-      return PublicProfileBundle(
-        profile: profile,
-        posts: const ApiPage<PostSummary>(items: [], limit: _previewLimit),
-        activityAvailable: false,
-      );
-    }
-    try {
-      final posts = await api.listPublicProfilePosts(
-        userId,
-        limit: _previewLimit,
-        includeViewerContext: signedIn,
-      );
-      return PublicProfileBundle(
-        profile: profile,
-        posts: posts,
-        activityAvailable: true,
-      );
-    } on MushukistanApiException catch (error) {
-      if (error.code != 'ACTIVITY_PRIVATE') rethrow;
-      return PublicProfileBundle(
-        profile: profile,
-        posts: const ApiPage<PostSummary>(items: [], limit: _previewLimit),
-        activityAvailable: false,
-      );
-    }
+    final profile =
+        await ref.watch(mushukistanApiProvider).getPublicProfile(userId);
+    return PublicProfileBundle(
+      profile: profile,
+      activityAvailable: profile.allowPublicActivityView,
+    );
   },
 );
 
-/// Two rows of the three-column grid.
-const _previewLimit = 6;
+/// The list behind the first tab of the grid: the screen reads its answer too,
+/// because the server can still refuse it as private.
+UserPostsQuery _firstTabQuery(String userId) =>
+    (userId: userId, kind: 'observation');
 
 enum _PublicProfileAction { report, block }
 
@@ -133,7 +117,17 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           final profile = result.profile;
           // A user the viewer blocked: their content is hidden by the server, so the page
           // says so and offers Unblock instead of an empty list under their counters (E2E-12).
-          final activityAvailable = result.activityAvailable && !blocked;
+          final listable = result.activityAvailable && !blocked;
+          // The server has the last word on privacy: a refused list
+          // (ACTIVITY_PRIVATE) hides the grid like the profile flag does.
+          final refused = listable &&
+              switch (ref.watch(userPostsProvider(_firstTabQuery(profile.id)))) {
+                AsyncError(:final error) =>
+                  error is MushukistanApiException &&
+                      error.code == 'ACTIVITY_PRIVATE',
+                _ => false,
+              };
+          final activityAvailable = listable && !refused;
           final summary = ProfileSummaryCard(
             name: profile.name ?? strings.unnamedUser,
             strings: strings,
@@ -147,17 +141,6 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                 : null,
             onCommentsTap: activityAvailable
                 ? () => context.push('/users/${profile.id}/comments')
-                : null,
-          );
-          final recentHeading = ProfileSectionHeading(
-            title: strings.recentObservations,
-            action: activityAvailable && result.posts.items.isNotEmpty
-                ? TextButton(
-                    style: AppButtonStyles.compact(context),
-                    onPressed: () =>
-                        context.push('/users/${profile.id}/observations'),
-                    child: Text(strings.seeAll),
-                  )
                 : null,
           );
           Widget notice(IconData icon, String text, {Widget? action}) =>
@@ -182,8 +165,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                   ],
                 ),
               );
-          final hasPosts = activityAvailable && result.posts.items.isNotEmpty;
-          final recentNotice = blocked
+          final hiddenNotice = blocked
               ? notice(
                   Icons.block_outlined,
                   strings.blockedProfileNotice,
@@ -195,22 +177,16 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                     child: Text(strings.unblockUser),
                   ),
                 )
-              : !activityAvailable
-                  ? notice(Icons.visibility_off_outlined,
-                      strings.noActivityVisible)
-                  : notice(Icons.pets_outlined, strings.noObservationsYet);
-          // The recent posts as a photo grid (design B). A tile opens the
-          // post; "See all" opens the full list.
-          final recentGrid = ProfilePublicationGrid(
-            children: [
-              for (final post in result.posts.items)
-                ProfilePublicationTile(
-                  key: ValueKey(post.id),
-                  title: post.cat.name ?? strings.unnamedCat,
-                  photoUrl: post.thumbUrl ?? post.photoUrl,
-                  onTap: () => context.push('/posts/${post.id}'),
-                ),
-            ],
+              : notice(
+                  Icons.visibility_off_outlined, strings.noActivityVisible);
+          // The same tabbed photo grid as on the own profile (design B),
+          // with the types that are public per author. Each tab loads when
+          // first opened; a tile opens the post, "See all" the full list.
+          final publications = ProfilePublicationTabs(
+            key: ValueKey('public-profile-publications-${profile.id}'),
+            userId: profile.id,
+            types: ProfilePublicationType.public,
+            seeAllLocation: (_) => '/users/${profile.id}/observations',
           );
           const side = EdgeInsets.symmetric(horizontal: AppSpacing.screen);
           return AppContentWidth(
@@ -219,32 +195,26 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
               final wide = constraints.maxWidth >= AppWidths.readable;
               if (wide) {
                 return Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(flex: 5, child: summary),
+                      Expanded(
+                        flex: 5,
+                        child: Padding(padding: side, child: summary),
+                      ),
                       const SizedBox(width: AppSpacing.xl),
                       Expanded(
                         flex: 6,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            recentHeading,
-                            // Only the grid scrolls; the summary and the
-                            // notices keep their place.
-                            if (hasPosts)
-                              Expanded(
-                                child: ListView(
-                                  padding: const EdgeInsets.only(
-                                      bottom: AppSpacing.lg),
-                                  children: [recentGrid],
-                                ),
+                        // Only the grid scrolls; the summary and the
+                        // notices keep their place.
+                        child: activityAvailable
+                            ? ListView(
+                                padding: const EdgeInsets.only(
+                                    bottom: AppSpacing.lg),
+                                children: [publications],
                               )
-                            else
-                              recentNotice,
-                          ],
-                        ),
+                            : Padding(padding: side, child: hiddenNotice),
                       ),
                     ],
                   ),
@@ -257,12 +227,11 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                 ),
                 children: [
                   Padding(padding: side, child: summary),
-                  const SizedBox(height: AppSpacing.xl),
-                  Padding(padding: side, child: recentHeading),
-                  if (hasPosts)
-                    recentGrid
+                  const SizedBox(height: 18),
+                  if (activityAvailable)
+                    publications
                   else
-                    Padding(padding: side, child: recentNotice),
+                    Padding(padding: side, child: hiddenNotice),
                 ],
               );
             }),

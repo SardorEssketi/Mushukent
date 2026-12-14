@@ -13,10 +13,11 @@ import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
-import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_field_counter.dart';
+import '../../../../core/widgets/app_photo_picker.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
-import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../../../core/widgets/publication_unavailable.dart';
 import '../../../notifications/application/notification_push.dart';
 import '../../application/forum_providers.dart';
@@ -170,8 +171,12 @@ class _ForumTopicCreateScreenState
       hasDraft: draft.hasDraft && !locked,
       onDiscard: () => ref.read(forumTopicDraftProvider.notifier).reset(),
       keptMessage: strings.get('draft_kept'),
+      fallbackLocation: '/forum',
       child: Scaffold(
-        appBar: AppBar(title: Text(strings.get('new_topic'))),
+        appBar: AppBar(
+          leading: const AppBackButton(fallbackLocation: '/forum'),
+          title: Text(strings.get('new_topic')),
+        ),
         body: AppContentWidth(
           maxWidth: AppWidths.readable,
           child: Form(
@@ -196,6 +201,7 @@ class _ForumTopicCreateScreenState
                   initialValue: draft.title,
                   onChanged: _draft.setTitle,
                   maxLength: forumTitleMaxLength,
+                  buildCounter: appFieldCounter,
                   maxLengthEnforcement: MaxLengthEnforcement.none,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
@@ -213,6 +219,7 @@ class _ForumTopicCreateScreenState
                   minLines: 5,
                   maxLines: 12,
                   maxLength: forumBodyMaxLength,
+                  buildCounter: appFieldCounter,
                   maxLengthEnforcement: MaxLengthEnforcement.none,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
@@ -226,52 +233,23 @@ class _ForumTopicCreateScreenState
                 FormSection(
                   title: strings.get('photos'),
                   children: [
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        for (var index = 0;
-                            index < draft.photos.length;
-                            index++)
-                          Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius:
-                                    BorderRadius.circular(AppRadii.photo),
-                                child: Image.memory(
-                                  draft.photos[index].bytes,
-                                  width: 92,
-                                  height: 92,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              Positioned(
-                                right: 0,
-                                top: 0,
-                                child: PhotoRemoveButton(
-                                  position: index + 1,
-                                  total: draft.photos.length,
-                                  strings: appStrings,
-                                  onPressed: locked
-                                      ? null
-                                      : () => _draft.removePhotoAt(index),
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (draft.photos.length < forumTopicMaxPhotos)
-                          FilledButton.tonalIcon(
-                            onPressed: locked || _picking
-                                ? null
-                                : () => unawaited(_pickPhotos()),
-                            style: AppButtonStyles.small(context),
-                            icon:
-                                const Icon(Icons.add_photo_alternate_outlined),
-                            label: Text(strings.get('add_photos').replaceAll(
-                                '{count}', '${draft.photos.length}')),
-                          ),
+                    // The shared form photo picker; gallery only, as before.
+                    AppPhotoPicker(
+                      addTileKey: const ValueKey('forum-add-photos'),
+                      thumbnails: [
+                        for (final photo in draft.photos)
+                          Image.memory(photo.bytes, fit: BoxFit.cover),
                       ],
+                      limit: forumTopicMaxPhotos,
+                      addLabel: strings
+                          .get('add_photos')
+                          .replaceAll('{count}', '${draft.photos.length}'),
+                      onPickGallery: () => unawaited(_pickPhotos()),
+                      onRemove: _draft.removePhotoAt,
+                      removeLabel: (index) => appStrings.removePhotoNumber(
+                          index + 1, draft.photos.length),
+                      enabled: !locked,
+                      busy: _picking,
                     ),
                   ],
                 ),
@@ -388,7 +366,13 @@ class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
     final strings = ref.watch(forumStringsProvider);
     final topicAsync = ref.watch(forumTopicProvider(widget.topicId));
     return Scaffold(
-      appBar: AppBar(title: Text(strings.get('edit_topic'))),
+      appBar: AppBar(
+        // Opened by its address, Back leads to the topic being edited.
+        leading: AppBackButton(
+            fallbackLocation:
+                '/forum/topics/${Uri.encodeComponent(widget.topicId)}'),
+        title: Text(strings.get('edit_topic')),
+      ),
       body: topicAsync.when(
         skipLoadingOnRefresh: true,
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -432,6 +416,7 @@ class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
                     controller: _title,
                     enabled: !_saving,
                     maxLength: forumTitleMaxLength,
+                    buildCounter: appFieldCounter,
                     maxLengthEnforcement: MaxLengthEnforcement.none,
                     decoration:
                         InputDecoration(labelText: strings.get('topic_title')),
@@ -444,6 +429,7 @@ class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
                     minLines: 5,
                     maxLines: 12,
                     maxLength: forumBodyMaxLength,
+                    buildCounter: appFieldCounter,
                     maxLengthEnforcement: MaxLengthEnforcement.none,
                     decoration: InputDecoration(
                       labelText: strings.get('topic_body'),

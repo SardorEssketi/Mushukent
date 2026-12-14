@@ -1153,6 +1153,15 @@ class AppStrings {
         _ => 'Sign in',
       };
 
+  /// Under the heading of the forgot-password page: what the page does next.
+  String get forgotPasswordIntro => switch (this) {
+        _UzbekStrings() =>
+          'Email manzilingizni kiriting — parolni tiklash havolasini yuboramiz.',
+        _RussianStrings() =>
+          'Введите почту — мы отправим ссылку для сброса пароля.',
+        _ => 'Enter your email and we’ll send a link to reset your password.',
+      };
+
   String get termsOfService {
     return switch (this) {
       _UzbekStrings() => 'Foydalanish shartlari',
@@ -1193,6 +1202,30 @@ class AppStrings {
       _ => 'Privacy Policy',
     };
   }
+
+  /// Account security: the account has a password (the row above «Изменить
+  /// пароль»). An account without one (Google sign-in only) has no password
+  /// section at all.
+  String get passwordIsSet => switch (this) {
+        _UzbekStrings() => 'Parol oʻrnatilgan',
+        _RussianStrings() => 'Пароль задан',
+        _ => 'Password is set',
+      };
+
+  /// One line under «Политика конфиденциальности» in About account: what the
+  /// document is. The document itself opens from the row.
+  String get privacyPolicyRowHint => switch (this) {
+        _UzbekStrings() => 'Qaysi maʼlumotlarni saqlaymiz va nima uchun',
+        _RussianStrings() => 'Какие данные мы храним и зачем',
+        _ => 'What data we keep and why',
+      };
+
+  /// One line under «Условия использования» in About account.
+  String get termsOfServiceRowHint => switch (this) {
+        _UzbekStrings() => 'Ilovadan foydalanish qoidalari',
+        _RussianStrings() => 'Правила пользования приложением',
+        _ => 'The rules for using the app',
+      };
 
   String get aboutAccount {
     return switch (this) {
@@ -2412,11 +2445,28 @@ class AppStrings {
       };
 
   /// The word under a post counter: "post" / "posts"; Russian "пост / поста / постов" (QA P11).
-  /// Uzbek keeps "postlar", which reads as a heading after any number.
+  /// Uzbek uses the singular after a number ("3 post").
   String postCountLabel(int count) => switch (this) {
-        _UzbekStrings() => observations,
+        _UzbekStrings() => 'post',
         _RussianStrings() => _russianPlural(count, 'пост', 'поста', 'постов'),
         _ => count == 1 ? 'post' : 'posts',
+      };
+
+  /// The word under the profile's likes counter: "like" / "likes"; Russian
+  /// "лайк / лайка / лайков"; Uzbek "layk". Screen readers hear [likesReceived].
+  String likeCountLabel(int count) => switch (this) {
+        _UzbekStrings() => 'layk',
+        _RussianStrings() => _russianPlural(count, 'лайк', 'лайка', 'лайков'),
+        _ => count == 1 ? 'like' : 'likes',
+      };
+
+  /// The word under the profile's comments counter: "comment" / "comments";
+  /// Russian "комментарий / комментария / комментариев"; Uzbek "izoh".
+  String commentCountLabel(int count) => switch (this) {
+        _UzbekStrings() => 'izoh',
+        _RussianStrings() => _russianPlural(
+            count, 'комментарий', 'комментария', 'комментариев'),
+        _ => count == 1 ? 'comment' : 'comments',
       };
 
   /// "1 like", "2 likes"; Russian "1 лайк / 2 лайка / 5 лайков"; Uzbek

@@ -13,6 +13,8 @@ import '../moderation_labels.dart';
 import '../widgets/moderation_badges.dart';
 import 'moderation_reports_screen.dart';
 import '../widgets/removal_reason.dart';
+import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_field_counter.dart';
 
 final moderationReportProvider =
     FutureProvider.autoDispose.family<ReportData, String>((ref, reportId) {
@@ -250,7 +252,11 @@ class _ModerationReportDetailScreenState
     final strings = ref.watch(appStringsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.reportDetail)),
+      appBar: AppBar(
+        leading:
+            const AppBackButton(fallbackLocation: '/moderation/reports'),
+        title: Text(strings.reportDetail),
+      ),
       body: reportAsync.when(
         skipLoadingOnRefresh: true,
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -676,6 +682,7 @@ class _DecisionSection extends StatelessWidget {
               enabled: !busy,
               maxLines: 3,
               maxLength: 1000,
+              buildCounter: appFieldCounter,
               decoration: InputDecoration(
                 labelText: strings.optionalModeratorNote,
                 alignLabelWithHint: true,

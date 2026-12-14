@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mushukistan_frontend/core/localization/language_picker_button.dart';
+import 'package:mushukistan_frontend/core/widgets/brand_header.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
@@ -2091,6 +2093,65 @@ void main() {
       final field = tester
           .widget<TextFormField>(find.byKey(const ValueKey('forgot-email')));
       expect(field.controller!.text, 'user@example.com');
+    });
+
+    testWidgets(
+        'opened by its address, the reset page has the Login layout and Back',
+        (tester) async {
+      // Polish items 16 and 17: the page had neither the wordmark, nor an
+      // explanation, nor a Back arrow when nothing was underneath it.
+      final container = _containerWithRepo(FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      ));
+      addTearDown(container.dispose);
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/forgot-password');
+      await tester.pumpAndSettle();
+
+      expect(container.read(appRouterProvider).canPop(), isFalse);
+      expect(find.byType(BrandWordmark), findsOneWidget);
+      // One heading: the app bar repeats nothing.
+      expect(find.text('Reset password'), findsOneWidget);
+      expect(
+          find.text(
+              'Enter your email and we’ll send a link to reset your password.'),
+          findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      // In the Android app the sign-in pages' own Back rule (BackToFeedScope)
+      // answers first and opens the Feed; in the browser, where that rule is
+      // off, the arrow opens Login.
+      expect(location(container), '/feed');
+    });
+
+    testWidgets('Login and Register show the wordmark and one heading',
+        (tester) async {
+      final container = _containerWithRepo(FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      ));
+      addTearDown(container.dispose);
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/login');
+      await tester.pumpAndSettle();
+      expect(find.byType(BrandWordmark), findsOneWidget);
+      expect(find.text('Sign in to Mushukistan'), findsOneWidget);
+      // The app bar keeps Back and the language picker, without a title.
+      expect(
+          find.descendant(of: find.byType(AppBar), matching: find.byType(Text)),
+          findsNothing);
+      expect(find.byType(LanguagePickerButton), findsOneWidget);
+      expect(find.byTooltip('Back'), findsOneWidget);
+
+      container.read(appRouterProvider).go('/register');
+      await tester.pumpAndSettle();
+      expect(find.byType(BrandWordmark), findsOneWidget);
+      expect(find.text('Join Mushukistan'), findsOneWidget);
+      expect(
+          find.descendant(of: find.byType(AppBar), matching: find.byType(Text)),
+          findsNothing);
     });
 
     testWidgets('a request shows the neutral answer and a 60 s cooldown',

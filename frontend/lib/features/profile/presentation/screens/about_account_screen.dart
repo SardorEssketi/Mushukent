@@ -11,6 +11,7 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
 import 'profile_screen.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 class AboutAccountScreen extends ConsumerStatefulWidget {
   const AboutAccountScreen({super.key});
@@ -70,7 +71,10 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.aboutAccount)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile/settings'),
+        title: Text(strings.aboutAccount),
+      ),
       body: profileAsync.when(
         data: (profile) => ListView(
           padding: const EdgeInsets.all(AppSpacing.screen),
@@ -107,18 +111,30 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.policy_outlined),
               title: Text(strings.privacyPolicy),
-              subtitle: Text(strings.privacyPolicySummary),
+              // What the document is, in one line; the text itself is one
+              // tap away.
+              subtitle: Text(
+                strings.privacyPolicyRowHint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/legal/privacy'),
             ),
+            const Divider(),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.article_outlined),
               title: Text(strings.termsOfService),
-              subtitle: Text(strings.termsOfServiceSummary),
+              subtitle: Text(
+                strings.termsOfServiceRowHint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/legal/terms'),
             ),
+            const Divider(),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.delete_outline, color: colorScheme.error),

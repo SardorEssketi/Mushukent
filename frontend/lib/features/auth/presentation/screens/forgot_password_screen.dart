@@ -8,7 +8,9 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/brand_header.dart';
 import '../../application/auth_controller.dart';
 
 /// Asks for a password reset link (RET-03). The answer is the same for every address, so the page
@@ -95,7 +97,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final errorStyle = TextStyle(color: Theme.of(context).colorScheme.error);
 
     return Scaffold(
-      appBar: AppBar(title: Text(messages.forgotPasswordTitle)),
+      // Same layout as Login: the wordmark, one heading, and what happens next.
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/login'),
+      ),
       body: Center(
         child: AppContentWidth(
           maxWidth: 440,
@@ -103,6 +108,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             padding: const EdgeInsets.all(AppSpacing.xl),
             shrinkWrap: true,
             children: [
+              BrandHeader(
+                title: messages.forgotPasswordTitle,
+                subtitle: strings.forgotPasswordIntro,
+              ),
+              const SizedBox(height: AppSpacing.xl),
               AppCard(
                 framelessOnPhone: true,
                 child: Form(

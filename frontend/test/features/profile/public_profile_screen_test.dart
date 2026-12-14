@@ -23,6 +23,7 @@ void main() {
     bool privatePostsResponse = false,
     String? avatarUrl,
     bool blockedByViewer = false,
+    String? nextCursor,
   }) async {
     final client = FakeApiClient();
     client.setHandler(
@@ -53,6 +54,7 @@ void main() {
         );
       }
       return {
+        if (nextCursor != null) 'next_cursor': nextCursor,
         'items': withPost
             ? List.generate(
                 postCount,
@@ -129,7 +131,7 @@ void main() {
     return (client, container, router);
   }
 
-  testWidgets('public summary and recent Feed post hide private fields',
+  testWidgets('public summary and the photo grid hide private fields',
       (tester) async {
     tester.view.physicalSize = const Size(390, 850);
     tester.view.devicePixelRatio = 1;
@@ -142,21 +144,40 @@ void main() {
     expect(find.text('12'), findsOneWidget);
     expect(find.text('45'), findsOneWidget);
     expect(find.text('17'), findsOneWidget);
-    expect(find.text('Recent posts'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -450));
-    await tester.pumpAndSettle();
+    // The same header and tabbed grid as the own profile, without the
+    // owner-only buttons and without the tabs that have no public list.
+    expect(find.text('Recent posts'), findsNothing);
+    expect(find.byKey(const ValueKey('profile-publications-tab-cats')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-publications-tab-needs-help')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-publications-tab-lost-pets')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('profile-publications-tab-rehoming')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('profile-edit-button')), findsNothing);
+    expect(find.byKey(const ValueKey('profile-saved-posts-card')), findsNothing);
+    expect(find.byTooltip('Settings'), findsNothing);
     expect(find.textContaining('Momiq', findRichText: true), findsOneWidget);
     expect(find.text('private@example.com'), findsNothing);
     expect(find.text('+998901234567'), findsNothing);
     expect(find.text('private_handle'), findsNothing);
+    // Only the open tab's list is requested, through the public per-author
+    // list of that kind.
+    final listCall =
+        client.calls.where((call) => call.path == 'users/other/posts').single;
+    expect(listCall.queryParameters?['kind'], 'observation');
+    expect(tester.takeException(), isNull);
+
+    // The other tab loads when it is first chosen.
+    await tester
+        .tap(find.byKey(const ValueKey('profile-publications-tab-needs-help')));
+    await tester.pumpAndSettle();
     expect(
         client.calls
             .where((call) => call.path == 'users/other/posts')
-            .single
-            .queryParameters?['limit'],
-        // Two rows of the three-column photo grid.
-        6);
-    expect(tester.takeException(), isNull);
+            .map((call) => call.queryParameters?['kind']),
+        ['observation', 'needs_help']);
 
     await tester.tap(find.textContaining('Momiq', findRichText: true));
     await tester.pumpAndSettle();
@@ -231,6 +252,22 @@ void main() {
     expect(find.text('See all'), findsNothing);
     expect(client.calls.where((call) => call.path == 'users/other/posts'),
         hasLength(1));
+  });
+
+  testWidgets('See all and the posts count open the full list of the user',
+      (tester) async {
+    final (_, _, router) =
+        await mount(tester, publicActivity: true, nextCursor: 'more');
+    await tester.ensureVisible(
+        find.byKey(const ValueKey('profile-publications-see-all')));
+    await tester.tap(find.byKey(const ValueKey('profile-publications-see-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('Observations route'), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('12'));
+    await tester.pumpAndSettle();
+    expect(find.text('Observations route'), findsOneWidget);
   });
 
   testWidgets('guest block action uses the sign-in flow', (tester) async {

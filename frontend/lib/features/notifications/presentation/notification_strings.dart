@@ -27,14 +27,14 @@ class NotificationStrings {
       'error': 'Could not load notifications',
       'mark_all': 'Mark all as read',
       'load_more': 'Load more',
-      'comment': 'commented on your post',
-      'reply': 'replied to your comment',
-      'forum_comment': 'replied in your Forum topic',
-      'forum_reply': 'replied to your comment in the Forum',
+      'comment': '{actor} commented on your post',
+      'reply': '{actor} replied to your comment',
+      'forum_comment': '{actor} replied in your Forum topic',
+      'forum_reply': '{actor} replied to your comment in the Forum',
       'deleted_actor': 'Someone',
-      'forum_titled': 'New reply from {actor} in «{title}»',
-      'comment_titled': 'New comment from {actor} on «{title}»',
-      'reply_titled': 'New reply from {actor} to your comment',
+      'forum_titled': '{actor} replied in “{title}”',
+      'comment_titled': '{actor} commented on “{title}”',
+      'reply_titled': '{actor} replied to your comment',
       'unavailable': 'This content is no longer available.',
       'permission_context':
           'Allow Android notifications to receive these alerts on this device?',
@@ -92,14 +92,17 @@ class NotificationStrings {
       'error': 'Не удалось загрузить уведомления',
       'mark_all': 'Отметить все как прочитанные',
       'load_more': 'Загрузить ещё',
-      'comment': 'прокомментировал(а) вашу публикацию',
-      'reply': 'ответил(а) на ваш комментарий',
-      'forum_comment': 'ответил(а) в вашей теме на форуме',
-      'forum_reply': 'ответил(а) на ваш комментарий на форуме',
+      // One pattern for every row with a person: «Имя: что произошло». The
+      // name stays in the nominative and no verb needs a gender
+      // (docs/RU_STYLE_GUIDE.md).
+      'comment': '{actor}: комментарий к вашей публикации',
+      'reply': '{actor}: ответ на ваш комментарий',
+      'forum_comment': '{actor}: ответ в вашей теме на форуме',
+      'forum_reply': '{actor}: ответ на ваш комментарий на форуме',
       'deleted_actor': 'Пользователь',
-      'forum_titled': 'Новый ответ от {actor} в теме «{title}»',
-      'comment_titled': 'Новый комментарий от {actor} к «{title}»',
-      'reply_titled': 'Новый ответ от {actor} на ваш комментарий',
+      'forum_titled': '{actor}: ответ в теме «{title}»',
+      'comment_titled': '{actor}: комментарий к публикации «{title}»',
+      'reply_titled': '{actor}: ответ на ваш комментарий',
       'unavailable': 'Публикация или комментарий больше недоступны.',
       'permission_context': 'Разрешить уведомления на этом телефоне?',
       'permission_reason_post':
@@ -156,10 +159,11 @@ class NotificationStrings {
       'error': 'Bildirishnomalarni yuklab boʻlmadi',
       'mark_all': 'Barchasini oʻqilgan deb belgilash',
       'load_more': 'Yana yuklash',
-      'comment': 'postingizga izoh qoldirdi',
-      'reply': 'izohingizga javob berdi',
-      'forum_comment': 'forumdagi mavzuingizga javob yozdi',
-      'forum_reply': 'forumdagi izohingizga javob berdi',
+      // Uzbek verbs have no gender and the name is the subject, unsuffixed.
+      'comment': '{actor} postingizga izoh yozdi',
+      'reply': '{actor} izohingizga javob yozdi',
+      'forum_comment': '{actor} forumdagi mavzuingizga javob yozdi',
+      'forum_reply': '{actor} forumdagi izohingizga javob yozdi',
       'deleted_actor': 'Foydalanuvchi',
       'forum_titled': '{actor} «{title}» mavzusida javob yozdi',
       'comment_titled': '{actor} «{title}» postiga izoh yozdi',
@@ -230,7 +234,9 @@ class NotificationStrings {
     final actor = entry.actorName?.trim().isNotEmpty == true
         ? entry.actorName!
         : get('deleted_actor');
-    // UX-02: with the target's name the row says where ("Новый ответ от … в теме «…»").
+    // UX-02: with the target's name the row says where («… : ответ в теме «…»»).
+    // Every template carries the name itself as {actor}, so each language
+    // decides where the name stands and nothing is glued on in code.
     final title = entry.targetTitle?.trim();
     if (title != null && title.isNotEmpty) {
       final key = entry.targetKind == 'forum_topic'
@@ -243,7 +249,7 @@ class NotificationStrings {
     // Forum replies have their own wording (ADR-0026); the kind stays the same.
     final key =
         entry.targetKind == 'forum_topic' ? 'forum_${entry.kind}' : entry.kind;
-    return '$actor ${get(key)}';
+    return get(key).replaceAll('{actor}', actor);
   }
 
   /// The quoted start of the comment or reply, for the row's second line (UX-02).

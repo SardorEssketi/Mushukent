@@ -15,6 +15,7 @@ import '../../../../core/widgets/app_surface.dart';
 import '../../../notifications/presentation/notification_strings.dart';
 import '../../../notifications/application/nearby_alerts.dart';
 import 'profile_screen.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -189,7 +190,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         context.pop();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(strings.settings)),
+        appBar: AppBar(
+          leading: const AppBackButton(fallbackLocation: '/profile'),
+          title: Text(strings.settings),
+        ),
         body: AppContentWidth(
           maxWidth: AppWidths.compact,
           child: ListView(

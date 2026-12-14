@@ -18,6 +18,7 @@ import 'package:mushukistan_frontend/features/auth/application/auth_controller.d
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
 import 'package:mushukistan_frontend/features/forum/application/forum_providers.dart';
+import 'package:mushukistan_frontend/features/forum/presentation/forum_strings.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_detail_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_form_screen.dart';
@@ -216,13 +217,26 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(find.byType(ForumTopicTile), findsNWidgets(4));
           expect(find.byType(ForumChatCard), findsOneWidget);
-          expect(find.byKey(const ValueKey('forum-my-topics')), findsOneWidget);
-          expect(find.byKey(const ValueKey('forum-guidelines')), findsOneWidget);
-          // The header buttons keep at least a 44 px touch target.
-          final target =
-              tester.getSize(find.byKey(const ValueKey('forum-guidelines')));
+          // On a phone the two header actions are text items of one menu;
+          // its button keeps at least a 44 px touch target.
+          final menu = find.byKey(const ValueKey('forum-header-menu'));
+          final target = tester.getSize(menu);
           expect(target.width, greaterThanOrEqualTo(44));
           expect(target.height, greaterThanOrEqualTo(44));
+          await tester.tap(menu);
+          await tester.pumpAndSettle();
+          final forum = ForumStrings(language.code);
+          expect(
+              find.descendant(
+                  of: find.byKey(const ValueKey('forum-my-topics')),
+                  matching: find.text(forum.get('my_topics'))),
+              findsOneWidget);
+          expect(
+              find.descendant(
+                  of: find.byKey(const ValueKey('forum-guidelines')),
+                  matching: find.text(forum.get('guidelines'))),
+              findsOneWidget);
+          expect(tester.takeException(), isNull);
         });
       }
     }
@@ -244,7 +258,12 @@ void main() {
       expect(tester.widget<Text>(find.text('PINNED')).semanticsLabel, 'Pinned');
       expect(find.textContaining('3 replies'), findsOneWidget);
       // PLAN_BATCH3B 0.7: the rules are one tap away, without pushing the list down.
-      expect(find.byTooltip('Community guidelines'), findsOneWidget);
+      // On a wide window it is a button with its name written out.
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('forum-guidelines')),
+              matching: find.text('Community guidelines')),
+          findsOneWidget);
       expect(find.textContaining('No replies yet'), findsNWidgets(2));
       expect(find.textContaining('1 h ago'), findsWidgets);
       expect(find.text('Health and vets'), findsWidgets);
@@ -424,6 +443,37 @@ void main() {
       expect(find.byKey(const ValueKey('forum-my-topics')), findsNothing);
     });
 
+    testWidgets('on a phone the header menu names both actions and opens them',
+        (tester) async {
+      // Polish item 13: the person and gavel icons did not say what they open.
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = await _pump(tester, _container(_client()));
+      expect(find.byKey(const ValueKey('forum-my-topics')), findsNothing);
+      expect(find.byTooltip('Forum menu'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('forum-header-menu')));
+      await tester.pumpAndSettle();
+      expect(find.text('My topics'), findsOneWidget);
+      expect(find.text('Community guidelines'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('forum-my-topics')));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.toString(),
+          '/profile/activity?tab=forum');
+    });
+
+    testWidgets('on a phone guests get the guidelines alone in the menu',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(tester, _container(_client(), userId: null));
+      await tester.tap(find.byKey(const ValueKey('forum-header-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('forum-my-topics')), findsNothing);
+      expect(find.byKey(const ValueKey('forum-guidelines')), findsOneWidget);
+    });
+
     testWidgets('guests are sent to sign in before creating a topic',
         (tester) async {
       final router = await _pump(tester, _container(_client(), userId: null));
@@ -548,6 +598,56 @@ void main() {
       expect(find.text('My cat sneezes'), findsOneWidget);
     });
 
+    testWidgets('opened by its address, the form has Back to the Forum',
+        (tester) async {
+      // Polish item 17: on the web a page opened by its URL had no Back.
+      final router =
+          await _pump(tester, _container(_client()), initial: '/forum/new');
+      expect(router.canPop(), isFalse);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/forum');
+      expect(find.byType(ForumScreen), findsOneWidget);
+    });
+
+    testWidgets('Back on the form opened by its address still asks about a draft',
+        (tester) async {
+      final router =
+          await _pump(tester, _container(_client()), initial: '/forum/new');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Title'), 'Half a question');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('draft-leave-keep')), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path, '/forum/new');
+      await tester.tap(find.byKey(const ValueKey('draft-leave-keep')));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/forum');
+    });
+
+    testWidgets('the edit form opened by its address has Back to its topic',
+        (tester) async {
+      final client = _client()
+        ..setHandler('GET', 'forum/topics/t1',
+            (_) => _topic('t1', title: 'My cat sneezes', body: 'Since Monday'))
+        ..setHandler('GET', 'forum/topics/t1/comments', (_) => _page([]));
+      final router = await _pump(tester, _container(client),
+          initial: '/forum/topics/t1/edit');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/forum/topics/t1');
+    });
+
+    testWidgets('the counter appears only near the limit', (tester) async {
+      await _pump(tester, _container(_client()), initial: '/forum/new');
+      expect(find.text('0/120'), findsNothing);
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Title'), 'a' * 96);
+      await tester.pump();
+      expect(find.text('96/120'), findsOneWidget);
+    });
+
     testWidgets('a pasted title over the limit is kept and the form says so',
         (tester) async {
       // QA P12 / E2E-22: the end of a pasted text used to vanish without a word.
@@ -581,7 +681,9 @@ void main() {
           find.widgetWithText(TextFormField, 'Title'), 'Sneezing kitten');
       await tester.enterText(
           find.widgetWithText(TextFormField, 'Text'), 'Help');
-      expect(find.text('Add photos (0/3)'), findsOneWidget);
+      // The shared photo tile: its name is the tooltip and the screen-reader label.
+      expect(find.byKey(const ValueKey('forum-add-photos')), findsOneWidget);
+      expect(find.bySemanticsLabel('Add photos (0/3)'), findsOneWidget);
       await tester.tap(find.text('Publish'));
       await tester.pumpAndSettle();
 

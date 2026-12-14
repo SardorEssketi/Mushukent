@@ -100,7 +100,8 @@ void main() {
         await _mount(tester, scale: scale, width: width);
         await _showPhone(tester, english.uzbekPhoneFormatHelp);
         _expectComplete(tester, english.uzbekPhoneFormatHelp);
-        expect(find.text('16/32'), findsOneWidget, reason: 'counter kept');
+        // The shared counter appears only from 80% of the limit.
+        expect(find.text('16/32'), findsNothing);
         expect(tester.takeException(), isNull, reason: 'no overflow');
       });
     }

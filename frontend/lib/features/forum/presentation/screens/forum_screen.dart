@@ -13,6 +13,7 @@ import '../../../../core/navigation/tab_actions.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
@@ -163,25 +164,14 @@ class ForumScreen extends ConsumerWidget {
                           ),
                         ),
                         // UX-01: own topics live in "Your activities" (Profile), Forum tab.
-                        if (ref.watch(authControllerProvider
-                            .select((state) => state.isAuthenticated))) ...[
-                          IconButton(
-                            key: const ValueKey('forum-my-topics'),
-                            style: _headerButtonStyle(theme),
-                            icon: const Icon(Icons.person_outline_rounded),
-                            tooltip: strings.get('my_topics'),
-                            onPressed: () =>
-                                context.go('/profile/activity?tab=forum'),
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                        ],
                         // PLAN_BATCH3B 0.7: the public Community Guidelines page.
-                        IconButton(
-                          key: const ValueKey('forum-guidelines'),
-                          style: _headerButtonStyle(theme),
-                          icon: const Icon(Icons.gavel_outlined),
-                          tooltip: strings.get('guidelines'),
-                          onPressed: () async {
+                        _ForumHeaderActions(
+                          strings: strings,
+                          showMyTopics: ref.watch(authControllerProvider
+                              .select((state) => state.isAuthenticated)),
+                          onMyTopics: () =>
+                              context.go('/profile/activity?tab=forum'),
+                          onGuidelines: () async {
                             final messenger = ScaffoldMessenger.of(context);
                             if (!await openCommunityGuidelines(ref)) {
                               messenger.showSnackBar(SnackBar(
@@ -239,16 +229,6 @@ class ForumScreen extends ConsumerWidget {
   }
 
   /// The round grey 44 px buttons beside the title.
-  static ButtonStyle _headerButtonStyle(ThemeData theme) =>
-      IconButton.styleFrom(
-        backgroundColor: theme.colorScheme.surfaceContainer,
-        foregroundColor: theme.colorScheme.onSurface,
-        fixedSize: const Size.square(AppSizes.touch),
-        minimumSize: const Size.square(AppSizes.touch),
-        padding: EdgeInsets.zero,
-        iconSize: 20,
-      );
-
   List<Widget> _topicSlivers(
     BuildContext context,
     WidgetRef ref,
@@ -595,6 +575,104 @@ class ForumCategoryChip extends StatelessWidget {
       label: label,
       icon: Icons.forum_outlined,
       color: Theme.of(context).colorScheme.onSurface,
+    );
+  }
+}
+
+enum _ForumHeaderAction { myTopics, guidelines }
+
+/// «Мои темы» and «Правила сообщества» beside the Forum heading. An icon
+/// alone did not say what it opens, so each action is named in words: as two
+/// labelled buttons where the window is wide enough, otherwise as the items
+/// of one ⋮ menu.
+class _ForumHeaderActions extends StatelessWidget {
+  const _ForumHeaderActions({
+    required this.strings,
+    required this.showMyTopics,
+    required this.onMyTopics,
+    required this.onGuidelines,
+  });
+
+  final ForumStrings strings;
+
+  /// Signed-in users only; guests have no topics of their own.
+  final bool showMyTopics;
+  final VoidCallback onMyTopics;
+  final VoidCallback onGuidelines;
+
+  static const _myTopicsKey = ValueKey('forum-my-topics');
+  static const _guidelinesKey = ValueKey('forum-guidelines');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    // Labelled buttons need the room of a tablet or desktop window and an
+    // ordinary font size; everywhere else the menu carries the words.
+    final roomy = AppBreakpoints.isMedium(MediaQuery.sizeOf(context).width) &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.15;
+    if (roomy) {
+      Widget button(Key key, IconData icon, String label, VoidCallback onTap) =>
+          FilledButton.tonalIcon(
+            key: key,
+            style: AppButtonStyles.small(context),
+            onPressed: onTap,
+            icon: Icon(icon, size: 18),
+            label: Text(label, maxLines: 1),
+          );
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showMyTopics) ...[
+            button(_myTopicsKey, Icons.person_outline_rounded,
+                strings.get('my_topics'), onMyTopics),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          button(_guidelinesKey, Icons.gavel_outlined,
+              strings.get('guidelines'), onGuidelines),
+        ],
+      );
+    }
+    PopupMenuItem<_ForumHeaderAction> item(
+      Key key,
+      _ForumHeaderAction value,
+      IconData icon,
+      String label,
+    ) =>
+        PopupMenuItem(
+          key: key,
+          value: value,
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: colors.onSurface),
+              const SizedBox(width: AppSpacing.md),
+              Flexible(child: Text(label)),
+            ],
+          ),
+        );
+    return PopupMenuButton<_ForumHeaderAction>(
+      key: const ValueKey('forum-header-menu'),
+      tooltip: strings.get('header_menu'),
+      style: IconButton.styleFrom(
+        backgroundColor: colors.surfaceContainer,
+        foregroundColor: colors.onSurface,
+        fixedSize: const Size.square(AppSizes.touch),
+        minimumSize: const Size.square(AppSizes.touch),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+      ),
+      icon: const Icon(Icons.more_vert_rounded),
+      onSelected: (action) => switch (action) {
+        _ForumHeaderAction.myTopics => onMyTopics(),
+        _ForumHeaderAction.guidelines => onGuidelines(),
+      },
+      itemBuilder: (context) => [
+        if (showMyTopics)
+          item(_myTopicsKey, _ForumHeaderAction.myTopics,
+              Icons.person_outline_rounded, strings.get('my_topics')),
+        item(_guidelinesKey, _ForumHeaderAction.guidelines,
+            Icons.gavel_outlined, strings.get('guidelines')),
+      ],
     );
   }
 }

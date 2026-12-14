@@ -252,7 +252,7 @@ void main() {
       child: const MaterialApp(home: NotificationCenterScreen()),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Новый ответ от Aziz в теме «Кот чихает третий день»'),
+    expect(find.text('Aziz: ответ в теме «Кот чихает третий день»'),
         findsOneWidget);
     expect(find.text('«Попробуйте увлажнитель»'), findsOneWidget);
   });
@@ -272,9 +272,9 @@ void main() {
     const en = NotificationStrings('en');
     const uz = NotificationStrings('uz');
     expect(en.forEntry(entry('comment', 'post', title: 'Murka')),
-        'New comment from Aziz on «Murka»');
+        'Aziz commented on “Murka”');
     expect(en.forEntry(entry('reply', 'lost_pet', title: 'Rex')),
-        'New reply from Aziz to your comment');
+        'Aziz replied to your comment');
     expect(uz.forEntry(entry('reply', 'forum_topic', title: 'Savol')),
         'Aziz «Savol» mavzusida javob yozdi');
     expect(
@@ -282,6 +282,58 @@ void main() {
     expect(
         entry('comment', 'post').markedRead(DateTime.utc(2026)).snippet, 'Hi');
     expect(en.quote(entry('comment', 'post')), '“Hi”');
+
+    // Polish item 18: Russian cannot decline a name («от Сабина») and must
+    // not guess a gender («ответил(а)»): the name stays first, in the
+    // nominative, in one pattern for every row with a person.
+    const ru = NotificationStrings('ru');
+    NotificationEntry by(String kind, String target, {String? title}) =>
+        NotificationEntry(
+          id: 'n',
+          kind: kind,
+          targetKind: target,
+          targetId: 't',
+          createdAt: DateTime.utc(2026, 10, 7),
+          actorName: 'Сабина',
+          targetTitle: title,
+        );
+    expect(ru.forEntry(by('comment', 'post')),
+        'Сабина: комментарий к вашей публикации');
+    expect(ru.forEntry(by('reply', 'post')), 'Сабина: ответ на ваш комментарий');
+    expect(ru.forEntry(by('comment', 'forum_topic')),
+        'Сабина: ответ в вашей теме на форуме');
+    expect(ru.forEntry(by('reply', 'forum_topic')),
+        'Сабина: ответ на ваш комментарий на форуме');
+    expect(ru.forEntry(by('comment', 'forum_topic', title: 'Кот чихает')),
+        'Сабина: ответ в теме «Кот чихает»');
+    expect(ru.forEntry(by('comment', 'post', title: 'Барсик')),
+        'Сабина: комментарий к публикации «Барсик»');
+    expect(ru.forEntry(by('reply', 'post', title: 'Барсик')),
+        'Сабина: ответ на ваш комментарий');
+    for (final language in ['ru', 'uz', 'en']) {
+      final copy = NotificationStrings(language);
+      for (final kind in ['comment', 'reply']) {
+        for (final target in ['post', 'lost_pet', 'forum_topic']) {
+          for (final title in [null, 'T']) {
+            final text = copy.forEntry(by(kind, target, title: title));
+            expect(text, startsWith('Сабина'), reason: '$language $kind $target');
+            expect(text, isNot(contains('(а)')));
+            expect(text, isNot(contains('{')));
+            expect(text, isNot(contains('от Сабина')));
+          }
+        }
+      }
+    }
+    // A deleted account still reads as a sentence.
+    expect(
+        ru.forEntry(NotificationEntry(
+          id: 'n',
+          kind: 'reply',
+          targetKind: 'post',
+          targetId: 't',
+          createdAt: DateTime.utc(2026, 10, 7),
+        )),
+        'Пользователь: ответ на ваш комментарий');
   });
 
   testWidgets('the empty inbox says what will appear there', (tester) async {

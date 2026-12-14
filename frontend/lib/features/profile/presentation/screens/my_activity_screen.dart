@@ -8,6 +8,7 @@ import '../../../auth/application/auth_controller.dart';
 import '../../../forum/presentation/screens/my_forum_topics_list.dart';
 import '../../../lost_pets/presentation/screens/my_lost_pets_screen.dart';
 import 'user_activity_screen.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 /// The tabs of [MyActivityScreen], in order. [query] is the `?tab=` value of
 /// `/profile/activity`.
@@ -130,6 +131,7 @@ class _MyActivityScreenState extends ConsumerState<MyActivityScreen>
     final userId = ref.watch(currentUserProvider)?.id ?? '';
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile'),
         title: Text(strings.yourActivities),
         bottom: TabBar(
           controller: _tabs,
