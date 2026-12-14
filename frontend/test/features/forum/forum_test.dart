@@ -598,6 +598,56 @@ void main() {
       expect(find.text('My cat sneezes'), findsOneWidget);
     });
 
+    testWidgets('opened by its address, the form has Back to the Forum',
+        (tester) async {
+      // Polish item 17: on the web a page opened by its URL had no Back.
+      final router =
+          await _pump(tester, _container(_client()), initial: '/forum/new');
+      expect(router.canPop(), isFalse);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/forum');
+      expect(find.byType(ForumScreen), findsOneWidget);
+    });
+
+    testWidgets('Back on the form opened by its address still asks about a draft',
+        (tester) async {
+      final router =
+          await _pump(tester, _container(_client()), initial: '/forum/new');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Title'), 'Half a question');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('draft-leave-keep')), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path, '/forum/new');
+      await tester.tap(find.byKey(const ValueKey('draft-leave-keep')));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/forum');
+    });
+
+    testWidgets('the edit form opened by its address has Back to its topic',
+        (tester) async {
+      final client = _client()
+        ..setHandler('GET', 'forum/topics/t1',
+            (_) => _topic('t1', title: 'My cat sneezes', body: 'Since Monday'))
+        ..setHandler('GET', 'forum/topics/t1/comments', (_) => _page([]));
+      final router = await _pump(tester, _container(client),
+          initial: '/forum/topics/t1/edit');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/forum/topics/t1');
+    });
+
+    testWidgets('the counter appears only near the limit', (tester) async {
+      await _pump(tester, _container(_client()), initial: '/forum/new');
+      expect(find.text('0/120'), findsNothing);
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Title'), 'a' * 96);
+      await tester.pump();
+      expect(find.text('96/120'), findsOneWidget);
+    });
+
     testWidgets('a pasted title over the limit is kept and the form says so',
         (tester) async {
       // QA P12 / E2E-22: the end of a pasted text used to vanish without a word.
@@ -631,7 +681,9 @@ void main() {
           find.widgetWithText(TextFormField, 'Title'), 'Sneezing kitten');
       await tester.enterText(
           find.widgetWithText(TextFormField, 'Text'), 'Help');
-      expect(find.text('Add photos (0/3)'), findsOneWidget);
+      // The shared photo tile: its name is the tooltip and the screen-reader label.
+      expect(find.byKey(const ValueKey('forum-add-photos')), findsOneWidget);
+      expect(find.bySemanticsLabel('Add photos (0/3)'), findsOneWidget);
       await tester.tap(find.text('Publish'));
       await tester.pumpAndSettle();
 
