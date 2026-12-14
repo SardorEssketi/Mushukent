@@ -334,33 +334,43 @@ void main() {
         find.text('Здесь пока тихо. Задайте первый вопрос о своей кошке.'),
         findsOneWidget,
       );
-      // QA P17: one call to action; the floating button is hidden while the list is empty.
+      // QA P17: one call to action; the header button is hidden while the list is empty.
       expect(find.text('Создать тему'), findsOneWidget);
-      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byKey(const ValueKey('forum-create-topic')), findsNothing);
       expect(find.text('Общий чат кошатников в Telegram'), findsOneWidget);
     });
 
-    testWidgets('the New topic button steps aside while the list scrolls down',
+    testWidgets(
+        'New topic sits in the header, not over the list or the Telegram card',
         (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final client = _client(topics: [
         for (var i = 0; i < 12; i++) _topic('t$i', title: 'Topic $i'),
       ]);
       await _pump(tester, _container(client));
-      bool fabShown() => !tester
-          .widget<IgnorePointer>(find
-              .ancestor(
-                  of: find.byType(FloatingActionButton),
-                  matching: find.byType(IgnorePointer))
-              .first)
-          .ignoring;
-      expect(fabShown(), isTrue);
-      // QA P17: it covered the last topic's meta line; reading down the list hides it.
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
-      await tester.pumpAndSettle();
-      expect(fabShown(), isFalse);
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, 200));
-      await tester.pumpAndSettle();
-      expect(fabShown(), isTrue);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      final button = find.byKey(const ValueKey('forum-create-topic'));
+      expect(find.descendant(of: button, matching: find.text('New topic')),
+          findsOneWidget);
+      // On the title's row, above the category chips.
+      expect(tester.getCenter(button).dy,
+          lessThan(tester.getTopLeft(find.text('All')).dy));
+      final card = find.text('Cat lovers chat on Telegram');
+      expect(tester.getRect(button).overlaps(tester.getRect(card)), isFalse);
+    });
+
+    testWidgets('a narrow window or large text keeps New topic as a round +',
+        (tester) async {
+      tester.view.physicalSize = const Size(340, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(tester,
+          _container(_client(topics: [_topic('t1', title: 'Topic 1')])));
+      final button = find.byKey(const ValueKey('forum-create-topic'));
+      expect(tester.widget(button), isA<IconButton>());
+      expect(find.byTooltip('New topic'), findsOneWidget);
     });
 
     testWidgets('offline, the list says so in the app-wide words',

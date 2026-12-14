@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -38,10 +37,8 @@ final forumLinkLauncherProvider = Provider<Future<bool> Function(Uri)>((ref) {
 final forumClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// Forum tab (ADR-0026): category filter, topics, and the Telegram chat card after the first
-/// three topics (UX-06).
-/// QA P17: the "New topic" button steps aside while the list scrolls down, so it no longer covers
-/// the last topic, and comes back on the way up.
-final _forumFabVisibleProvider = StateProvider.autoDispose<bool>((ref) => true);
+/// three topics (UX-06). "New topic" sits in the header: a floating button covered the chat card
+/// and the last topic on a phone.
 
 /// The Forum list's scroll position, so a tab re-tap can bring it back to the top (E2E-06).
 final _forumScrollControllerProvider =
@@ -95,44 +92,14 @@ class ForumScreen extends ConsumerWidget {
     });
     final chatUrl = ref.watch(forumMetaProvider).valueOrNull?.chatUrl;
     final theme = Theme.of(context);
-    final fabVisible = ref.watch(_forumFabVisibleProvider);
     // An empty list has its own "New topic" button in the middle: one call to action, not two.
     final listEmpty = topicsAsync.valueOrNull?.items.isEmpty ?? false;
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
-      floatingActionButton: listEmpty
-          ? null
-          : IgnorePointer(
-              ignoring: !fabVisible,
-              child: AnimatedSlide(
-                offset: fabVisible ? Offset.zero : const Offset(0, 2),
-                duration: const Duration(milliseconds: 200),
-                child: FloatingActionButton.extended(
-                  heroTag: 'forum-create-topic',
-                  onPressed: () => _createTopic(context, ref),
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text(strings.get('create')),
-                ),
-              ),
-            ),
       // Design B: the title is a Display heading in the page, not an app bar.
       body: SafeArea(
         bottom: false,
-        child: NotificationListener<UserScrollNotification>(
-        onNotification: (notification) {
-          if (notification.metrics.axis != Axis.vertical) return false;
-          final visible = ref.read(_forumFabVisibleProvider.notifier);
-          switch (notification.direction) {
-            case ScrollDirection.reverse:
-              visible.state = false;
-            case ScrollDirection.forward:
-              visible.state = true;
-            case ScrollDirection.idle:
-              break;
-          }
-          return false;
-        },
         child: RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(forumMetaProvider);
@@ -163,6 +130,13 @@ class ForumScreen extends ConsumerWidget {
                             ),
                           ),
                         ),
+                        if (!listEmpty) ...[
+                          _CreateTopicButton(
+                            label: strings.get('create'),
+                            onPressed: () => _createTopic(context, ref),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                        ],
                         // UX-01: own topics live in "Your activities" (Profile), Forum tab.
                         // PLAN_BATCH3B 0.7: the public Community Guidelines page.
                         _ForumHeaderActions(
@@ -217,12 +191,11 @@ class ForumScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-                // Room for the floating button over the last item.
-                const SliverToBoxAdapter(child: SizedBox(height: 96)),
+                const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.xl)),
               ],
             ),
           ),
-        ),
         ),
       ),
     );
@@ -585,6 +558,43 @@ enum _ForumHeaderAction { myTopics, guidelines }
 /// alone did not say what it opens, so each action is named in words: as two
 /// labelled buttons where the window is wide enough, otherwise as the items
 /// of one ⋮ menu.
+/// "New topic" in the Forum header: a filled pill with its label, or a round
+/// "+" with the label as tooltip when the window is narrow or the text large.
+class _CreateTopicButton extends StatelessWidget {
+  const _CreateTopicButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  static const _key = ValueKey('forum-create-topic');
+
+  @override
+  Widget build(BuildContext context) {
+    final roomy = MediaQuery.sizeOf(context).width >= 360 &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.15;
+    if (!roomy) {
+      return IconButton.filled(
+        key: _key,
+        tooltip: label,
+        style: IconButton.styleFrom(
+          fixedSize: const Size.square(AppSizes.touch),
+          minimumSize: const Size.square(AppSizes.touch),
+          padding: EdgeInsets.zero,
+        ),
+        onPressed: onPressed,
+        icon: const Icon(Icons.add_rounded, size: 22),
+      );
+    }
+    return FilledButton.icon(
+      key: _key,
+      style: AppButtonStyles.small(context),
+      onPressed: onPressed,
+      icon: const Icon(Icons.add_rounded, size: 18),
+      label: Text(label, maxLines: 1),
+    );
+  }
+}
+
 class _ForumHeaderActions extends StatelessWidget {
   const _ForumHeaderActions({
     required this.strings,
