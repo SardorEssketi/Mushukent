@@ -7,6 +7,10 @@ import 'app_design_tokens.dart';
 class AppTheme {
   static const fontFamily = 'Onest';
 
+  /// Font size of a field's persistent label before Material's 0.75 scale
+  /// for floated labels: it is drawn at about 13 px.
+  static const floatingLabelFontSize = 17.0;
+
   static ThemeData get light => _build(_lightScheme, AppColors.light);
   static ThemeData get dark => _build(_darkScheme, AppColors.dark);
 
@@ -176,8 +180,27 @@ class AppTheme {
         focusedBorder: border(c.primary, 1.5),
         errorBorder: border(c.error, 1.5),
         focusedErrorBorder: border(c.error, 2),
+        // One form-field rule: a `labelText` is a persistent label, always in
+        // its floated place over the field's top edge, never a placeholder
+        // that disappears while typing. A field with only a `hintText` just
+        // shows the hint. See `appFieldCounter` for how a field is written.
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         labelStyle: text.bodyMedium?.copyWith(color: c.onSurfaceVariant),
-        floatingLabelStyle: text.bodyMedium?.copyWith(color: c.onSurface),
+        // Drawn at 0.75 of its size by Material: 17 gives the 13 px Caption.
+        // Muted; ink while the field is focused, the error tone on an error.
+        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => TextStyle(
+            fontFamily: fontFamily,
+            fontSize: floatingLabelFontSize,
+            fontWeight: FontWeight.w500,
+            height: 1.3,
+            color: states.contains(WidgetState.error)
+                ? c.error
+                : states.contains(WidgetState.focused)
+                    ? c.onSurface
+                    : c.onSurfaceVariant,
+          ),
+        ),
         hintStyle: text.bodyMedium?.copyWith(color: c.onSurfaceVariant),
         helperStyle: text.bodySmall,
         errorStyle: text.bodySmall?.copyWith(color: c.error),
