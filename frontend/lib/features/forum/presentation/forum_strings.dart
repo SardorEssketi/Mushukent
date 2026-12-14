@@ -16,6 +16,7 @@ class ForumStrings {
   static const _copy = <String, Map<String, String>>{
     'en': {
       'guidelines': 'Community guidelines',
+      'header_menu': 'Forum menu',
       'guidelines_failed':
           'Could not open the rules. Check the internet connection.',
       'tab': 'Forum',
@@ -91,6 +92,7 @@ class ForumStrings {
     },
     'ru': {
       'guidelines': 'Правила сообщества',
+      'header_menu': 'Меню форума',
       'guidelines_failed': 'Не удалось открыть правила. Проверьте интернет.',
       'tab': 'Форум',
       'title': 'Форум',
@@ -165,6 +167,7 @@ class ForumStrings {
     },
     'uz': {
       'guidelines': 'Hamjamiyat qoidalari',
+      'header_menu': 'Forum menyusi',
       'guidelines_failed': 'Qoidalarni ochib boʻlmadi. Internetni tekshiring.',
       'tab': 'Forum',
       'title': 'Forum',

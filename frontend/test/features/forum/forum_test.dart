@@ -18,6 +18,7 @@ import 'package:mushukistan_frontend/features/auth/application/auth_controller.d
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
 import 'package:mushukistan_frontend/features/forum/application/forum_providers.dart';
+import 'package:mushukistan_frontend/features/forum/presentation/forum_strings.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_detail_screen.dart';
 import 'package:mushukistan_frontend/features/forum/presentation/screens/forum_topic_form_screen.dart';
@@ -216,13 +217,26 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(find.byType(ForumTopicTile), findsNWidgets(4));
           expect(find.byType(ForumChatCard), findsOneWidget);
-          expect(find.byKey(const ValueKey('forum-my-topics')), findsOneWidget);
-          expect(find.byKey(const ValueKey('forum-guidelines')), findsOneWidget);
-          // The header buttons keep at least a 44 px touch target.
-          final target =
-              tester.getSize(find.byKey(const ValueKey('forum-guidelines')));
+          // On a phone the two header actions are text items of one menu;
+          // its button keeps at least a 44 px touch target.
+          final menu = find.byKey(const ValueKey('forum-header-menu'));
+          final target = tester.getSize(menu);
           expect(target.width, greaterThanOrEqualTo(44));
           expect(target.height, greaterThanOrEqualTo(44));
+          await tester.tap(menu);
+          await tester.pumpAndSettle();
+          final forum = ForumStrings(language.code);
+          expect(
+              find.descendant(
+                  of: find.byKey(const ValueKey('forum-my-topics')),
+                  matching: find.text(forum.get('my_topics'))),
+              findsOneWidget);
+          expect(
+              find.descendant(
+                  of: find.byKey(const ValueKey('forum-guidelines')),
+                  matching: find.text(forum.get('guidelines'))),
+              findsOneWidget);
+          expect(tester.takeException(), isNull);
         });
       }
     }
@@ -244,7 +258,12 @@ void main() {
       expect(tester.widget<Text>(find.text('PINNED')).semanticsLabel, 'Pinned');
       expect(find.textContaining('3 replies'), findsOneWidget);
       // PLAN_BATCH3B 0.7: the rules are one tap away, without pushing the list down.
-      expect(find.byTooltip('Community guidelines'), findsOneWidget);
+      // On a wide window it is a button with its name written out.
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('forum-guidelines')),
+              matching: find.text('Community guidelines')),
+          findsOneWidget);
       expect(find.textContaining('No replies yet'), findsNWidgets(2));
       expect(find.textContaining('1 h ago'), findsWidgets);
       expect(find.text('Health and vets'), findsWidgets);
@@ -422,6 +441,37 @@ void main() {
     testWidgets('guests have no My topics button', (tester) async {
       await _pump(tester, _container(_client(), userId: null));
       expect(find.byKey(const ValueKey('forum-my-topics')), findsNothing);
+    });
+
+    testWidgets('on a phone the header menu names both actions and opens them',
+        (tester) async {
+      // Polish item 13: the person and gavel icons did not say what they open.
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = await _pump(tester, _container(_client()));
+      expect(find.byKey(const ValueKey('forum-my-topics')), findsNothing);
+      expect(find.byTooltip('Forum menu'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('forum-header-menu')));
+      await tester.pumpAndSettle();
+      expect(find.text('My topics'), findsOneWidget);
+      expect(find.text('Community guidelines'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('forum-my-topics')));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.toString(),
+          '/profile/activity?tab=forum');
+    });
+
+    testWidgets('on a phone guests get the guidelines alone in the menu',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(tester, _container(_client(), userId: null));
+      await tester.tap(find.byKey(const ValueKey('forum-header-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('forum-my-topics')), findsNothing);
+      expect(find.byKey(const ValueKey('forum-guidelines')), findsOneWidget);
     });
 
     testWidgets('guests are sent to sign in before creating a topic',
