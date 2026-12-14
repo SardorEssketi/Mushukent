@@ -304,10 +304,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     final isOwner = loadedAuthorId != null && loadedAuthorId == currentUser?.id;
     final isModerator = currentUser?.isModerator == true;
     final needsHelp = loaded?.kind == 'needs_help';
-    // A needs-help post reads like the other status publications: on phones
-    // the photo runs edge to edge and the actions float over it.
+    // As on the Lost Pet and Rehoming pages: on phones the photo runs edge to
+    // edge and the actions float over it.
     final overPhoto = loaded != null &&
-        needsHelp &&
         MediaQuery.sizeOf(context).width < kPublicationBleedWidth;
     final pageActions = <Widget>[
       // PLAN_BATCH3B 0.3: share a public cat post (needs-help posts too).
@@ -357,26 +356,14 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           },
         ),
     ];
-    // An ordinary post carries its author in the header (design B).
-    final authorHeader = loaded != null && !needsHelp;
-
     return Scaffold(
       appBar: overPhoto
           ? null
           : AppBar(
               leading: const DetailBackButton(),
-              titleSpacing: authorHeader ? 0 : null,
-              title: authorHeader
-                  ? PublicationAuthorRow(
-                      author: loaded.author,
-                      createdAt: loaded.createdAt,
-                      isEdited: loaded.isEdited,
-                      strings: strings,
-                      onAuthorTap: loadedAuthorId == null
-                          ? null
-                          : () => context.push('/users/$loadedAuthorId'),
-                    )
-                  : Text(needsHelp ? strings.needsHelp : strings.catObservation),
+              // The bar names the kind of page; the author is in the body.
+              title:
+                  Text(needsHelp ? strings.needsHelp : strings.catObservation),
               actions: pageActions,
             ),
       body: SafeArea(
@@ -420,11 +407,19 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
             catName.toLowerCase() != 'unknown';
         final location = post.location;
         final description = post.description?.trim();
-        final title = hasName
-            ? catName
-            : needsHelp
-                ? strings.needsHelp
-                : strings.catObservation;
+        // The cat's name is the title. Without a name there is none: a
+        // needs-help page already says so in its badge, and a post starts
+        // with its text.
+        final authorRow = PublicationAuthorRow(
+          author: post.author,
+          createdAt: post.createdAt,
+          isEdited: post.isEdited,
+          strings: strings,
+          // A needs-help page has the date next to its badge.
+          showDate: !needsHelp,
+          onAuthorTap:
+              authorId == null ? null : () => context.push('/users/$authorId'),
+        );
         final engagement = PublicationEngagementBar(
           strings: strings,
           liked: isLiked,
@@ -450,10 +445,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         return PublicationDetailLayout(
           commentsKey: _commentsKey,
           photoBar: photoBar,
-          gallery: PublicationGallery(
-            photoUrls: post.photoUrls,
-            phoneAspectRatio: needsHelp ? 1 : 4 / 3,
-          ),
+          gallery: PublicationGallery(photoUrls: post.photoUrls),
           details: needsHelp
               ? [
                   PublicationStatusLine(
@@ -463,8 +455,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       status: AppStatus.help,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  PublicationTitle(title: title, display: true),
+                  if (hasName) ...[
+                    const SizedBox(height: 10),
+                    PublicationTitle(title: catName, display: true),
+                  ],
                   if (description != null && description.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.md),
                     PublicationCallout(
@@ -475,25 +469,17 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                     ),
                   ],
                   const SizedBox(height: AppSpacing.sm),
-                  PublicationAuthorRow(
-                    author: post.author,
-                    createdAt: post.createdAt,
-                    isEdited: post.isEdited,
-                    strings: strings,
-                    showDate: false,
-                    onAuthorTap: authorId == null
-                        ? null
-                        : () => context.push('/users/$authorId'),
-                  ),
+                  authorRow,
                   engagement,
                 ]
               : [
-                  PublicationTitle(title: title),
+                  if (hasName) PublicationTitle(title: catName, display: true),
                   if (description != null && description.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xs),
+                    if (hasName) const SizedBox(height: 6),
                     PublicationBodyText(description),
                   ],
-                  const SizedBox(height: AppSpacing.xs),
+                  const SizedBox(height: AppSpacing.sm),
+                  authorRow,
                   engagement,
                 ],
           comments: CommentDeepLinkFocus(

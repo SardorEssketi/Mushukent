@@ -6,7 +6,9 @@ import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
+import 'package:mushukistan_frontend/core/widgets/app_components.dart';
 import 'package:mushukistan_frontend/features/posts/presentation/screens/post_detail_screen.dart';
+import 'package:mushukistan_frontend/features/posts/presentation/widgets/publication_detail_parts.dart';
 
 import '../../support/fakes.dart';
 
@@ -112,10 +114,15 @@ Future<void> _openMenu(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('unnamed Cat post has natural title and no map action',
+  testWidgets('unnamed Cat post has no generic title and no map action',
       (tester) async {
     await _mount(tester);
-    expect(find.text('Cat post'), findsWidgets);
+    // On a phone the photo leads, as on the other detail pages: no app bar
+    // and no «Cat post» heading; the author is in the body.
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byType(PublicationPhotoBar), findsOneWidget);
+    expect(find.byType(PublicationTitle), findsNothing);
+    expect(find.text('Cat post'), findsNothing);
     expect(find.text('Unnamed cat'), findsNothing);
     expect(find.text('View on map'), findsNothing);
     expect(find.text('Likes'), findsNothing);
@@ -130,7 +137,10 @@ void main() {
   testWidgets('help post shows badge, callout and location action',
       (tester) async {
     await _mount(tester, kind: 'needs_help', located: true, moderator: true);
-    expect(find.text('Cat needs help'), findsWidgets);
+    // The status is said once, by the badge: no title repeats it.
+    expect(find.text('CAT NEEDS HELP'), findsOneWidget);
+    expect(find.text('Cat needs help'), findsNothing);
+    expect(find.byType(PublicationTitle), findsNothing);
     expect(find.text('What help is needed'), findsOneWidget);
     expect(find.text('Injured paw'), findsOneWidget);
     expect(find.text('View on map'), findsOneWidget);
@@ -139,6 +149,65 @@ void main() {
     expect(find.text('Remove as moderator'), findsOneWidget);
     expect(find.text('Edit post'), findsNothing);
     expect(find.text('Report'), findsOneWidget);
+  });
+
+  testWidgets('phone: the post page has the hero layout of the other pages',
+      (tester) async {
+    await _mount(tester, name: 'Snowball', viewerId: 'viewer-1');
+    // Full-width photo from the top with the round buttons over it.
+    expect(find.byType(AppBar), findsNothing);
+    expect(tester.getRect(find.byType(PublicationGallery)),
+        const Rect.fromLTWH(0, 0, 390, 390));
+    final bar = find.byType(PublicationPhotoBar);
+    expect(find.descendant(of: bar, matching: find.byTooltip('Back')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: bar, matching: find.byKey(const ValueKey('share-content'))),
+        findsOneWidget);
+    expect(find.descendant(of: bar, matching: find.byTooltip('Post actions')),
+        findsOneWidget);
+    // The cat's name is the large title; a plain post has no status badge.
+    final title = tester.widget<PublicationTitle>(find.byType(PublicationTitle));
+    expect((title.title, title.display), ('Snowball', true));
+    expect(find.byType(StatusBadge), findsNothing);
+    // The author, with the date, is in the body under the photo.
+    final author = find.byType(PublicationAuthorRow);
+    expect(author, findsOneWidget);
+    expect(tester.widget<PublicationAuthorRow>(author).showDate, isTrue);
+    expect(find.descendant(of: author, matching: find.text('Amina')),
+        findsOneWidget);
+    expect(tester.getTopLeft(author).dy,
+        greaterThan(tester.getBottomLeft(find.byType(PublicationGallery)).dy));
+    expect(tester.getTopLeft(author).dy,
+        lessThan(tester.getTopLeft(find.byTooltip('Like')).dy));
+  });
+
+  testWidgets('a named needs-help post is titled with the cat\'s name',
+      (tester) async {
+    await _mount(tester, kind: 'needs_help', name: 'Coal');
+    final title = tester.widget<PublicationTitle>(find.byType(PublicationTitle));
+    expect((title.title, title.display), ('Coal', true));
+    expect(find.text('CAT NEEDS HELP'), findsOneWidget);
+    expect(find.text('Cat needs help'), findsNothing);
+    // The date stands next to the badge, not in the author row.
+    expect(
+        tester
+            .widget<PublicationAuthorRow>(find.byType(PublicationAuthorRow))
+            .showDate,
+        isFalse);
+  });
+
+  testWidgets('wide screens keep the app bar, which names the kind of page',
+      (tester) async {
+    await _mount(tester, size: const Size(1280, 800));
+    expect(find.byType(PublicationPhotoBar), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byType(AppBar), matching: find.text('Cat post')),
+        findsOneWidget);
+    expect(find.byType(PublicationTitle), findsNothing);
+    expect(find.byType(PublicationAuthorRow), findsOneWidget);
   });
 
   testWidgets('like toggles through the existing endpoint', (tester) async {

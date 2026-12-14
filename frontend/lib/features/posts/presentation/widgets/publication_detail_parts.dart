@@ -143,17 +143,9 @@ class PublicationDetailLayout extends StatelessWidget {
 /// The photo is cropped to fill the frame (design B): full width on phones,
 /// a rounded photo inside the column on wider screens.
 class PublicationGallery extends StatefulWidget {
-  const PublicationGallery({
-    super.key,
-    required this.photoUrls,
-    this.phoneAspectRatio = 1,
-  });
+  const PublicationGallery({super.key, required this.photoUrls});
 
   final List<String> photoUrls;
-
-  /// Width to height of the full-bleed photo on phones: square for the
-  /// status publications, 4:3 for an ordinary post.
-  final double phoneAspectRatio;
 
   @override
   State<PublicationGallery> createState() => _PublicationGalleryState();
@@ -185,11 +177,9 @@ class _PublicationGalleryState extends State<PublicationGallery> {
     final count = widget.photoUrls.length;
     final split = size.width >= kPublicationSplitWidth;
     final bleed = size.width < kPublicationBleedWidth;
-    final aspect = split
-        ? 1.0
-        : bleed
-            ? widget.phoneAspectRatio
-            : 4 / 3;
+    // Square beside the summary and edge to edge on phones, 4:3 in the
+    // tablet column.
+    final aspect = split || bleed ? 1.0 : 4 / 3;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: size.height * 0.62),
       child: ClipRRect(
@@ -367,8 +357,7 @@ class PublicationShareCircle extends ConsumerWidget {
   }
 }
 
-/// Avatar, name (opens the public profile) and date on one compact row. It is
-/// also the title of the post page's app bar.
+/// Avatar, name (opens the public profile) and date on one compact row.
 class PublicationAuthorRow extends StatelessWidget {
   const PublicationAuthorRow({
     super.key,
@@ -524,8 +513,8 @@ class PublicationStatusLine extends StatelessWidget {
   }
 }
 
-/// The publication's name. [display] is the large name of a status
-/// publication (lost, needs help, looking for a home); a post uses 20/700.
+/// The publication's name. [display] is the large name at the top of a
+/// detail page (the pet's or cat's name).
 class PublicationTitle extends StatelessWidget {
   const PublicationTitle({
     super.key,
