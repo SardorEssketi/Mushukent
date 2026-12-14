@@ -1144,6 +1144,15 @@ class AppStrings {
         _ => 'Sign in',
       };
 
+  /// Under the heading of the forgot-password page: what the page does next.
+  String get forgotPasswordIntro => switch (this) {
+        _UzbekStrings() =>
+          'Email manzilingizni kiriting — parolni tiklash havolasini yuboramiz.',
+        _RussianStrings() =>
+          'Введите почту — мы отправим ссылку для сброса пароля.',
+        _ => 'Enter your email and we’ll send a link to reset your password.',
+      };
+
   String get termsOfService {
     return switch (this) {
       _UzbekStrings() => 'Foydalanish shartlari',

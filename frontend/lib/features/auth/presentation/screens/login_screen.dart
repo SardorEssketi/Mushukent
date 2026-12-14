@@ -73,8 +73,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        // One heading only: the wordmark and «Войти в Mushukistan» below.
         leading: const BackToFeedButton(),
-        title: Text(strings.signInTitle),
         actions: const [LanguagePickerButton()],
       ),
       body: Center(

@@ -88,8 +88,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        // One heading only: the wordmark and the page heading below.
         leading: const BackToFeedButton(),
-        title: Text(strings.createAccount),
         actions: const [LanguagePickerButton()],
       ),
       body: Center(
