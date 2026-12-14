@@ -210,7 +210,7 @@ class _ForumTopicCreateScreenState
                   ),
                   validator: (value) => validateForumTitle(strings, value),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.lg),
                 TextFormField(
                   key: ValueKey('${draft.publicationId}:body'),
                   enabled: !locked,
@@ -422,7 +422,7 @@ class _ForumTopicEditScreenState extends ConsumerState<ForumTopicEditScreen> {
                         InputDecoration(labelText: strings.get('topic_title')),
                     validator: (value) => validateForumTitle(strings, value),
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _body,
                     enabled: !_saving,

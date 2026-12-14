@@ -173,7 +173,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     buildCounter: appFieldCounter,
                     textCapitalization: TextCapitalization.words,
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _phoneController,
                     decoration: InputDecoration(
@@ -201,7 +201,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           : strings.invalidUzbekPhone;
                     },
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _telegramController,
                     decoration: InputDecoration(
@@ -219,7 +219,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           : strings.telegramValidation;
                     },
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _bioController,
                     decoration: InputDecoration(
