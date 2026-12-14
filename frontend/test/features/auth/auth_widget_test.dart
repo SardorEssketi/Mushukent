@@ -2120,10 +2120,28 @@ void main() {
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      // In the Android app the sign-in pages' own Back rule (BackToFeedScope)
-      // answers first and opens the Feed; in the browser, where that rule is
-      // off, the arrow opens Login.
-      expect(location(container), '/feed');
+      // "Forgot password" is a step of signing in: Back opens Login, in the
+      // app (BackToFeedScope with location /login) as in the browser.
+      expect(location(container), '/login');
+    });
+
+    testWidgets('Android Back on the reset page opens Login, not the Feed',
+        (tester) async {
+      final container = _containerWithRepo(FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      ));
+      addTearDown(container.dispose);
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/login');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('login-forgot-password')));
+      await tester.pumpAndSettle();
+      expect(location(container), '/forgot-password');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(location(container), '/login');
     });
 
     testWidgets('Login and Register show the wordmark and one heading',

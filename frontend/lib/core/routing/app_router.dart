@@ -360,6 +360,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
           child: BackToFeedScope(
+            location: '/login',
             child: ForgotPasswordScreen(
               initialEmail:
                   state.extra is String ? state.extra as String : null,

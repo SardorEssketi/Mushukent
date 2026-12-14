@@ -14,9 +14,17 @@ import '../widgets/app_back_button.dart';
 ///
 /// Browsers handle Back through their history, so web is left alone.
 class BackToFeedScope extends StatelessWidget {
-  const BackToFeedScope({super.key, required this.child});
+  const BackToFeedScope({
+    super.key,
+    required this.child,
+    this.location = '/feed',
+  });
 
   final Widget child;
+
+  /// Where Back goes when nothing is underneath: the Feed, or Login for
+  /// "Forgot password", which is a step of signing in.
+  final String location;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +33,7 @@ class BackToFeedScope extends StatelessWidget {
     return PopScope<Object?>(
       canPop: hasPageBelow,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) context.go('/feed');
+        if (!didPop) context.go(location);
       },
       child: child,
     );
