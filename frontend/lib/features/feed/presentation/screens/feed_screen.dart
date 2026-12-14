@@ -893,27 +893,42 @@ class _FeedWordmark extends StatelessWidget {
   }
 }
 
-/// First-impression card for signed-out visitors: states the product purpose
-/// and offers the two ways in (account or just exploring the map).
 /// Short introduction of the main functions. Shown to everyone until it is
 /// closed; the choice is remembered on this device (see feed_intro.dart).
-class _FeedIntroCard extends StatelessWidget {
+///
+/// On phones it is one row (title, "More details", close) so the first photo
+/// stays on screen; "More details" opens the list in place. From
+/// [_FeedIntroCard.fullListWidth] the list is always shown.
+class _FeedIntroCard extends StatefulWidget {
   const _FeedIntroCard({
     required this.strings,
     required this.showSignUp,
     required this.onClose,
   });
 
+  /// Window width from which the whole list is shown without a toggle.
+  static const fullListWidth = 600.0;
+
   final AppStrings strings;
   final bool showSignUp;
   final VoidCallback onClose;
 
   @override
+  State<_FeedIntroCard> createState() => _FeedIntroCardState();
+}
+
+class _FeedIntroCardState extends State<_FeedIntroCard> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final strings = widget.strings;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    // Compact on purpose: on a phone the card must leave room for the first
-    // photo. 13px in the body colour, not the muted caption colour.
+    final collapsible =
+        MediaQuery.sizeOf(context).width < _FeedIntroCard.fullListWidth;
+    final showList = !collapsible || _expanded;
+    // 13px in the body colour, not the muted caption colour.
     final itemStyle = theme.textTheme.bodySmall?.copyWith(
       color: AppColors.of(context).bodyText,
       fontWeight: FontWeight.w500,
@@ -937,11 +952,11 @@ class _FeedIntroCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.card),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.lg,
           0,
           0,
-          AppSpacing.md,
+          showList ? AppSpacing.md : 0,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -953,15 +968,41 @@ class _FeedIntroCard extends StatelessWidget {
                     header: true,
                     child: Text(
                       strings.feedIntroTitle,
-                      style: theme.textTheme.titleMedium?.copyWith(fontSize: 16),
+                      // A long translation wraps on a narrow phone; two
+                      // lines still fit the 44px row.
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontSize: 16, height: 1.2),
                     ),
                   ),
                 ),
+                if (collapsible)
+                  Semantics(
+                    expanded: _expanded,
+                    child: TextButton(
+                      key: const ValueKey('feed-intro-more'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm),
+                        minimumSize:
+                            const Size(AppSizes.touch, AppSizes.touch),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        // Keeps the 44px target under the compact theme.
+                        visualDensity: VisualDensity.standard,
+                      ),
+                      onPressed: () => setState(() => _expanded = !_expanded),
+                      child: Text(
+                        _expanded ? strings.showLess : strings.mapMoreDetails,
+                      ),
+                    ),
+                  ),
                 IconButton(
                   key: const ValueKey('feed-intro-close'),
                   tooltip: strings.feedIntroClose,
-                  onPressed: onClose,
-                  visualDensity: VisualDensity.compact,
+                  onPressed: widget.onClose,
+                  // Standard density: compact shrank the 44px target to 40.
+                  visualDensity: VisualDensity.standard,
                   constraints: const BoxConstraints.tightFor(
                     width: AppSizes.touch,
                     height: AppSizes.touch,
@@ -970,28 +1011,29 @@ class _FeedIntroCard extends StatelessWidget {
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  item(Icons.map_outlined, strings.feedIntroMap),
-                  item(Icons.forum_outlined, strings.feedIntroForum),
-                  item(Icons.add_circle_outline, strings.feedIntroAdd),
-                  item(Icons.search, strings.feedIntroLostPets),
-                  item(Icons.home_outlined, strings.feedIntroAdoption),
-                  if (showSignUp) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    // Compact 36px pill; the padded tap target keeps 48px.
-                    FilledButton(
-                      style: AppButtonStyles.compact(context),
-                      onPressed: () => context.push('/register'),
-                      child: Text(strings.createAccount),
-                    ),
+            if (showList)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    item(Icons.map_outlined, strings.feedIntroMap),
+                    item(Icons.forum_outlined, strings.feedIntroForum),
+                    item(Icons.add_circle_outline, strings.feedIntroAdd),
+                    item(Icons.search, strings.feedIntroLostPets),
+                    item(Icons.home_outlined, strings.feedIntroAdoption),
+                    if (widget.showSignUp) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      // Compact 36px pill; the padded tap target keeps 48px.
+                      FilledButton(
+                        style: AppButtonStyles.compact(context),
+                        onPressed: () => context.push('/register'),
+                        child: Text(strings.createAccount),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
           ],
         ),
       ),

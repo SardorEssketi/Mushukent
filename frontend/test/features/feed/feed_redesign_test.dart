@@ -105,6 +105,10 @@ void main() {
     client.setHandler('GET', 'feed', (_) => _page([_observation('one')]));
     await _pumpFeed(tester, client);
     expect(find.text('What you can do here'), findsOneWidget);
+    // On a phone the card is one row; the button is in the opened list.
+    expect(find.text('Create account'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('feed-intro-more')));
+    await tester.pumpAndSettle();
     expect(find.text('Create account'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

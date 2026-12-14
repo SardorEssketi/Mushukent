@@ -371,40 +371,83 @@ void main() {
   });
 
   group('feed introduction', () {
+    const tips = [
+      'Map – cats and pet places nearby',
+      // UX-04: the Forum is named for newcomers.
+      'Forum – ask and answer questions',
+      'Add – post a cat you saw',
+      'Lost pets – help them get home',
+      'Adoption – find or give a home',
+    ];
+
     testWidgets('is compact on phones and its sign-up button works',
         (tester) async {
       _size(tester, 390, 1400);
       await _pumpRouted(tester, [_post('one')]);
 
       final card = find.byKey(const ValueKey('feed-intro'));
-      for (final line in [
-        'What you can do here',
-        'Map – cats and pet places nearby',
-        // UX-04: the Forum is named for newcomers.
-        'Forum – ask and answer questions',
-        'Add – post a cat you saw',
-        'Lost pets – help them get home',
-        'Adoption – find or give a home',
-      ]) {
-        expect(find.descendant(of: card, matching: find.text(line)),
-            findsOneWidget);
-      }
-      // flutter_test renders text in a wide square-glyph font, so copy wraps
-      // more than with Onest. The Forum line (UX-04) added one row.
-      expect(tester.getSize(card).height, lessThan(320));
-      // Owner decision, 2026-12-13: the card is compact so the first photo
-      // shows on a phone. Tips are 13px in the body colour, the title 16px.
-      final tip = tester.widget<Text>(find.descendant(
-          of: card, matching: find.text('Add – post a cat you saw')));
-      expect(tip.style?.fontSize, greaterThanOrEqualTo(13));
-      final title = tester.widget<Text>(find.descendant(
-          of: card, matching: find.text('What you can do here')));
-      expect(title.style?.fontSize, greaterThanOrEqualTo(16));
-      expect(tester.getTopLeft(find.byType(FeedCardFrame)).dy, lessThan(440));
+      final more = find.byKey(const ValueKey('feed-intro-more'));
+      final close = find.byKey(const ValueKey('feed-intro-close'));
+      Finder inCard(String text) =>
+          find.descendant(of: card, matching: find.text(text));
 
+      // Collapsed by default: one row with the title, "More details" and
+      // the close button, so the first photo stays on screen.
+      expect(inCard('What you can do here'), findsOneWidget);
+      expect(find.descendant(of: more, matching: find.text('More details')),
+          findsOneWidget);
+      for (final line in tips) {
+        expect(inCard(line), findsNothing);
+      }
+      expect(find.text('Create account'), findsNothing);
+      // flutter_test renders text in a wide square-glyph font, so the title
+      // wraps to two lines here; the row is still one 44px target high.
+      final collapsedHeight = tester.getSize(card).height;
+      expect(collapsedHeight, lessThanOrEqualTo(56));
+      expect(tester.getSize(more).height, greaterThanOrEqualTo(44));
+      expect(tester.getSize(close).height, greaterThanOrEqualTo(44));
+      final title = tester.widget<Text>(inCard('What you can do here'));
+      expect(title.style?.fontSize, greaterThanOrEqualTo(16));
+      expect(tester.getTopLeft(find.byType(FeedCardFrame)).dy, lessThan(200));
+
+      // "More details" opens the list in place.
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      for (final line in tips) {
+        expect(inCard(line), findsOneWidget);
+      }
+      expect(find.descendant(of: more, matching: find.text('Show less')),
+          findsOneWidget);
+      expect(tester.getSize(card).height, greaterThan(collapsedHeight));
+      // Tips are 13px in the body colour (owner decision, 2026-12-13).
+      final tip = tester.widget<Text>(inCard('Add – post a cat you saw'));
+      expect(tip.style?.fontSize, greaterThanOrEqualTo(13));
+
+      // And closes it again.
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(inCard(tips.first), findsNothing);
+      expect(tester.getSize(card).height, collapsedHeight);
+
+      // The sign-up button is in the opened list and works.
+      await tester.tap(more);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Create account'));
       await tester.pumpAndSettle();
       expect(find.text('Register screen'), findsOneWidget);
+    });
+
+    testWidgets('shows the whole list without a toggle from 600px',
+        (tester) async {
+      _size(tester, 600, 1400);
+      await _pumpRouted(tester, [_post('one')]);
+      final card = find.byKey(const ValueKey('feed-intro'));
+      for (final line in tips) {
+        expect(find.descendant(of: card, matching: find.text(line)),
+            findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('feed-intro-more')), findsNothing);
+      expect(find.text('Create account'), findsOneWidget);
     });
 
     testWidgets('closing it hides it and is remembered', (tester) async {
@@ -413,6 +456,9 @@ void main() {
       await _pumpRouted(tester, [_post('one')], introStorage: storage);
       expect(find.byKey(const ValueKey('feed-intro')), findsOneWidget);
 
+      // Closing works from the opened list as well as from the row.
+      await tester.tap(find.byKey(const ValueKey('feed-intro-more')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('feed-intro-close')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('feed-intro')), findsNothing);
@@ -434,6 +480,11 @@ void main() {
           expect(tester.takeException(), isNull, reason: language.code);
           expect(
               find.byKey(const ValueKey('feed-intro-close')), findsOneWidget);
+          // The row, and then the opened list with the sign-up button.
+          expect(find.byType(FilledButton), findsNothing);
+          await tester.tap(find.byKey(const ValueKey('feed-intro-more')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: language.code);
           expect(find.byType(FilledButton), findsOneWidget);
         }
       }

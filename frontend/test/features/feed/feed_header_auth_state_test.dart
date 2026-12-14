@@ -37,7 +37,9 @@ Future<ProviderContainer> _pumpFeed(
   AuthTokenStore? tokenStore,
   AppLanguage language = AppLanguage.english,
 }) async {
-  tester.view.physicalSize = const Size(390, 900);
+  // From 600 wide the feed introduction shows its whole list, with the
+  // guests' sign-up button; on phones it is one collapsed row.
+  tester.view.physicalSize = const Size(640, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
