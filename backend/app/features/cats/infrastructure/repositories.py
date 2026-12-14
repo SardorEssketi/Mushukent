@@ -69,9 +69,13 @@ class SqlAlchemyCatRepository(CatRepository):
         created_after: datetime | None = None,
         viewer_user_id: UUID | None = None,
     ):
+        # thumb_url is the map pin picture: the first photo's thumbnail of this same post (the
+        # posts row keeps it in step with post_photos), so a pin can never show a photo the
+        # viewer may not see (deleted, private, blocked or suspended author).
         statement = select(
             schema.Post.id.label("id"),
             schema.Post.kind.label("kind"),
+            schema.Post.thumb_url.label("thumb_url"),
         ).where(
             schema.Post.cat_id == schema.Cat.id,
             schema.Post.deleted_at.is_(None),
@@ -245,6 +249,7 @@ class SqlAlchemyCatRepository(CatRepository):
                 schema.Cat.total_observations,
                 schema.Cat.created_at,
                 latest_public_post.c.kind.label("latest_post_kind"),
+                latest_public_post.c.thumb_url.label("preview_thumb_url"),
             )
             .select_from(schema.Cat)
             .join(latest_public_post, true(), isouter=True)
@@ -545,6 +550,7 @@ class SqlAlchemyCatRepository(CatRepository):
             ),
             distance_meters=getattr(row, "distance_meters", None),
             created_at=row.created_at,
+            preview_thumb_url=getattr(row, "preview_thumb_url", None),
         )
 
     def _to_post_item(self, row: Any) -> PostListItem:

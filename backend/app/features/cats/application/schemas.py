@@ -41,6 +41,9 @@ class CatListItem(BaseModel):
     total_observations: int = 0
     latest_post_kind: PostKind | None = None
     distance_meters: float | None = None
+    # Thumbnail of the first photo of the latest post this viewer may see; null when that
+    # photo has no thumbnail (the client then shows the icon pin, never the full image).
+    preview_thumb_url: str | None = None
 
 
 class PostAuthor(BaseModel):
