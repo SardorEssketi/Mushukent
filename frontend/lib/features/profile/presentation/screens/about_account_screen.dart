@@ -11,6 +11,7 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
 import 'profile_screen.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 class AboutAccountScreen extends ConsumerStatefulWidget {
   const AboutAccountScreen({super.key});
@@ -70,7 +71,10 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.aboutAccount)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile/settings'),
+        title: Text(strings.aboutAccount),
+      ),
       body: profileAsync.when(
         data: (profile) => ListView(
           padding: const EdgeInsets.all(AppSpacing.screen),

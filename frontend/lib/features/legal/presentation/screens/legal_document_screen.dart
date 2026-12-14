@@ -5,6 +5,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/localization/language_controller.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 part 'legal_documents_ru.dart';
 part 'legal_documents_uz.dart';
@@ -49,7 +50,12 @@ class _LegalDocumentScreenState extends ConsumerState<LegalDocumentScreen> {
       color: AppColors.of(context).bodyText,
     );
     return Scaffold(
-      appBar: AppBar(title: Text(document.title)),
+      appBar: AppBar(
+        // Linked from sign-in, the terms update and About account; opened by
+        // its address, Back leads to the Feed.
+        leading: const AppBackButton(fallbackLocation: '/feed'),
+        title: Text(document.title),
+      ),
       body: Center(
         child: AppContentWidth(
           maxWidth: AppWidths.readable,

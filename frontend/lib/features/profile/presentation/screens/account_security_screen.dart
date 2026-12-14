@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../auth/infrastructure/account_security_repository.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 class AccountSecurityScreen extends ConsumerStatefulWidget {
   const AccountSecurityScreen({super.key});
@@ -133,7 +134,10 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
     final strings = ref.watch(accountSecurityStringsProvider);
     final user = ref.watch(currentUserProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(strings.title)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile/settings'),
+        title: Text(strings.title),
+      ),
       body: AppContentWidth(
         maxWidth: AppWidths.compact,
         child: FutureBuilder<SignInMethods>(

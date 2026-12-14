@@ -6,6 +6,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 final postHistoryProvider = FutureProvider.autoDispose
     .family<List<PostHistoryEntry>, String>((ref, postId) {
@@ -23,7 +24,12 @@ class PostHistoryScreen extends ConsumerWidget {
     final isModerator = ref.watch(currentUserProvider)?.isModerator == true;
     if (!isModerator) {
       return Scaffold(
-        appBar: AppBar(title: Text(strings.postHistory)),
+        appBar: AppBar(
+        // Opened by its address, Back leads to the post.
+        leading: AppBackButton(
+            fallbackLocation: '/posts/${Uri.encodeComponent(postId)}'),
+        title: Text(strings.postHistory),
+      ),
         body: AppStatePanel(
           icon: Icons.lock_outline,
           title: strings.postHistory,
@@ -33,7 +39,12 @@ class PostHistoryScreen extends ConsumerWidget {
     }
     final historyAsync = ref.watch(postHistoryProvider(postId));
     return Scaffold(
-      appBar: AppBar(title: Text(strings.postHistory)),
+      appBar: AppBar(
+        // Opened by its address, Back leads to the post.
+        leading: AppBackButton(
+            fallbackLocation: '/posts/${Uri.encodeComponent(postId)}'),
+        title: Text(strings.postHistory),
+      ),
       body: historyAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => AppStatePanel(

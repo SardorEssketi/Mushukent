@@ -6,6 +6,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../posts/application/saved_posts.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 /// The signed-in user's saved cat posts, most recently saved first. Private:
 /// only the owner can open it (Profile → Saved posts).
@@ -88,7 +89,10 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
     final overrides = ref.watch(savedPostOverridesProvider);
     final postsAsync = ref.watch(savedPostsProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(strings.savedPosts)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile'),
+        title: Text(strings.savedPosts),
+      ),
       body: postsAsync.when(
         skipLoadingOnReload: true,
         data: (page) {

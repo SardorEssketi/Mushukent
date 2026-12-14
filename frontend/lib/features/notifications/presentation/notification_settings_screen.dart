@@ -13,6 +13,7 @@ import '../application/notification_push.dart';
 import '../data/notification_api.dart';
 import 'nearby_alert_privacy.dart';
 import 'notification_strings.dart';
+import '../../../core/widgets/app_back_button.dart';
 
 /// Android notification settings: one switch per kind of notification, each
 /// saved at once (docs/UI_UX.md, Notifications). Not shown on other platforms.
@@ -176,7 +177,10 @@ class _NotificationSettingsScreenState
     final copy = ref.watch(notificationStringsProvider);
     final preferences = _preferences;
     return Scaffold(
-      appBar: AppBar(title: Text(copy.get('title'))),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile/settings'),
+        title: Text(copy.get('title')),
+      ),
       body: AppContentWidth(
         maxWidth: AppWidths.compact,
         child: _loading

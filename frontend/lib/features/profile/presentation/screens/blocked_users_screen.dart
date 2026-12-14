@@ -7,6 +7,7 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../application/blocking.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 final blockedUsersProvider =
     FutureProvider.autoDispose<List<BlockedUserData>>((ref) {
@@ -50,7 +51,10 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
     final strings = ref.watch(appStringsProvider);
     final blocked = ref.watch(blockedUsersProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(strings.blockedUsers)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile/settings'),
+        title: Text(strings.blockedUsers),
+      ),
       body: blocked.when(
         data: (users) {
           if (users.isEmpty) {
