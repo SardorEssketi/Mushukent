@@ -533,6 +533,44 @@ void main() {
       }
     });
 
+    testWidgets(
+        'the first photo is the thumbnail on phones and the full photo '
+        'beside the navigation rail', (tester) async {
+      const full = 'https://media.mushukistan.uz/posts/full.jpg';
+      const second = 'https://media.mushukistan.uz/posts/second.jpg';
+      const thumb = 'https://media.mushukistan.uz/posts/thumb.jpg';
+      String url(Image image) {
+        var provider = image.image;
+        if (provider is ResizeImage) provider = provider.imageProvider;
+        return (provider as NetworkImage).url;
+      }
+
+      for (final (width, expected) in [
+        (360.0, thumb),
+        (719.0, thumb),
+        (720.0, full),
+        (1280.0, full),
+      ]) {
+        _size(tester, width, 1200);
+        await tester.pumpWidget(MaterialApp(
+          key: ValueKey(width),
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: FeedMedia(
+              photoUrl: full,
+              thumbUrl: thumb,
+              photoUrls: const [full, second],
+              strings: AppStrings.forLanguage(AppLanguage.english),
+            ),
+          ),
+        ));
+        expect(url(tester.widget<Image>(find.byType(Image).first)), expected,
+            reason: '$width');
+        // The gallery keeps every photo either way.
+        expect(find.text('1 / 2'), findsOneWidget, reason: '$width');
+      }
+    });
+
     testWidgets('failed photos show the fallback and no backdrop',
         (tester) async {
       await pumpMedia(tester, 390, photos: const ['invalid:only']);

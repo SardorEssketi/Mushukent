@@ -275,12 +275,15 @@ class _FeedMediaState extends State<FeedMedia> {
   final PageController _controller = PageController();
   int _index = 0;
 
-  List<String> get _photos {
+  /// The first photo is the 480px thumbnail on phones (data cost). Beside
+  /// the navigation rail the frame is wider than the thumbnail, which looked
+  /// soft there, so [useThumb] is false and the full photo is shown.
+  List<String> _photos({required bool useThumb}) {
     final urls =
         widget.photoUrls.where((url) => url.trim().isNotEmpty).toList();
     if (urls.isEmpty) urls.add(widget.photoUrl);
     final thumb = widget.thumbUrl?.trim();
-    if (thumb != null && thumb.isNotEmpty) urls[0] = thumb;
+    if (useThumb && thumb != null && thumb.isNotEmpty) urls[0] = thumb;
     return urls;
   }
 
@@ -289,6 +292,8 @@ class _FeedMediaState extends State<FeedMedia> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.photoUrl != widget.photoUrl ||
         oldWidget.photoUrls != widget.photoUrls) {
+  int _count = 1;
+
       _index = 0;
       if (_controller.hasClients) _controller.jumpToPage(0);
     }
@@ -301,7 +306,7 @@ class _FeedMediaState extends State<FeedMedia> {
   }
 
   void _move(int delta) {
-    final next = (_index + delta).clamp(0, _photos.length - 1);
+    final next = (_index + delta).clamp(0, _count - 1);
     _controller.animateToPage(
       next,
       duration: const Duration(milliseconds: 220),
@@ -312,12 +317,13 @@ class _FeedMediaState extends State<FeedMedia> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final photos = _photos;
     final fullBleed = feedIsFullBleed(context);
     return LayoutBuilder(builder: (context, constraints) {
       // The API has no photo dimensions, so the frame is fixed (no layout
       // shift when images arrive): square on phones, height-capped on wider
       // layouts. Photos are cropped to fill it.
+    final photos = _photos(useThumb: fullBleed);
+    _count = photos.length;
       final height = math.min(
           constraints.maxWidth * (fullBleed ? 1.0 : 0.6), feedMediaMaxHeight);
       final media = SizedBox(
