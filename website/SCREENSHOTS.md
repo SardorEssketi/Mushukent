@@ -14,10 +14,12 @@ running against a local stack with demo data. The inputs live in the ignored
 - Every account is a demo account. The cat photographs are free-licence stock
   photographs, listed in `SOURCES.md`. No real user, user photograph, contact
   or location is shown, so nothing is cropped or redacted.
-- The demo posts are written in Russian on all three pages; only the interface
-  language changes.
-- Map: the public basemap of Tashkent with demo pins. No current-position dot
-  and no coordinates.
+- Recaptured later on 2026-12-14: the demo posts, pet names and account names
+  are now written in the page's language (Russian, English, Uzbek), each set
+  from its own fresh local database.
+- Map: the public basemap of Tashkent with demo pins, which show the post
+  photographs (map photo pins). The demo pins sit in the map's default view.
+  No current-position dot and no coordinates.
 - The image descriptions in the three page languages say that the data is demo
   data.
 - Owner follow-up: replace the stock photographs with captures that show real,

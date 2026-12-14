@@ -4,261 +4,261 @@
     1170,
     2397
   ],
-  "publication_review": "Captures of the design B web build on a local stack, 2026-12-14, with the interface in the page's language. Demo accounts and free-licence stock cat photographs only (see website/SOURCES.md): no real user, user photograph or contact detail is shown, so nothing is redacted. The map shows the public basemap and demo pins.",
+  "publication_review": "Captures of the design B web build on a local stack, 2026-12-14, with the interface and the demo posts in the page's language. Demo accounts and free-licence stock cat photographs only (see website/SOURCES.md): no real user, user photograph or contact detail is shown, so nothing is redacted. The map shows the public basemap and demo pins.",
   "source_sha256": {
-    "ru/map": "e6d74d0126389ba8b5eb50a0559945500a528f98f30cd776eacccccf4c9e129a",
-    "ru/feed": "9594a10bed565e60142fe48b2231fd1aa30e7b7a7173153d5e8ebcc525c1f8b4",
-    "ru/leaderboard": "b3f87907d614a645194af565b1094024c169ff9b18b2e8b012eb112f1d787abc",
-    "ru/profile": "ced94d4ebb32d1a019ece8c18a6ae9fee60aaa7ca6682ded8a36b687a6b7aaf6",
-    "en/map": "65e4a61ea25f39386cac8fc88a56a1f6fa1eabaca3eaa8a1f17d5abd22e93111",
-    "en/feed": "ff671af27a73493139b34357d92968fdc7a85a075596e749c46fbcc652ba910c",
-    "en/leaderboard": "40e8dc5bbc4f785962c33d4f6f71b1400096480851af7c4db62b1c8325e6ff14",
-    "en/profile": "f7850f86c7eb98db70f8315c10c0a0d3d3350ae763e258fb1ded602cf7e5fe14",
-    "uz/map": "e3bca16ab45f818db99d259bde9ad76f379af1c74b7ed111e1b5c6bdfcab9387",
-    "uz/feed": "d35ab1f01e59361674ac83328953da3aaa4d8c172a42f90559c79a84eca7ce64",
-    "uz/leaderboard": "d3ad02d5aa583f08b242e6cbd5e2e7f5ec66c4be509e9447400080bb64ddc26b",
-    "uz/profile": "8de992930b3881a1dd37fdc25ca1dd3a2152ccfd905be0100360316f6a59cfc6"
+    "ru/map": "88e850c0e52a1e375830f1398863118f7fba8fccce18d569c91b45153376fb27",
+    "ru/feed": "9bb0abec269c29b6b56d1cdeabf1e222c3bfe08a82b591b3f0ba3e6e709cdcca",
+    "ru/leaderboard": "9299eea033c69936413028a670392ed0073787d5fe150de5d7591ba881f8d12b",
+    "ru/profile": "1d6ebef89981c02e68e49319046543a91033eaead2043f1772c8e2f5e412d4ce",
+    "en/map": "efbcd406a504eb23eb83a819b84c6ebe733c8e711be370ea5570bb808629c650",
+    "en/feed": "06fa48b412cf7ef8344ba2eb105c6134a11d1191155e6e1966d578f7330357f9",
+    "en/leaderboard": "0b99b9d2725028590218b81c8462036f14788e7a5db0075d57e3c8b74061a03b",
+    "en/profile": "7f9b06c0229f2589887eacd4a089ac87e77103954ea48c14310893a76680f16d",
+    "uz/map": "c8268432d59fe0e6fad7496375b7df817e8f9a49123efad5cea5e85c1552ebbe",
+    "uz/feed": "ae8cacae7ceaefc1db9f9ab4f2f7c849cedddf966422e3fa407c1725fc3ee414",
+    "uz/leaderboard": "6d4bdf528e803858bcd31366dbdd75fa57dd4bcfd83d8e10a286f4415a0abb7b",
+    "uz/profile": "5cf17959026b52031a7575e41eecab1f3fb51e34d421238919dd7f5d5fb6b54b"
   },
   "variants": {
     "app-ru-map-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "2375107d15598dc63f297d0e2e1ba5f853f03b2e0ec31d573316dd8fc7827527"
+      "sha256": "bf785341c908124f53ea3b3bb17fa02beefb4eba9dd1c2922c58af95c5eed811"
     },
     "app-ru-map-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "060dc4dfebac5b1aa9cb7f727e90b489949075c12820fd570708a170f74a4e9d"
+      "sha256": "b1912bb75f1f0724a8c1f2afcef85049c463612f316d582c5e952dcdfb282082"
     },
     "app-ru-map-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "5278591722557b2309507f1b00be0c1e38534e70b21ae9344af9910c1a396660"
+      "sha256": "0bdeb1638d8ea2f33b5691d732966ffd3c60181e38ff8fd878ecd6eefc822261"
     },
     "app-ru-map-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "b94c9b18f47669b4c094de2985a920e39ce9307b7aa6e396cbc4d53b0f303cb7"
+      "sha256": "01cda978383f9a036df7e1dd55aadb56dd24154bdaa9208dc983cc597e6f3d52"
     },
     "app-ru-feed-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "31af0692926b9a9c6a1acdfe115178de5fc3e3bdef85d935b57982a5efe6f825"
+      "sha256": "1734385521a7a9407da635aed554e4e2ef909f7634d8d64cd367a196b4ecac4f"
     },
     "app-ru-feed-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "2b6e79a47be3bfba0d4a296b43f0a589757a2806ff060c5b2e9ebd5e455950d7"
+      "sha256": "7ecd28f69ff11b537694a02892aa0f29c41d87209c5606c39d02a42f1d706706"
     },
     "app-ru-feed-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "3dcce456692d25e46df608fad9b5ce6362c5072ee78680ed53141211e5515cce"
+      "sha256": "02230a260b42502ced075ac481cd2efbcadfcde4bf4d54e999a730493dc7f470"
     },
     "app-ru-feed-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "2ae68209650c2ffd12ebd3fca1b3c23dc9b896d6fc12a40d466fc4440fc737bf"
+      "sha256": "78fb621819e2aac93d0e39787786a25fe49ed9ceb7a3b343d183c4fa1adb0458"
     },
     "app-ru-leaderboard-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "11a9703f338caac443c732f0a0f74817fd8ffc78e9745f6ce48c8fb312d832c5"
+      "sha256": "072b87a1c011ceb3806557d55b23b0f72b2cba335c1a23ef8f47af71cc9ac747"
     },
     "app-ru-leaderboard-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "bd66942ff0df66cf125e90469d841de82fd21bcc03c5b216740040862177ae61"
+      "sha256": "da1fe15e9b5b3142789f939bc102c936f21233aabaa9d59e7e30ca6285c1ddbe"
     },
     "app-ru-leaderboard-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "1f881533da49c3983531affd16395925c68f2bca7b234c3d1084eb45b84b9d6f"
+      "sha256": "1986d27ad7f246e8df65c3e5a418fbc799888581e35e47cd41f258552a40c9a9"
     },
     "app-ru-leaderboard-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "082be2ec22173611120d170e37770dafd73938295c68fae981a161f21f14238f"
+      "sha256": "341f9883aeb9b83e4e5674a8104d335bb647c00823ddef39cc0e5af9b13c4a8c"
     },
     "app-ru-profile-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "fcea06ad947754f90701a4f1fa4ca7e43ecce10f5a4b26db333162dd872ff62a"
+      "sha256": "3d30479981d1e11c41708351bb22fed7dd032361511cff15c08440334767ca4b"
     },
     "app-ru-profile-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "658993cc3bc429fb19d3b9c8df16dbc47e719427d4e4e5d1f620f4452763a189"
+      "sha256": "f5b84672ba98b31f488aa359e222265761181a2850bac3064b146155849056aa"
     },
     "app-ru-profile-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "0a93729e56e8a647a6eb822cec2741d61ab9cf0f5926f7e89198e78b884f8256"
+      "sha256": "c9c25b9f978b4b8bd22342062f87c271d134af32ffd085f73c3158fe0b7d3d69"
     },
     "app-ru-profile-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "4fce3442c24fc3d58960334cb8f1aeeb1defd31af8da63f86e3f76f815d7b147"
+      "sha256": "a653cc1c53f237a7f2a7727383f8c99bcbaa947158a84bf212b2c8c2273f2e0e"
     },
     "app-en-map-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "b6a68f71692a69854003cb84784e1155ace9c432e2bf960548d78fe8a8a8a79c"
+      "sha256": "0058d5f749ede5f0476bddfa4df36d97ecd7d189579b9a16715e807496c20c45"
     },
     "app-en-map-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "8fd35bd8ddf08dfc191886b0cd7d2837936c65cb074fab12988f7ae9ebaf01b3"
+      "sha256": "ecc66f233a91b09ffccabcbc424cda8ca28eea207f2ae612c3988bfd1437ffb9"
     },
     "app-en-map-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "e04770a79910aa4d31ca765cdcc51ecc22063da66bbae9d9a30aec65e3905587"
+      "sha256": "ec035a475f9d4c3d096d71116c32204519f8f1730c15345b8a13cdb494314649"
     },
     "app-en-map-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "747933ceccedff0ed7e9a576031f99174e02f6d9c60713f8762f1d0a2c5b2e91"
+      "sha256": "0d5823310242ef542b7174ff121dcab0e58f52eab806dbd4a0e9693ccff1806f"
     },
     "app-en-feed-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "27a94a5fd4ce1beea4f352ad71da61e5c67d5c776e9d709134548a4013de4fd8"
+      "sha256": "c1f62a17532beba123efea458080b81b572af2762b635fc58627a515904b3571"
     },
     "app-en-feed-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "d1516649b6d5e9b7a97345d03e39de66f9a3f7290f6d768b8ecda67796fc8560"
+      "sha256": "d629f51cf2d5550b2b3e0a30d0392536f2543e11ac8423a16e22519bd672d9cb"
     },
     "app-en-feed-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "472607e42aeb220bdc1cf7787ad38d04513fff22d5db006f4ac662b7fdb319f6"
+      "sha256": "8e0246c5067a85c597e867c2ccea7f5e89b2635b416cfaf5f582f0b5569278ff"
     },
     "app-en-feed-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "ca9da04668c3db0e90c111dfdc4facfd8a10ae775f81895edd0d691ac81fdd15"
+      "sha256": "a7c2b3669c5516660d61a5ba38194310c328483466a0ae889584c33179442023"
     },
     "app-en-leaderboard-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "13d3e56117bcf8f5df656162fb3070821d515704ad6ab3c4b9a5d419eebf59f4"
+      "sha256": "39cd20a45cc74c4272fd149cab0ada30f4aab5d872890e988fe8d7ed809a8962"
     },
     "app-en-leaderboard-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "1012017bc28d1021fb9c670f1f6470e306df9e63219011d218a27a6fd0eacb3d"
+      "sha256": "6c4f2f2dc3747ba04a9ec1f9bb975ba625c9958a352ce065f61e7efd982b5e67"
     },
     "app-en-leaderboard-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "a5d4ada2287fb383ab4e743d21968eff480def78142e6c58ee82ae5f88ab3ba4"
+      "sha256": "be8787c64ef4058be2c6613ae8aafbbd5d7dc3b53a82b9dcbab6d5f1acb103d0"
     },
     "app-en-leaderboard-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "138ede74e191b8d60695f85615ce3f6f59da90c0217594039d6c96d81d814778"
+      "sha256": "646eb45462b7ea1bfd72dc00a73da38716a95f76586f41c811cde412017d2c29"
     },
     "app-en-profile-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "9130df19fdbd07869c4b21cd7847d910a556908aa650de87a9869aee4d7fa5f3"
+      "sha256": "9281b8604afdfdc623c9369315ce577d25870344c87ed39aff2a255ef5eac209"
     },
     "app-en-profile-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "a7e5dfe3d2d8e9219259bef195383a7c0ed46bc01bf83d369a7a520f8e3da3fe"
+      "sha256": "153a563062d7e65bdebc2714a76b3b6f61445f0ddac9d38951e0b5cdbe847e51"
     },
     "app-en-profile-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "6f6cc0d589b15d9195b0c7072d2a658e6e03552645c5f597247341d0c3ecc2c9"
+      "sha256": "b9c28a35c1e090c854c6ea836361e801b8b27f0a7535828106d5f762a40ddf64"
     },
     "app-en-profile-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "45de0c6d8ef3be5a5e8fd519a10eb4dfbe7be6de5428e0347ff66836ac1daab9"
+      "sha256": "3067111c077daa5ab46b14570b495e468e76f1b28297e65a040acb0f0fae10b4"
     },
     "app-uz-map-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "f57937af04efc565aa761ff45a480892db47d04af71292f756fceed01462b554"
+      "sha256": "30f3f875779c20e488600fcfbd0c54ae0dc11ab0de46b53d0e7e800fc4ee1ecc"
     },
     "app-uz-map-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "b828c66f977679f2905bfe8afed163841c2010d09716ecf6b54f17361f7151f5"
+      "sha256": "6719cf753c693bdcbfdd2c0fc078b039d6d0b939d124225e142b2f392bfae582"
     },
     "app-uz-map-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "3c9c2c7a6e9f62bacec384c1ffe275bf2da47615a36edb33c30bf03810950bb3"
+      "sha256": "ea14ccec416ea55416f5bda262d0d47602c4584759e431f75c59c61231f37d2b"
     },
     "app-uz-map-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "8444283048ec7c09b7e3431835e977d956388dcd7d698593c48cf2defd2b5ee2"
+      "sha256": "56093f48f0f24b6a8f1459407408aa7cba73574e420fe0d18514284b591197de"
     },
     "app-uz-feed-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "7e1df69a28ed0327ce6a1abbfe69267d33a61b684b1c69257fadf3dcfb41e02e"
+      "sha256": "4bc3f1810bef75916a3fb7ee93a7fe0664363169289289fe643a67a330b4bac0"
     },
     "app-uz-feed-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "7ecc79cffc3fb2e0a9f1d8f07c34490ff136588177a80406ca86a07db015ad3d"
+      "sha256": "cf656b982f40ad3c2e9fe944737b982dad60ebf5d7da269219700c12ea1a2064"
     },
     "app-uz-feed-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "b7778e806a0b6d9ed0d49f6f975eb2de015488fd0b6469976a833e1b839b8e3a"
+      "sha256": "434e0bf0bb159534f87efcd4f1efc1d8ca709f0acee7241e7e1d3bec5f0715ca"
     },
     "app-uz-feed-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "3534f5944f862df0430fc3cc2953c3a0882e1a74cc365054b4eaeaf2d3965ff5"
+      "sha256": "36eba9cb197268294b47421b50f07662ee4f48eb307479e07dd973ae42f4a147"
     },
     "app-uz-leaderboard-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "7f6a9633a57b3ec85a669c9954b5079304cf5fc6e0a111a13c4d74b3aebf6404"
+      "sha256": "3f5335071c7efcc2269fb8309e80268833898703d46861545e1e8de141951e06"
     },
     "app-uz-leaderboard-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "634be58e4d343a20db7a21ed3b5431d67b79a242929b1230d2c368ca3da8c141"
+      "sha256": "e54dee118278275486186b14228417af0ed4ee06554273f1e82cdf7532f58853"
     },
     "app-uz-leaderboard-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "de6956c04cdb6c8865a71abc1df61c6d2a4bc7da78e7290fb02ddaacc4daac4a"
+      "sha256": "9eda63d0364665f41d339c4f23d8da1fab7106041f424540b52894bd8bff2914"
     },
     "app-uz-leaderboard-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "b2bd4ce96bd17f6ebf0e2c2e12935d84ec3e3af49686cb7a3785b0f4cd858bec"
+      "sha256": "32de9afaf4e88d1d747d0fe07e9d4837d2af357e51f00cd355e85d892c38f5d5"
     },
     "app-uz-profile-270.webp": {
       "width": 270,
       "height": 553,
-      "sha256": "b96484ae7abab2623f39876915933749d50a391c0d0e8f5cebe19a2b443ee91c"
+      "sha256": "3b177efe6843a7478e3e71e435e5e4df474e99c42af96e74bd8bf3ba66e604cc"
     },
     "app-uz-profile-270.jpg": {
       "width": 270,
       "height": 553,
-      "sha256": "606676a076a6db5afe20211fdeb46edb908f1d42f4cc84cd832bf68196dc6de2"
+      "sha256": "91816e0669c95b22ed3b8fc799687918f731d037ef4e7f6aae5264069fe13d3f"
     },
     "app-uz-profile-540.webp": {
       "width": 540,
       "height": 1106,
-      "sha256": "05215e1d38f4e016cfadecfe531ead66ae558dc74c6f49773651e13a0e26d19b"
+      "sha256": "5e13f0e47b01ea0faa51b4dd28b5e46617659f316e01a181dd248edf3796dc6b"
     },
     "app-uz-profile-540.jpg": {
       "width": 540,
       "height": 1106,
-      "sha256": "89daa99da5a4d2e55abaa307ede03af2461fb162520836252513dacdcc6d8ee6"
+      "sha256": "40f6199ae01af96425483a2640ab578e84c6e5ea785d7c23d23ba5e9bd7041b8"
     }
   }
 }

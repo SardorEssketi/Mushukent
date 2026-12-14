@@ -21,21 +21,22 @@ OUTPUT = ROOT / "src/screenshots"
 SOURCE_SIZE = (1170, 2397)
 WIDTHS = (270, 540)
 SOURCES = {
-    "ru/map": "e6d74d0126389ba8b5eb50a0559945500a528f98f30cd776eacccccf4c9e129a",
-    "ru/feed": "9594a10bed565e60142fe48b2231fd1aa30e7b7a7173153d5e8ebcc525c1f8b4",
-    "ru/leaderboard": "b3f87907d614a645194af565b1094024c169ff9b18b2e8b012eb112f1d787abc",
-    "ru/profile": "ced94d4ebb32d1a019ece8c18a6ae9fee60aaa7ca6682ded8a36b687a6b7aaf6",
-    "en/map": "65e4a61ea25f39386cac8fc88a56a1f6fa1eabaca3eaa8a1f17d5abd22e93111",
-    "en/feed": "ff671af27a73493139b34357d92968fdc7a85a075596e749c46fbcc652ba910c",
-    "en/leaderboard": "40e8dc5bbc4f785962c33d4f6f71b1400096480851af7c4db62b1c8325e6ff14",
-    "en/profile": "f7850f86c7eb98db70f8315c10c0a0d3d3350ae763e258fb1ded602cf7e5fe14",
-    "uz/map": "e3bca16ab45f818db99d259bde9ad76f379af1c74b7ed111e1b5c6bdfcab9387",
-    "uz/feed": "d35ab1f01e59361674ac83328953da3aaa4d8c172a42f90559c79a84eca7ce64",
-    "uz/leaderboard": "d3ad02d5aa583f08b242e6cbd5e2e7f5ec66c4be509e9447400080bb64ddc26b",
-    "uz/profile": "8de992930b3881a1dd37fdc25ca1dd3a2152ccfd905be0100360316f6a59cfc6",
+    "ru/map": "88e850c0e52a1e375830f1398863118f7fba8fccce18d569c91b45153376fb27",
+    "ru/feed": "9bb0abec269c29b6b56d1cdeabf1e222c3bfe08a82b591b3f0ba3e6e709cdcca",
+    "ru/leaderboard": "9299eea033c69936413028a670392ed0073787d5fe150de5d7591ba881f8d12b",
+    "ru/profile": "1d6ebef89981c02e68e49319046543a91033eaead2043f1772c8e2f5e412d4ce",
+    "en/map": "efbcd406a504eb23eb83a819b84c6ebe733c8e711be370ea5570bb808629c650",
+    "en/feed": "06fa48b412cf7ef8344ba2eb105c6134a11d1191155e6e1966d578f7330357f9",
+    "en/leaderboard": "0b99b9d2725028590218b81c8462036f14788e7a5db0075d57e3c8b74061a03b",
+    "en/profile": "7f9b06c0229f2589887eacd4a089ac87e77103954ea48c14310893a76680f16d",
+    "uz/map": "c8268432d59fe0e6fad7496375b7df817e8f9a49123efad5cea5e85c1552ebbe",
+    "uz/feed": "ae8cacae7ceaefc1db9f9ab4f2f7c849cedddf966422e3fa407c1725fc3ee414",
+    "uz/leaderboard": "6d4bdf528e803858bcd31366dbdd75fa57dd4bcfd83d8e10a286f4415a0abb7b",
+    "uz/profile": "5cf17959026b52031a7575e41eecab1f3fb51e34d421238919dd7f5d5fb6b54b",
 }
 REVIEW = ("Captures of the design B web build on a local stack, 2026-12-14, with the interface "
-          "in the page's language. Demo accounts and free-licence stock cat photographs only "
+          "and the demo posts in the page's language. Demo accounts and free-licence stock cat "
+          "photographs only "
           "(see website/SOURCES.md): no real user, user photograph or contact detail is shown, "
           "so nothing is redacted. The map shows the public basemap and demo pins.")
 
