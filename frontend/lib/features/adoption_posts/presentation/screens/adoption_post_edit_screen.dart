@@ -115,7 +115,13 @@ class _AdoptionPostEditScreenState
       ref.invalidate(feedPostsProvider);
       if (mounted) {
         final messenger = ScaffoldMessenger.of(context);
-        context.pop(true);
+        // Opened by address there is no page to return to: show the
+        // publication instead.
+        if (context.canPop()) {
+          context.pop(true);
+        } else {
+          context.go('/adoption-posts/${widget.adoptionPostId}');
+        }
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(strings.changesSaved)));

@@ -143,7 +143,13 @@ class _LostPetEditScreenState extends ConsumerState<LostPetEditScreen> {
       };
       if (mounted) {
         final messenger = ScaffoldMessenger.of(context);
-        context.pop(true);
+        // Opened by address there is no page to return to: show the
+        // publication instead.
+        if (context.canPop()) {
+          context.pop(true);
+        } else {
+          context.go('/lost-pets/${widget.lostPetId}');
+        }
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(strings.changesSaved)));
