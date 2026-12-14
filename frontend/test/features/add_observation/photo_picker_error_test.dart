@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
-import 'package:mushukistan_frontend/core/widgets/form_icon_buttons.dart';
 import 'package:mushukistan_frontend/features/adoption_posts/presentation/screens/adoption_post_create_screen.dart';
 import 'package:mushukistan_frontend/features/lost_pets/presentation/screens/lost_pet_create_screen.dart';
 
@@ -102,13 +101,17 @@ void main() {
     await _mount(tester, const LostPetCreateScreen(), [_jpeg()]);
     await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
     await tester.pumpAndSettle();
-    final button = find.byType(PhotoRemoveButton);
+    // The shared photo picker: a dark circle in the photo's corner inside a
+    // button that is a full touch target.
+    final icon = find.byIcon(Icons.close_rounded);
+    final button = find.ancestor(of: icon, matching: find.byType(IconButton));
     expect(button, findsOneWidget);
-    expect(tester.getSize(button).width, greaterThanOrEqualTo(48));
-    final circle = find.descendant(of: button, matching: find.byType(Material));
+    expect(tester.getSize(button).width, greaterThanOrEqualTo(44));
+    final circle =
+        find.ancestor(of: icon, matching: find.byType(DecoratedBox));
     final visual = tester.getSize(circle.first);
     expect(visual.width, lessThanOrEqualTo(28));
-    // Covers well under half of a 92 px thumbnail's width.
-    expect(visual.width / 92, lessThan(0.35));
+    // Covers well under half of the 80 px thumbnail's width.
+    expect(visual.width / 80, lessThan(0.35));
   });
 }

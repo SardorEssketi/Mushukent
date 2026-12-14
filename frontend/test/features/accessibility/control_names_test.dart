@@ -245,7 +245,7 @@ void main() {
         expect(data.hasAction(SemanticsAction.tap), isTrue);
         await tester.tap(find.byTooltip('Remove photo 1 of 1'));
         await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.close), findsNothing);
+        expect(find.byIcon(Icons.close_rounded), findsNothing);
         handle.dispose();
       });
 
@@ -258,16 +258,9 @@ void main() {
         for (var i = 1; i <= 5; i++) {
           expect(find.byTooltip('Remove photo $i of 5'), findsOneWidget);
         }
-        // Five-photo limit still disables adding more.
-        expect(
-          tester
-              .widget<ButtonStyleButton>(find.ancestor(
-                  of: find.byIcon(Icons.add_photo_alternate_outlined),
-                  matching: find.byWidgetPredicate(
-                      (widget) => widget is ButtonStyleButton)))
-              .onPressed,
-          isNull,
-        );
+        // Five-photo limit: the add tile is gone and the count stays.
+        expect(find.byIcon(Icons.add_photo_alternate_outlined), findsNothing);
+        expect(find.text('5/5'), findsOneWidget);
 
         // Middle photo.
         await tester.tap(find.byTooltip('Remove photo 3 of 5'));

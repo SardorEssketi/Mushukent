@@ -21,14 +21,17 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../notifications/application/notification_push.dart';
+import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_field_counter.dart';
+import '../../../../core/widgets/app_photo_picker.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
-import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../../../core/widgets/osm_attribution.dart';
 import '../../../../core/navigation/new_publication.dart';
 import '../../../add_observation/application/pet_post_draft_controller.dart';
 import '../../../add_observation/presentation/widgets/contact_share_notice.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../map/application/map_tiles.dart';
+import '../../../map/presentation/widgets/map_marker_visual.dart';
 
 class LostPetCreateScreen extends ConsumerStatefulWidget {
   const LostPetCreateScreen({super.key});
@@ -183,8 +186,12 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
       hasDraft: draft.hasDraft && !draftLocked,
       onDiscard: () => ref.read(lostPetDraftProvider.notifier).reset(),
       keptMessage: strings.draftKeptInCreate,
+      fallbackLocation: '/add',
       child: Scaffold(
-        appBar: AppBar(title: Text(strings.lostPet)),
+        appBar: AppBar(
+          leading: const AppBackButton(fallbackLocation: '/add'),
+          title: Text(strings.lostPet),
+        ),
         body: AppContentWidth(
           maxWidth: AppWidths.readable,
           child: Form(
@@ -218,48 +225,22 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
                 FormSection(
                   title: strings.photos,
                   children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (var index = 0; index < photos.length; index++)
-                          Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(AppRadii.photo),
-                                child: Image.memory(
-                                  photos[index].bytes,
-                                  width: 92,
-                                  height: 92,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              Positioned(
-                                right: 0,
-                                top: 0,
-                                child: PhotoRemoveButton(
-                                  position: index + 1,
-                                  total: photos.length,
-                                  strings: strings,
-                                  onPressed: draftLocked
-                                      ? null
-                                      : () => _draft.removePhotoAt(index),
-                                ),
-                              ),
-                            ],
-                          ),
-                        OutlinedButton.icon(
-                          onPressed:
-                              draftLocked || _isPickingPhotos || photos.length >= 5
-                                  ? null
-                                  : _pickPhotos,
-                          icon: const Icon(Icons.add_photo_alternate_outlined),
-                          label: Text('${strings.addPhotos} (${photos.length}/5)'),
-                        ),
+                    AppPhotoPicker(
+                      thumbnails: [
+                        for (final photo in photos)
+                          Image.memory(photo.bytes, fit: BoxFit.cover),
                       ],
+                      limit: 5,
+                      addLabel: '${strings.addPhotos} (${photos.length}/5)',
+                      addTileKey: const ValueKey('lost-pet-add-photo'),
+                      onPickGallery: () => unawaited(_pickPhotos()),
+                      onRemove: _draft.removePhotoAt,
+                      removeLabel: (index) =>
+                          strings.removePhotoNumber(index + 1, photos.length),
+                      enabled: !draftLocked,
+                      busy: _isPickingPhotos,
+                      errorText: _photoError,
                     ),
-                    if (_photoError != null)
-                      PhotoPickerErrorText(_photoError!),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -269,6 +250,7 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
                   initialValue: draft.petName,
                   onChanged: _draft.setPetName,
                   maxLength: 100,
+                  buildCounter: appFieldCounter,
                   decoration: InputDecoration(
                     labelText: strings.petsName,
                     hintText: strings.petNameHint,
@@ -308,6 +290,7 @@ class _LostPetCreateScreenState extends ConsumerState<LostPetCreateScreen> {
                   onChanged: _draft.setAdditionalInfo,
                   maxLines: 5,
                   maxLength: 2000,
+                  buildCounter: appFieldCounter,
                   decoration: InputDecoration(
                     labelText: strings.additionalInformation,
                     alignLabelWithHint: true,
@@ -458,16 +441,8 @@ class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
                 if (selectedPoint != null)
                   MarkerLayer(
                     markers: [
-                      Marker(
-                        point: selectedPoint,
-                        width: 44,
-                        height: 44,
-                        child: Icon(
-                          Icons.location_on,
-                          color: AppColors.of(context).lost.solid,
-                          size: 40,
-                        ),
-                      ),
+                      mapChosenPointMarker(
+                          selectedPoint, MapMarkerVisualKind.lostPets),
                     ],
                   ),
                 const OsmAttribution(compact: true),

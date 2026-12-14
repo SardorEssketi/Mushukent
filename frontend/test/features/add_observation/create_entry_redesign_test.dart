@@ -93,6 +93,8 @@ Future<(ProviderContainer, GoRouter)> _mount(
   return (container, router);
 }
 
+const _addPhotoTile = ValueKey('cat-post-add-photo');
+
 void main() {
   testWidgets('Create shows four cards in a compact wide grid', (tester) async {
     _size(tester, 1280);
@@ -222,6 +224,9 @@ void main() {
     final (container, _) = await _mount(tester, FakeApiClient());
     await tester.tap(find.text('Cat post'));
     await tester.pumpAndSettle();
+    // The add tile of the photo picker offers the two sources.
+    await tester.tap(find.byKey(_addPhotoTile));
+    await tester.pumpAndSettle();
     expect(find.text('Choose from gallery'), findsOneWidget);
     expect(find.text('Take a photo'), findsOneWidget);
     await tester.tap(find.text('Choose from gallery'));
@@ -241,6 +246,8 @@ void main() {
     addTearDown(() => ImagePickerPlatform.instance = original);
     final (container, _) = await _mount(tester, FakeApiClient());
     await tester.tap(find.text('Cat needs help'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_addPhotoTile));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Take a photo'));
     await tester.pumpAndSettle();
@@ -398,13 +405,17 @@ void main() {
     await _mount(tester, FakeApiClient());
     await tester.tap(find.text('Cat post'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_addPhotoTile));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Choose from gallery'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Preparing photo for upload...'), findsOneWidget);
     expect(find.text('Share a cat post'), findsOneWidget);
-    await tester.tap(find.text('Choose from gallery'));
-    await tester.pump();
+    // The busy tile does not open the sources again.
+    await tester.tap(find.byKey(_addPhotoTile));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Choose from gallery'), findsNothing);
     expect(picker.galleryCalls, 1);
     expect(find.text('Preparing photo for upload...'), findsOneWidget);
     picker.completeDelayed();
