@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +14,10 @@ import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_field_counter.dart';
+import '../../../../core/widgets/app_photo_picker.dart';
+import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../add_observation/presentation/screens/add_observation_location_screen.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
@@ -151,7 +157,11 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
   }
 
   Future<void> _chooseOnMap() async {
-    final picked = await pickLocationOnMap(context, initial: _location);
+    final picked = await pickLocationOnMap(
+      context,
+      initial: _location,
+      needsHelp: _kind == 'needs_help',
+    );
     if (picked == null || !mounted) return;
     setState(() => _location = picked);
   }
@@ -218,7 +228,11 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
     final strings = ref.watch(appStringsProvider);
     final postAsync = ref.watch(postDetailProvider(widget.postId));
     return Scaffold(
-      appBar: AppBar(title: Text(strings.editObservation)),
+      appBar: AppBar(
+        // Opened by its address, Back leads to the post.
+        leading: AppBackButton(fallbackLocation: '/posts/${widget.postId}'),
+        title: Text(strings.editObservation),
+      ),
       body: postAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => AppStatePanel(
@@ -232,16 +246,48 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
         ),
         data: (post) {
           _initialize(post);
-          final photoCount =
-              _replacementPhotos?.length ?? post.photoUrls.length;
+          final replacement = _replacementPhotos;
           return AppContentWidth(
             maxWidth: AppWidths.readable,
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
+                FormSection(
+                  title: strings.photos,
+                  children: [
+                    // The tile replaces the whole set, so it stays at five photos too.
+                    AppPhotoPicker(
+                      thumbnails: [
+                        if (replacement != null)
+                          for (final photo in replacement)
+                            Image.memory(photo.bytes, fit: BoxFit.cover)
+                        else
+                          for (final url in post.photoUrls)
+                            AppRemoteImage(
+                              url,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Center(
+                                child: Icon(Icons.broken_image_outlined),
+                              ),
+                            ),
+                      ],
+                      limit: 5,
+                      addLabel: strings.replacePhotos,
+                      addCaption: strings.replacePhotosShort,
+                      addIcon: Icons.photo_library_outlined,
+                      addTileKey: const ValueKey('post-edit-replace-photos'),
+                      keepAddTileWhenFull: true,
+                      onPickGallery: () => unawaited(_replacePhotos(strings)),
+                      enabled: !_saving,
+                      busy: _pickingPhotos,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
                 TextField(
                   controller: _descriptionController,
                   maxLength: 2000,
+                  buildCounter: appFieldCounter,
                   maxLines: 4,
                   decoration: InputDecoration(
                     labelText: _kind == 'needs_help'
@@ -281,22 +327,6 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
                       : (value) => setState(() => _kind = value ?? _kind),
                 ),
                 const Divider(),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.photo_library_outlined),
-                  title: Text(strings.replacePhotos),
-                  subtitle: Text('$photoCount ${strings.photo.toLowerCase()}'),
-                  trailing: _pickingPhotos
-                      ? const SizedBox.square(
-                          dimension: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.chevron_right),
-                  onTap: _saving || _pickingPhotos
-                      ? null
-                      : () => _replacePhotos(strings),
-                ),
-                const Divider(height: 1),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.my_location_outlined),

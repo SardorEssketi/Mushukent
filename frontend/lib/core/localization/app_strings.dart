@@ -566,6 +566,15 @@ class AppStrings {
     };
   }
 
+  /// The caption of the "replace photos" tile of an edit form's photo picker.
+  String get replacePhotosShort {
+    return switch (this) {
+      _UzbekStrings() => 'Almashtirish',
+      _RussianStrings() => 'Заменить',
+      _ => 'Replace',
+    };
+  }
+
   String get removeLocation {
     return switch (this) {
       _UzbekStrings() => 'Joylashuvni olib tashlash',

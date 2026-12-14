@@ -15,6 +15,7 @@ import '../../../../core/location/location_service.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/validation/phone_numbers.dart';
+import '../../../../core/widgets/app_components.dart' show PhotoPin;
 import '../../../../core/widgets/marker_detail_actions.dart';
 import '../../../../core/widgets/osm_attribution.dart';
 import '../../../posts/application/post_view_recorder.dart';
@@ -27,6 +28,7 @@ import '../widgets/map_clustered_marker_layer.dart';
 import '../widgets/map_floating_controls.dart';
 import '../widgets/map_marker_visual.dart';
 import '../widgets/map_post_preview.dart';
+import '../widgets/map_sheet_height_reporter.dart';
 import '../widgets/place_category_display.dart';
 
 /// This stays null until the user explicitly asks to use device location.
@@ -59,6 +61,18 @@ final _mapLayersProvider = StateProvider<Set<_MapLayer>>(
     _MapLayer.shelters,
   },
 );
+
+/// Height of the row of layer pills at the top of the map (their tap target).
+const _layerPillsHeight = 48.0;
+
+/// Width of the fade at the end of the row of layer pills.
+const _layerPillsFade = 24.0;
+
+/// Half of the selected place dot.
+const _selectedPlaceDotRadius = 14.0;
+
+/// Height of a bottom sheet's drag handle (Material 3).
+const _sheetDragHandleHeight = 48.0;
 
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({
@@ -280,7 +294,19 @@ class _MapScreenState extends ConsumerState<MapScreen>
     }
   }
 
-  void _centerOnLocation(LatLng targetCenter, double targetZoom) {
+  void _centerOnLocation(
+    LatLng targetCenter,
+    double targetZoom, {
+    double targetRotation = 0,
+    Duration duration = const Duration(milliseconds: 500),
+  }) {
+    if (duration == Duration.zero) {
+      // Reduced motion: the map jumps.
+      _centerAnimationController?.dispose();
+      _centerAnimationController = null;
+      _mapController.moveAndRotate(targetCenter, targetZoom, targetRotation);
+      return;
+    }
     final camera = _mapController.camera;
     final latTween = Tween<double>(
       begin: camera.center.latitude,
@@ -295,11 +321,12 @@ class _MapScreenState extends ConsumerState<MapScreen>
       end: targetZoom,
     );
     final rotationStart = camera.rotation;
-    final rotationDelta = _shortestRotationDelta(rotationStart, 0);
+    final rotationDelta =
+        _shortestRotationDelta(rotationStart, targetRotation);
 
     _centerAnimationController?.dispose();
     final controller = AnimationController(
-      duration: const Duration(milliseconds: 500),
+      duration: duration,
       vsync: this,
     );
     _centerAnimationController = controller;
@@ -326,7 +353,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
       }
       if (status == AnimationStatus.completed && mounted) {
         // Normalize shortest-path rotations such as 350° -> 360° to 0°.
-        _mapController.moveAndRotate(targetCenter, targetZoom, 0);
+        _mapController.moveAndRotate(targetCenter, targetZoom, targetRotation);
       }
       if (identical(_centerAnimationController, controller)) {
         _centerAnimationController = null;
@@ -554,13 +581,68 @@ class _MapScreenState extends ConsumerState<MapScreen>
     _centerOnLocation(point, math.min(camera.zoom + 2, 16));
   }
 
-  void _selectMarker(String key, Future<void> Function() openSheet) {
+  /// Selects the marker at [point] and opens its preview. [openSheet] reports the preview's
+  /// height, and the map then moves so that the marker is not under it.
+  void _selectMarker(
+    String key,
+    LatLng point,
+    Future<void> Function(ValueChanged<double> onSheetHeight) openSheet, {
+    bool place = false,
+  }) {
     _markerSelection.select(key);
-    unawaited(openSheet().whenComplete(() {
+    unawaited(openSheet(
+      (height) => _revealMarker(key, point, height, place: place),
+    ).whenComplete(() {
       if (mounted) {
         _markerSelection.clearIfSelected(key);
       }
     }));
+  }
+
+  /// Moves the map just enough for the selected marker at [point] to stand in the free part
+  /// of the map: under the layer pills and above its preview, which is [sheetHeight] tall.
+  /// A marker that is already there does not move.
+  void _revealMarker(
+    String key,
+    LatLng point,
+    double sheetHeight, {
+    required bool place,
+  }) {
+    if (!mounted || !_mapReady || !_markerSelection.isSelected(key)) return;
+    final camera = _mapController.camera;
+    final size = camera.nonRotatedSize;
+    const gap = AppSpacing.md;
+    // How far the selected graphic reaches from its point: a photo pin stands on the point
+    // with its stem, a place is a dot around it.
+    final above = place
+        ? _selectedPlaceDotRadius
+        : PhotoPin.selectedSize + PhotoPin.stemHeight;
+    final below = place ? _selectedPlaceDotRadius : 0.0;
+    final side = math.min(PhotoPin.selectedSize / 2 + gap, size.width / 2);
+    final top = MediaQuery.paddingOf(context).top +
+        AppSpacing.md +
+        _layerPillsHeight +
+        gap +
+        above;
+    final bottom = size.height - sheetHeight - gap - below;
+    final current = camera.latLngToScreenOffset(point);
+    final target = Offset(
+      current.dx.clamp(side, size.width - side),
+      // Too little room for both (a short window): rather over the preview's
+      // edge than under the preview.
+      bottom >= top
+          ? current.dy.clamp(top, bottom)
+          : math.max(bottom, top - _layerPillsHeight - gap),
+    );
+    final shift = target - current;
+    if (shift.distance < 1) return;
+    _centerOnLocation(
+      // The point that has to come to the middle for the marker to move by [shift].
+      camera.screenOffsetToLatLng(size.center(Offset.zero) - shift),
+      camera.zoom,
+      targetRotation: camera.rotation,
+      duration: AppMotion.of(context, const Duration(milliseconds: 300)),
+    );
   }
 
   List<MapMarkerGroup> _placeGroups(
@@ -590,11 +672,14 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 selected: selected,
                 onTap: () => _selectMarker(
                     key,
-                    () => _showPlaceSheet(
+                    LatLng(place.location.latitude, place.location.longitude),
+                    place: true,
+                    (onSheetHeight) => _showPlaceSheet(
                           context,
                           place,
                           strings,
                           ref.read(mushukistanApiProvider),
+                          onSheetHeight: onSheetHeight,
                         )),
               ),
             ),
@@ -726,11 +811,13 @@ class _MapScreenState extends ConsumerState<MapScreen>
             photoUrl: cat.coverPhotoUrl,
             onTap: () => _selectMarker(
                 key,
-                () => _showCatSheet(
+                LatLng(location.latitude, location.longitude),
+                (onSheetHeight) => _showCatSheet(
                       context,
                       cat,
                       strings,
                       ref.read(mushukistanApiProvider),
+                      onSheetHeight: onSheetHeight,
                       onOpenPost: (postId) => postId == null
                           ? unawaited(_openLatestCatPost(cat))
                           : context.push('/posts/$postId'),
@@ -775,11 +862,16 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 selected: selected,
                 onTap: () => _selectMarker(
                     'pet:${visiblePet.id}',
-                    () => _showLostPetSheet(
+                    LatLng(
+                      visiblePet.lastSeenLocation.latitude,
+                      visiblePet.lastSeenLocation.longitude,
+                    ),
+                    (onSheetHeight) => _showLostPetSheet(
                           context,
                           visiblePet,
                           strings,
                           ref.read(mushukistanApiProvider),
+                          onSheetHeight: onSheetHeight,
                         )),
               ),
             ),
@@ -890,12 +982,30 @@ class _MapScreenState extends ConsumerState<MapScreen>
               child: Row(
                 children: [
                   Expanded(
-                    child: SingleChildScrollView(
+                    // The row fades out before the round button, so a pill cut by the
+                    // edge reads as "scroll for more"; the last pill scrolls clear of
+                    // the fade. Taps are not affected.
+                    child: ShaderMask(
+                      key: const ValueKey('map-layer-pills-fade'),
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (rect) => LinearGradient(
+                        colors: const [
+                          Colors.black,
+                          Colors.black,
+                          Colors.transparent
+                        ],
+                        stops: [
+                          0,
+                          (1 - _layerPillsFade / rect.width).clamp(0.0, 1.0),
+                          1,
+                        ],
+                      ).createShader(rect),
+                      child: SingleChildScrollView(
                       key: const ValueKey('map-layer-pills'),
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.only(
                         left: AppSpacing.screen,
-                        right: AppSpacing.sm,
+                        right: _layerPillsFade,
                       ),
                       child: Row(
                         children: [
@@ -931,7 +1041,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
                         ],
                       ),
                     ),
+                    ),
                   ),
+                  const SizedBox(width: AppSpacing.sm),
                   ValueListenableBuilder<bool>(
                     valueListenable: _refreshingMap,
                     builder: (context, refreshing, _) => MapLayersControl(
@@ -1058,6 +1170,7 @@ Future<void> _showCatSheet(
   AppStrings strings,
   MushukistanApi api, {
   required void Function(String? postId) onOpenPost,
+  required ValueChanged<double> onSheetHeight,
 }) {
   final markerKind = mapMarkerKindForPostKind(cat.latestPostKind);
   final needsHelp = markerKind == MapMarkerKind.needsHelp;
@@ -1091,6 +1204,7 @@ Future<void> _showCatSheet(
           final post = snapshot.data;
           final seenAt = cat.lastSeenAt ?? post?.createdAt;
           return _MarkerPostSheet(
+            onHeight: onSheetHeight,
             child: MapPostPreview(
               data: MapPostPreviewData(
                 title: named
@@ -1157,22 +1271,28 @@ class _LiveViews extends ConsumerWidget {
 
 /// Padding and growth animation shared by the marker post cards.
 class _MarkerPostSheet extends StatelessWidget {
-  const _MarkerPostSheet({required this.child});
+  const _MarkerPostSheet({required this.child, required this.onHeight});
 
   final Widget child;
 
+  /// The height the card takes from the bottom of the map, margins included.
+  final ValueChanged<double> onHeight;
+
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        // Room for the card's shadow inside the scroll view's clip.
-        padding: const EdgeInsets.all(AppSpacing.md),
-        // The card grows a little when the post's text and counts arrive.
-        child: AnimatedSize(
-          duration: AppMotion.of(context, const Duration(milliseconds: 180)),
-          curve: Curves.easeOut,
-          alignment: Alignment.topCenter,
-          child: child,
+    return MapSheetHeightReporter(
+      onHeight: onHeight,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          // Room for the card's shadow inside the scroll view's clip.
+          padding: const EdgeInsets.all(AppSpacing.md),
+          // The card grows a little when the post's text and counts arrive.
+          child: AnimatedSize(
+            duration: AppMotion.of(context, const Duration(milliseconds: 180)),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: child,
+          ),
         ),
       ),
     );
@@ -1183,8 +1303,9 @@ Future<void> _showPlaceSheet(
   BuildContext context,
   PlaceSummary place,
   AppStrings strings,
-  MushukistanApi api,
-) {
+  MushukistanApi api, {
+  required ValueChanged<double> onSheetHeight,
+}) {
   final markerPlace = place;
   return showModalBottomSheet<void>(
     context: context,
@@ -1192,7 +1313,10 @@ Future<void> _showPlaceSheet(
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: AppWidths.compact),
     builder: (sheetContext) {
-      return FutureBuilder<PlaceSummary>(
+      return MapSheetHeightReporter(
+        // The sheet's drag handle sits above this content.
+        onHeight: (height) => onSheetHeight(height + _sheetDragHandleHeight),
+        child: FutureBuilder<PlaceSummary>(
         future: api.getPlace(markerPlace.id),
         initialData: markerPlace,
         builder: (sheetContext, snapshot) {
@@ -1355,6 +1479,7 @@ Future<void> _showPlaceSheet(
             ),
           );
         },
+        ),
       );
     },
   );
@@ -1366,8 +1491,9 @@ Future<void> _showLostPetSheet(
   BuildContext context,
   LostPetMapData lostPet,
   AppStrings strings,
-  MushukistanApi api,
-) {
+  MushukistanApi api, {
+  required ValueChanged<double> onSheetHeight,
+}) {
   final details = api
       .getLostPet(lostPet.id)
       .then<LostPetData?>((post) => post, onError: (Object _) => null);
@@ -1387,6 +1513,7 @@ Future<void> _showLostPetSheet(
         builder: (sheetContext, snapshot) {
           final post = snapshot.data;
           return _MarkerPostSheet(
+            onHeight: onSheetHeight,
             child: MapPostPreview(
               data: MapPostPreviewData(
                 title: post?.petName ?? lostPet.petName,

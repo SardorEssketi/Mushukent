@@ -9,31 +9,48 @@ import '../../../../core/location/location_failure_dialog.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/osm_attribution.dart';
 import '../../../map/application/map_tiles.dart';
+import '../../../map/presentation/widgets/map_marker_visual.dart';
 import '../../application/add_observation_controller.dart';
 
 /// Opens the map picker over the current page and returns the chosen point, or null when the
 /// user goes back. Used by post editing (UX-12), which keeps its own form state.
-Future<GeoPoint?> pickLocationOnMap(BuildContext context, {GeoPoint? initial}) {
+Future<GeoPoint?> pickLocationOnMap(
+  BuildContext context, {
+  GeoPoint? initial,
+  bool needsHelp = false,
+}) {
   return Navigator.of(context).push<GeoPoint>(MaterialPageRoute(
-    builder: (_) => AddObservationLocationScreen.forResult(initial: initial),
+    builder: (_) => AddObservationLocationScreen.forResult(
+      initial: initial,
+      needsHelp: needsHelp,
+    ),
   ));
 }
 
 class AddObservationLocationScreen extends ConsumerStatefulWidget {
   const AddObservationLocationScreen({super.key})
       : returnsResult = false,
-        initial = null;
+        initial = null,
+        needsHelp = false;
 
   /// The picker for a form other than the new Cat post: it starts at [initial] and returns the
   /// chosen point with `Navigator.pop` instead of writing to the new-post draft.
-  const AddObservationLocationScreen.forResult({super.key, this.initial})
-      : returnsResult = true;
+  const AddObservationLocationScreen.forResult({
+    super.key,
+    this.initial,
+    this.needsHelp = false,
+  }) : returnsResult = true;
 
   final bool returnsResult;
   final GeoPoint? initial;
+
+  /// With [returnsResult]: the post is a Cat needs help one, so the pin is amber. The new-post
+  /// picker reads the kind from its draft instead.
+  final bool needsHelp;
 
   @override
   ConsumerState<AddObservationLocationScreen> createState() =>
@@ -151,8 +168,16 @@ class _AddObservationLocationScreenState
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
+    final needsHelp = widget.returnsResult
+        ? widget.needsHelp
+        : ref.watch(addObservationControllerProvider
+            .select((state) => state.kind == 'needs_help'));
     return Scaffold(
-      appBar: AppBar(title: Text(strings.chooseOnMap)),
+      appBar: AppBar(
+        // Opened by its address, Back leads to the form this step belongs to.
+        leading: const AppBackButton(fallbackLocation: '/add/details'),
+        title: Text(strings.chooseOnMap),
+      ),
       body: AppContentWidth(
         maxWidth: AppWidths.readable,
         child: ListView(
@@ -173,6 +198,9 @@ class _AddObservationLocationScreenState
               mapController: _mapController,
               tileLayer: _tileLayer,
               selectedPoint: _selectedPoint,
+              pinKind: needsHelp
+                  ? MapMarkerVisualKind.needsHelp
+                  : MapMarkerVisualKind.observations,
               onTap: (point) {
                 setState(() {
                   _selectedPoint = point;
@@ -204,6 +232,7 @@ class _LocationPickerMap extends StatelessWidget {
     required this.mapController,
     required this.tileLayer,
     required this.selectedPoint,
+    required this.pinKind,
     required this.onTap,
     required this.overlay,
   });
@@ -216,23 +245,16 @@ class _LocationPickerMap extends StatelessWidget {
   /// Kept by the screen's state so taps (rebuilds) never reload the tiles.
   final TileLayer tileLayer;
   final LatLng? selectedPoint;
+
+  /// The pin of the chosen point: a cat pin, or the amber needs-help one.
+  final MapMarkerVisualKind pinKind;
   final ValueChanged<LatLng> onTap;
 
   @override
   Widget build(BuildContext context) {
     final markers = <Marker>[
       if (selectedPoint != null)
-        Marker(
-          point: selectedPoint!,
-          width: 52,
-          height: 52,
-          // Ink on the light map tiles in both themes, like the map pins.
-          child: const Icon(
-            Icons.location_on,
-            color: AppPalette.ink,
-            size: 48,
-          ),
-        ),
+        mapChosenPointMarker(selectedPoint!, pinKind),
     ];
 
     return SizedBox(

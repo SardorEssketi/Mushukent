@@ -106,7 +106,7 @@ void main() {
                         : const AdoptionPostCreateScreen())));
         await tester.pumpAndSettle();
         if (!regular) {
-          await tester.tap(find.byType(OutlinedButton).first);
+          await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
           await tester.pumpAndSettle();
           await tester.enterText(
               find.byType(TextFormField).first, 'Synthetic pet');

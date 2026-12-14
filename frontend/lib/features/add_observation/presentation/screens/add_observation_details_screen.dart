@@ -13,10 +13,12 @@ import '../../../../core/media/photo_limit_notice.dart';
 import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_field_counter.dart';
+import '../../../../core/widgets/app_photo_picker.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/draft_leave_guard.dart';
-import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../../../core/navigation/new_publication.dart';
 import '../../application/add_observation_controller.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
@@ -210,8 +212,10 @@ class _AddObservationDetailsScreenState
       onDiscard: () =>
           ref.read(addObservationControllerProvider.notifier).reset(),
       keptMessage: strings.draftKeptInCreate,
+      fallbackLocation: '/add',
       child: Scaffold(
         appBar: AppBar(
+            leading: const AppBackButton(fallbackLocation: '/add'),
             title:
                 Text(needsHelp ? strings.needsHelp : strings.catObservation)),
         body: AppContentWidth(
@@ -250,66 +254,39 @@ class _AddObservationDetailsScreenState
               const SizedBox(height: AppSpacing.xl),
               FormSection(
                 title: strings.photos,
-                trailing: Text('${state.photos.length}/5',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        )),
                 children: [
-                  if (state.photos.isNotEmpty) ...[
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (var index = 0; index < state.photos.length; index++)
-                        Stack(children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadii.photo),
-                            child: Image.memory(state.photos[index].bytes,
-                                width: 96, height: 96, fit: BoxFit.cover),
-                          ),
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: PhotoRemoveButton(
-                              position: index + 1,
-                              total: state.photos.length,
-                              strings: strings,
-                              onPressed: _picking || state.locked
-                                  ? null
-                                  : () {
-                                      final photos = [...state.photos]
-                                        ..removeAt(index);
-                                      controller.setPhotos(photos);
-                                    },
-                            ),
-                          ),
-                        ]),
-                    ]),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
-                  AppActionGroup(children: [
-                    FilledButton.tonalIcon(
-                      onPressed:
-                          _picking || state.locked || state.photos.length >= 5
-                              ? null
-                              : () => unawaited(_pick(ImageSource.gallery)),
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: Text(strings.chooseFromGallery),
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed:
-                          _picking || state.locked || state.photos.length >= 5
-                              ? null
-                              : () => unawaited(_pick(ImageSource.camera)),
-                      icon: const Icon(Icons.photo_camera_outlined),
-                      label: Text(strings.takeAPhoto),
-                    ),
-                  ]),
+                  // The add tile shows the count and opens the gallery / camera choice.
+                  AppPhotoPicker(
+                    thumbnails: [
+                      for (final photo in state.photos)
+                        Image.memory(photo.bytes, fit: BoxFit.cover),
+                    ],
+                    limit: 5,
+                    addLabel: strings.addPhotosCount(state.photos.length),
+                    addTileKey: const ValueKey('cat-post-add-photo'),
+                    galleryOptionKey: const ValueKey('cat-post-photo-gallery'),
+                    cameraOptionKey: const ValueKey('cat-post-photo-camera'),
+                    onPickGallery: () => unawaited(_pick(ImageSource.gallery)),
+                    onPickCamera: () => unawaited(_pick(ImageSource.camera)),
+                    galleryLabel: strings.chooseFromGallery,
+                    cameraLabel: strings.takeAPhoto,
+                    onRemove: (index) {
+                      final photos = [...state.photos]..removeAt(index);
+                      controller.setPhotos(photos);
+                    },
+                    removeLabel: (index) => strings.removePhotoNumber(
+                        index + 1, state.photos.length),
+                    // A photo is not removed while new ones are being added: the picked
+                    // photos are appended to the list as it was when the picker opened.
+                    enabled: !state.locked && !_picking,
+                    busy: _picking,
+                    errorText: _photoError,
+                  ),
                   if (_picking) ...[
                     const SizedBox(height: AppSpacing.sm),
-                    const LinearProgressIndicator(),
-                    const SizedBox(height: AppSpacing.xs),
                     Text(strings.preparingPhotoForUpload,
                         style: Theme.of(context).textTheme.bodySmall),
                   ],
-                  if (_photoError != null) PhotoPickerErrorText(_photoError!),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -321,6 +298,7 @@ class _AddObservationDetailsScreenState
                   labelText: strings.catNameOptionalLabel,
                 ),
                 maxLength: 100,
+                buildCounter: appFieldCounter,
                 textCapitalization: TextCapitalization.words,
                 onChanged: controller.setCatName,
               ),
@@ -384,6 +362,7 @@ class _AddObservationDetailsScreenState
                       : strings.addNoteOptional,
                 ),
                 maxLength: 2000,
+                buildCounter: appFieldCounter,
                 maxLines: 4,
                 onChanged: controller.setDescription,
               ),

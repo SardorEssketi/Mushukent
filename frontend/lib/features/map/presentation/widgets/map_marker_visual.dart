@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
@@ -219,4 +221,33 @@ class MapClusterVisual extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The marker of the point chosen in a form's location map: the selected pin
+/// of [kind] with the kind's icon, standing on its stem. The tip of the stem
+/// is exactly on [point].
+Marker mapChosenPointMarker(LatLng point, MapMarkerVisualKind kind) {
+  return Marker(
+    point: point,
+    width: PhotoPin.selectedSize,
+    height: PhotoPin.selectedSize + PhotoPin.stemHeight,
+    // The box sits above the point, so its bottom centre (the tip) is on it.
+    alignment: Alignment.topCenter,
+    child: IgnorePointer(
+      child: Builder(
+        builder: (context) => PhotoPin(
+          key: const ValueKey('chosen-point-pin'),
+          status: mapVisualStatus(kind),
+          selected: true,
+          photo: Center(
+            child: Icon(
+              mapVisualIcon(kind),
+              size: 28,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

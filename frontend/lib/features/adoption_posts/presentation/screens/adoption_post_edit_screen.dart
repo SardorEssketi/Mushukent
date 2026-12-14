@@ -12,6 +12,9 @@ import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_field_counter.dart';
+import '../../../../core/widgets/app_photo_picker.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
@@ -140,11 +143,17 @@ class _AdoptionPostEditScreenState
     final postAsync =
         ref.watch(adoptionPostDetailProvider(widget.adoptionPostId));
     return Scaffold(
-      appBar: AppBar(title: Text(strings.editAdoptionPost)),
+      appBar: AppBar(
+        // Opened by its address, Back leads to the listing.
+        leading: AppBackButton(
+            fallbackLocation: '/adoption-posts/${widget.adoptionPostId}'),
+        title: Text(strings.editAdoptionPost),
+      ),
       body: postAsync.when(
         data: (post) {
           _initialize(post);
           final photoUrls = post.photoUrls;
+          final replacement = _replacementPhotos;
           return Form(
             key: _formKey,
             // UX-15: an error goes away as soon as its field is fixed.
@@ -155,34 +164,31 @@ class _AdoptionPostEditScreenState
                 FormSection(
                   title: strings.photos,
                   children: [
-                    SizedBox(
-                      height: 96,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _replacementPhotos?.length ?? photoUrls.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
-                        itemBuilder: (context, index) {
-                          final replacement = _replacementPhotos;
-                          return ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadii.photo),
-                            child: replacement == null
-                                ? AppRemoteImage(photoUrls[index],
-                                    width: 96,
-                                    height: 96,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) =>
-                                        const Icon(Icons.broken_image_outlined))
-                                : Image.memory(replacement[index].bytes,
-                                    width: 96, height: 96, fit: BoxFit.cover),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: _saving || _picking ? null : () => _pick(strings),
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: Text(strings.replacePhotos),
+                    // The tile replaces the whole set, so it stays at five photos too.
+                    AppPhotoPicker(
+                      thumbnails: [
+                        if (replacement != null)
+                          for (final photo in replacement)
+                            Image.memory(photo.bytes, fit: BoxFit.cover)
+                        else
+                          for (final url in photoUrls)
+                            AppRemoteImage(
+                              url,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Center(
+                                child: Icon(Icons.broken_image_outlined),
+                              ),
+                            ),
+                      ],
+                      limit: 5,
+                      addLabel: strings.replacePhotos,
+                      addCaption: strings.replacePhotosShort,
+                      addIcon: Icons.photo_library_outlined,
+                      addTileKey: const ValueKey('adoption-replace-photos'),
+                      keepAddTileWhenFull: true,
+                      onPickGallery: () => unawaited(_pick(strings)),
+                      enabled: !_saving,
+                      busy: _picking,
                     ),
                   ],
                 ),
@@ -190,20 +196,23 @@ class _AdoptionPostEditScreenState
                 TextFormField(
                   controller: _name,
                   maxLength: 100,
+                  buildCounter: appFieldCounter,
                   decoration: InputDecoration(labelText: strings.petsName),
                   validator: (value) => (value?.trim().isNotEmpty ?? false)
                       ? null
                       : strings.enterPetsName,
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                // Room for the next field's label, which sits over its top edge.
+                const SizedBox(height: AppSpacing.lg),
                 TextFormField(
                   controller: _info,
                   maxLines: 5,
                   maxLength: 2000,
+                  buildCounter: appFieldCounter,
                   decoration:
                       InputDecoration(labelText: strings.additionalInformation),
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: AppSpacing.lg),
                 TextFormField(
                   controller: _phone,
                   decoration: InputDecoration(labelText: strings.phoneNumber),
@@ -211,7 +220,7 @@ class _AdoptionPostEditScreenState
                       ? null
                       : strings.phoneNumberRequired,
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: AppSpacing.lg),
                 TextFormField(
                   controller: _telegram,
                   decoration:
