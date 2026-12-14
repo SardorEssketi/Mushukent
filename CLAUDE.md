@@ -31,20 +31,18 @@ changes without approval, small commits).
    fallback; `release-web` stays the web fallback until two releases have used the new process.
 6. Agent SSH to production is permission-gated. Root SSH is owner-only: the agent uses it
    only for read-only inspection the user has allowed (`scripts/deploy/remote-inspect.sh`),
-   and every production-changing root command is run by the user (`! ssh -t ...`). The
-   approval-based web automation is installed (`docs/DEPLOYMENT_AUTOMATION.md`, section 13):
-   the agent may run `release-web` `status`, `health`, `tls`, `approvals`, `history`,
-   `prepare` and `cancel`, and `deploy`/`rollback` for an approval the owner signed for that
-   release. Only the owner runs `approve`, `approve-rollback` and `revoke`; never read or use
-   the approval key. A full (activating) release still needs the user's explicit go-ahead
-   for that commit. If anything is denied, do not work around it; ask the user.
+   and every production-changing root command is run by the user. Only the owner approves,
+   signs or revokes releases and rollbacks; never read or use the approval key. If the
+   fallback `release-web` is needed, its agent/owner split is in
+   `docs/DEPLOYMENT_AUTOMATION.md`, section 13. If anything is denied, do not work around it;
+   ask the user.
 7. After a release, update the facts in the runbook that changed (active release path,
    Alembic revision) and report each flow as VERIFIED, FAILED, or NOT VERIFIED.
 8. Release branch is `main` (owner decision). Release only a pushed, CI-green `main` commit;
    never activate old staged release directories. Non-additive migrations need the plan's
    `--allow-non-additive` flag, which the owner sees and approves with the plan.
-9. Never build Docker images on the production VPS (small host): use
-   `scripts/deploy/build-backend-image.sh` locally and `docker load` on the server.
+9. Never build Docker images on the production VPS (small host): `release.ps1 plan` builds
+   them locally and `release.sh` loads them on the server.
 10. The hosting provider is unverified until the user confirms it.
 11. The repository is public: never commit host addresses, backup inventories, row counts, hardening notes or
     secrets. Private production facts live in the gitignored `docs/private/PRODUCTION_STATE.md`.
