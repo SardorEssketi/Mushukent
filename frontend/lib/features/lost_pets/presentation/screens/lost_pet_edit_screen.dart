@@ -12,6 +12,9 @@ import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_field_counter.dart';
+import '../../../../core/widgets/app_photo_picker.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
@@ -167,11 +170,17 @@ class _LostPetEditScreenState extends ConsumerState<LostPetEditScreen> {
     final strings = ref.watch(appStringsProvider);
     final petAsync = ref.watch(lostPetDetailProvider(widget.lostPetId));
     return Scaffold(
-      appBar: AppBar(title: Text(strings.editLostPet)),
+      appBar: AppBar(
+        // Opened by its address, Back leads to the listing.
+        leading:
+            AppBackButton(fallbackLocation: '/lost-pets/${widget.lostPetId}'),
+        title: Text(strings.editLostPet),
+      ),
       body: petAsync.when(
         data: (pet) {
           _initialize(pet);
           final photoUrls = pet.photoUrls;
+          final replacement = _replacementPhotos;
           return AppContentWidth(
             maxWidth: AppWidths.readable,
             child: Form(
@@ -184,55 +193,31 @@ class _LostPetEditScreenState extends ConsumerState<LostPetEditScreen> {
                   FormSection(
                     title: strings.photos,
                     children: [
-                      SizedBox(
-                        height: 96,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _replacementPhotos?.length ?? photoUrls.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 8),
-                          itemBuilder: (context, index) {
-                            final replacement = _replacementPhotos;
-                            if (replacement != null) {
-                              return ClipRRect(
-                                borderRadius: BorderRadius.circular(AppRadii.photo),
-                                child: Image.memory(
-                                  replacement[index].bytes,
-                                  width: 96,
-                                  height: 96,
-                                  fit: BoxFit.cover,
-                                ),
-                              );
-                            }
-                            return ClipRRect(
-                              borderRadius: BorderRadius.circular(AppRadii.photo),
-                              child: AppRemoteImage(
-                                photoUrls[index],
-                                width: 96,
-                                height: 96,
+                      // The tile replaces the whole set, so it stays at five photos too.
+                      AppPhotoPicker(
+                        thumbnails: [
+                          if (replacement != null)
+                            for (final photo in replacement)
+                              Image.memory(photo.bytes, fit: BoxFit.cover)
+                          else
+                            for (final url in photoUrls)
+                              AppRemoteImage(
+                                url,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const SizedBox(
-                                  width: 96,
-                                  height: 96,
+                                errorBuilder: (_, __, ___) => const Center(
                                   child: Icon(Icons.broken_image_outlined),
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: _saving || _pickingPhotos
-                            ? null
-                            : () => _replacePhotos(strings),
-                        icon: _pickingPhotos
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.photo_library_outlined),
-                        label: Text(strings.replacePhotos),
+                        ],
+                        limit: 5,
+                        addLabel: strings.replacePhotos,
+                        addCaption: strings.replacePhotosShort,
+                        addIcon: Icons.photo_library_outlined,
+                        addTileKey: const ValueKey('lost-pet-replace-photos'),
+                        keepAddTileWhenFull: true,
+                        onPickGallery: () => unawaited(_replacePhotos(strings)),
+                        enabled: !_saving,
+                        busy: _pickingPhotos,
                       ),
                     ],
                   ),
@@ -240,6 +225,7 @@ class _LostPetEditScreenState extends ConsumerState<LostPetEditScreen> {
                   TextFormField(
                     controller: _petNameController,
                     maxLength: 100,
+                    buildCounter: appFieldCounter,
                     decoration: InputDecoration(labelText: strings.petsName),
                     validator: (value) => (value?.trim().isNotEmpty ?? false)
                         ? null
@@ -262,12 +248,14 @@ class _LostPetEditScreenState extends ConsumerState<LostPetEditScreen> {
                     controller: _infoController,
                     maxLines: 5,
                     maxLength: 2000,
+                    buildCounter: appFieldCounter,
                     decoration: InputDecoration(
                       labelText: strings.additionalInformation,
                       alignLabelWithHint: true,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  // Room for the next field's label, which sits over its top edge.
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
@@ -276,7 +264,7 @@ class _LostPetEditScreenState extends ConsumerState<LostPetEditScreen> {
                         ? null
                         : strings.phoneNumberRequiredForLostPet,
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _telegramController,
                     decoration: InputDecoration(
