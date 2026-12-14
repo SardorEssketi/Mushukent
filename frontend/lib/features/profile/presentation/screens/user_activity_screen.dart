@@ -6,6 +6,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../auth/application/auth_controller.dart';
@@ -180,6 +181,9 @@ class _UserPostsScreenState extends ConsumerState<UserPostsScreen> {
           );
         }
         final hasFooter = _nextCursor != null;
+        // Inside Your activities every tab is a list of compact rows, like
+        // the lost-pet and rehoming tabs; the standalone screen is a feed.
+        final compact = widget.embedded;
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -188,9 +192,13 @@ class _UserPostsScreenState extends ConsumerState<UserPostsScreen> {
               child: ListView.separated(
                 key: PageStorageKey('user-posts-${widget.kind ?? 'all'}'),
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: compact
+                    ? const EdgeInsets.all(AppSpacing.screen)
+                    : const EdgeInsets.only(bottom: 12),
                 itemCount: posts.length + (hasFooter ? 1 : 0),
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, __) => compact
+                    ? const SizedBox(height: AppSpacing.sm)
+                    : const Divider(height: 1),
                 itemBuilder: (context, index) {
                   if (index == posts.length) {
                     return Padding(
@@ -208,6 +216,14 @@ class _UserPostsScreenState extends ConsumerState<UserPostsScreen> {
                     );
                   }
                   final post = posts[index];
+                  if (compact) {
+                    return _ActivityPostRow(
+                      key: ValueKey('my-activity-post-${post.id}'),
+                      post: post,
+                      strings: strings,
+                      onTap: () => context.push('/posts/${post.id}'),
+                    );
+                  }
                   return FeedPostCard(
                     post: post,
                     onTap: () => context.push('/posts/${post.id}'),
@@ -232,6 +248,105 @@ class _UserPostsScreenState extends ConsumerState<UserPostsScreen> {
         title: Text(_title(strings)),
       ),
       body: body,
+    );
+  }
+}
+
+/// One of the user's own posts in Your activities: thumbnail, the cat's name
+/// or the first line of the text, the date, a chevron. The whole row opens
+/// the post, where every action of the feed card is offered (like, comments,
+/// share, save, edit, delete, view on the map).
+class _ActivityPostRow extends StatelessWidget {
+  const _ActivityPostRow({
+    super.key,
+    required this.post,
+    required this.strings,
+    required this.onTap,
+  });
+
+  static const _thumb = 56.0;
+
+  final PostSummary post;
+  final AppStrings strings;
+  final VoidCallback onTap;
+
+  static String? _firstLine(String? text) {
+    for (final line in (text ?? '').split('\n')) {
+      final trimmed = line.trim();
+      if (trimmed.isNotEmpty) return trimmed;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final name = _firstLine(post.cat.name);
+    final text = _firstLine(post.description);
+    final title = name ??
+        text ??
+        (post.kind == 'needs_help' ? strings.needsHelp : strings.unnamedCat);
+    final date = MaterialLocalizations.of(context)
+        .formatMediumDate(post.createdAt.toLocal());
+    // Under a name the row also starts the text, so two posts about the same
+    // cat can be told apart.
+    final detail = [date, if (name != null && text != null) text].join(' · ');
+    final thumbUrl = post.thumbUrl?.trim();
+    Widget placeholder() => SizedBox(
+          width: _thumb,
+          height: _thumb,
+          child: ColoredBox(
+            color: colors.surfaceContainer,
+            child: Icon(Icons.pets_outlined, color: colors.onSurfaceVariant),
+          ),
+        );
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      onTap: onTap,
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.photo),
+            child: ExcludeSemantics(
+              child: AppRemoteImage(
+                thumbUrl == null || thumbUrl.isEmpty
+                    ? post.photoUrl
+                    : thumbUrl,
+                width: _thumb,
+                height: _thumb,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => placeholder(),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  detail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant),
+        ],
+      ),
     );
   }
 }

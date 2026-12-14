@@ -6,6 +6,7 @@ import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
+import 'package:mushukistan_frontend/features/feed/presentation/screens/feed_screen.dart';
 import 'package:mushukistan_frontend/features/profile/presentation/screens/my_activity_screen.dart';
 import 'package:mushukistan_frontend/features/profile/presentation/screens/profile_screen.dart';
 
@@ -156,6 +157,11 @@ Future<(_Backend, GoRouter)> _mount(WidgetTester tester,
           GoRoute(path: path, redirect: (_, __) => tab.location),
       ],
     ),
+    GoRoute(
+      path: '/posts/:postId',
+      builder: (_, state) =>
+          Scaffold(body: Text('Post page ${state.pathParameters['postId']}')),
+    ),
   ]);
   addTearDown(router.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(
@@ -223,7 +229,7 @@ void main() {
       expect(find.widgetWithText(Tab, label), findsOneWidget);
     }
     expect(_controller(tester).index, 0);
-    expect(find.text('Post observation-0'), findsOneWidget);
+    expect(find.text('Cat observation-0'), findsOneWidget);
     // Opening the screen loads nothing more: the Cats tab reuses the list the
     // profile loaded, and the other tabs wait until they are opened.
     expect(backend.loads, profileLoads);
@@ -236,7 +242,7 @@ void main() {
 
     await tester.tap(find.widgetWithText(Tab, 'Needs help'));
     await tester.pumpAndSettle();
-    expect(find.text('Post needs_help-0'), findsOneWidget);
+    expect(find.text('Cat needs_help-0'), findsOneWidget);
     expect(backend.loads, ['posts:observation', 'posts:needs_help']);
 
     await tester.tap(find.widgetWithText(Tab, 'Lost'));
@@ -253,8 +259,36 @@ void main() {
     final loads = backend.loads.length;
     await tester.tap(find.widgetWithText(Tab, 'Cats'));
     await tester.pumpAndSettle();
-    expect(find.text('Post observation-0'), findsOneWidget);
+    expect(find.text('Cat observation-0'), findsOneWidget);
     expect(backend.loads.length, loads);
+  });
+
+  testWidgets('the post tabs list compact rows that open the post',
+      (tester) async {
+    // Polish item 12: the Cats and Needs help tabs showed full feed cards
+    // while the other tabs showed compact rows.
+    await _mount(tester);
+    expect(find.byType(FeedPostCard), findsNothing);
+    final row = find.byKey(const ValueKey('my-activity-post-observation-0'));
+    expect(row, findsOneWidget);
+    expect(tester.getSize(row).height, lessThan(100));
+    // Thumbnail-sized row: name, then the date and the start of the text.
+    expect(find.descendant(of: row, matching: find.text('Cat observation-0')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: row, matching: find.textContaining('Post observation-0')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: row, matching: find.byIcon(Icons.chevron_right_rounded)),
+        findsOneWidget);
+    // The card's own actions are on the post page, which the row opens.
+    expect(find.byTooltip('Like'), findsNothing);
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Post page observation-0'), findsOneWidget);
   });
 
   testWidgets('a tab keeps its scroll position', (tester) async {
@@ -279,17 +313,17 @@ void main() {
   testWidgets('pull to refresh reloads the open tab', (tester) async {
     final (backend, _) = await _mount(tester);
     await tester.fling(
-        find.text('Post observation-0'), const Offset(0, 400), 1000);
+        find.text('Cat observation-0'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(backend.loads, ['posts:observation', 'posts:observation']);
   });
 
   for (final (path, index, shown) in [
-    ('/profile/cat-posts', 0, 'Post observation-0'),
-    ('/profile/needs-help-posts', 1, 'Post needs_help-0'),
+    ('/profile/cat-posts', 0, 'Cat observation-0'),
+    ('/profile/needs-help-posts', 1, 'Cat needs_help-0'),
     ('/profile/lost-pets', 2, 'No lost pets yet.'),
     ('/profile/adoption-posts', 3, 'No rehoming posts yet.'),
-    ('/profile/activity?tab=unknown', 0, 'Post observation-0'),
+    ('/profile/activity?tab=unknown', 0, 'Cat observation-0'),
   ]) {
     testWidgets('$path opens tab $index', (tester) async {
       final (backend, router) = await _mount(tester, initialLocation: path);
