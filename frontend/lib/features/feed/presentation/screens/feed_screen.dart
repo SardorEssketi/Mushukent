@@ -1575,8 +1575,9 @@ class _FeedSaveAction extends ConsumerWidget {
 }
 
 /// "View on map" at the end of the actions row of a post with a place on the
-/// Map. It takes the space the other actions leave, so on the narrowest
-/// phones a long translation ellipsizes instead of overflowing.
+/// Map. It takes the space the other actions leave. Where the words do not
+/// fit there, it shows the icon alone, named by its tooltip, instead of a
+/// label cut short.
 class _FeedViewOnMapAction extends StatelessWidget {
   const _FeedViewOnMapAction({
     super.key,
@@ -1592,17 +1593,41 @@ class _FeedViewOnMapAction extends StatelessWidget {
     return Expanded(
       child: Align(
         alignment: AlignmentDirectional.centerEnd,
-        child: Tooltip(
-          message: label,
-          child: TextButton.icon(
-            onPressed: onPressed,
-            icon: const Icon(Icons.map_outlined, size: 20),
-            label: Text(
-              label,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Icon, gap and the button's own side padding.
+            const chrome = 56.0;
+            final painter = TextPainter(
+              text: TextSpan(
+                text: label,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout();
+            final fits = painter.width + chrome <= constraints.maxWidth;
+            painter.dispose();
+            if (!fits) {
+              return IconButton(
+                tooltip: label,
+                onPressed: onPressed,
+                icon: const Icon(Icons.map_outlined),
+              );
+            }
+            return Tooltip(
+              message: label,
+              child: TextButton.icon(
+                onPressed: onPressed,
+                icon: const Icon(Icons.map_outlined, size: 20),
+                label: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

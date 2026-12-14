@@ -1,6 +1,7 @@
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -230,7 +231,8 @@ void main() {
   group('Cat needs help View on map', () {
     testWidgets('opens the Map at the post coordinates with needs-help focus',
         (tester) async {
-      _size(tester, 390, 1400);
+      // Wide enough for the words: a narrower row shows the icon alone.
+      _size(tester, 480, 1400);
       await _pumpRouted(
           tester, [_post('help', kind: 'needs_help', location: _tashkent)]);
 
@@ -293,6 +295,25 @@ void main() {
         expect(action, findsOneWidget);
         final card = tester.getRect(find.byType(FeedCardFrame));
         expect(tester.getRect(action).right, lessThanOrEqualTo(card.right));
+        // The label is whole or absent, never cut short: a row too narrow
+        // for the words shows the icon alone, named by its tooltip.
+        final labels = tester.widgetList<Text>(
+            find.descendant(of: action, matching: find.byType(Text)));
+        for (final text in labels) {
+          final box = tester.renderObject<RenderParagraph>(find.descendant(
+              of: action, matching: find.text(text.data!)));
+          expect(box.didExceedMaxLines, isFalse,
+              reason: '$width ${language.code}');
+        }
+        if (labels.isEmpty) {
+          expect(
+              find.descendant(
+                  of: action, matching: find.byType(IconButton)),
+              findsOneWidget);
+          expect(tester.getSize(find.descendant(
+                  of: action, matching: find.byType(IconButton))).shortestSide,
+              greaterThanOrEqualTo(44));
+        }
       }
     });
   });
