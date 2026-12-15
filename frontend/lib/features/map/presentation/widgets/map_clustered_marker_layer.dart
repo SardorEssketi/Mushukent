@@ -171,7 +171,8 @@ Marker _clusterMarker(
     key: ValueKey<String>('cluster:${kind.name}:${entry.key}'),
     point: center,
     width: 64,
-    height: 52,
+    // Room for the ears above the circle, which stays centred on the point.
+    height: MapMarkerVisual.publicationBoxHeight,
     child: MapClusterVisual(
       count: entry.value.length,
       kind: kind,

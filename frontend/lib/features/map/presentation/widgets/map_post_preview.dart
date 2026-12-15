@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 
@@ -43,9 +44,10 @@ class MapPostPreviewData {
 /// The floating card that opens from a cat or Lost Pet marker: a short
 /// preview of the post, which opens in full when tapped.
 ///
-/// It follows the shared `PreviewCard` (photo on the left, status line, name,
-/// muted line, one compact action) and adds what that card has no room for:
-/// the post's text and its counts.
+/// It follows the shared `PreviewCard` (rounded 24, the photo inset on the
+/// left, a straight solid status badge, the name in Nunito, a muted line, one
+/// full-width ink action) and adds what that card has no room for: the post's
+/// text and its counts. Lost and help cards carry nothing playful.
 class MapPostPreview extends StatelessWidget {
   const MapPostPreview({
     super.key,
@@ -68,7 +70,15 @@ class MapPostPreview extends StatelessWidget {
   final String viewsLabel;
   final VoidCallback onOpen;
 
-  static const _photoWidth = 124.0;
+  static const _photoWidth = PreviewCard.photoWidth;
+  static const _inset = PreviewCard.inset;
+
+  static IconData? _statusIcon(AppStatus? status) => switch (status) {
+        AppStatus.lost => Icons.search_rounded,
+        AppStatus.help => Icons.warning_amber_rounded,
+        AppStatus.home => Icons.home_outlined,
+        null => null,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +114,16 @@ class MapPostPreview extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (statusLabel != null && statusLabel.isNotEmpty)
+        if (statusLabel != null &&
+            statusLabel.isNotEmpty &&
+            data.status != null)
+          StatusBadge(
+            label: statusLabel,
+            status: data.status!,
+            solid: true,
+            icon: _statusIcon(data.status),
+          )
+        else if (statusLabel != null && statusLabel.isNotEmpty)
           Text(
             statusLabel.toUpperCase(),
             semanticsLabel: statusLabel,
@@ -113,18 +132,21 @@ class MapPostPreview extends StatelessWidget {
             style: theme.textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.w700,
               letterSpacing: 0.2,
-              color: data.status == null
-                  ? scheme.onSurfaceVariant
-                  : colors.tone(data.status!).onTint,
+              color: scheme.onSurfaceVariant,
             ),
           ),
         Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.xxs),
+          padding: const EdgeInsets.only(top: AppSpacing.xs),
           child: Text(
             data.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleMedium?.copyWith(fontSize: 18),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontFamily: AppTheme.displayFamily,
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              height: 1.15,
+            ),
           ),
         ),
         if (meta.isNotEmpty)
@@ -153,11 +175,14 @@ class MapPostPreview extends StatelessWidget {
             children: stats,
           ),
         ],
-        const SizedBox(height: AppSpacing.sm),
-        FilledButton(
-          onPressed: onOpen,
-          style: AppButtonStyles.compact(context),
-          child: Text(openLabel),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: onOpen,
+            style: _openButtonStyle(theme),
+            child: Text(openLabel),
+          ),
         ),
       ],
     );
@@ -168,34 +193,41 @@ class MapPostPreview extends StatelessWidget {
       ),
       child: Material(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(AppRadii.preview),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.preview),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onOpen,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: PreviewCard.height),
-            // The text sets the card's height; the photo fills its left side.
+            // The text sets the card's height; the inset photo fills its left
+            // side.
             child: Stack(
               children: [
                 Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
+                  left: _inset,
+                  top: _inset,
+                  bottom: _inset,
                   width: _photoWidth,
-                  child: photoUrl == null || photoUrl.isEmpty
-                      ? fallback
-                      : AppRemoteImage(
-                          photoUrl,
-                          width: _photoWidth,
-                          height: PreviewCard.height,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => fallback,
-                        ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.mattedPhoto),
+                    child: photoUrl == null || photoUrl.isEmpty
+                        ? fallback
+                        : AppRemoteImage(
+                            photoUrl,
+                            width: _photoWidth,
+                            height: PreviewCard.height,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => fallback,
+                          ),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
-                    _photoWidth + 14,
-                    AppSpacing.md,
+                    _inset + _photoWidth + AppSpacing.md,
+                    14,
                     14,
                     AppSpacing.md,
                   ),
@@ -208,6 +240,22 @@ class MapPostPreview extends StatelessWidget {
       ),
     );
   }
+
+  /// Full width, 44 high, ink (the theme's primary) with Nunito 800 15.
+  static ButtonStyle _openButtonStyle(ThemeData theme) => ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 18),
+        ),
+        textStyle: WidgetStatePropertyAll(
+          theme.textTheme.labelLarge?.copyWith(
+            fontFamily: AppTheme.displayFamily,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      );
 }
 
 class _Stat extends StatelessWidget {
@@ -227,7 +275,11 @@ class _Stat extends StatelessWidget {
         Icon(icon, size: 18, color: color, semanticLabel: label),
         const SizedBox(width: AppSpacing.xs),
         DefaultTextStyle.merge(
-          style: theme.textTheme.labelLarge?.copyWith(color: color),
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontFamily: AppTheme.displayFamily,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
           child: count,
         ),
       ]),

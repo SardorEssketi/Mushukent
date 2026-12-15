@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_design_tokens.dart';
+import '../theme/app_theme.dart';
+import 'cat_head.dart';
+import 'ear_pin.dart';
 
 /// Reusable pieces of design direction B. Photos are passed in as widgets so
 /// each feature keeps using its own image loader.
@@ -273,12 +276,18 @@ class AlertRow extends StatelessWidget {
   }
 }
 
-/// Round photo pin for the map: 44 with a white ring; a status ring for
-/// lost and needs-help; the selected pin grows to 64 with a stem.
+/// Round photo pin for the map with the brand's cat ears: 44 across with a
+/// ring in the status colour (lost red, help amber with a thin dark outline so
+/// it reads on light tiles, home green); an ordinary cat pin has a white ring
+/// and soft inner ears. The selected pin grows to 64 and stands on a stem.
+///
+/// The pin is rendered once into a cached picture ([EarPinImage]); the photo
+/// comes through the same loader and decode size as `AppRemoteImage`.
 class PhotoPin extends StatelessWidget {
   const PhotoPin({
     super.key,
-    required this.photo,
+    this.photoUrl,
+    this.icon,
     this.status,
     this.selected = false,
   });
@@ -287,82 +296,102 @@ class PhotoPin extends StatelessWidget {
   static const selectedSize = 64.0;
   static const stemHeight = 12.0;
 
-  /// The photo, or a placeholder icon when the publication has none.
-  final Widget photo;
+  /// How far a selected pin reaches above the point its stem stands on.
+  static final selectedReach = selectedSize +
+      stemHeight +
+      CatHeadGeometry.earRise(selectedSize);
+
+  /// The photo of the publication; without one (or if it fails) [icon].
+  final String? photoUrl;
+  final IconData? icon;
   final AppStatus? status;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    // A selected pin without a status gets an ink ring and stem: white would be
-    // lost on the light map tiles.
+    final scheme = Theme.of(context).colorScheme;
+    // Pins sit on the light map tiles in both themes. A selected pin without
+    // a status gets an ink ring and stem: white would be lost on the tiles.
     final ring = status != null
         ? colors.tone(status!).solid
         : (selected ? AppPalette.ink : Colors.white);
     final diameter = selected ? selectedSize : size;
-    final circle = Container(
-      width: diameter,
-      height: diameter,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: selected && status != null
-                ? ring.withValues(alpha: 0.35)
-                : const Color(0x2E000000),
-            blurRadius: selected ? 14 : 8,
-            offset: Offset(0, selected ? 4 : 2),
-          ),
-        ],
+    final pin = RepaintBoundary(
+      child: EarPinImage(
+        diameter: diameter,
+        photoUrl: photoUrl,
+        colors: EarPinColors(
+          ring: ring,
+          fill: scheme.surfaceContainer,
+          // Amber alone is 1.8:1 on light tiles; the outline gives it 3:1.
+          outline: status == AppStatus.help ? AppPalette.helpText : null,
+          innerEar: status == null && !selected ? _innerEar : null,
+        ),
+        fallback: icon == null
+            ? null
+            : Center(
+                child: Icon(
+                  icon,
+                  size: selected ? 28 : 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
       ),
-      // The ring is painted over the photo, so the photo fills the circle.
-      foregroundDecoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: ring, width: selected ? 4 : 3),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: photo,
     );
-    if (!selected) return circle;
+    if (!selected) return pin;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        circle,
+        pin,
         Container(width: 4, height: stemHeight, color: ring),
       ],
     );
   }
+
+  static const _innerEar = Color(0xFFF7B9A6);
 }
 
-/// Cluster of publications on the map: a black circle with a white count.
+/// Cluster of publications on the map: an ink head with ears and a white
+/// outline, the count in Nunito.
 class ClusterPin extends StatelessWidget {
-  const ClusterPin({super.key, required this.label, this.size = 44});
+  const ClusterPin({super.key, required this.label, this.size = defaultSize});
+
+  static const defaultSize = 44.0;
 
   final String label;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: AppPalette.ink,
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 3),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        textScaler: TextScaler.noScaling,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          height: 1,
-          color: Colors.white,
+    final rise = CatHeadGeometry.earRise(size);
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: const EarDiskPainter(
+          color: AppPalette.ink,
+          outline: Colors.white,
+          outlineWidth: 2.5,
+        ),
+        child: SizedBox(
+          width: size,
+          height: size + rise,
+          child: Padding(
+            padding: EdgeInsets.only(top: rise),
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                textScaler: TextScaler.noScaling,
+                style: const TextStyle(
+                  fontFamily: AppTheme.displayFamily,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                  height: 1,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -398,8 +427,10 @@ class PlaceDot extends StatelessWidget {
   }
 }
 
-/// The floating preview card over the map: photo on the left, a status line,
-/// the name, a muted line, and one compact action.
+/// The floating preview card over the map: a rounded 24 card with the photo
+/// inset on the left (radius 18), a straight solid status badge, the name in
+/// Nunito, a muted line and one full-width ink action. Lost and help cards
+/// carry nothing playful.
 class PreviewCard extends StatelessWidget {
   const PreviewCard({
     super.key,
@@ -407,6 +438,7 @@ class PreviewCard extends StatelessWidget {
     this.photo,
     this.eyebrow,
     this.status,
+    this.statusIcon,
     this.subtitle,
     this.actionLabel,
     this.onAction,
@@ -416,13 +448,17 @@ class PreviewCard extends StatelessWidget {
 
   static const height = 132.0;
 
+  /// The inset photo's width, and its gap to the card's edge.
+  static const photoWidth = 128.0;
+  static const inset = 6.0;
+
   final Widget? photo;
 
-  /// Uppercase status line above the title ("ПОТЕРЯЛСЯ · 5 ДНЕЙ").
+  /// The status word ("Потерялся"). With [status] it is a solid badge;
+  /// without, a muted uppercase line.
   final String? eyebrow;
-
-  /// Colours the eyebrow; without it the eyebrow is muted.
   final AppStatus? status;
+  final IconData? statusIcon;
   final String title;
   final String? subtitle;
   final String? actionLabel;
@@ -437,8 +473,6 @@ class PreviewCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final colors = AppColors.of(context);
-    final eyebrowColor =
-        status == null ? scheme.onSurfaceVariant : colors.tone(status!).onTint;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.preview),
@@ -446,7 +480,10 @@ class PreviewCard extends StatelessWidget {
       ),
       child: Material(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(AppRadii.preview),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.preview),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -456,14 +493,29 @@ class PreviewCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (photo != null) SizedBox(width: 124, child: photo),
+                  if (photo != null)
+                    Padding(
+                      padding: const EdgeInsets.all(inset),
+                      child: ClipRRect(
+                        borderRadius:
+                            BorderRadius.circular(AppRadii.mattedPhoto),
+                        child: SizedBox(width: photoWidth, child: photo),
+                      ),
+                    ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                      padding: const EdgeInsets.fromLTRB(8, 14, 14, 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (eyebrow != null)
+                          if (eyebrow != null && status != null)
+                            StatusBadge(
+                              label: eyebrow!,
+                              status: status!,
+                              solid: true,
+                              icon: statusIcon,
+                            )
+                          else if (eyebrow != null)
                             Text(
                               eyebrow!.toUpperCase(),
                               semanticsLabel: eyebrow,
@@ -472,17 +524,21 @@ class PreviewCard extends StatelessWidget {
                               style: theme.textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.2,
-                                color: eyebrowColor,
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                           Padding(
-                            padding: const EdgeInsets.only(top: 2),
+                            padding: const EdgeInsets.only(top: 6),
                             child: Text(
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium
-                                  ?.copyWith(fontSize: 18),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontFamily: AppTheme.displayFamily,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                height: 1.15,
+                              ),
                             ),
                           ),
                           if (subtitle != null)
@@ -496,10 +552,13 @@ class PreviewCard extends StatelessWidget {
                           if (actionLabel != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
-                              child: FilledButton(
-                                onPressed: onAction,
-                                style: AppButtonStyles.compact(context),
-                                child: Text(actionLabel!),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: FilledButton(
+                                  onPressed: onAction,
+                                  style: AppButtonStyles.small(context),
+                                  child: Text(actionLabel!),
+                                ),
                               ),
                             ),
                         ],

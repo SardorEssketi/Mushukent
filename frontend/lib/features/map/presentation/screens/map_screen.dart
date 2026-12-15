@@ -619,7 +619,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
     // with its stem, a place is a dot around it.
     final above = place
         ? _selectedPlaceDotRadius
-        : PhotoPin.selectedSize + PhotoPin.stemHeight;
+        : PhotoPin.selectedReach;
     final below = place ? _selectedPlaceDotRadius : 0.0;
     final side = math.min(PhotoPin.selectedSize / 2 + gap, size.width / 2);
     final top = MediaQuery.paddingOf(context).top +
@@ -803,6 +803,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
       final spec = MapMarkerSpec(
         id: cat.id,
         point: LatLng(location.latitude, location.longitude),
+        height: MapMarkerVisual.publicationBoxHeight,
         child: ValueListenableBuilder<bool>(
           valueListenable: _markerSelection.listenableFor(key),
           builder: (context, selected, _) => MapMarkerVisual(
@@ -853,6 +854,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
         lostPetSpecs.add(
           MapMarkerSpec(
             id: visiblePet.id,
+            height: MapMarkerVisual.publicationBoxHeight,
             point: LatLng(
               visiblePet.lastSeenLocation.latitude,
               visiblePet.lastSeenLocation.longitude,
@@ -1022,6 +1024,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
                               label: _layerLabel(layer, strings),
                               selected: selectedLayers.contains(layer),
                               dotColor: _layerDotColor(layer, context),
+                              icon: layer == _MapLayer.observations
+                                  ? Icons.pets
+                                  : null,
                               onChanged: (value) => _setLayers(value
                                   ? {...selectedLayers, layer}
                                   : selectedLayers.difference({layer})),

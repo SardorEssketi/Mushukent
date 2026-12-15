@@ -4,7 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
-import '../../../../core/widgets/app_remote_image.dart';
+import '../../../../core/widgets/cat_head.dart';
 
 enum MapMarkerVisualKind {
   observations,
@@ -43,9 +43,11 @@ IconData mapVisualIcon(MapMarkerVisualKind kind) => switch (kind) {
       MapMarkerVisualKind.shelter => Icons.home_outlined,
     };
 
-/// One marker. A publication is a round photo pin (the photo the marker
-/// already carries, or the kind's icon); a place is a quiet grey dot. The tap
-/// target is the whole marker box, whatever the size of the graphic.
+/// One marker. A publication is a round photo pin with cat ears (the photo
+/// the marker already carries, or the kind's icon); a place is a quiet grey
+/// dot. The tap target is the whole marker box, whatever the size of the
+/// graphic: 52 wide, and [publicationBoxHeight] high for a publication so the
+/// ears are inside it while the circle stays centred on the point.
 class MapMarkerVisual extends StatelessWidget {
   const MapMarkerVisual({
     super.key,
@@ -56,6 +58,10 @@ class MapMarkerVisual extends StatelessWidget {
     this.photoUrl,
   });
 
+  /// The marker box of a publication pin or cluster: the circle is centred,
+  /// the ears rise into the top.
+  static const publicationBoxHeight = 64.0;
+
   final MapMarkerVisualKind kind;
   final String label;
   final VoidCallback onTap;
@@ -63,27 +69,6 @@ class MapMarkerVisual extends StatelessWidget {
 
   /// Photo of a publication pin, when the marker data has one.
   final String? photoUrl;
-
-  Widget _photo(BuildContext context) {
-    final placeholder = Center(
-      child: Icon(
-        mapVisualIcon(kind),
-        size: selected ? 28 : 20,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    );
-    final url = photoUrl?.trim();
-    if (url == null || url.isEmpty) return placeholder;
-    // Decoded for the pin, not at full size.
-    final side = selected ? PhotoPin.selectedSize : PhotoPin.size;
-    return AppRemoteImage(
-      url,
-      width: side,
-      height: side,
-      fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => placeholder,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,12 +82,14 @@ class MapMarkerVisual extends StatelessWidget {
     } else {
       final pin = PhotoPin(
         key: const ValueKey('map-marker-graphic'),
-        photo: _photo(context),
+        photoUrl: photoUrl,
+        icon: mapVisualIcon(kind),
         status: mapVisualStatus(kind),
         selected: selected,
       );
       // The selected pin is larger than the marker box and stands on its
-      // stem, whose tip marks the place.
+      // stem, whose tip marks the place. Otherwise the circle is centred on
+      // the place, with room below as high as the ears above.
       graphic = selected
           ? SizedBox.shrink(
               child: OverflowBox(
@@ -114,7 +101,12 @@ class MapMarkerVisual extends StatelessWidget {
                 child: pin,
               ),
             )
-          : pin;
+          : Padding(
+              padding: EdgeInsets.only(
+                bottom: CatHeadGeometry.earRise(PhotoPin.size),
+              ),
+              child: pin,
+            );
     }
     return Semantics(
       button: true,
@@ -133,9 +125,10 @@ class MapMarkerVisual extends StatelessWidget {
   }
 }
 
-/// Several markers of one kind. Publications are a black circle with a white
-/// count, with a status dot for lost pets and cats that need help; places are
-/// a larger grey dot with the count, so they stay behind the cats.
+/// Several markers of one kind. Publications are an ink head with ears and a
+/// white Nunito count, with a status dot for lost pets and cats that need
+/// help; places are a larger grey dot with the count, so they stay behind the
+/// cats.
 class MapClusterVisual extends StatelessWidget {
   const MapClusterVisual({
     super.key,
@@ -183,26 +176,31 @@ class MapClusterVisual extends StatelessWidget {
         ),
       );
     } else {
-      graphic = Stack(
-        key: const ValueKey('map-cluster-graphic'),
-        clipBehavior: Clip.none,
-        children: [
-          ClusterPin(label: '$count'),
-          if (status != null)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
-                  color: colors.tone(status).solid,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
+      final rise = CatHeadGeometry.earRise(ClusterPin.defaultSize);
+      graphic = Padding(
+        // The circle is centred on the cluster's point.
+        padding: EdgeInsets.only(bottom: rise),
+        child: Stack(
+          key: const ValueKey('map-cluster-graphic'),
+          clipBehavior: Clip.none,
+          children: [
+            ClusterPin(label: '$count'),
+            if (status != null)
+              Positioned(
+                top: rise - 2,
+                right: -2,
+                child: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: colors.tone(status).solid,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     }
     return Semantics(
@@ -230,23 +228,15 @@ Marker mapChosenPointMarker(LatLng point, MapMarkerVisualKind kind) {
   return Marker(
     point: point,
     width: PhotoPin.selectedSize,
-    height: PhotoPin.selectedSize + PhotoPin.stemHeight,
+    height: PhotoPin.selectedReach,
     // The box sits above the point, so its bottom centre (the tip) is on it.
     alignment: Alignment.topCenter,
     child: IgnorePointer(
-      child: Builder(
-        builder: (context) => PhotoPin(
-          key: const ValueKey('chosen-point-pin'),
-          status: mapVisualStatus(kind),
-          selected: true,
-          photo: Center(
-            child: Icon(
-              mapVisualIcon(kind),
-              size: 28,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
+      child: PhotoPin(
+        key: const ValueKey('chosen-point-pin'),
+        status: mapVisualStatus(kind),
+        selected: true,
+        icon: mapVisualIcon(kind),
       ),
     ),
   );
