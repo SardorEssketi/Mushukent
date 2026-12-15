@@ -128,20 +128,23 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                 _ => false,
               };
           final activityAvailable = listable && !refused;
-          final summary = ProfileSummaryCard(
-            name: profile.name ?? strings.unnamedUser,
-            strings: strings,
-            avatarUrl: profile.avatarUrl,
-            bio: profile.bio,
-            observationCount: profile.observationCount,
-            likesReceived: profile.totalLikesReceived,
-            commentCount: profile.commentCount,
-            onObservationsTap: activityAvailable
-                ? () => context.push('/users/${profile.id}/observations')
-                : null,
-            onCommentsTap: activityAvailable
-                ? () => context.push('/users/${profile.id}/comments')
-                : null,
+          // The same oat board as the own profile, without stickers.
+          final summary = ProfileHeaderBoard(
+            child: ProfileSummaryCard(
+              name: profile.name ?? strings.unnamedUser,
+              strings: strings,
+              avatarUrl: profile.avatarUrl,
+              bio: profile.bio,
+              observationCount: profile.observationCount,
+              likesReceived: profile.totalLikesReceived,
+              commentCount: profile.commentCount,
+              onObservationsTap: activityAvailable
+                  ? () => context.push('/users/${profile.id}/observations')
+                  : null,
+              onCommentsTap: activityAvailable
+                  ? () => context.push('/users/${profile.id}/comments')
+                  : null,
+            ),
           );
           Widget notice(IconData icon, String text, {Widget? action}) =>
               AppCard(

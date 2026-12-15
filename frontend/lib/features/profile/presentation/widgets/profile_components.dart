@@ -3,9 +3,56 @@ import 'package:flutter/material.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_remote_image.dart';
+import '../../../../core/widgets/sticker.dart';
 
-/// The top of a profile (design B): the avatar with the counts next to it,
-/// then the name and the bio. Contacts (email, phone, Telegram) are not shown
+/// The oat board under the top of a profile («Соседи»): radius 24, with up
+/// to two stickers on its top edge (chrome only: the own profile). The
+/// stickers rise 16 px above the board, so leave that much room above it.
+class ProfileHeaderBoard extends StatelessWidget {
+  const ProfileHeaderBoard({
+    super.key,
+    required this.child,
+    this.stickers = false,
+  });
+
+  final Widget child;
+  final bool stickers;
+
+  @override
+  Widget build(BuildContext context) {
+    final board = DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadii.preview),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg, 18, AppSpacing.lg, AppSpacing.lg),
+        child: child,
+      ),
+    );
+    if (!stickers) return board;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        board,
+        const Positioned(
+          top: -16,
+          right: 58,
+          child: Sticker(StickerKind.paw, size: 34, angle: -8),
+        ),
+        const Positioned(
+          top: -14,
+          right: 18,
+          child: Sticker(StickerKind.heart, size: 32, angle: 8),
+        ),
+      ],
+    );
+  }
+}
+
+/// The top of a profile («Соседи»): the round avatar, the name (Nunito) with
+/// the counts under it, then the bio. Contacts (email, phone, Telegram) are not shown
 /// here; the owner sees them in Edit profile and Settings.
 class ProfileSummaryCard extends StatelessWidget {
   const ProfileSummaryCard({
@@ -63,6 +110,15 @@ class ProfileSummaryCard extends StatelessWidget {
       ),
     ];
 
+    // The round avatar with a mat-coloured ring.
+    final avatar = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.of(context).mat, width: 3),
+      ),
+      child: ProfileAvatar(name: name, avatarUrl: avatarUrl),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,37 +126,46 @@ class ProfileSummaryCard extends StatelessWidget {
         Row(
           children: [
             onAvatarTap == null
-                ? ProfileAvatar(name: name, avatarUrl: avatarUrl)
+                ? avatar
                 : _EditableAvatar(
                     label: strings.changePhoto,
                     busy: avatarBusy,
                     onTap: onAvatarTap!,
-                    child: ProfileAvatar(name: name, avatarUrl: avatarUrl),
+                    child: avatar,
                   ),
             const SizedBox(width: AppSpacing.lg),
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final stat in stats)
-                    // A long word («комментариев») gets a wider column than
-                    // a short one («пост»), so every label keeps one line
-                    // at full size on a 360 px phone.
-                    Expanded(flex: stat.flex, child: stat),
+                  Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final stat in stats)
+                        // A long word («комментариев») gets a wider column
+                        // than a short one («пост»), so every label keeps
+                        // one line on a 360 px phone.
+                        Expanded(flex: stat.flex, child: stat),
+                    ],
+                  ),
                 ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleMedium,
-        ),
         if (description != null && description.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xxs),
+          const SizedBox(height: AppSpacing.md),
           Text(
             description,
             maxLines: 3,
@@ -180,15 +245,16 @@ class _EditableAvatar extends StatelessWidget {
                 bottom: -2,
                 child: IgnorePointer(
                   child: Container(
-                    width: 28,
-                    height: 28,
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
                       color: colors.primary,
                       shape: BoxShape.circle,
-                      border: Border.all(color: colors.surface, width: 2),
+                      border: Border.all(
+                          color: colors.surfaceContainer, width: 3),
                     ),
                     child: Icon(Icons.photo_camera_outlined,
-                        size: 14, color: colors.onPrimary),
+                        size: 15, color: colors.onPrimary),
                   ),
                 ),
               ),
@@ -223,7 +289,7 @@ class ProfileAvatar extends StatelessWidget {
     final initials = parts.take(2).map((part) => part[0]).join().toUpperCase();
     final fallback = CircleAvatar(
       radius: size / 2,
-      backgroundColor: colors.surfaceContainer,
+      backgroundColor: AppColors.of(context).activePill,
       child: Text(
         initials.isEmpty ? 'MU' : initials,
         style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -282,16 +348,22 @@ class _ProfileStat extends StatelessWidget {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             value == null ? '–' : '$value',
             maxLines: 1,
-            style: theme.textTheme.titleLarge,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              height: 1.15,
+            ),
           ),
           // One line always: with a large system font the word shrinks to
           // the column instead of wrapping or breaking.
           FittedBox(
             fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(
               label,
               maxLines: 1,
@@ -335,24 +407,35 @@ class ProfileSectionHeading extends StatelessWidget {
       );
 }
 
-/// A hairline list of [ProfileActionRow]s: a line above the first row and
-/// between the rows, no card around them.
+/// A grouped menu of [ProfileActionRow]s («Соседи»): one white mat card,
+/// radius 22, with hairlines between the rows.
 class ProfileLinkList extends StatelessWidget {
   const ProfileLinkList({super.key, required this.children});
 
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final line = Theme.of(context).colorScheme.outlineVariant;
+    return Material(
+      color: AppColors.of(context).mat,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.mattedCard),
+        side: BorderSide(color: line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final child in children) ...[
-            const Divider(height: 1),
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) Divider(height: 1, thickness: 1, color: line),
             child,
           ],
         ],
-      );
+      ),
+    );
+  }
 }
 
 class ProfileActionRow extends StatelessWidget {
@@ -424,8 +507,9 @@ class ProfileActionRow extends StatelessWidget {
   }
 }
 
-/// One publication in a profile photo grid: its photo cropped to a square,
-/// or, without a photo, a neutral tile with an icon and the title.
+/// One publication in a profile photo grid («Соседи»): its photo cropped to
+/// a square on a white mat (radius 18, photo 15), or, without a photo, a
+/// neutral tile with an icon and the title. Nothing playful is drawn on it.
 class ProfilePublicationTile extends StatelessWidget {
   const ProfilePublicationTile({
     super.key,
@@ -473,35 +557,52 @@ class ProfilePublicationTile extends StatelessWidget {
       button: true,
       label: title,
       excludeSemantics: true,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (url == null || url.isEmpty)
-            placeholder
-          else
-            AppRemoteImage(
-              url,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => placeholder,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.of(context).mat,
+          borderRadius: BorderRadius.circular(AppRadii.mattedPhoto),
+          border: Border.all(color: colors.outlineVariant),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: ClipRRect(
+            borderRadius:
+                BorderRadius.circular(ProfilePublicationGrid.photoRadius),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (url == null || url.isEmpty)
+                  placeholder
+                else
+                  AppRemoteImage(
+                    url,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => placeholder,
+                  ),
+                Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(onTap: onTap),
+                ),
+              ],
             ),
-          Material(
-            type: MaterialType.transparency,
-            child: InkWell(onTap: onTap),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// The profile photo grid: three columns of square tiles with 2 px gaps. It
-/// lays out all of its tiles and does not scroll on its own (the page does),
-/// so pass a short list.
+/// The profile photo grid: three columns of square matted tiles with 8 px
+/// gaps. It lays out all of its tiles and does not scroll on its own (the
+/// page does), so pass a short list.
 class ProfilePublicationGrid extends StatelessWidget {
   const ProfilePublicationGrid({super.key, required this.children});
 
   static const columns = 3;
-  static const gap = 2.0;
+  static const gap = 8.0;
+
+  /// The photo inside the 3 px mat of a radius 18 tile.
+  static const photoRadius = 15.0;
 
   final List<Widget> children;
 

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../screens/my_activity_screen.dart';
 import '../screens/user_activity_screen.dart';
 import 'profile_components.dart';
@@ -33,6 +34,9 @@ enum ProfilePublicationType {
         lostPets => strings.noLostPetsYet,
         rehoming => strings.noAdoptionPostsYet,
       };
+
+  /// Lost-pet and help lists get the quiet empty note: no mascot.
+  bool get playful => this == cats || this == rehoming;
 
   IconData get icon => switch (this) {
         cats => Icons.pets_outlined,
@@ -152,7 +156,13 @@ final profilePublicationsProvider = FutureProvider.autoDispose
   }
 });
 
-/// A user's publications on a profile (design B): one tab per type,
+/// The side padding of the tab pills and the grid.
+const _side = AppSpacing.screen;
+
+/// The air on each side of a tab pill's label.
+const _pillPadding = 14.0;
+
+/// A user's publications on a profile («Соседи»): one pill tab per type,
 /// with its count once loaded, over a three-column photo grid. The grid shows the newest
 /// few; "See all" opens the full list (Your activities on the own profile).
 class ProfilePublicationTabs extends ConsumerStatefulWidget {
@@ -222,26 +232,6 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
     ref.invalidate(profilePublicationsProvider(_query(type)));
   }
 
-  /// Whether the tabs fit side by side in [width]; otherwise they scroll.
-  bool _fits(BuildContext context, List<String> labels, double width) {
-    final style = Theme.of(context).tabBarTheme.labelStyle ??
-        Theme.of(context).textTheme.labelLarge;
-    final scaler = MediaQuery.textScalerOf(context);
-    var widest = 0.0;
-    for (final label in labels) {
-      final painter = TextPainter(
-        text: TextSpan(text: label, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      if (painter.width > widest) widest = painter.width;
-      painter.dispose();
-    }
-    // Equal-width tabs, each with the label and 8 px of air on both sides.
-    return (widest + 2 * AppSpacing.sm) * labels.length <= width;
-  }
-
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
@@ -265,42 +255,48 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LayoutBuilder(builder: (context, constraints) {
-          final fits = _fits(context, labels, constraints.maxWidth);
-          return TabBar(
-            controller: _tabs,
-            isScrollable: !fits,
-            tabAlignment: fits ? TabAlignment.fill : TabAlignment.start,
-            labelPadding: fits
-                ? EdgeInsets.zero
-                : const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            tabs: [
-              for (final (index, type) in widget.types.indexed)
-                Tab(
-                  key: ValueKey(
-                      'profile-publications-tab-${type.activityTab.query}'),
-                  height: AppSizes.touch,
-                  text: labels[index],
-                ),
-            ],
-          );
-        }),
+        // The tabs are pills («Соседи»): each as wide as its label, apricot
+        // behind the open one, no underline; they scroll when they do not
+        // fit. Styled here, not in the app's tab bar theme.
+        TabBar(
+          controller: _tabs,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          padding: const EdgeInsets.symmetric(horizontal: _side),
+          labelPadding:
+              const EdgeInsets.symmetric(horizontal: _pillPadding),
+          indicator: ShapeDecoration(
+            color: AppColors.of(context).activePill,
+            shape: const StadiumBorder(),
+          ),
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicatorPadding: const EdgeInsets.symmetric(vertical: 2),
+          dividerHeight: 0,
+          labelColor: colors.onSurface,
+          unselectedLabelColor: colors.onSurfaceVariant,
+          labelStyle: theme.textTheme.labelLarge
+              ?.copyWith(fontWeight: FontWeight.w800),
+          unselectedLabelStyle: theme.textTheme.labelLarge,
+          tabs: [
+            for (final (index, type) in widget.types.indexed)
+              Tab(
+                key: ValueKey(
+                    'profile-publications-tab-${type.activityTab.query}'),
+                height: AppSizes.touch,
+                text: labels[index],
+              ),
+          ],
+        ),
         pages[selected]!.when(
           skipLoadingOnRefresh: true,
           data: (page) {
             if (page.items.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screen,
-                  vertical: AppSpacing.xxl,
-                ),
-                child: Text(
-                  selected.emptyMessage(strings),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
+              // The header board already has the screen's stickers.
+              return AppEmptyState(
+                title: selected.emptyMessage(strings),
+                icon: selected.icon,
+                playful: selected.playful,
+                stickers: false,
               );
             }
             final shown = page.items
@@ -311,19 +307,22 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ProfilePublicationGrid(
-                  key: ValueKey(
-                      'profile-publications-grid-${selected.activityTab.query}'),
-                  children: [
-                    for (final item in shown)
-                      ProfilePublicationTile(
-                        key: ValueKey('profile-publication-${item.id}'),
-                        title: item.title ?? strings.unnamedCat,
-                        photoUrl: item.photoUrl,
-                        icon: selected.icon,
-                        onTap: () => context.push(item.route),
-                      ),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _side),
+                  child: ProfilePublicationGrid(
+                    key: ValueKey('profile-publications-grid-'
+                        '${selected.activityTab.query}'),
+                    children: [
+                      for (final item in shown)
+                        ProfilePublicationTile(
+                          key: ValueKey('profile-publication-${item.id}'),
+                          title: item.title ?? strings.unnamedCat,
+                          photoUrl: item.photoUrl,
+                          icon: selected.icon,
+                          onTap: () => context.push(item.route),
+                        ),
+                    ],
+                  ),
                 ),
                 if (more)
                   Padding(
@@ -347,12 +346,21 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
           },
           // A quiet row of empty tiles holds the place while the list loads.
           loading: () => ExcludeSemantics(
-            child: ProfilePublicationGrid(
-              key: const ValueKey('profile-publications-loading'),
-              children: [
-                for (var i = 0; i < ProfilePublicationGrid.columns; i++)
-                  ColoredBox(color: colors.surfaceContainer),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _side),
+              child: ProfilePublicationGrid(
+                key: const ValueKey('profile-publications-loading'),
+                children: [
+                  for (var i = 0; i < ProfilePublicationGrid.columns; i++)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainer,
+                        borderRadius:
+                            BorderRadius.circular(AppRadii.mattedPhoto),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
           error: (error, _) => Padding(
