@@ -39,7 +39,6 @@ CONTENT = {
         "qr_body": "Point your phone camera at the code to open the app on Google Play.",
         "qr_alt": "QR code: Mushukistan on Google Play",
         "board_label": "Example posts around the app's feed; demo data",
-        "board_note": "Example posts and the app's feed: demo data",
         "posts": {
             "lost": ("Ginger", "Red collar with a bell, answers to his name.", "Chilanzar",
                      "Very friendly, answers to his name. Red collar with a bell.",
@@ -59,7 +58,6 @@ CONTENT = {
             ("home", "Looking for a home", "A listing for a pet that needs a new home. Reply if you can take it in.", "/feed", "Browse listings"),
         ],
         "seen": "Last seen",
-        "statuses_note": "Example posts: demo data.",
         "how_title": "How it works",
         "how_sub": "One post, and the whole courtyard knows the cat.",
         "steps": [
@@ -72,7 +70,6 @@ CONTENT = {
             ("comment", "Malika commented on your post", "“Can I come and see Peach on Saturday?”", "Mon, Dec 14, 5:17 PM"),
             ("lost", "Lost pet nearby", "", "Mon, Dec 14, 6:02 PM"),
         ],
-        "how_note": "Examples: demo data.",
         "closing_title": "Who lives in your courtyard?",
         "closing_body": "Open the map in your browser. You don't need to install anything to start.",
         "map_action": "Open the map",
@@ -97,7 +94,6 @@ CONTENT = {
         "qr_body": "Наведите камеру телефона на код, чтобы открыть приложение в Google Play.",
         "qr_alt": "QR-код: Mushukistan в Google Play",
         "board_label": "Примеры объявлений вокруг ленты приложения; демонстрационные данные",
-        "board_note": "Примеры объявлений и лента приложения: демонстрационные данные",
         "posts": {
             "lost": ("Рыжик", "Красный ошейник с бубенчиком, отзывается на имя.", "Чиланзар",
                      "Очень ласковый, отзывается на имя. Красный ошейник с бубенчиком.",
@@ -117,7 +113,6 @@ CONTENT = {
             ("home", "Ищет дом", "Объявление о питомце, которому ищут дом. Откликнитесь, если готовы его взять.", "/feed", "Смотреть объявления"),
         ],
         "seen": "Где видели в последний раз",
-        "statuses_note": "Примеры объявлений: демонстрационные данные.",
         "how_title": "Как это работает",
         "how_sub": "Один пост — и о кошке знает весь двор.",
         "steps": [
@@ -130,7 +125,6 @@ CONTENT = {
             ("comment", "Малика: комментарий к вашей публикации", "«Можно приехать посмотреть Персика в субботу?»", "пн, 14 дек. 17:17"),
             ("lost", "Рядом пропал питомец", "", "пн, 14 дек. 18:02"),
         ],
-        "how_note": "Примеры: демонстрационные данные.",
         "closing_title": "Кто живёт в вашем дворе?",
         "closing_body": "Откройте карту в браузере. Чтобы начать, ничего устанавливать не нужно.",
         "map_action": "Открыть карту",
@@ -155,7 +149,6 @@ CONTENT = {
         "qr_body": "Ilovani Google Play doʻkonida ochish uchun telefon kamerasini kodga qarating.",
         "qr_alt": "QR-kod: Google Play doʻkonidagi Mushukistan",
         "board_label": "Ilova tasmasi atrofidagi eʼlon misollari; namunaviy maʼlumotlar",
-        "board_note": "Eʼlon misollari va ilova tasmasi: namunaviy maʼlumotlar",
         "posts": {
             "lost": ("Malla", "Qoʻngʻiroqchali qizil boʻyinbogʻi bor, ismini aytsangiz keladi.", "Chilonzor",
                      "Juda erkatoy, ismini aytsangiz keladi. Qoʻngʻiroqchali qizil boʻyinbogʻi bor.",
@@ -175,7 +168,6 @@ CONTENT = {
             ("home", "Uy izlayapti", "Yangi uy izlayotgan jonivor haqidagi eʼlon. Uni olishga tayyor boʻlsangiz, javob yozing.", "/feed", "Eʼlonlarni koʻrish"),
         ],
         "seen": "Oxirgi marta koʻrilgan joy",
-        "statuses_note": "Eʼlon misollari: namunaviy maʼlumotlar.",
         "how_title": "Bu qanday ishlaydi",
         "how_sub": "Bitta post — va mushuk haqida butun hovli biladi.",
         "steps": [
@@ -188,7 +180,6 @@ CONTENT = {
             ("comment", "Malika postingizga izoh yozdi", "«Shanba kuni Shaftolini koʻrgani borsam boʻladimi?»", "Du, 14-dek. 17:17"),
             ("lost", "Yaqinda jonivor yoʻqoldi", "", "Du, 14-dek. 18:02"),
         ],
-        "how_note": "Misollar: namunaviy maʼlumotlar.",
         "closing_title": "Hovlingizda kim yashaydi?",
         "closing_body": "Xaritani brauzerda oching. Boshlash uchun hech narsa oʻrnatish shart emas.",
         "map_action": "Xaritani ochish",
@@ -360,8 +351,7 @@ def board(c: dict, assets: dict, lang: str) -> str:
     return (f'<div class="board" role="group" aria-label="{e(c["board_label"])}">'
             f'<img class="peek" src="{assets["mascot"]}" width="314" height="360" alt="" loading="eager" decoding="async">'
             f'<div class="phone phone-hero">{picture(assets["screens"][lang]["feed"], c["screens"]["feed"], "(max-width: 860px) 192px, 232px", eager=True)}</div>'
-            f'{"".join(cards)}{sticker("paw", "board")}'
-            f'<p class="board-note">{e(c["board_note"])}</p></div>')
+            f'{"".join(cards)}{sticker("paw", "board")}</div>')
 
 
 def statuses(c: dict, assets: dict) -> str:
@@ -439,8 +429,8 @@ def page(lang: str, c: dict, assets: dict) -> str:
     <div class="header-actions"><div class="language" role="group" aria-label="{e(c['language'])}">{links}</div><button class="theme-toggle" type="button" aria-pressed="false" aria-label="{e(c['theme'])}" title="{e(c['theme'])}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5v2m0 15v2m9.5-9.5h-2m-15 0h-2m16.22-6.72-1.42 1.42M6.7 17.3l-1.42 1.42m13.44 0-1.42-1.42M6.7 6.7 5.28 5.28M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><a class="button button-small header-cta header-open" href="/feed" aria-label="{e(c['open'])}">{e(c['open_short'])}</a><button class="menu-toggle" type="button" aria-label="{e(c['menu'])}" data-open-label="{e(c['menu'])}" data-close-label="{e(c['close_menu'])}" aria-expanded="false" aria-controls="mobile-nav"><span></span><span></span></button></div>
   </div><nav id="mobile-nav" class="mobile-nav container" aria-label="{e(c['navigation'])}" hidden>{anchors}<div class="mobile-languages" role="group" aria-label="{e(c['language'])}">{links}</div>{app_choices(c)}</nav></header>
   <main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy"><p class="eyebrow">{sticker("paw", "eyebrow")}{e(c['eyebrow'])}</p><h1>{e(before)}<em>{e(highlight)}</em>{e(after)}</h1><p class="hero-intro">{e(c['intro'])}</p><div class="hero-actions">{app_choices(c)}</div><div class="hero-qr"><span class="qr-plate">{qr}</span><p><b>{e(c['qr_title'])}</b>{e(c['qr_body'])}</p></div></div>{board(c, assets, lang)}</div></section>
-  <section id="statuses" class="statuses band" aria-labelledby="statuses-title"><div class="container"><div class="section-head">{sticker("pin", "head")}<h2 id="statuses-title">{e(c['statuses_title'])}</h2></div><p class="section-sub">{e(c['statuses_sub'])}</p><ul class="status-grid">{statuses(c, assets)}</ul><p class="demo-note">{e(c['statuses_note'])}</p></div></section>
-  <section id="how" class="how section" aria-labelledby="how-title"><div class="container"><div class="section-head">{sticker("bubble", "head")}<h2 id="how-title">{e(c['how_title'])}</h2></div><p class="section-sub">{e(c['how_sub'])}</p><ol class="steps">{steps(c, assets, lang)}</ol><p class="demo-note">{e(c['how_note'])}</p></div></section>
+  <section id="statuses" class="statuses band" aria-labelledby="statuses-title"><div class="container"><div class="section-head">{sticker("pin", "head")}<h2 id="statuses-title">{e(c['statuses_title'])}</h2></div><p class="section-sub">{e(c['statuses_sub'])}</p><ul class="status-grid">{statuses(c, assets)}</ul></div></section>
+  <section id="how" class="how section" aria-labelledby="how-title"><div class="container"><div class="section-head">{sticker("bubble", "head")}<h2 id="how-title">{e(c['how_title'])}</h2></div><p class="section-sub">{e(c['how_sub'])}</p><ol class="steps">{steps(c, assets, lang)}</ol></div></section>
   <section id="get" class="final-cta" aria-labelledby="closing-title"><div class="container cta-grid"><div class="cta-copy"><h2 id="closing-title">{e(c['closing_title'])}</h2><p>{e(c['closing_body'])}</p><a class="button button-light" href="/map">{icon("map")}{e(c['map_action'])}</a></div><div class="get-card"><svg class="get-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="{CAT_HEAD}"/></svg><h3>{e(c['card_title'])}</h3><div class="get-row"><span class="qr-plate">{qr}</span><p>{e(c['card_body'])}</p></div><a class="button button-ink" href="{PLAY_URL}">{icon("download")}{e(c['play'])}</a></div></div></section></main>
   <footer class="site-footer"><div class="container footer-top"><div><a class="brand" href="{path}"><span>Mushukistan<span class="brand-dot" aria-hidden="true">.</span></span></a><p>{e(c['footer_tag'])}</p><div class="footer-languages" role="group" aria-label="{e(c['language'])}">{links}</div></div><nav aria-label="{e(c['navigation'])}"><a href="{path}">{e(c['home'])}</a><a href="/feed">{e(c['app'])}</a><a href="/map">{e(c['map'])}</a><a href="/privacy">{e(c['privacy'])}</a><a href="/legal/terms">{e(c['terms'])}</a><a href="/delete-account">{e(c['deletion'])}</a><a href="mailto:sardor.datascience@gmail.com">{e(c['contact'])}</a></nav></div><div class="container footer-bottom"><span>© Mushukistan</span><span>{e(c['country'])}</span></div></footer>
 </body></html>'''

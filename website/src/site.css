@@ -120,7 +120,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset
 @keyframes drift{0%,100%{translate:0 0}50%{translate:0 -6px}}
 .sticker-home-card{top:-24px;right:-14px;width:44px;height:44px;rotate:8deg}
 .sticker-board{top:40px;left:44px;width:44px;height:44px;rotate:12deg}
-.board-note{position:absolute;bottom:18px;left:32px;max-width:calc(100% - 250px);margin:0;color:var(--muted);font-size:12px;line-height:1.3}
 
 /* Sections: paper, an oat band, paper, then the dark closing band. */
 .band{padding:84px 0 92px;background:var(--oat)}
@@ -128,7 +127,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset
 .section-head{display:flex;align-items:center;gap:14px;margin-bottom:12px}
 .sticker-head{position:static;width:40px;height:40px;flex:none;rotate:-6deg}
 .section-sub{max-width:620px;margin:0 0 36px;color:var(--muted);font-size:18px}
-.demo-note{margin:14px 0 0;color:var(--muted);font-size:13px}
 
 /* Who needs help right now: the lost post is the large one. */
 .status-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}
@@ -258,7 +256,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset
   .pc-help{top:34px;right:6px}
   .pc-home{top:356px;right:8px}
   .sticker-board{top:22px;left:16px}
-  .board-note{bottom:14px;left:20px;max-width:calc(100% - 190px)}
   .band,.section{padding:56px 0 60px}
   .final-cta{padding:56px 0 60px}
   .section-head{align-items:flex-start}

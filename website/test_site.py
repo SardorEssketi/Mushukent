@@ -60,7 +60,7 @@ class SiteBuildTest(unittest.TestCase):
                 self.assertEqual(len(parsed.all("h2")), 3)
                 text = " ".join(parsed.text)
                 self.assertIn("".join(content["hero"]), "".join(parsed.text))
-                for key in ("intro", "statuses_title", "how_title", "closing_title", "card_body", "board_note"):
+                for key in ("intro", "statuses_title", "how_title", "closing_title", "card_body"):
                     self.assertIn(content[key], text)
                 self.assertNotIn("flutter_bootstrap.js", document)
                 self.assertNotIn('class="about-rule"', document)
@@ -155,14 +155,15 @@ class SiteBuildTest(unittest.TestCase):
                 for step, body in content["steps"]:
                     self.assertIn(step, text)
                     self.assertIn(body, text)
-                # Demo posts say so, next to them and in the photo descriptions.
+                # Demo posts say so in the photo descriptions; the page shows no visible demo notes
+                # (owner decision, 2026-12-15).
                 for kind, (name, short, district, long, alt) in content["posts"].items():
                     self.assertRegex(alt, "demo|демонстрационн|namunaviy")
                     self.assertEqual(document.count(f'alt="{alt}"'), 2)
                     for value in (name, short, district, long):
                         self.assertIn(value, text)
-                for note in ("board_note", "statuses_note", "how_note"):
-                    self.assertRegex(content[note], "demo|демонстрационн|namunaviy")
+                self.assertNotIn("demo-note", document)
+                self.assertNotIn("board-note", document)
 
     def test_statuses_always_come_with_a_word(self) -> None:
         kinds = ["lost", "help", "home"]

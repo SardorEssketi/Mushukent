@@ -87,7 +87,8 @@ Rules the tests enforce (`test_site.py`, `test_showcase.py`, `tool/check_browser
 - Serious mode: the lost posts have no sticker, no mascot, no tilt and no motion; no sticker
   is drawn within 24 px of a lost or help post; at most three stickers per section, in the
   chrome only.
-- Demo content says so: the photo descriptions and a note under each block.
+- Demo content says so in the photo descriptions only; the page shows no visible demo notes (owner
+  decision, 2026-12-15).
 - No number, count, review or partner appears on the page. Add one only with a source. The
   one figure, "500 m", is the fixed radius of the nearby lost-pet alerts
   (`NEARBY_RADIUS_METERS`, privacy policy); they are Android only and opt-in, as the card says.
