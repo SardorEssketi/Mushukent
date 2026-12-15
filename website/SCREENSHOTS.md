@@ -25,6 +25,32 @@ running against a local stack with demo data. The inputs live in the ignored
 - Owner follow-up: replace the stock photographs with captures that show real,
   permitted photographs of Tashkent cats when such content is available.
 
+## Use on the page, and captures still missing (2026-12-15)
+
+The design B homepage places the reviewed set as follows: `map` in the hero (whole) and in
+the map section (a fragment, cropped by CSS), `feed` beside "How it works", `leaderboard` and
+`profile` in the community section. No new capture was published for it, and nothing on the
+page imitates an app screen in HTML.
+
+These captures would make the page better. Each needs the three languages, the recipe
+below (new entries in `SOURCES` of `tool/prepare_screenshots.py`), the stock-photo rows in
+`SOURCES.md`, and a visual and privacy review before it is published:
+
+| Capture | Route on the local stack | Where it would go |
+|---|---|---|
+| Create post | `/add` | "How it works", step 1 |
+| Post with comments | `/posts/<id>` | "How it works", step 2 |
+| Lost-pet listing | `/lost-pets/<id>` | "How it works", step 3, or the Lost card |
+| Forum | `/forum` | Community section, instead of the profile |
+| Map, desktop layout (about 1440 x 800) | `/map` | A sharper, truly wide map section |
+| Dark theme set | same routes, `color_scheme="dark"` | Shown when the page is dark |
+
+How to produce them: start the local stack with demo data (the e2e stack of `e2e/`, seeded
+with demo accounts and the free-licence photographs), then capture each route at 390 x 799,
+device scale factor 3, per language, as the existing four were captured. Unreviewed QA
+captures of these screens exist under `.data/redesign-b-qa/` (Russian only, 780 x 1688);
+they are a preview of the result, not publishable inputs.
+
 ## Repeatable processing
 
 ```powershell

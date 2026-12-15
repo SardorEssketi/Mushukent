@@ -158,12 +158,43 @@ One rule in both themes, on the bottom bar and on the rail (44 × 34, radius 12,
 
 The accent is a fill for the active state only, so the button is never orange while another tab is open.
 
+## Homepage
+
+The public homepage (`website/`) uses the same tokens, written as CSS variables at the top of
+`website/src/site.css` for the light and the dark theme. `website/README.md` lists the sections.
+
+| Element | Spec |
+| --- | --- |
+| Page | Paper, ink, Onest. Sections are separated by a hairline; two panels (map, mission) sit on Surface with radius 20 |
+| Display heading | 44 to 72 px / 700 / −0.034em; the second hero line is muted (`#8E8E93`, large text only) |
+| Section heading | 30 to 44 px / 700 / −0.03em |
+| Primary action | Ink pill, 56 high (48 inside a panel). Near-white with ink text in the dark theme |
+| Secondary action | 1.5 px ink outline pill, 56 high |
+| Pill link | Surface fill, 44 high, 15 / 600; Paper fill on a status card |
+| Device frame | Ink bezel 8 px, radius 38 (Line-grey bezel in the dark theme); the capture keeps its native ratio |
+| Hero chip | Paper pill, 38 high (32 on phones), 10 px status dot and the status word, the floating shadow. In the dark theme: Surface fill and a 1 px outline. Chips drift 8 px on a 7 to 9 s loop |
+| Status card | Status tint, radius 20; 44 px round icon on the solid (white glyph on red, ink glyph on amber and green); the word in "text on tint"; body in Ink 2 |
+| Numbered step | "01" in accent-as-text, 14 / 600; hairline between steps |
+| Map legend | 28 px glyphs that repeat the app's pins: white ring, red ring, amber ring, black cluster with a count, grey place dot. Each has a label |
+| App icon | `website/src/logo.png`, shown at 96 px with radius 22 in the mission panel |
+
+Rules:
+
+- The accent appears once as a fill (the wordmark dot) and as accent-as-text only on the step numbers.
+- The three status colours are the page's colour. Each use carries the status word.
+- Shadows: only the hero chips, which float over the map capture.
+- Motion: only the chips, CSS only, off under `prefers-reduced-motion`.
+- The captures show the light theme of the app in both page themes; a dark set is not published yet.
+
 ## Decisions and known differences from the mockups
 
 - Icons are the Material outline set (about 2 px stroke), not a custom 1.8 px set: no icon package was added.
 - `colorScheme.error` is `#B42318` (the "text on lost tint" red) rather than the solid `#D92D20`, so that error
   text keeps 4.5:1 on both paper and the grey field fill. The solid red is used for the lost badge and pin ring.
 - The second hero line on the homepage is darker than the mockup's `#A3A3A8`, which does not reach 3:1 on white.
+- The homepage goes beyond `B-Landing.html`: the mockup's photo strip and tonal second button became a device
+  frame with status chips, status cards, a map legend and an outline second button (owner brief, 2026-12-15).
+  The mockup's four loose cat photographs are not used: the page shows app captures only.
 - The mockups' "#7 в районе" rank and "Подписаться" button are illustrations of features that do not exist
   and are not implemented.
 - Map tiles are not restyled.

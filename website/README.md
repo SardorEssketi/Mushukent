@@ -4,8 +4,8 @@
 The build uses Python 3.10+ and the standard library. No package install or
 production runtime is needed. The checked-in logo and social cards derive from
 the real app icon in `frontend/assets/app_icon.png`. The page follows design
-system B (`docs/design/redesign-b/mockups/B-Landing.html`): a centred hero, the
-strip of four app captures, three numbered points, then the remaining sections.
+system B (`docs/design/DESIGN_SYSTEM.md`, section "Homepage"); the section below
+lists its structure.
 The Onest variable font (`src/onest.ttf`, SIL OFL 1.1, licence in `src/OFL.txt`)
 is the same file as `frontend/assets/fonts/Onest.ttf`; it is served from
 `/landing-assets/` and never fetched from a third party.
@@ -57,6 +57,41 @@ use an isolated Nginx container with `infrastructure/nginx/local.conf`, mounting
 both generated outputs read-only. Use a private port and a disposable container
 name. Do not recreate the shared Compose project or mount its live release.
 
+## Page structure
+
+All copy lives in `CONTENT` in `build.py`, once per language with the same keys.
+
+| # | Section | What it shows | Links |
+|---|---|---|---|
+| 1 | Header | Wordmark with the accent dot, three anchors, language switch, theme switch, "Open" pill. Sticky; a hairline appears after scrolling | `#how`, `#map`, `#community`, `/feed` |
+| 2 | Hero | The only `h1`, one sentence, two actions, the map capture in a device frame, four floating chips (the three statuses and a place) | Google Play, `/feed` |
+| 3 | Statuses (`#statuses`) | Three cards on the status tints: Lost, Needs help, Looking for a home. Icon, word, one line, one link | `/map`, `/feed` |
+| 4 | How it works (`#how`) | Three numbered steps beside the feed capture | |
+| 5 | Map (`#map`) | A legend of what the map shows (photo pin, status rings, cluster, place dot) beside a fragment of the map capture | `/map` |
+| 6 | Community (`#community`) | Feed, forum and leaderboard, beside the leaderboard and profile captures | `/feed`, `/forum`, `/leaderboards` |
+| 7 | Mission (`#mission`) | The app icon and two sentences | |
+| 8 | Closing call to action, footer | The two actions again; legal links, account deletion, contact, languages | |
+
+Rules the tests enforce (`test_site.py`, `test_showcase.py`):
+
+- A status colour always comes with its word: the cards, the chips and the legend are
+  generated from the same `CONTENT` entries. The chip row is `aria-hidden` because the
+  cards below repeat it as headings.
+- The words for the statuses are the app's own (`feedStatusLost`, `feedStatusNeedsHelp`,
+  `feedStatusLookingForHome` in `frontend/lib/core/localization/app_strings.dart`).
+- No number, count, review or partner appears on the page. Add one only with a source.
+- Motion is CSS only (the chips drift) and stops under `prefers-reduced-motion`.
+- No shadows except the floating chips. No inline styles, no external origin in the
+  markup or the stylesheet.
+- The icon is one file: `src/logo.png` feeds the favicon, the JSON-LD logo and the mission
+  panel. To change the icon, replace `frontend/assets/app_icon.png` and run
+  `python website/tool/render_social.py`, which rewrites `src/logo.png` and the three
+  social cards. Nothing else on the page draws the icon.
+
+The page shows four reviewed captures (`map`, `feed`, `leaderboard`, `profile`); the map
+appears twice (whole in the hero, a fragment in the map section). Captures that would
+improve it and are not published yet are listed in `SCREENSHOTS.md`.
+
 ## Favicon
 
 Each homepage declares exactly one icon: `<link rel="icon" type="image/png">` pointing to the
@@ -78,17 +113,17 @@ The new Nginx location ships with the next web release (the release package incl
 - In Search Console, use URL Inspection on `https://mushukistan.uz/` and request indexing. Google
   refreshes search-result favicons on its own schedule (often days to weeks); it cannot be forced.
 
-## Real application showcase
+## Real application captures
 
-The four app previews use only the reviewed derivatives under
+The app previews use only the reviewed derivatives under
 `src/screenshots/`, one set per page language. They are captures of the design B
-web build with demo data. See `SCREENSHOTS.md` for the review, the source
+web build with demo data, and every image description says so. See `SCREENSHOTS.md` for the review, the source
 handling, and the exact reproduction command, and `SOURCES.md` for the stock
 photographs that appear in them. The static build verifies their review hashes and copies an explicit
 allowlist; it does not publish the source captures or review manifest.
-WebP/JPEG sources at 270px and 540px use native image ratios, lazy loading, and
-reserved dimensions. The mobile gallery uses CSS scroll snapping and native
-keyboard/touch scrolling, with no carousel script or autoplay.
+WebP/JPEG sources at 270px and 540px use native image ratios and
+reserved dimensions. The hero capture loads eagerly; the others are lazy-loaded.
+There is no carousel, script or autoplay.
 
 The browser gate requires Chrome and the small development dependency in
 `tool/requirements-browser.txt`:
@@ -103,9 +138,11 @@ python website/tool/check_browser.py --origin https://mushukistan.uz --capture-o
 
 The browser gate starts an isolated static preview when `--origin` is omitted.
 It checks EN/RU/UZ at desktop, tablet, and touch-sized viewports, measures hero
-CTA visibility and contrast, tests native arrow-key/touch snapping and reduced
-motion, checks image geometry and layout shifts, and saves light/dark screenshots.
-`--capture-only` records a baseline without requiring the new showcase to exist.
+CTA visibility, text contrast (at least 4.5:1 in both themes) and touch targets
+(at least 44 px), checks that the chips stay inside the page and stop under reduced
+motion, checks image geometry and layout shifts, loads each page with JavaScript
+disabled, and saves light/dark screenshots of every section.
+`--capture-only` records a baseline of a deployed page without requiring the new sections to exist.
 Use `--chrome` if Chrome has a different local path. After deployment, run it
 against the real HTTPS origin without `--capture-only`.
 
