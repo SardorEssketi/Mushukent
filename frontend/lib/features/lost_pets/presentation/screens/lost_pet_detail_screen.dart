@@ -10,9 +10,9 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
-import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/contact_choice_sheet.dart';
+import '../../../../core/widgets/serious_mode.dart';
 import '../../../../core/widgets/publication_unavailable.dart';
 import '../../../comments/presentation/screens/comments_screen.dart';
 import '../../../auth/application/auth_controller.dart';
@@ -401,7 +401,10 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
         ),
     ];
 
-    return Scaffold(
+    // Serious mode: a missing pet is no place for stickers, the mascot or
+    // jokes (docs/design/DESIGN_SYSTEM.md).
+    return SeriousMode(
+        child: Scaffold(
       // On phones the photo runs edge to edge and the actions float over it.
       appBar: overPhoto
           ? null
@@ -425,7 +428,7 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
               overPhoto ? PublicationPhotoBar(actions: pageActions) : null,
         ),
       ),
-    );
+    ));
   }
 
   /// Contact actions for other people, "found" for the owner; nothing once
@@ -470,6 +473,8 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
     if (isOwner && !lostPet.isResolved) {
       return PublicationBottomBar(
         primary: FilledButton.icon(
+          // The page's main action: 56 high, as the contact button.
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
           onPressed:
               _statusInFlight ? null : () => _setResolution(lostPet, strings),
           icon: const Icon(Icons.check_circle_outline),
@@ -500,6 +505,20 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
           commentsKey: _commentsKey,
           photoBar: photoBar,
           gallery: PublicationGallery(photoUrls: lostPet.photoUrls),
+          // Red while the pet is missing; found is green.
+          statusBand: lostPet.isResolved
+              ? PublicationStatusBand(
+                  status: AppStatus.home,
+                  icon: Icons.check_circle_outline,
+                  label: strings.reunitedLostPet,
+                  createdAt: lostPet.createdAt,
+                )
+              : PublicationStatusBand(
+                  status: AppStatus.lost,
+                  icon: Icons.search_rounded,
+                  label: strings.lostPet,
+                  createdAt: lostPet.createdAt,
+                ),
           details: [
             if (isOwner && !lostPet.isResolved)
               PublishedShareBanner(
@@ -507,22 +526,6 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
                 id: lostPet.id,
                 text: strings.shareLostPetText(lostPet.petName),
               ),
-            PublicationStatusLine(
-              createdAt: lostPet.createdAt,
-              // Solid red only while the pet is missing; found is green.
-              badge: lostPet.isResolved
-                  ? StatusBadge(
-                      label: strings.reunitedLostPet,
-                      status: AppStatus.home,
-                      icon: Icons.check_circle_outline,
-                    )
-                  : StatusBadge(
-                      label: strings.lostPet,
-                      status: AppStatus.lost,
-                      solid: true,
-                    ),
-            ),
-            const SizedBox(height: 10),
             PublicationTitle(title: lostPet.petName, display: true),
             if (info != null && info.isNotEmpty) ...[
               const SizedBox(height: 6),

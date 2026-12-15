@@ -139,7 +139,13 @@ void main() {
               language: language, theme: theme, textScale: 1.3);
           expect(tester.takeException(), isNull,
               reason: '${entry.key} $language ${theme.brightness}');
-          expect(find.byType(StatusBadge), findsOneWidget);
+          // Lost pet and needs help show their status as the serious-mode
+          // band under the photo; the adoption page keeps its badge.
+          if (entry.key == 'adoption') {
+            expect(find.byType(StatusBadge), findsOneWidget);
+          } else {
+            expect(find.byType(PublicationStatusBand), findsOneWidget);
+          }
           await tester.pumpWidget(const SizedBox.shrink());
         }
       }

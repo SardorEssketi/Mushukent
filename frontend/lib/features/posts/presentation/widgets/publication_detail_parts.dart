@@ -8,6 +8,7 @@ import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_remote_image.dart';
+import '../../../../core/widgets/serious_mode.dart';
 import '../../../feed/presentation/widgets/feed_card_parts.dart';
 
 /// Shared building blocks for the Post, Lost Pet and Rehoming detail screens.
@@ -34,9 +35,14 @@ class PublicationDetailLayout extends StatelessWidget {
     required this.comments,
     this.commentsKey,
     this.photoBar,
+    this.statusBand,
   });
 
   final Widget gallery;
+
+  /// The full-width status band under the photo of a serious page (lost
+  /// pet, cat needs help): [PublicationStatusBand].
+  final Widget? statusBand;
 
   /// Round buttons over the top of the full-bleed photo on phones
   /// ([PublicationPhotoBar]); the page then has no app bar.
@@ -51,6 +57,27 @@ class PublicationDetailLayout extends StatelessWidget {
     final split = width >= kPublicationSplitWidth;
     final bleed = width < kPublicationBleedWidth;
     final commentsBlock = KeyedSubtree(key: commentsKey, child: comments);
+    final band = statusBand;
+    // Beside or inside the column the band is a rounded strip under the
+    // photo; on phones it runs edge to edge.
+    Widget media(Widget photo, {required bool edgeToEdge}) => band == null
+        ? photo
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              photo,
+              if (edgeToEdge)
+                band
+              else
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.photo),
+                    child: band,
+                  ),
+                ),
+            ],
+          );
     final detailColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: details,
@@ -74,7 +101,10 @@ class PublicationDetailLayout extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 6, child: gallery),
+                    Expanded(
+                      flex: 6,
+                      child: media(gallery, edgeToEdge: false),
+                    ),
                     const SizedBox(width: AppSpacing.xxl),
                     Expanded(flex: 5, child: detailColumn),
                   ],
@@ -107,19 +137,22 @@ class PublicationDetailLayout extends StatelessWidget {
                 padding: bleed
                     ? EdgeInsets.zero
                     : EdgeInsets.fromLTRB(gutter, AppSpacing.sm, gutter, 0),
-                child: photoBar == null
-                    ? gallery
-                    : Stack(
-                        children: [
-                          gallery,
-                          Positioned(
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            child: photoBar!,
-                          ),
-                        ],
-                      ),
+                child: media(
+                  photoBar == null
+                      ? gallery
+                      : Stack(
+                          children: [
+                            gallery,
+                            Positioned(
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              child: photoBar!,
+                            ),
+                          ],
+                        ),
+                  edgeToEdge: bleed,
+                ),
               ),
               Padding(
                 padding: EdgeInsets.fromLTRB(gutter, AppSpacing.lg, gutter, 0),
@@ -513,6 +546,73 @@ class PublicationStatusLine extends StatelessWidget {
   }
 }
 
+/// Serious mode's status band: full width under the photo of a lost-pet or
+/// needs-help page, in the solid status colour, with the icon, the status
+/// word and the publication date. Lost is red with white text (4.8:1), help
+/// amber with ink text (8.4:1), found green with white text (5.0:1). Straight
+/// and plain: nothing playful sits on or next to it.
+class PublicationStatusBand extends StatelessWidget {
+  const PublicationStatusBand({
+    super.key,
+    required this.status,
+    required this.icon,
+    required this.label,
+    required this.createdAt,
+  });
+
+  final AppStatus status;
+  final IconData icon;
+
+  /// The status word ("Lost pet"); shown in capitals, read as written.
+  final String label;
+  final DateTime createdAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = AppColors.of(context).tone(status);
+    final date =
+        MaterialLocalizations.of(context).formatMediumDate(createdAt.toLocal());
+    final word = theme.textTheme.titleSmall?.copyWith(
+      fontSize: 16,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 0.6,
+      height: 1.2,
+      color: tone.onSolid,
+    );
+    return Container(
+      key: const ValueKey('publication-status-band'),
+      color: tone.solid,
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: 10,
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: tone.onSolid),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label.toUpperCase(),
+              semanticsLabel: label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: word,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Text(
+            date,
+            maxLines: 1,
+            style: word?.copyWith(fontSize: 14, letterSpacing: 0),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The publication's name. [display] is the large name at the top of a
 /// detail page (the pet's or cat's name).
 class PublicationTitle extends StatelessWidget {
@@ -731,11 +831,10 @@ class PublicationContactButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: (value == null
-                        ? theme.textTheme.bodyLarge
-                        : theme.textTheme.labelLarge)
-                    ?.copyWith(
-                  fontWeight: FontWeight.w600,
+                // Nunito, as every button.
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontSize: value == null ? 16 : 15,
+                  fontWeight: FontWeight.w800,
                   height: 1.2,
                   color: foreground,
                 ),
@@ -755,11 +854,15 @@ class PublicationContactButton extends StatelessWidget {
         ),
       ],
     );
-    // The themed pill, 52 high; it grows with large system fonts.
-    const style = ButtonStyle(
-      padding: WidgetStatePropertyAll(
+    // The themed pill, 52 high; on a serious page (lost pet) the main
+    // contact is a 56 high ink button. It grows with large system fonts.
+    final style = ButtonStyle(
+      padding: const WidgetStatePropertyAll(
         EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 6),
       ),
+      minimumSize: SeriousMode.of(context)
+          ? const WidgetStatePropertyAll(Size(64, 56))
+          : null,
     );
     return primary
         ? FilledButton(onPressed: onPressed, style: style, child: child)
