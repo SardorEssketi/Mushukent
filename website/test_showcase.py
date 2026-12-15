@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from build import CONTENT, OUT, ROOT, main
+from build import CONTENT, OUT, PHOTOS, ROOT, main
 from test_site import Tags
 
 
@@ -54,10 +54,10 @@ class ShowcaseTest(unittest.TestCase):
                 self.assertRegex(alt, "demo|демонстрационн|namunaviy", name)
 
     def test_localized_captures_are_complete_without_javascript(self):
-        # (section marker, capture, alt key, displayed in a device frame)
-        placed = [('class="hero"', "map", "map", True), ('id="how"', "feed", "feed", True),
-                  ('id="map"', "map", "map_detail", False), ('id="community"', "leaderboard", "leaderboard", True),
-                  ('id="community"', "profile", "profile", True)]
+        # (section marker, capture, alt key, displayed in a device frame): the feed in the hero
+        # phone, a fragment of the map in "How it works". The leaderboard and profile captures
+        # stay reviewed in src/screenshots but are not published since the warmth pass.
+        placed = [('class="hero"', "feed", "feed", True), ('id="how"', "map", "map_detail", False)]
         for lang, content in CONTENT.items():
             with self.subTest(lang=lang):
                 page = OUT / ("index.html" if lang == "ru" else f"{lang}/index.html")
@@ -65,9 +65,10 @@ class ShowcaseTest(unittest.TestCase):
                 parsed = Tags()
                 parsed.feed(document)
                 images = [p for p in parsed.all("img") if "app-" in p["src"]]
-                self.assertEqual(len(images), 5)
-                self.assertEqual(len(parsed.all("picture")), 5)
-                self.assertEqual(document.count('<div class="phone phone-'), 4)
+                self.assertEqual(len(images), 2)
+                # Two captures and six demo-post photographs (three on the board, three below).
+                self.assertEqual(len(parsed.all("picture")), 8)
+                self.assertEqual(document.count('<div class="phone phone-'), 1)
                 self.assertEqual(set(content["screens"]), {alt for _s, _n, alt, _f in placed})
                 for image, (section, name, alt, _framed) in zip(images, placed):
                     # Each page shows the app in the page's own language.
@@ -79,19 +80,34 @@ class ShowcaseTest(unittest.TestCase):
                     self.assertIn("270w", image["srcset"])
                     self.assertIn("540w", image["srcset"])
                     self.assertIn(image["src"], document[document.index(section):])
-                # Only the hero capture is above the fold; the rest load lazily.
-                self.assertEqual([image["loading"] for image in images], ["eager"] + ["lazy"] * 4)
+                # The hero capture is above the fold; the map fragment loads lazily.
+                self.assertEqual([image["loading"] for image in images], ["eager", "lazy"])
                 self.assertEqual(images[0]["fetchpriority"], "high")
                 for source in parsed.all("source"):
                     self.assertEqual(source["type"], "image/webp")
                     for variant in source["srcset"].split(", "):
                         self.assertTrue((OUT / variant.split()[0].lstrip("/")).is_file())
 
+    def test_demo_post_photographs_are_bounded_traceable_and_metadata_free(self):
+        sources = (ROOT / "SOURCES.md").read_text(encoding="utf-8")
+        for kind, (photo, width, height, widths) in PHOTOS.items():
+            with self.subTest(kind=kind):
+                self.assertIn(f"| {photo} |", sources)  # author and Pexels page listed
+                for w in widths:
+                    for ext in ("webp", "jpg"):
+                        with Image.open(ROOT / f"src/photos/pexels-{photo}-{w}.{ext}") as image:
+                            self.assertEqual(image.width, w)
+                            self.assertAlmostEqual(image.height / image.width, height / width, delta=.01)
+                            self.assertFalse(image.getexif())
+                            self.assertNotIn("icc_profile", image.info)
+                with Image.open(ROOT / f"src/photos/pexels-{photo}-{widths[-1]}.jpg") as image:
+                    self.assertEqual(image.size, (width, height))
+
     def test_private_sources_cannot_enter_generated_site(self):
         review = json.loads((ROOT / "src/screenshots/publication.json").read_text())
         public = list(OUT.rglob("*"))
         images = [p for p in public if p.is_file() and p.name.startswith("app-")]
-        self.assertEqual(len(images), 48)
+        self.assertEqual(len(images), 24)  # feed and map, three languages, two widths, two formats
         for file in public:
             self.assertNotIn("original", file.name)
             self.assertNotIn("private", file.name)
