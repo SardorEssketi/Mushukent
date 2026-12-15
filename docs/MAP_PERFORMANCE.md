@@ -122,3 +122,39 @@ raster cost can vary by device and network. The Android optimization still needs
 staging/product review. An Android build on a machine with sufficient free RAM
 and a device profile pass remain before a mobile production release. The web
 release and its checks are documented separately.
+
+## Ear pins (warmth pass «Соседи», 2026-12-15)
+
+Photo pins and publication clusters gained cat ears (`CatHeadGeometry`). So
+that the extra shape costs nothing while panning, each photo pin is painted
+once (shadow, outline, ring and ears, the photo clipped to the circle) into a
+`ui.Image` by `EarPinCache` (`frontend/lib/core/widgets/ear_pin.dart`), keyed
+by image provider, colours, size and pixel ratio, at most 256 entries (about
+70 KB each at 2.6x). The photo comes from `appRemoteImageProvider` with the
+same decode size `AppRemoteImage` used, so the download, disk cache and retry
+path are shared. On the map a pin is one `RawImage` inside a
+`RepaintBoundary`: no clip, no blur and no shader per frame. The old pins had a
+blurred `BoxShadow` and an anti-aliased circular clip each; the new crisp drop
+under the pin is part of the cached picture. Clusters are a path-only
+`CustomPainter` in a `RepaintBoundary`.
+
+Measurement (indicative only: an emulator, not a low-end device). Android
+emulator `Mushukistan_Pixel_7_API_34` (API 34, x86_64, host GPU, Impeller
+OpenGLES), profile builds of the base commit and of this change, the same local
+data: a throwaway local proxy added synthetic markers in front of the local API
+(100 cats, 42 lost pets, about 140 photo pins on screen at street zoom, every
+pin with its own photo URL). The map was opened, zoomed to street level with
+two cluster taps, and panned with 20 scripted `adb shell input swipe` drags
+(450 ms each). Frame build and raster times came from the `Flutter.Frame`
+events of the VM service, the numbers DevTools shows. Three alternating runs of
+each build were pooled (the host was shared and noisy, so single runs varied
+by up to 40 %):
+
+| Build | Frames | Median frame | 90th | 99th | Over 16.7 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before (round pins) | 1399 | 18.4 ms | 36.2 ms | 79.6 ms | 61.5 % |
+| After (cached ear pins) | 1974 | 10.9 ms | 18.9 ms | 31.9 ms | 15.3 % |
+
+Frame time is the larger of build and raster time; raster dominated in both
+(median build 2.9 ms before, 2.2 ms after). Every adjacent pair of runs showed
+the same direction. A real low-end Android device has not been measured.
