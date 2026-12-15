@@ -69,8 +69,13 @@ console.log('Theme and mobile menu interactions passed.');
 
 function scrollTo(y) { fakeWindow.scrollY = y; windowListeners.scroll(); }
 const hidden = () => headerClasses.has('is-hidden');
+assert.equal(headerClasses.has('is-scrolled'), false, 'no hairline at the top of the page');
 scrollTo(60);
 assert.equal(hidden(), false, 'bar stays while it is still in view');
+assert.equal(headerClasses.has('is-scrolled'), true, 'hairline appears once the page has scrolled');
+scrollTo(4);
+assert.equal(headerClasses.has('is-scrolled'), false, 'hairline goes away back at the top');
+scrollTo(60);
 scrollTo(400);
 assert.equal(hidden(), true, 'bar hides while scrolling down');
 scrollTo(395);

@@ -48,46 +48,44 @@ class ShowcaseTest(unittest.TestCase):
                          {f"{lang}/{name}" for lang in CONTENT
                           for name in ("map", "feed", "leaderboard", "profile")})
         for content in CONTENT.values():
-            for name, _title, _caption, alt in content["screens"]:
+            for name, alt in content["screens"].items():
                 self.assertNotRegex(alt, "concealed|скрыты|yashirilgan", name)
+                # Every capture shows demo data and says so.
+                self.assertRegex(alt, "demo|демонстрационн|namunaviy", name)
 
-    def test_localized_showcase_is_complete_without_javascript(self):
+    def test_localized_captures_are_complete_without_javascript(self):
+        # (section marker, capture, alt key, displayed in a device frame)
+        placed = [('class="hero"', "map", "map", True), ('id="how"', "feed", "feed", True),
+                  ('id="map"', "map", "map_detail", False), ('id="community"', "leaderboard", "leaderboard", True),
+                  ('id="community"', "profile", "profile", True)]
         for lang, content in CONTENT.items():
             with self.subTest(lang=lang):
                 page = OUT / ("index.html" if lang == "ru" else f"{lang}/index.html")
                 document = page.read_text(encoding="utf-8")
                 parsed = Tags()
                 parsed.feed(document)
-                # The strip follows the hero, then the three points, then the other sections.
-                self.assertLess(document.index('class="hero"'), document.index('id="showcase"'))
-                self.assertLess(document.index('id="showcase"'), document.index('id="how"'))
-                self.assertLess(document.index('id="how"'), document.index('id="about"'))
-                self.assertIn(content["showcase_title"], " ".join(parsed.text))
-                self.assertNotIn('class="showcase-note"', document)
                 images = [p for p in parsed.all("img") if "app-" in p["src"]]
-                self.assertEqual(len(images), 4)
-                self.assertEqual(len(parsed.all("picture")), 4)
-                for image, (name, title, caption, alt) in zip(images, content["screens"]):
+                self.assertEqual(len(images), 5)
+                self.assertEqual(len(parsed.all("picture")), 5)
+                self.assertEqual(document.count('<div class="phone phone-'), 4)
+                self.assertEqual(set(content["screens"]), {alt for _s, _n, alt, _f in placed})
+                for image, (section, name, alt, _framed) in zip(images, placed):
                     # Each page shows the app in the page's own language.
                     self.assertIn(f"app-{lang}-{name}-540", image["src"])
                     self.assertIn(f"app-{lang}-{name}-270", image["srcset"])
-                    self.assertEqual(image["alt"], alt)
+                    self.assertEqual(image["alt"], content["screens"][alt])
                     self.assertEqual((image["width"], image["height"]), ("540", "1106"))
-                    self.assertEqual(image["loading"], "lazy")
                     self.assertEqual(image["decoding"], "async")
                     self.assertIn("270w", image["srcset"])
                     self.assertIn("540w", image["srcset"])
-                    self.assertIn(title, " ".join(parsed.text))
-                    self.assertIn(caption, " ".join(parsed.text))
+                    self.assertIn(image["src"], document[document.index(section):])
+                # Only the hero capture is above the fold; the rest load lazily.
+                self.assertEqual([image["loading"] for image in images], ["eager"] + ["lazy"] * 4)
+                self.assertEqual(images[0]["fetchpriority"], "high")
                 for source in parsed.all("source"):
                     self.assertEqual(source["type"], "image/webp")
                     for variant in source["srcset"].split(", "):
                         self.assertTrue((OUT / variant.split()[0].lstrip("/")).is_file())
-                gallery = next(p for p in parsed.all("ol") if p.get("class") == "showcase-gallery")
-                self.assertEqual(gallery["tabindex"], "0")
-                self.assertEqual(gallery["aria-label"], content["showcase_label"])
-                self.assertEqual(gallery["aria-describedby"], "showcase-hint")
-                self.assertEqual(len([p for p in parsed.all("article") if p.get("class") == "feature"]), 6)
 
     def test_private_sources_cannot_enter_generated_site(self):
         review = json.loads((ROOT / "src/screenshots/publication.json").read_text())

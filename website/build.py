@@ -20,20 +20,16 @@ CONTENT = {
     "en": {
         "title": "Mushukistan — Cats, Lost Pets & Pet Community in Uzbekistan",
         "description": "Discover cats, help lost pets, find veterinary services, and connect with animal lovers in Uzbekistan through Mushukistan.",
-        "nav": ["About", "Features", "Mission"], "open": "Open app", "open_short": "Open", "theme": "Switch color theme", "menu": "Open menu", "close_menu": "Close menu", "navigation": "Main navigation", "skip": "Skip to content",
+        "nav": ["How it works", "Map", "Community"], "open": "Open app", "open_short": "Open", "theme": "Switch color theme", "menu": "Open menu", "close_menu": "Close menu", "navigation": "Main navigation", "skip": "Skip to content",
         "hero": "The cats of Tashkent.", "hero_second": "On one map.",
         "intro": "A feed and a map of the street cats in your neighborhood. Help them, look for lost pets, find them a home.",
         "play": "Download for Android", "browser": "Open in browser", "map": "Explore map",
-        "about_kicker": "What is Mushukistan?", "about_title": "Every act of care makes a difference.",
-        "about_body": "Mushukistan brings cat observations, lost pet alerts, rehoming posts, nearby pet care places, and community conversations into one shared space. Start by exploring what is happening around you.",
-        "features_kicker": "Made for real moments", "features_title": "From a sighting to a helping hand.",
-        "features": [
-            ("01", "See the city differently", "Find cats and community observations on an interactive map.", "/map", "Open the map"),
-            ("02", "Help a lost pet get home", "Browse lost pet alerts and connect with owners when you can help.", "/feed", "See the feed"),
-            ("03", "Share when help is needed", "Post an observation about an animal that needs assistance and give neighbors a place to respond.", "/feed", "Explore posts"),
-            ("04", "Find nearby pet care", "Look for veterinary clinics, veterinary pharmacies, and pet stores in the map's place layers.", "/map", "Browse places"),
-            ("05", "Be part of the conversation", "Follow community posts, leave a comment, and share useful information.", "/feed", "Meet the community"),
-            ("06", "Help pets find a new home", "Browse rehoming posts and reach out when you can offer a caring home.", "/feed", "Browse rehoming posts"),
+        "chips": [("lost", "Lost"), ("help", "Needs help"), ("home", "Looking for a home"), ("place", "Vet clinic nearby")],
+        "statuses_title": "Who needs help right now",
+        "statuses": [
+            ("lost", "Lost", "A listing with photos and the place the pet was last seen. Neighbors can contact the owner.", "/map", "See on the map"),
+            ("help", "Needs help", "A post about a cat that needs food or a vet. People nearby will see it.", "/feed", "Open the feed"),
+            ("home", "Looking for a home", "A listing for a pet that needs a new home. Reply if you can take it in.", "/feed", "Browse listings"),
         ],
         "how_title": "How it works",
         "steps": [
@@ -41,37 +37,49 @@ CONTENT = {
             ("Help", "Need food or a vet? People nearby will see the post."),
             ("Find", "Lost pets, and cats looking for a home."),
         ],
-        "mission_kicker": "Our mission", "mission_title": "Care begins close to home.",
-        "mission_body": "Mushukistan makes animal care more visible and accessible in Uzbekistan. An observation, a timely reply, or a shared lost pet alert helps neighbors act together.",
-        "closing_kicker": "There is room for you here", "closing_title": "Discover the world of cats around you.",
-        "closing_body": "Explore the community, find local pet care, and take part when you are ready.",
-        "showcase_title": "Mushukistan in action",
-        "showcase_label": "Application screenshots", "showcase_hint": "Swipe or use the arrow keys to explore all four screens.",
-        "screens": [
-            ("map", "Map", "Find pet services around Tashkent.", "Mushukistan map of Tashkent with cat pins, a lost-pet pin and layer filters"),
-            ("feed", "Community feed", "Browse posts and observations from the community.", "Mushukistan feed with a cat post, its actions and the filter chips; demo data"),
-            ("leaderboard", "Leaderboard", "See participation across the community.", "Mushukistan leaderboard with period filters and post counts; demo accounts"),
-            ("profile", "Your profile", "View your activity and find your account settings.", "Mushukistan profile with activity counts, a photo grid of posts and account links; demo account"),
+        "map_title": "Your whole neighborhood on one map",
+        "map_body": "Cats, listings and pet care places near you.",
+        "legend": [
+            ("photo", "Photo pin: a cat from the feed"),
+            ("lost", "Red ring: a lost pet"),
+            ("help", "Amber ring: a cat that needs help"),
+            ("cluster", "Black circle: several pins close together"),
+            ("place", "Grey dot: a vet clinic, vet pharmacy or pet shop"),
         ],
+        "map_action": "Open the map",
+        "community_title": "A community close to home",
+        "community": [
+            ("Feed", "Posts about the cats in your neighborhood: likes, comments, saved posts.", "/feed", "Open the feed"),
+            ("Forum", "Questions about health, food and care. The forum also links to a shared Telegram chat.", "/forum", "Open the forum"),
+            ("Leaderboard", "The most active members by day, week and month.", "/leaderboards", "See the leaderboard"),
+        ],
+        "mission_title": "Care begins close to home.",
+        "mission_body": "Mushukistan makes caring for animals in Uzbekistan more visible. A post, a timely reply or a lost pet listing helps neighbors act together.",
+        "icon_alt": "Mushukistan app icon",
+        "closing_title": "See who lives in your yard.",
+        "closing_body": "Open the feed and the map in your browser, or install the app on Android.",
+        "screens": {
+            "map": "Mushukistan map of Tashkent with photo pins of cats, a lost-pet pin and layer filters; demo data",
+            "feed": "Mushukistan feed with a cat post, its actions and the filter chips; demo data",
+            "map_detail": "Part of the map: photo pins of cats, some with a red or amber status ring, and two cluster circles; demo data",
+            "leaderboard": "Mushukistan leaderboard with period filters and post counts; demo accounts",
+            "profile": "Mushukistan profile with activity counts, a photo grid of posts and account links; demo account",
+        },
         "footer_tag": "A community for cats and the people who care for them.", "country": "Uzbekistan", "home": "Home", "app": "Application", "privacy": "Privacy policy", "terms": "Terms of service", "deletion": "Account deletion", "contact": "Contact", "language": "Language",
     },
     "ru": {
         "title": "Mushukistan — кошки, потерявшиеся питомцы и сообщество в Узбекистане",
         "description": "Находите кошек поблизости, помогайте искать потерявшихся питомцев, находите ветеринарные услуги и общайтесь с любителями животных в Узбекистане.",
-        "nav": ["О проекте", "Возможности", "Миссия"], "open": "Открыть приложение", "open_short": "Открыть", "theme": "Сменить тему", "menu": "Открыть меню", "close_menu": "Закрыть меню", "navigation": "Основная навигация", "skip": "Перейти к содержимому",
+        "nav": ["Как это работает", "Карта", "Сообщество"], "open": "Открыть приложение", "open_short": "Открыть", "theme": "Сменить тему", "menu": "Открыть меню", "close_menu": "Закрыть меню", "navigation": "Основная навигация", "skip": "Перейти к содержимому",
         "hero": "Коты Ташкента.", "hero_second": "На одной карте.",
         "intro": "Лента и карта уличных котов вашего района. Помогайте, ищите потерявшихся, пристраивайте.",
         "play": "Скачать для Android", "browser": "Открыть в браузере", "map": "Открыть карту",
-        "about_kicker": "Что такое Mushukistan?", "about_title": "Каждый добрый поступок имеет значение.",
-        "about_body": "Mushukistan объединяет наблюдения за кошками, объявления о пропавших питомцах, поиск нового дома, полезные места рядом и общение в одном пространстве. Начните с того, что происходит вокруг вас.",
-        "features_kicker": "Для реальных ситуаций", "features_title": "От встречи до помощи.",
-        "features": [
-            ("01", "Взгляните на город иначе", "Находите кошек и наблюдения сообщества на интерактивной карте.", "/map", "Открыть карту"),
-            ("02", "Помогите питомцу вернуться домой", "Смотрите объявления о пропавших питомцах и связывайтесь с владельцами, если можете помочь.", "/feed", "Смотреть ленту"),
-            ("03", "Расскажите, если нужна помощь", "Опубликуйте наблюдение о животном, которому нужна помощь, чтобы соседи смогли откликнуться.", "/feed", "Смотреть публикации"),
-            ("04", "Найдите помощь поблизости", "Ищите ветеринарные клиники, ветаптеки и зоомагазины на карте.", "/map", "Найти места"),
-            ("05", "Станьте частью сообщества", "Читайте публикации, оставляйте комментарии и делитесь полезной информацией.", "/feed", "Открыть сообщество"),
-            ("06", "Помогите найти новый дом", "Смотрите объявления о поиске дома и связывайтесь с владельцами, если готовы принять питомца.", "/feed", "Смотреть объявления"),
+        "chips": [("lost", "Потерялся"), ("help", "Нужна помощь"), ("home", "Ищет дом"), ("place", "Ветклиника рядом")],
+        "statuses_title": "Кому нужна помощь прямо сейчас",
+        "statuses": [
+            ("lost", "Потерялся", "Объявление с фото и местом, где питомца видели в последний раз. Соседи смогут связаться с владельцем.", "/map", "Смотреть на карте"),
+            ("help", "Нужна помощь", "Пост о кошке, которой нужен корм или врач. Его увидят люди рядом.", "/feed", "Открыть ленту"),
+            ("home", "Ищет дом", "Объявление о питомце, которому ищут дом. Откликнитесь, если готовы его взять.", "/feed", "Смотреть объявления"),
         ],
         "how_title": "Как это работает",
         "steps": [
@@ -79,37 +87,49 @@ CONTENT = {
             ("Помогайте", "Нужен корм или врач? Пост увидят люди рядом."),
             ("Находите", "Потерявшихся питомцев и котов, которые ищут дом."),
         ],
-        "mission_kicker": "Наша миссия", "mission_title": "Забота начинается рядом.",
-        "mission_body": "Mushukistan делает заботу о животных заметнее и доступнее в Узбекистане. Наблюдение, своевременный ответ или объявление о пропаже помогают людям действовать вместе.",
-        "closing_kicker": "Здесь есть место и для вас", "closing_title": "Откройте мир кошек рядом с вами.",
-        "closing_body": "Исследуйте сообщество, находите помощь рядом и присоединяйтесь, когда будете готовы.",
-        "showcase_title": "Мушукистан в действии",
-        "showcase_label": "Скриншоты приложения", "showcase_hint": "Листайте или используйте клавиши со стрелками, чтобы увидеть все четыре экрана.",
-        "screens": [
-            ("map", "Карта", "Находите места для заботы о питомцах в Ташкенте.", "Карта Ташкента в Mushukistan с отметками кошек, отметкой потерянного питомца и фильтрами слоёв"),
-            ("feed", "Лента сообщества", "Читайте публикации и наблюдения сообщества.", "Лента Mushukistan с постом о кошке, действиями и фильтрами; демонстрационные данные"),
-            ("leaderboard", "Лидеры", "Следите за активностью участников.", "Рейтинг Mushukistan с фильтрами периода и числом постов; демонстрационные аккаунты"),
-            ("profile", "Ваш профиль", "Просматривайте свою активность и настройки аккаунта.", "Профиль Mushukistan со счётчиками активности, сеткой фото постов и разделами аккаунта; демонстрационный аккаунт"),
+        "map_title": "Весь район на одной карте",
+        "map_body": "Кошки, объявления и места для заботы о питомцах рядом с вами.",
+        "legend": [
+            ("photo", "Фото-метка: кошка из ленты"),
+            ("lost", "Красное кольцо: питомец потерялся"),
+            ("help", "Жёлтое кольцо: кошке нужна помощь"),
+            ("cluster", "Чёрный круг: несколько меток рядом"),
+            ("place", "Серая точка: ветклиника, ветаптека или зоомагазин"),
         ],
+        "map_action": "Открыть карту",
+        "community_title": "Сообщество рядом с вами",
+        "community": [
+            ("Лента", "Посты о кошках района: лайки, комментарии, сохранённые.", "/feed", "Открыть ленту"),
+            ("Форум", "Вопросы о здоровье, корме и уходе. На форуме есть ссылка на общий чат в Telegram.", "/forum", "Открыть форум"),
+            ("Лидеры", "Самые активные участники за день, неделю и месяц.", "/leaderboards", "Смотреть лидеров"),
+        ],
+        "mission_title": "Забота начинается рядом.",
+        "mission_body": "Mushukistan делает заботу о животных в Узбекистане заметнее. Пост, вовремя написанный ответ или объявление о пропаже помогают соседям действовать вместе.",
+        "icon_alt": "Значок приложения Mushukistan",
+        "closing_title": "Посмотрите, кто живёт в вашем дворе.",
+        "closing_body": "Откройте ленту и карту в браузере или установите приложение на Android.",
+        "screens": {
+            "map": "Карта Ташкента в Mushukistan с фото-метками кошек, меткой потерянного питомца и фильтрами слоёв; демонстрационные данные",
+            "feed": "Лента Mushukistan с постом о кошке, действиями и фильтрами; демонстрационные данные",
+            "map_detail": "Фрагмент карты: фото-метки кошек, часть с красным или жёлтым кольцом статуса, и два круга с числом меток; демонстрационные данные",
+            "leaderboard": "Рейтинг Mushukistan с фильтрами периода и числом постов; демонстрационные аккаунты",
+            "profile": "Профиль Mushukistan со счётчиками активности, сеткой фото постов и разделами аккаунта; демонстрационный аккаунт",
+        },
         "footer_tag": "Сообщество для кошек и людей, которым они небезразличны.", "country": "Узбекистан", "home": "Главная", "app": "Приложение", "privacy": "Политика конфиденциальности", "terms": "Условия использования", "deletion": "Удаление аккаунта", "contact": "Связаться", "language": "Язык",
     },
     "uz": {
         "title": "Mushukistan — Oʻzbekistondagi mushuklar, yoʻqolgan uy hayvonlari va hamjamiyat",
         "description": "Mushukistan orqali yaqin atrofdagi mushuklarni toping, yoʻqolgan hayvonlarga yordam bering, veterinariya xizmatlarini izlang va Oʻzbekistondagi hamjamiyatga qoʻshiling.",
-        "nav": ["Biz haqimizda", "Imkoniyatlar", "Maqsadimiz"], "open": "Ilovani ochish", "open_short": "Ochish", "theme": "Rang mavzusini almashtirish", "menu": "Menyuni ochish", "close_menu": "Menyuni yopish", "navigation": "Asosiy navigatsiya", "skip": "Asosiy mazmunga oʻtish",
+        "nav": ["Qanday ishlaydi", "Xarita", "Hamjamiyat"], "open": "Ilovani ochish", "open_short": "Ochish", "theme": "Rang mavzusini almashtirish", "menu": "Menyuni ochish", "close_menu": "Menyuni yopish", "navigation": "Asosiy navigatsiya", "skip": "Asosiy mazmunga oʻtish",
         "hero": "Toshkent mushuklari.", "hero_second": "Bitta xaritada.",
         "intro": "Mahallangizdagi koʻcha mushuklari tasmasi va xaritasi. Yordam bering, yoʻqolganlarni izlang, yangi uy toping.",
         "play": "Android uchun yuklab olish", "browser": "Brauzerda ochish", "map": "Xaritani ochish",
-        "about_kicker": "Mushukistan nima?", "about_title": "Har bir ezgu ishning ahamiyati bor.",
-        "about_body": "Mushukistan mushuklar haqidagi kuzatuvlar, yoʻqolgan hayvonlar eʼlonlari, yangi uy qidirish, yaqin atrofdagi foydali joylar va suhbatlarni bir joyga jamlaydi. Atrofingizda nimalar boʻlayotganini koʻrishdan boshlang.",
-        "features_kicker": "Haqiqiy vaziyatlar uchun", "features_title": "Uchrashuvdan yordamgacha.",
-        "features": [
-            ("01", "Shaharni boshqacha koʻring", "Interaktiv xaritada mushuklar va hamjamiyat kuzatuvlarini toping.", "/map", "Xaritani ochish"),
-            ("02", "Yoʻqolgan hayvonga uyga qaytishda yordam bering", "Yoʻqolgan hayvonlar haqidagi eʼlonlarni koʻring va yordam bera olsangiz, egasi bilan bogʻlaning.", "/feed", "Tasmaga oʻtish"),
-            ("03", "Yordam kerak boʻlsa, xabar bering", "Yordamga muhtoj hayvon haqida kuzatuv joylang, qoʻshnilar javob bera olsin.", "/feed", "Postlarni koʻrish"),
-            ("04", "Yaqin atrofda yordam toping", "Xaritada veterinariya klinikalari, vetdorixonalar va hayvonlar doʻkonlarini izlang.", "/map", "Joylarni koʻrish"),
-            ("05", "Suhbatga qoʻshiling", "Hamjamiyat postlarini oʻqing, izoh qoldiring va foydali maʼlumot ulashing.", "/feed", "Hamjamiyatni ochish"),
-            ("06", "Hayvonlarga yangi uy topishga koʻmaklashing", "Yangi uy qidirilayotgan hayvonlar eʼlonlarini koʻring va yordam bera olsangiz bogʻlaning.", "/feed", "Eʼlonlarni koʻrish"),
+        "chips": [("lost", "Yoʻqolgan"), ("help", "Yordam kerak"), ("home", "Uy izlayapti"), ("place", "Yaqin atrofda vetklinika")],
+        "statuses_title": "Hozir kimga yordam kerak",
+        "statuses": [
+            ("lost", "Yoʻqolgan", "Surat va jonivor oxirgi marta koʻrilgan joy koʻrsatilgan eʼlon. Qoʻshnilar egasi bilan bogʻlana oladi.", "/map", "Xaritada koʻrish"),
+            ("help", "Yordam kerak", "Yem yoki veterinar kerak boʻlgan mushuk haqidagi post. Uni yaqin atrofdagilar koʻradi.", "/feed", "Tasmani ochish"),
+            ("home", "Uy izlayapti", "Yangi uy izlayotgan jonivor haqidagi eʼlon. Uni olishga tayyor boʻlsangiz, javob yozing.", "/feed", "Eʼlonlarni koʻrish"),
         ],
         "how_title": "Bu qanday ishlaydi",
         "steps": [
@@ -117,20 +137,43 @@ CONTENT = {
             ("Yordam bering", "Yem yoki veterinar kerakmi? Postni yaqin atrofdagilar koʻradi."),
             ("Toping", "Yoʻqolgan uy hayvonlari va uy izlayotgan mushuklar."),
         ],
-        "mission_kicker": "Maqsadimiz", "mission_title": "Gʻamxoʻrlik yonimizdan boshlanadi.",
-        "mission_body": "Mushukistan Oʻzbekistonda hayvonlarning ehtiyojlarini koʻrish va ularga yordam berishni osonlashtiradi. Kuzatuv, oʻz vaqtida berilgan javob yoki yoʻqolgan hayvon haqidagi eʼlon odamlarni birlashtiradi.",
-        "closing_kicker": "Siz uchun ham joy bor", "closing_title": "Yaqiningizdagi mushuklar olamini kashf eting.",
-        "closing_body": "Hamjamiyatni kashf eting, yaqin atrofdagi yordamni toping va tayyor boʻlganingizda qoʻshiling.",
-        "showcase_title": "Mushukistan amalda",
-        "showcase_label": "Ilova ekranlari", "showcase_hint": "Toʻrtta ekranni koʻrish uchun suring yoki strelka tugmalaridan foydalaning.",
-        "screens": [
-            ("map", "Xarita", "Toshkentdagi hayvonlar uchun foydali joylarni toping.", "Mushukistan xaritasida Toshkent: mushuklar belgilari, yoʻqolgan jonivor belgisi va qatlam filtrlari"),
-            ("feed", "Hamjamiyat tasmasi", "Hamjamiyat postlari va kuzatuvlarini koʻring.", "Mushukistan tasmasida mushuk posti, amallar va filtrlar; namunaviy maʼlumotlar"),
-            ("leaderboard", "Yetakchilar", "Hamjamiyatdagi ishtirok va faollikni koʻring.", "Mushukistan reytingida davr filtrlari va postlar soni; namunaviy hisoblar"),
-            ("profile", "Profilingiz", "Faolligingizni koʻring va hisob sozlamalarini toping.", "Mushukistan profilida faollik hisoblagichlari, postlar suratlari toʻri va hisob boʻlimlari; namunaviy hisob"),
+        "map_title": "Butun mahalla bitta xaritada",
+        "map_body": "Mushuklar, eʼlonlar va jonivorlar uchun foydali joylar yoningizda.",
+        "legend": [
+            ("photo", "Suratli belgi: tasmadagi mushuk"),
+            ("lost", "Qizil halqa: jonivor yoʻqolgan"),
+            ("help", "Sariq halqa: mushukka yordam kerak"),
+            ("cluster", "Qora doira: yaqin joylashgan bir nechta belgi"),
+            ("place", "Kulrang nuqta: veterinariya klinikasi, veterinariya dorixonasi yoki zoodoʻkon"),
         ],
+        "map_action": "Xaritani ochish",
+        "community_title": "Yoningizdagi hamjamiyat",
+        "community": [
+            ("Tasma", "Mahalla mushuklari haqidagi postlar: layklar, izohlar, saqlanganlar.", "/feed", "Tasmani ochish"),
+            ("Forum", "Sogʻliq, ozuqa va parvarish haqidagi savollar. Forumda Telegramdagi umumiy chatga havola ham bor.", "/forum", "Forumni ochish"),
+            ("Yetakchilar", "Kun, hafta va oy boʻyicha eng faol ishtirokchilar.", "/leaderboards", "Yetakchilarni koʻrish"),
+        ],
+        "mission_title": "Gʻamxoʻrlik yonimizdan boshlanadi.",
+        "mission_body": "Mushukistan Oʻzbekistonda hayvonlarga gʻamxoʻrlikni koʻzga koʻrinadigan qiladi. Post, oʻz vaqtida yozilgan javob yoki yoʻqolgan jonivor haqidagi eʼlon qoʻshnilarga birga harakat qilishga yordam beradi.",
+        "icon_alt": "Mushukistan ilovasi belgisi",
+        "closing_title": "Hovlingizda kim yashashini koʻring.",
+        "closing_body": "Tasma va xaritani brauzerda oching yoki ilovani Androidga oʻrnating.",
+        "screens": {
+            "map": "Mushukistan xaritasida Toshkent: mushuklarning suratli belgilari, yoʻqolgan jonivor belgisi va qatlam filtrlari; namunaviy maʼlumotlar",
+            "feed": "Mushukistan tasmasida mushuk posti, amallar va filtrlar; namunaviy maʼlumotlar",
+            "map_detail": "Xarita qismi: mushuklarning suratli belgilari, baʼzilarida qizil yoki sariq holat halqasi va belgilar soni yozilgan ikkita doira; namunaviy maʼlumotlar",
+            "leaderboard": "Mushukistan reytingida davr filtrlari va postlar soni; namunaviy hisoblar",
+            "profile": "Mushukistan profilida faollik hisoblagichlari, postlar suratlari toʻri va hisob boʻlimlari; namunaviy hisob",
+        },
         "footer_tag": "Mushuklar va ularga befarq boʻlmagan insonlar hamjamiyati.", "country": "Oʻzbekiston", "home": "Bosh sahifa", "app": "Ilova", "privacy": "Maxfiylik siyosati", "terms": "Foydalanish shartlari", "deletion": "Hisobni oʻchirish", "contact": "Bogʻlanish", "language": "Til",
     },
+}
+
+# One 24 px outline icon per status (2 px stroke, as the app's Material outline set).
+STATUS_ICONS = {
+    "lost": '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+    "help": '<path d="M12 20.3s-7.5-4.6-7.5-10.1A4.2 4.2 0 0 1 12 7.7a4.2 4.2 0 0 1 7.5 2.5c0 5.5-7.5 10.1-7.5 10.1Z"/>',
+    "home": '<path d="M4 11.2 12 4.5l8 6.7"/><path d="M6.5 9.5v10h11v-10"/><path d="M10 19.5v-5h4v5"/>',
 }
 
 
@@ -188,25 +231,40 @@ def screenshot_assets() -> dict:
 
 
 def app_choices(c: dict) -> str:
-    """Two ways in: the Android app from Google Play (primary) or the web app (tonal)."""
+    """Two ways in: the Android app from Google Play (ink pill) or the web app (outline pill)."""
     return (f'<div class="app-choices"><a class="button button-primary" href="{PLAY_URL}">{e(c["play"])}</a>'
-            f'<a class="button button-tonal" href="/feed">{e(c["browser"])}</a></div>')
+            f'<a class="button button-outline" href="/feed">{e(c["browser"])}</a></div>')
+
+
+def picture(files: dict, alt: str, sizes: str, eager: bool = False) -> str:
+    """A reviewed app capture: WebP with a JPEG fallback, reserved dimensions, native ratio."""
+    webp = ", ".join(f"{files['webp'][width]} {width}w" for width in (270, 540))
+    jpeg = ", ".join(f"{files['jpg'][width]} {width}w" for width in (270, 540))
+    loading = 'loading="eager" fetchpriority="high"' if eager else 'loading="lazy"'
+    return (f'<picture><source type="image/webp" srcset="{webp}" sizes="{sizes}">'
+            f'<img src="{files["jpg"][540]}" srcset="{jpeg}" sizes="{sizes}" width="540" height="1106" '
+            f'alt="{e(alt)}" {loading} decoding="async"></picture>')
+
+
+def phone(files: dict, alt: str, sizes: str, name: str, eager: bool = False) -> str:
+    return f'<div class="phone phone-{name}">{picture(files, alt, sizes, eager)}</div>'
 
 
 def page(lang: str, c: dict, assets: dict[str, str]) -> str:
     path = PATHS[lang]
+    shots, alts = assets["screens"][lang], c["screens"]
     hreflang = "\n".join(f'<link rel="alternate" hreflang="{code}" href="{BASE}{url}">' for code, url in [("ru", "/"), ("en", "/en/"), ("uz", "/uz/"), ("x-default", "/")])
     links = "".join(f'<a href="{url}" hreflang="{code}" lang="{code}" aria-current="{"page" if code == lang else "false"}">{label}</a>' for code, url, label in [("ru", "/", "RU"), ("en", "/en/", "EN"), ("uz", "/uz/", "UZ")])
-    features = "\n".join(f'<article class="feature"><span class="feature-number">{n}</span><div><h3>{e(title)}</h3><p>{e(body)}</p><a class="text-link" href="{url}">{e(action)}</a></div></article>' for n, title, body, url, action in c["features"])
-    steps = "\n".join(f'<li><span class="step-number" aria-hidden="true">0{i}</span><h3>{e(title)}</h3><p>{e(body)}</p></li>' for i, (title, body) in enumerate(c["steps"], 1))
-    screens = []
-    sizes = "(max-width: 1100px) 280px, (min-width: 1248px) 291px, calc((100vw - 84px) / 4)"
-    for name, title, caption, alt in c["screens"]:
-        files = assets["screens"][lang][name]
-        webp = ", ".join(f"{files['webp'][width]} {width}w" for width in (270, 540))
-        jpeg = ", ".join(f"{files['jpg'][width]} {width}w" for width in (270, 540))
-        screens.append(f'''<li class="showcase-screen" id="screen-{name}"><figure><div class="phone-preview"><picture><source type="image/webp" srcset="{webp}" sizes="{sizes}"><img src="{files['jpg'][540]}" srcset="{jpeg}" sizes="{sizes}" width="540" height="1106" alt="{e(alt)}" loading="lazy" decoding="async"></picture></div><figcaption><h3>{e(title)}</h3><p>{e(caption)}</p></figcaption></figure></li>''')
-    showcase = "\n".join(screens)
+    anchors = "".join(f'<a href="#{target}">{e(label)}</a>' for target, label in zip(("how", "map", "community"), c["nav"]))
+    # Decorative: the same three status words follow as headings in the next section.
+    chips = "".join(f'<li class="chip chip-{kind}"><span class="chip-dot"></span>{e(label)}</li>' for kind, label in c["chips"])
+    statuses = "\n".join(
+        f'<li class="status-card status-{kind}"><span class="status-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{STATUS_ICONS[kind]}</svg></span>'
+        f'<h3>{e(word)}</h3><p>{e(body)}</p><a class="pill-link" href="{url}">{e(action)}</a></li>'
+        for kind, word, body, url, action in c["statuses"])
+    steps = "\n".join(f'<li><span class="step-number" aria-hidden="true">0{i}</span><div><h3>{e(title)}</h3><p>{e(body)}</p></div></li>' for i, (title, body) in enumerate(c["steps"], 1))
+    legend = "".join(f'<li><span class="glyph glyph-{kind}" aria-hidden="true">{"2" if kind == "cluster" else ""}</span>{e(label)}</li>' for kind, label in c["legend"])
+    community = "\n".join(f'<li><div><h3>{e(title)}</h3><p>{e(body)}</p></div><a class="pill-link" href="{url}">{e(action)}</a></li>' for title, body, url, action in c["community"])
     structured = json.dumps([
         {"@context": "https://schema.org", "@type": "Organization", "name": "Mushukistan", "url": BASE, "logo": BASE + assets["logo"]},
         {"@context": "https://schema.org", "@type": "WebSite", "name": "Mushukistan", "url": BASE, "inLanguage": ["en", "ru", "uz"]},
@@ -231,17 +289,17 @@ def page(lang: str, c: dict, assets: dict[str, str]) -> str:
   <a class="skip-link" href="#main">{e(c['skip'])}</a>
   <header class="site-header"><div class="container header-inner">
     <a class="brand" href="{path}" aria-label="Mushukistan — {e(c['home'])}">Mushukistan<span class="brand-dot" aria-hidden="true">.</span></a>
-    <nav class="desktop-nav" aria-label="{e(c['navigation'])}"><a href="#about">{e(c['nav'][0])}</a><a href="#features">{e(c['nav'][1])}</a><a href="#mission">{e(c['nav'][2])}</a></nav>
+    <nav class="desktop-nav" aria-label="{e(c['navigation'])}">{anchors}</nav>
     <div class="header-actions"><div class="language" role="group" aria-label="{e(c['language'])}">{links}</div><button class="theme-toggle" type="button" aria-pressed="false" aria-label="{e(c['theme'])}" title="{e(c['theme'])}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5v2m0 15v2m9.5-9.5h-2m-15 0h-2m16.22-6.72-1.42 1.42M6.7 17.3l-1.42 1.42m13.44 0-1.42-1.42M6.7 6.7 5.28 5.28M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><a class="button button-small header-cta header-open" href="/feed" aria-label="{e(c['open'])}">{e(c['open_short'])}</a><button class="menu-toggle" type="button" aria-label="{e(c['menu'])}" data-open-label="{e(c['menu'])}" data-close-label="{e(c['close_menu'])}" aria-expanded="false" aria-controls="mobile-nav"><span></span><span></span></button></div>
-  </div><nav id="mobile-nav" class="mobile-nav container" aria-label="{e(c['navigation'])}" hidden><a href="#about">{e(c['nav'][0])}</a><a href="#features">{e(c['nav'][1])}</a><a href="#mission">{e(c['nav'][2])}</a><div class="mobile-languages" role="group" aria-label="{e(c['language'])}">{links}</div>{app_choices(c)}</nav></header>
-  <main id="main"><section class="hero"><div class="container"><h1>{e(c['hero'])}<br><span class="hero-second">{e(c['hero_second'])}</span></h1><p class="hero-intro">{e(c['intro'])}</p><div class="hero-actions">{app_choices(c)}</div></div></section>
-  <section id="showcase" class="showcase" aria-labelledby="showcase-title"><div class="container"><h2 id="showcase-title" class="visually-hidden">{e(c['showcase_title'])}</h2><ol class="showcase-gallery" tabindex="0" aria-label="{e(c['showcase_label'])}" aria-describedby="showcase-hint">{showcase}</ol><p id="showcase-hint" class="showcase-hint">{e(c['showcase_hint'])}</p></div></section>
-  <section id="how" class="how" aria-labelledby="how-title"><div class="container"><h2 id="how-title" class="visually-hidden">{e(c['how_title'])}</h2><ol class="steps">{steps}</ol></div></section>
-  <section id="about" class="about section"><div class="container about-grid"><div><p class="section-kicker">{e(c['about_kicker'])}</p><h2>{e(c['about_title'])}</h2></div><div class="about-body"><p>{e(c['about_body'])}</p></div></div></section>
-  <section id="features" class="features section"><div class="container"><div class="section-heading"><p class="section-kicker">{e(c['features_kicker'])}</p><h2>{e(c['features_title'])}</h2></div><div class="feature-grid">{features}</div></div></section>
-  <section id="mission" class="mission section"><div class="container mission-panel"><div class="mission-symbol" aria-hidden="true"><svg viewBox="0 0 180 180" fill="none"><circle cx="90" cy="90" r="75" fill="var(--bg)"/><path d="M36 103C28 62 55 35 90 35s63 27 54 68" stroke="var(--muted)" stroke-width="2" stroke-dasharray="3 7" stroke-linecap="round"/><circle cx="36" cy="106" r="8" fill="var(--ink)"/><circle cx="144" cy="106" r="8" fill="var(--ink)"/><circle cx="90" cy="35" r="6" fill="var(--accent)"/><path d="M63 126c8-5 14-18 27-18s19 13 27 18c8 7 1 17-8 16-12-3-26-3-38 0-9 1-16-9-8-16Z" fill="var(--ink)"/><ellipse cx="65" cy="91" rx="9" ry="12" transform="rotate(-24 65 91)" fill="var(--ink)"/><ellipse cx="83" cy="81" rx="8" ry="12" transform="rotate(-8 83 81)" fill="var(--ink)"/><ellipse cx="103" cy="82" rx="8" ry="12" transform="rotate(8 103 82)" fill="var(--ink)"/><ellipse cx="120" cy="94" rx="9" ry="12" transform="rotate(24 120 94)" fill="var(--ink)"/></svg></div><div><p class="section-kicker">{e(c['mission_kicker'])}</p><h2>{e(c['mission_title'])}</h2><p>{e(c['mission_body'])}</p></div></div></section>
-  <section class="final-cta section"><div class="container"><p class="section-kicker">{e(c['closing_kicker'])}</p><h2>{e(c['closing_title'])}</h2><p>{e(c['closing_body'])}</p>{app_choices(c)}</div></section></main>
-  <footer class="site-footer"><div class="container footer-top"><div><a class="brand" href="{path}">Mushukistan<span class="brand-dot" aria-hidden="true">.</span></a><p>{e(c['footer_tag'])}</p></div><nav aria-label="{e(c['navigation'])}"><a href="{path}">{e(c['home'])}</a><a href="/feed">{e(c['app'])}</a><a href="/map">{e(c['map'])}</a><a href="/privacy">{e(c['privacy'])}</a><a href="/legal/terms">{e(c['terms'])}</a><a href="/delete-account">{e(c['deletion'])}</a><a href="mailto:sardor.datascience@gmail.com">{e(c['contact'])}</a></nav></div><div class="container footer-bottom"><span>© Mushukistan</span><span>{e(c['footer_tag'])}</span></div></footer>
+  </div><nav id="mobile-nav" class="mobile-nav container" aria-label="{e(c['navigation'])}" hidden>{anchors}<div class="mobile-languages" role="group" aria-label="{e(c['language'])}">{links}</div>{app_choices(c)}</nav></header>
+  <main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy"><h1>{e(c['hero'])}<br><span class="hero-second">{e(c['hero_second'])}</span></h1><p class="hero-intro">{e(c['intro'])}</p><div class="hero-actions">{app_choices(c)}</div></div><div class="hero-visual">{phone(shots['map'], alts['map'], "(max-width: 560px) 218px, 284px", "hero", eager=True)}<ul class="hero-chips" aria-hidden="true">{chips}</ul></div></div></section>
+  <section id="statuses" class="statuses section" aria-labelledby="statuses-title"><div class="container"><h2 id="statuses-title">{e(c['statuses_title'])}</h2><ul class="status-grid">{statuses}</ul></div></section>
+  <section id="how" class="how section" aria-labelledby="how-title"><div class="container how-grid"><div class="how-copy"><h2 id="how-title">{e(c['how_title'])}</h2><ol class="steps">{steps}</ol></div>{phone(shots['feed'], alts['feed'], "(max-width: 560px) 218px, 264px", "feed")}</div></section>
+  <section id="map" class="map section" aria-labelledby="map-title"><div class="container"><div class="map-panel"><div class="map-copy"><h2 id="map-title">{e(c['map_title'])}</h2><p>{e(c['map_body'])}</p><ul class="legend">{legend}</ul><a class="button button-primary button-medium" href="/map">{e(c['map_action'])}</a></div><div class="map-window">{picture(shots['map'], alts['map_detail'], "(max-width: 900px) 100vw, 600px")}</div></div></div></section>
+  <section id="community" class="community section" aria-labelledby="community-title"><div class="container community-grid"><div class="community-copy"><h2 id="community-title">{e(c['community_title'])}</h2><ul class="community-list">{community}</ul></div><div class="phone-pair">{phone(shots['leaderboard'], alts['leaderboard'], "(max-width: 560px) 40vw, 224px", "leaderboard")}{phone(shots['profile'], alts['profile'], "(max-width: 560px) 40vw, 224px", "profile")}</div></div></section>
+  <section id="mission" class="mission section" aria-labelledby="mission-title"><div class="container mission-panel"><img class="app-icon" src="{assets['logo']}" width="192" height="192" alt="{e(c['icon_alt'])}" loading="lazy" decoding="async"><div><h2 id="mission-title">{e(c['mission_title'])}</h2><p>{e(c['mission_body'])}</p></div></div></section>
+  <section class="final-cta section" aria-labelledby="closing-title"><div class="container"><h2 id="closing-title">{e(c['closing_title'])}</h2><p>{e(c['closing_body'])}</p>{app_choices(c)}</div></section></main>
+  <footer class="site-footer"><div class="container footer-top"><div><a class="brand" href="{path}">Mushukistan<span class="brand-dot" aria-hidden="true">.</span></a><p>{e(c['footer_tag'])}</p><div class="footer-languages" role="group" aria-label="{e(c['language'])}">{links}</div></div><nav aria-label="{e(c['navigation'])}"><a href="{path}">{e(c['home'])}</a><a href="/feed">{e(c['app'])}</a><a href="/map">{e(c['map'])}</a><a href="/privacy">{e(c['privacy'])}</a><a href="/legal/terms">{e(c['terms'])}</a><a href="/delete-account">{e(c['deletion'])}</a><a href="mailto:sardor.datascience@gmail.com">{e(c['contact'])}</a></nav></div><div class="container footer-bottom"><span>© Mushukistan</span><span>{e(c['country'])}</span></div></footer>
 </body></html>'''
 
 

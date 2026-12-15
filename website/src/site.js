@@ -116,7 +116,8 @@
       }
     });
   }
-  // Hide the bar while scrolling down; bring it back on a short scroll up. It stays visible
+  // A hairline under the bar once the page has scrolled. Hide the bar while scrolling down;
+  // bring it back on a short scroll up. It stays visible
   // near the top, while the mobile menu is open, and while a header control has focus.
   var header = document.querySelector(".site-header");
   if (header) {
@@ -125,6 +126,7 @@
     var update = function () {
       ticking = false;
       var y = Math.max(0, window.scrollY);
+      header.classList.toggle("is-scrolled", y > 8);
       var delta = y - lastY;
       var pinned = y <= header.offsetHeight || (mobile && !mobile.hidden) || header.contains(document.activeElement);
       if (pinned) header.classList.remove("is-hidden");
