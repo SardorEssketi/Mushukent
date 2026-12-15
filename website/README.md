@@ -173,7 +173,7 @@ The new Nginx location ships with the next web release (the release package incl
 ## Real application captures
 
 The app previews use only the reviewed derivatives under
-`src/screenshots/`, one set per page language. They are captures of the design B
+`src/screenshots/`, one set per page language. They are captures of the warmth («Соседи»)
 web build with demo data, and every image description says so. See `SCREENSHOTS.md` for the review, the source
 handling, and the exact reproduction command, and `SOURCES.md` for the stock
 photographs that appear in them. The static build verifies their review hashes and copies an explicit

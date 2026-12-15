@@ -1,6 +1,6 @@
-"""Resize the reviewed captures of the redesigned app for the homepage.
+"""Resize the reviewed captures of the app (warmth pass) for the homepage.
 
-Usage: python website/tool/prepare_screenshots.py --input .data/redesign-b-qa/site-captures
+Usage: python website/tool/prepare_screenshots.py --input .data/warmth-qa/site-captures
 Requires Pillow 11.2.1. The inputs are 1170 x 2397 PNG captures of the web build
 (phone layout, 390 x 799 at 3x) running against a local stack with demo data, one
 set per page language: <input>/ru, <input>/en and <input>/uz.
@@ -21,24 +21,24 @@ OUTPUT = ROOT / "src/screenshots"
 SOURCE_SIZE = (1170, 2397)
 WIDTHS = (270, 540)
 SOURCES = {
-    "ru/map": "88e850c0e52a1e375830f1398863118f7fba8fccce18d569c91b45153376fb27",
-    "ru/feed": "9bb0abec269c29b6b56d1cdeabf1e222c3bfe08a82b591b3f0ba3e6e709cdcca",
-    "ru/leaderboard": "9299eea033c69936413028a670392ed0073787d5fe150de5d7591ba881f8d12b",
-    "ru/profile": "1d6ebef89981c02e68e49319046543a91033eaead2043f1772c8e2f5e412d4ce",
-    "en/map": "efbcd406a504eb23eb83a819b84c6ebe733c8e711be370ea5570bb808629c650",
-    "en/feed": "06fa48b412cf7ef8344ba2eb105c6134a11d1191155e6e1966d578f7330357f9",
-    "en/leaderboard": "0b99b9d2725028590218b81c8462036f14788e7a5db0075d57e3c8b74061a03b",
-    "en/profile": "7f9b06c0229f2589887eacd4a089ac87e77103954ea48c14310893a76680f16d",
-    "uz/map": "c8268432d59fe0e6fad7496375b7df817e8f9a49123efad5cea5e85c1552ebbe",
-    "uz/feed": "ae8cacae7ceaefc1db9f9ab4f2f7c849cedddf966422e3fa407c1725fc3ee414",
-    "uz/leaderboard": "6d4bdf528e803858bcd31366dbdd75fa57dd4bcfd83d8e10a286f4415a0abb7b",
-    "uz/profile": "5cf17959026b52031a7575e41eecab1f3fb51e34d421238919dd7f5d5fb6b54b",
+    "ru/map": "1c560b5fae472a2e47378d7bb62b6802586848dd906151709d9acedf5dd13f1e",
+    "ru/feed": "c3ae669275f23248ab587adf6207b6c79b0ba59fa9df62990b338a85308bfc0f",
+    "ru/leaderboard": "d51826a57b9ea7a5b6e2fda3818403de1d24c91c2bc90b87c8e2fd4033d9d9e1",
+    "ru/profile": "603f4c38cf5d17a432a66896c0feb396680fbfeae45d535340ca4206d50e264a",
+    "en/map": "0ed0e2ee5c5421873052123c749180fbf39560a9953dff1a0538bb0bbdf28fb5",
+    "en/feed": "dc98faa43c3d058d8b26d39b9e2933745818a8203fb28072dc94f6f76d504783",
+    "en/leaderboard": "870b160084055ed5381e65348bdbc9c9444de1b847e536cdc432bfeead021240",
+    "en/profile": "0f6ec1917dd2decadf9b9f4836e60536abf442b214510d66faef26d0ff1a1ea9",
+    "uz/map": "51a3b582cd27e6cde90f237ba98a1473d237ba0f66d2fbde579604c7a82d15f4",
+    "uz/feed": "cc2c55ae3bd10f587ba3f4f09a9e9169bda82beabbb711fd13cc24896648fd3a",
+    "uz/leaderboard": "82bd5164f26d5224e740d06e163d40c9a3ac741a8438af0076652463a41968ce",
+    "uz/profile": "281ac4ed4c4ce714ee24c4d77b1a71811ca69dba2b30c97cf86649bff1672801",
 }
-REVIEW = ("Captures of the design B web build on a local stack, 2026-12-14, with the interface "
-          "and the demo posts in the page's language. Demo accounts and free-licence stock cat "
-          "photographs only "
+REVIEW = ("Captures of the warmth («Соседи») web build on a local stack, 2026-12-15, with the "
+          "interface and the demo posts in the page's language, each language from its own fresh "
+          "demo database. Demo accounts and free-licence stock cat photographs only "
           "(see website/SOURCES.md): no real user, user photograph or contact detail is shown, "
-          "so nothing is redacted. The map shows the public basemap and demo pins.")
+          "so nothing is redacted. The map shows the public basemap and demo ear pins.")
 
 
 def main() -> None:

@@ -1,13 +1,33 @@
 # Application screenshot publication review
 
 The four homepage screenshots (`map`, `feed`, `leaderboard`, `profile`) show the
-design B app. Each page language has its own set, with the application interface
-in that language: Russian on `/`, English on `/en/`, Uzbek on `/uz/`. They are
-captures of the web build in the phone layout (390 x 799 at 3x, 1170 x 2397 PNG)
-running against a local stack with demo data. The inputs live in the ignored
-`.data/redesign-b-qa/site-captures/<lang>/` and are not committed.
+app after its warmth pass («Соседи»: oat board, ear pins, cat-head Add button). Each page
+language has its own set, with the application interface in that language: Russian on `/`,
+English on `/en/`, Uzbek on `/uz/`. They are captures of the web build in the phone layout
+(390 x 799 at 3x, 1170 x 2397 PNG, light theme) running against a local stack with demo data.
+The inputs live in the ignored `.data/warmth-qa/site-captures/<lang>/` and are not committed.
 
-## Review: 2026-12-14
+## Review: 2026-12-15 (warmth recapture)
+
+- The captures replace the design B set of 2026-12-14, so the hero phone and the map fragment
+  in "How it works" match the page's warmth palette and the app's ear pins.
+- Source: the warmth web build of `feat/warmth-neighbours` (the local preview on port 18480),
+  with its `/api` and `/media` requests routed to a throwaway local API with an empty database
+  per language (`mushukent-e2e-warmthcap`, loopback only, every external service empty). Each
+  language was seeded on its own: five demo accounts (Bobur, Sabina, Malika, Jasur, Kamila;
+  Cyrillic names on the Russian set), the same posts, lost and adoption listings written in
+  the page's language, and the free-licence photographs of `SOURCES.md`. Chrome headless, light
+  theme, `Asia/Tashkent` time zone, no geolocation.
+- The demo posts now sit inside the map's default view (fallback centre, zoom 13.6), so the map
+  capture shows twelve photo pins with ears: white rings for ordinary cats, an amber ring for
+  the help post, red rings for the two lost pets. No current-position dot and no coordinates.
+  The basemap labels are Russian in every set (the tile set is `bright-ru-v2`).
+- Every account is a demo account; the demo phone numbers needed by the lost and adoption
+  listings are not visible in any capture. No real user, user photograph, contact or location
+  is shown, so nothing is cropped or redacted.
+- The image descriptions in the three page languages still say that the data is demo data.
+
+## Review: 2026-12-14 (design B, replaced)
 
 - The captures replace the set reviewed on 2026-12-13, which showed the Uzbek
   interface on every page and generated placeholder pictures.
@@ -32,9 +52,8 @@ captures: `feed` in the hero phone and `map` as a fragment (cropped by CSS) in "
 step 1. `leaderboard` and `profile` stay reviewed in `src/screenshots/` but are no longer copied
 to `dist/`. The demo posts around the phone and in "Кому нужна помощь прямо сейчас", the comment
 exchange and the notifications in "How it works" are drawn in HTML with demo names and the
-Pexels photographs of `SOURCES.md`; each block says on the page that it shows demo data. The
-captures still show design B, not the warmth palette; a recapture after the app's warmth pass
-lands is listed below.
+Pexels photographs of `SOURCES.md`; each block says on the page that it shows demo data. Since
+2026-12-15 the captures show the app after its warmth pass (review above).
 
 These captures would make the page better. Each needs the three languages, the recipe
 below (new entries in `SOURCES` of `tool/prepare_screenshots.py`), the stock-photo rows in
@@ -48,19 +67,20 @@ below (new entries in `SOURCES` of `tool/prepare_screenshots.py`), the stock-pho
 | Forum | `/forum` | Community section, instead of the profile |
 | Map, desktop layout (about 1440 x 800) | `/map` | A sharper, truly wide map section |
 | Dark theme set | same routes, `color_scheme="dark"` | Shown when the page is dark |
-| Feed and map after the app's warmth pass | `/feed`, `/map` | Hero phone and step 1, so the captures match the page's palette and ear pins |
 
 How to produce them: start the local stack with demo data (the e2e stack of `e2e/`, seeded
 with demo accounts and the free-licence photographs), then capture each route at 390 x 799,
-device scale factor 3, per language, as the existing four were captured. Unreviewed QA
-captures of these screens exist under `.data/redesign-b-qa/` (Russian only, 780 x 1688);
+device scale factor 3, per language, as the existing four were captured (the scripts of the
+2026-12-15 recapture are `.data/warmth-qa/site_captures.py` and `fresh.sh`, ignored and not
+committed). Unreviewed QA captures of these screens in the warmth build exist under
+`.data/warmth-qa/app/` (Russian, Uzbek and English; light and dark; 780 x 1688 and 1280 x 800);
 they are a preview of the result, not publishable inputs.
 
 ## Repeatable processing
 
 ```powershell
 python -m pip install -r website/tool/requirements-assets.txt
-python website/tool/prepare_screenshots.py --input .data/redesign-b-qa/site-captures
+python website/tool/prepare_screenshots.py --input .data/warmth-qa/site-captures
 python website/build.py
 ```
 
