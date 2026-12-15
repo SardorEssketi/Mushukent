@@ -503,10 +503,8 @@ class FeedStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = AppColors.of(context).tone(feedKindStatus(kind));
-    // White does not reach 4.5:1 on the green or amber fill; ink does. Only
-    // the red badge keeps white text.
-    final foreground =
-        kind == FeedKind.lostPet ? tone.onSolid : AppPalette.ink;
+    // White on the red (4.8:1) and the darker green (5.0:1); ink on amber.
+    final foreground = tone.onSolid;
     return Semantics(
       label: semanticsLabel,
       excludeSemantics: true,

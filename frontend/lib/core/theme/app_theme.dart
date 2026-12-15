@@ -2,10 +2,17 @@ import 'package:flutter/material.dart';
 
 import 'app_design_tokens.dart';
 
-/// Material theme for design direction B. Screens read colours and text styles
-/// from here; see `docs/design/DESIGN_SYSTEM.md` for the role mapping.
+/// Material theme for design direction B with the warmth pass «Соседи».
+/// Screens read colours and text styles from here; see
+/// `docs/design/DESIGN_SYSTEM.md` for the role mapping.
 class AppTheme {
+  /// Body text, captions, form fields.
   static const fontFamily = 'Onest';
+
+  /// Titles, numbers, buttons, chips and tab labels: the rounded Nunito
+  /// (bundled with the Uzbek apostrophes narrowed, see
+  /// `frontend/tool/patch_nunito.py`).
+  static const displayFamily = 'Nunito';
 
   /// Font size of a field's persistent label before Material's 0.75 scale
   /// for floated labels: it is drawn at about 13 px.
@@ -39,12 +46,12 @@ class AppTheme {
     surface: AppPalette.paper,
     onSurface: AppPalette.ink,
     surfaceContainerLowest: AppPalette.paper,
-    surfaceContainerLow: Color(0xFFFAFAFA),
+    surfaceContainerLow: Color(0xFFFBF6EE),
     surfaceContainer: AppPalette.surface,
     surfaceContainerHigh: AppPalette.line,
-    surfaceContainerHighest: Color(0xFFE4E4E7),
+    surfaceContainerHighest: Color(0xFFE9DFD0),
     onSurfaceVariant: AppPalette.muted,
-    outline: Color(0xFF8E8E93),
+    outline: Color(0xFF8F8276),
     outlineVariant: AppPalette.line,
     shadow: Color(0xFF000000),
     scrim: Color(0x66000000),
@@ -59,7 +66,7 @@ class AppTheme {
     onPrimary: AppPalette.ink,
     primaryContainer: AppPalette.darkSurface,
     onPrimaryContainer: AppPalette.darkText,
-    secondary: Color(0xFFDCDCDF),
+    secondary: Color(0xFFE6DCD1),
     onSecondary: AppPalette.ink,
     secondaryContainer: AppPalette.darkSurface,
     onSecondaryContainer: AppPalette.darkText,
@@ -74,12 +81,12 @@ class AppTheme {
     surface: AppPalette.darkBackground,
     onSurface: AppPalette.darkText,
     surfaceContainerLowest: AppPalette.darkBackground,
-    surfaceContainerLow: Color(0xFF17171A),
+    surfaceContainerLow: Color(0xFF1D1713),
     surfaceContainer: AppPalette.darkSurface,
     surfaceContainerHigh: AppPalette.darkLine,
-    surfaceContainerHighest: Color(0xFF34343A),
+    surfaceContainerHighest: Color(0xFF46392F),
     onSurfaceVariant: AppPalette.darkMuted,
-    outline: Color(0xFF6E6E76),
+    outline: Color(0xFF7A6C60),
     outlineVariant: AppPalette.darkLine,
     shadow: Color(0xFF000000),
     scrim: Color(0x99000000),
@@ -93,6 +100,9 @@ class AppTheme {
   /// (titleMedium), Body 15 (bodyMedium), Label 14 (labelLarge), Caption 13
   /// (bodySmall, muted), Micro 11 (labelSmall, muted). The other roles are
   /// in-between steps for existing call sites.
+  ///
+  /// Display, headline, title and label roles are Nunito (titles, numbers,
+  /// buttons, chips, tab labels); body roles stay Onest.
   static TextTheme _textTheme(ColorScheme c) {
     TextStyle s(
       double size,
@@ -100,34 +110,44 @@ class AppTheme {
       double h = 1.3,
       double spacing = 0,
       Color? color,
+      String family = fontFamily,
     }) =>
         TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: family,
           fontSize: size,
           fontWeight: w,
           height: h,
           letterSpacing: spacing,
           color: color ?? c.onSurface,
         );
+    TextStyle n(
+      double size,
+      FontWeight w, {
+      double h = 1.25,
+      double spacing = 0,
+      Color? color,
+    }) =>
+        s(size, w, h: h, spacing: spacing, color: color, family: displayFamily);
     return TextTheme(
-      displaySmall: s(34, FontWeight.w700, h: 1.1, spacing: -1.0),
-      headlineMedium: s(28, FontWeight.w700, h: 1.15, spacing: -0.8),
-      headlineSmall: s(22, FontWeight.w700, h: 1.2, spacing: -0.4),
-      titleLarge: s(20, FontWeight.w700, h: 1.25, spacing: -0.4),
-      titleMedium: s(17, FontWeight.w700, spacing: -0.2),
-      titleSmall: s(15, FontWeight.w700),
+      displaySmall: n(34, FontWeight.w900, h: 1.1, spacing: -0.6),
+      headlineMedium: n(28, FontWeight.w900, h: 1.15, spacing: -0.4),
+      headlineSmall: n(22, FontWeight.w800, h: 1.2, spacing: -0.2),
+      titleLarge: n(20, FontWeight.w800, h: 1.25, spacing: -0.2),
+      titleMedium: n(17, FontWeight.w800),
+      titleSmall: n(15, FontWeight.w800),
       bodyLarge: s(16, FontWeight.w400, h: 1.5),
       bodyMedium: s(15, FontWeight.w400, h: 1.45),
       bodySmall: s(13, FontWeight.w400, h: 1.35, color: c.onSurfaceVariant),
-      labelLarge: s(14, FontWeight.w600),
-      labelMedium: s(12, FontWeight.w600),
-      labelSmall: s(11, FontWeight.w600, color: c.onSurfaceVariant),
+      labelLarge: n(14, FontWeight.w700),
+      labelMedium: n(12, FontWeight.w700),
+      labelSmall: n(11, FontWeight.w700, color: c.onSurfaceVariant),
     );
   }
 
   static ThemeData _build(ColorScheme c, AppColors colors) {
     final text = _textTheme(c);
-    final buttonText = text.labelLarge?.copyWith(fontSize: 16);
+    final buttonText =
+        text.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w800);
     OutlineInputBorder border(Color color, [double width = 0]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.control),
@@ -261,7 +281,6 @@ class AppTheme {
         pressElevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
         labelStyle: text.labelLarge?.copyWith(
-          fontWeight: FontWeight.w500,
           height: 1.25,
           color: WidgetStateColor.resolveWith(
             (states) => states.contains(WidgetState.selected)
