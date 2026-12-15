@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -159,7 +160,7 @@ Future<GoRouter> _pump(
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
-    child: MaterialApp.router(routerConfig: router),
+    child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
   ));
   await tester.pumpAndSettle();
   return router;
@@ -178,7 +179,47 @@ List<String> _titles(WidgetTester tester) => [
     ];
 
 void main() {
+  setUpAll(() async {
+    // The header measures its labels, so tests need the real app font: the
+    // default test font is about twice as wide.
+    final loader = FontLoader('Onest')
+      ..addFont(rootBundle.load('assets/fonts/Onest.ttf'));
+    await loader.load();
+  });
+
   group('forum list layout (design B)', () {
+    // CI #39: on a tablet the navigation rail narrows the header while the
+    // window is still wide; New topic plus two labelled buttons overflowed.
+    for (final language in AppLanguage.values) {
+      testWidgets('the header fits every width from phone to desktop: '
+          '${language.name}', (tester) async {
+        final container = _container(
+          _client(topics: [_topic('t1', title: 'My cat sneezes')]),
+          language: language,
+        );
+        addTearDown(container.dispose);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        for (final width in [
+          360.0, 600.0, 657.0, 689.0, 700.0, 720.0, 736.0, 748.0, 760.0, //
+          800.0, 1200.0,
+        ]) {
+          tester.view.physicalSize = Size(width, 900);
+          await tester.pumpWidget(UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const ForumScreen(),
+            ),
+          ));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'width $width');
+          expect(find.byKey(const ValueKey('forum-create-topic')),
+              findsOneWidget);
+        }
+      });
+    }
+
     for (final language in AppLanguage.values) {
       for (final dark in [false, true]) {
         testWidgets(

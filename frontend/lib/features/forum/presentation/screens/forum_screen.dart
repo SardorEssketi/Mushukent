@@ -117,44 +117,56 @@ class ForumScreen extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
                         AppSpacing.screen, AppSpacing.lg, AppSpacing.md, 0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              strings.get('title'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.displaySmall,
+                    // The window width alone is not enough: a navigation rail
+                    // and the New topic button share the same row (CI #39).
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                strings.get('title'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.displaySmall,
+                              ),
                             ),
                           ),
-                        ),
-                        if (!listEmpty) ...[
-                          _CreateTopicButton(
-                            label: strings.get('create'),
-                            onPressed: () => _createTopic(context, ref),
+                          if (!listEmpty) ...[
+                            _CreateTopicButton(
+                              label: strings.get('create'),
+                              onPressed: () => _createTopic(context, ref),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                          ],
+                          // UX-01: own topics live in "Your activities" (Profile), Forum tab.
+                          // PLAN_BATCH3B 0.7: the public Community Guidelines page.
+                          _ForumHeaderActions(
+                            strings: strings,
+                            labelled: _ForumHeaderActions.fitsLabelled(
+                              context,
+                              strings,
+                              rowWidth: constraints.maxWidth,
+                              withCreate: !listEmpty,
+                              withMyTopics: ref.watch(authControllerProvider
+                                  .select((state) => state.isAuthenticated)),
+                            ),
+                            showMyTopics: ref.watch(authControllerProvider
+                                .select((state) => state.isAuthenticated)),
+                            onMyTopics: () =>
+                                context.go('/profile/activity?tab=forum'),
+                            onGuidelines: () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              if (!await openCommunityGuidelines(ref)) {
+                                messenger.showSnackBar(SnackBar(
+                                    content:
+                                        Text(strings.get('guidelines_failed'))));
+                              }
+                            },
                           ),
-                          const SizedBox(width: AppSpacing.sm),
                         ],
-                        // UX-01: own topics live in "Your activities" (Profile), Forum tab.
-                        // PLAN_BATCH3B 0.7: the public Community Guidelines page.
-                        _ForumHeaderActions(
-                          strings: strings,
-                          showMyTopics: ref.watch(authControllerProvider
-                              .select((state) => state.isAuthenticated)),
-                          onMyTopics: () =>
-                              context.go('/profile/activity?tab=forum'),
-                          onGuidelines: () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            if (!await openCommunityGuidelines(ref)) {
-                              messenger.showSnackBar(SnackBar(
-                                  content:
-                                      Text(strings.get('guidelines_failed'))));
-                            }
-                          },
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -598,12 +610,63 @@ class _CreateTopicButton extends StatelessWidget {
 class _ForumHeaderActions extends StatelessWidget {
   const _ForumHeaderActions({
     required this.strings,
+    required this.labelled,
     required this.showMyTopics,
     required this.onMyTopics,
     required this.onGuidelines,
   });
 
+  /// Width of a small labelled icon button: 14 px padding on each side, an
+  /// 18 px icon, an 8 px gap and the label, plus a little slack.
+  static double _buttonWidth(BuildContext context, String label) =>
+      _textWidth(context, label, Theme.of(context).textTheme.labelLarge) +
+      2 * 14 +
+      18 +
+      8 +
+      4;
+
+  static double _textWidth(
+      BuildContext context, String text, TextStyle? style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  /// Whether the title, New topic and the labelled buttons fit in the header
+  /// row. The labels differ a lot by language (Uzbek is the longest), so they
+  /// are measured instead of guessed from the window width; when they do not
+  /// fit, the menu carries the words.
+  static bool fitsLabelled(
+    BuildContext context,
+    ForumStrings strings, {
+    required double rowWidth,
+    required bool withCreate,
+    required bool withMyTopics,
+  }) {
+    var needed = _textWidth(context, strings.get('title'),
+            Theme.of(context).textTheme.displaySmall) +
+        AppSpacing.md;
+    if (withCreate) {
+      needed += _buttonWidth(context, strings.get('create')) + AppSpacing.sm;
+    }
+    if (withMyTopics) {
+      needed +=
+          _buttonWidth(context, strings.get('my_topics')) + AppSpacing.sm;
+    }
+    needed += _buttonWidth(context, strings.get('guidelines'));
+    return needed <= rowWidth;
+  }
+
   final ForumStrings strings;
+
+  /// Whether the header row has room for labelled buttons.
+  final bool labelled;
 
   /// Signed-in users only; guests have no topics of their own.
   final bool showMyTopics;
@@ -619,7 +682,8 @@ class _ForumHeaderActions extends StatelessWidget {
     final colors = theme.colorScheme;
     // Labelled buttons need the room of a tablet or desktop window and an
     // ordinary font size; everywhere else the menu carries the words.
-    final roomy = AppBreakpoints.isMedium(MediaQuery.sizeOf(context).width) &&
+    final roomy = labelled &&
+        AppBreakpoints.isMedium(MediaQuery.sizeOf(context).width) &&
         MediaQuery.textScalerOf(context).scale(1) <= 1.15;
     if (roomy) {
       Widget button(Key key, IconData icon, String label, VoidCallback onTap) =>
