@@ -197,7 +197,7 @@ void main() {
           expect(tester.getTopLeft(find.text(titles[i])).dy,
               greaterThan(tester.getTopLeft(find.text(titles[i - 1])).dy));
         }
-        // The status rows are tinted; the plain cat post is the grey Surface.
+        // The status rows are tinted; the plain cat post is the white mat.
         final colors = theme.extension<AppColors>()!;
         Color rowColor(String title) => tester
             .widget<Material>(find
@@ -205,8 +205,7 @@ void main() {
                     of: find.text(title), matching: find.byType(Material))
                 .first)
             .color!;
-        expect(rowColor(strings.catObservation),
-            theme.colorScheme.surfaceContainer);
+        expect(rowColor(strings.catObservation), colors.mat);
         expect(rowColor(strings.needsHelp), colors.help.tint);
         expect(rowColor(strings.lostPet), colors.lost.tint);
         expect(rowColor(strings.findANewHome), colors.home.tint);
