@@ -629,6 +629,16 @@ Notifications (migration `20261007_0025`)
 - `analytics_deletion_jobs` (migration `20261206_0039`): one row per PostHog distinct id to delete (`UNIQUE(distinct_id)`; the account id, no other data), with status (`pending`/`deleting`/`done`/`failed`), attempts, due time, lease, completion time and last error code. Written in the account-deletion transaction; the notification worker calls PostHog's person bulk delete with `delete_events`, retries at 5 min, 30 min, 2 h, 6 h, 12 h, 24 h and 24 h (eight attempts), then marks `failed` and sends an ops alert without the id. Jobs wait while `POSTHOG_API_HOST`, `POSTHOG_PROJECT_ID` or `POSTHOG_PERSONAL_API_KEY` is unset. Requeue failed jobs with `UPDATE analytics_deletion_jobs SET status='pending', attempts=0, next_attempt_at=now(), lease_until=NULL WHERE status='failed';`.
 - Account deletion (PRIV-01, migration `20261206_0039` backfills earlier deletions): also clears `users.google_subject` (the Google account can sign up again), deletes `contact_reveals` the account made and those of its own lost-pet and rehoming posts, unlinks its `feedback` (the text stays, without the author) and queues its `analytics_deletion_jobs` row.
 
+Removal reason (migration `20261211_0041`, QA P9)
+-------------------------------------------------
+- `notifications.removal_reason TEXT NULL`: the category a moderator chose when removing a
+  publication (`child_safety`, `inappropriate`, `harassment`, `spam`, `other`). The CHECK
+  `notifications_removal_reason_valid` allows a value only on `publication_removed` rows. Older
+  notices and removals by older moderator apps have none.
+- Additive: the previous release ignores the column, so a backend rollback needs no downgrade. The
+  downgrade drops the column and the stored reasons. Covered by
+  `backend/tests/test_removal_reason_migration.py`.
+
 Password reset (migration `20261208_0040`, ADR-0029)
 -----------------------------------------------------
 ```sql

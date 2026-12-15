@@ -1,7 +1,7 @@
 name: mushukistan_frontend
 description: Mushukistan Flutter MVP skeleton
 publish_to: "none"
-version: 0.3.0+18
+version: 0.3.1+19
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -28,6 +28,7 @@ dependencies:
   geolocator: ^13.0.2
   file_picker: ^11.0.2
   image_picker: 1.1.2
+  path_provider: ^2.1.5
   http: ^1.6.0
   http_parser: ^4.1.2
   google_sign_in: 7.2.0
@@ -37,6 +38,7 @@ dependencies:
   web: ^1.1.1
   firebase_core: ^4.15.0
   firebase_messaging: ^16.7.0
+  share_plus: ^12.0.2
 
 dev_dependencies:
   shared_preferences_web: ^2.4.3
@@ -57,9 +59,9 @@ flutter:
   assets:
     - assets/app_icon.png
   fonts:
-    - family: Manrope
+    - family: Onest
       fonts:
-        - asset: assets/fonts/Manrope.ttf
+        - asset: assets/fonts/Onest.ttf
 
 flutter_launcher_icons:
   android: true

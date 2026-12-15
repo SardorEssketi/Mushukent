@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -63,6 +65,45 @@ void main() {
 
       expect(find.text('Account required'), findsOneWidget);
       expect(client.calls.where((call) => call.method != 'GET'), isEmpty);
+    });
+
+    testWidgets('the comment counter shows near the 1000 limit',
+        (tester) async {
+      // QA P12: text over 1000 was cut with no counter.
+      await _pumpComments(tester, client: _client());
+      await tester.enterText(find.byType(TextField), 'a' * 899);
+      await tester.pump();
+      expect(find.text('899/1000'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'a' * 950);
+      await tester.pump();
+      expect(find.text('950/1000'), findsOneWidget);
+    });
+
+    // APP-01: leaving the page while a comment is sent must not throw; the comment exists, so the
+    // lists that count comments refresh.
+    testWidgets('leaving while a comment is sent is safe', (tester) async {
+      final client = _client();
+      final reply = Completer<Object?>();
+      client.setHandler('POST', 'posts/post-1/comments', (_) => reply.future);
+      await _pumpComments(tester, client: client);
+      final container = ProviderScope.containerOf(
+          tester.element(find.byType(PostCommentsSection)));
+      final revision = container.read(postMutationRevisionProvider);
+      await tester.enterText(find.byType(TextField), 'Sent while leaving');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pump();
+
+      unawaited(tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .pushReplacement(MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('Elsewhere')))));
+      await tester.pumpAndSettle();
+      expect(find.byType(PostCommentsSection), findsNothing);
+      reply.complete(_commentPayload(content: 'Sent while leaving'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(container.read(postMutationRevisionProvider), revision + 1);
     });
 
     testWidgets('successful create shows one posted message', (tester) async {
@@ -183,6 +224,9 @@ void main() {
       });
 
       await _pumpComments(tester, client: client, comment: _comment());
+      // APP-09: the menu is announced as the comment's, not the post's.
+      expect(find.byTooltip('Comment actions'), findsOneWidget);
+      expect(find.byTooltip('Post actions'), findsNothing);
       await _openEdit(tester, 'Edited comment');
 
       expect(find.text('Comment updated'), findsOneWidget);

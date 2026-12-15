@@ -10,10 +10,13 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
+import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../notifications/application/notification_push.dart';
+import '../../application/pending_reply.dart';
 import '../../application/comment_thread_controller.dart';
 
 typedef CommentThreadProvider = AutoDisposeAsyncNotifierProviderFamily<
@@ -259,7 +262,15 @@ class _ForumTopicCommentsSectionState
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
-      onAuthenticationRequired: () => requestAuthentication(context),
+      onAuthenticationRequired: (reason) =>
+          requestAuthentication(context, reason: reason),
+      onReplyIntent: (parentCommentId) => rememberPendingReply(
+          ref, 'forum_topic:${widget.topicId}', parentCommentId),
+      pendingReply: pendingReplyFor(ref, 'forum_topic:${widget.topicId}',
+          authenticated: isAuthenticated),
+      onPendingReplyHandled: () =>
+          ref.read(pendingReplyProvider.notifier).state = null,
+      fieldGateReason: AuthGateReason.reply,
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: null,
@@ -309,7 +320,14 @@ class _PostCommentsSectionState extends ConsumerState<PostCommentsSection> {
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
-      onAuthenticationRequired: () => requestAuthentication(context),
+      onAuthenticationRequired: (reason) =>
+          requestAuthentication(context, reason: reason),
+      onReplyIntent: (parentCommentId) =>
+          rememberPendingReply(ref, 'post:${widget.postId}', parentCommentId),
+      pendingReply: pendingReplyFor(ref, 'post:${widget.postId}',
+          authenticated: isAuthenticated),
+      onPendingReplyHandled: () =>
+          ref.read(pendingReplyProvider.notifier).state = null,
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: widget.now,
@@ -363,7 +381,14 @@ class _LostPetCommentsSectionState
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
-      onAuthenticationRequired: () => requestAuthentication(context),
+      onAuthenticationRequired: (reason) =>
+          requestAuthentication(context, reason: reason),
+      onReplyIntent: (parentCommentId) => rememberPendingReply(
+          ref, 'lost_pet:${widget.lostPetId}', parentCommentId),
+      pendingReply: pendingReplyFor(ref, 'lost_pet:${widget.lostPetId}',
+          authenticated: isAuthenticated),
+      onPendingReplyHandled: () =>
+          ref.read(pendingReplyProvider.notifier).state = null,
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: null,
@@ -419,7 +444,15 @@ class _AdoptionPostCommentsSectionState
       currentUserId: currentUser?.id,
       isModerator: currentUser?.isModerator == true,
       isAuthenticated: isAuthenticated,
-      onAuthenticationRequired: () => requestAuthentication(context),
+      onAuthenticationRequired: (reason) =>
+          requestAuthentication(context, reason: reason),
+      onReplyIntent: (parentCommentId) => rememberPendingReply(
+          ref, 'adoption_post:${widget.adoptionPostId}', parentCommentId),
+      pendingReply: pendingReplyFor(
+          ref, 'adoption_post:${widget.adoptionPostId}',
+          authenticated: isAuthenticated),
+      onPendingReplyHandled: () =>
+          ref.read(pendingReplyProvider.notifier).state = null,
       onEdit: api.updateComment,
       onDelete: api.deleteComment,
       now: null,
@@ -447,6 +480,10 @@ class _CommentsContent extends StatefulWidget {
     required this.isModerator,
     required this.isAuthenticated,
     required this.onAuthenticationRequired,
+    this.fieldGateReason = AuthGateReason.comment,
+    this.onReplyIntent,
+    this.pendingReply,
+    this.onPendingReplyHandled,
     required this.onEdit,
     required this.onDelete,
     required this.now,
@@ -475,7 +512,19 @@ class _CommentsContent extends StatefulWidget {
   final String? currentUserId;
   final bool isModerator;
   final bool isAuthenticated;
-  final VoidCallback onAuthenticationRequired;
+
+  /// Opens the sign-in gate, saying what the guest was about to do.
+  final void Function(AuthGateReason reason) onAuthenticationRequired;
+
+  /// The gate's reason for the composer: a forum topic is answered, a post is commented.
+  final AuthGateReason fieldGateReason;
+
+  /// Records what the guest started (a comment, or a reply to [parentCommentId]) before the gate.
+  final void Function(String? parentCommentId)? onReplyIntent;
+
+  /// Started before signing in, to reopen now; cleared through [onPendingReplyHandled].
+  final PendingReply? pendingReply;
+  final VoidCallback? onPendingReplyHandled;
   final Future<CommentData> Function(String commentId, String content) onEdit;
   final Future<void> Function(String commentId) onDelete;
   final DateTime? now;
@@ -497,6 +546,39 @@ class _CommentsContent extends StatefulWidget {
 
 class _CommentsContentState extends State<_CommentsContent> {
   CommentData? _replyingTo;
+  final FocusNode _composerFocus = FocusNode();
+  bool _reopenScheduled = false;
+
+  @override
+  void dispose() {
+    _composerFocus.dispose();
+    super.dispose();
+  }
+
+  /// After sign-in, reopens what the guest started (PLAN_BATCH3B §8): the same reply target,
+  /// the field focused and in view. Nothing is sent.
+  void _reopenPendingReply(CommentThread thread) {
+    final pending = widget.pendingReply;
+    if (pending == null || _reopenScheduled || !widget.isAuthenticated) return;
+    _reopenScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _reopenScheduled = false;
+      if (!mounted) return;
+      final parentId = pending.parentCommentId;
+      final parent = parentId == null
+          ? null
+          : thread.items.where((comment) => comment.id == parentId).firstOrNull;
+      setState(() => _replyingTo = parent);
+      widget.onPendingReplyHandled?.call();
+      _composerFocus.requestFocus();
+      final composer = _composerFocus.context;
+      if (composer != null) {
+        Scrollable.ensureVisible(composer,
+            alignment: 0.5, duration: const Duration(milliseconds: 300));
+      }
+    });
+  }
+
   final Set<String> _expiredEditCommentIds = <String>{};
   String? _busyCommentId;
 
@@ -550,7 +632,7 @@ class _CommentsContentState extends State<_CommentsContent> {
       }
       widget.setError(
         error is MushukistanApiException
-            ? error.userMessage
+            ? widget.strings.apiError(error)
             : widget.strings.couldNotSaveChanges,
       );
     } finally {
@@ -592,7 +674,7 @@ class _CommentsContentState extends State<_CommentsContent> {
     } catch (error) {
       widget.setError(
         error is MushukistanApiException
-            ? error.userMessage
+            ? widget.strings.apiError(error)
             : widget.strings.couldNotSaveChanges,
       );
     } finally {
@@ -602,7 +684,8 @@ class _CommentsContentState extends State<_CommentsContent> {
 
   Future<void> _submit() async {
     if (!widget.isAuthenticated) {
-      widget.onAuthenticationRequired();
+      widget.onReplyIntent?.call(_replyingTo?.id);
+      widget.onAuthenticationRequired(widget.fieldGateReason);
       return;
     }
     final content = widget.controller.text.trim();
@@ -611,10 +694,17 @@ class _CommentsContentState extends State<_CommentsContent> {
     }
 
     final parentCommentId = _replyingTo?.id;
+    // Read before the await (APP-01): the page may be closed while the comment is sent.
+    final container = ProviderScope.containerOf(context, listen: false);
     widget.setSubmitting(true);
     widget.setError(null);
     try {
       final created = await widget.onSubmit(content, parentCommentId);
+      if (!mounted) {
+        // Sent after the page was left: the comment exists, so lists that count it refresh.
+        container.read(postMutationRevisionProvider.notifier).state++;
+        return;
+      }
       widget.controller.clear();
       unawaited(widget.thread.addCreated(created));
       widget.onMutation();
@@ -627,13 +717,14 @@ class _CommentsContentState extends State<_CommentsContent> {
         });
       }
     } catch (error) {
+      if (!mounted) return;
       widget.setError(
         error is MushukistanApiException
-            ? error.userMessage
+            ? widget.strings.apiError(error)
             : widget.strings.couldNotSaveChanges,
       );
     } finally {
-      widget.setSubmitting(false);
+      if (mounted) widget.setSubmitting(false);
     }
   }
 
@@ -644,68 +735,64 @@ class _CommentsContentState extends State<_CommentsContent> {
     return widget.commentsAsync.when(
       skipError: true,
       data: (thread) {
+        _reopenPendingReply(thread);
         final visibleComments = thread.items;
         final roots = _buildCommentTree(visibleComments);
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        // The pill keeps its shape in every state; focus adds the ink outline.
+        OutlineInputBorder composerBorder([BorderSide side = BorderSide.none]) =>
+            OutlineInputBorder(
+              borderRadius: BorderRadius.circular(_composerHeight / 2),
+              borderSide: side,
+            );
         final content = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.forum_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  widget.title ?? widget.strings.comments,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ],
+            Semantics(
+              header: true,
+              child: Text(
+                widget.title ?? widget.strings.comments,
+                style: theme.textTheme.titleSmall,
+              ),
             ),
-            const SizedBox(height: 16),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant,
+            const SizedBox(height: AppSpacing.md),
+            if (_replyingTo != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: AppSpacing.lg),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.reply_rounded,
+                      size: 18,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${widget.strings.replyingTo} ${_replyingTo!.user?.name ?? widget.strings.anonymous}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: widget.strings.cancelReply,
+                      onPressed: () {
+                        setState(() {
+                          _replyingTo = null;
+                        });
+                      },
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+                  ],
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_replyingTo != null)
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.reply,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              '${widget.strings.replyingTo} ${_replyingTo!.user?.name ?? widget.strings.anonymous}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelMedium,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: widget.strings.cancelReply,
-                            onPressed: () {
-                              setState(() {
-                                _replyingTo = null;
-                              });
-                            },
-                            icon: const Icon(Icons.close, size: 18),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ),
-                    Focus(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Focus(
                       canRequestFocus: false,
                       skipTraversal: true,
                       onKeyEvent: (_, event) {
@@ -724,61 +811,115 @@ class _CommentsContentState extends State<_CommentsContent> {
                       child: TextField(
                         controller: widget.controller,
                         readOnly: !widget.isAuthenticated,
+                        focusNode: _composerFocus,
                         onTap: widget.isAuthenticated
                             ? null
-                            : widget.onAuthenticationRequired,
+                            : () {
+                                widget.onReplyIntent?.call(null);
+                                widget.onAuthenticationRequired(
+                                    widget.fieldGateReason);
+                              },
                         minLines: 1,
                         maxLines: 5,
                         maxLength: 1000,
+                        // QA P12: text over 1000 used to be cut without a word; the counter shows
+                        // from 900 on, so the limit is visible before it is reached.
+                        buildCounter: (context,
+                                {required currentLength,
+                                required isFocused,
+                                maxLength}) =>
+                            currentLength < 900
+                                ? null
+                                : Text('$currentLength/$maxLength'),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          height: 1.3,
+                        ),
                         decoration: InputDecoration(
                           hintText:
                               widget.inputHint ?? widget.strings.addComment,
-                          border: InputBorder.none,
-                          counterText: '',
-                          suffixIcon: widget.submitting
-                              ? const Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                )
-                              : IconButton(
-                                  tooltip: widget.strings.postComment,
-                                  onPressed: _submit,
-                                  icon: const Icon(Icons.send_rounded),
-                                ),
+                          // Same line height as the text, so the empty
+                          // field is exactly the pill's 44px.
+                          hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                            height: 1.3,
+                            color: colors.onSurfaceVariant,
+                          ),
+                          isDense: true,
+                          filled: true,
+                          fillColor: colors.surfaceContainer,
+                          constraints: const BoxConstraints(
+                            minHeight: _composerHeight,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                            vertical: AppSpacing.md,
+                          ),
+                          border: composerBorder(),
+                          enabledBorder: composerBorder(),
+                          disabledBorder: composerBorder(),
+                          focusedBorder: composerBorder(
+                            BorderSide(color: colors.onSurface, width: 1.5),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: AppSpacing.sm),
+                // Round ink button the height of the field. While the comment
+                // is being sent it holds the progress ring instead.
+                SizedBox.square(
+                  dimension: _composerHeight,
+                  child: widget.submitting
+                      ? const Center(
+                          child: SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : IconButton(
+                          tooltip: widget.strings.postComment,
+                          onPressed: _submit,
+                          style: IconButton.styleFrom(
+                            backgroundColor: colors.primary,
+                            foregroundColor: colors.onPrimary,
+                            minimumSize:
+                                const Size.square(_composerHeight),
+                            fixedSize: const Size.square(_composerHeight),
+                            padding: EdgeInsets.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: const Icon(Icons.send_rounded, size: 20),
+                        ),
+                ),
+              ],
             ),
             if (widget.error != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 widget.error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
               ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.sm),
             if (visibleComments.isEmpty && !thread.hasMore)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 child: Text(
                   widget.emptyText ?? widget.strings.noCommentsYet,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               )
             else
-              ...roots.map(
-                (root) => _CommentThread(
+              for (final root in roots) ...[
+                // Hairlines between discussions instead of cards.
+                if (!identical(root, roots.first))
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: colors.outlineVariant,
+                  ),
+                _CommentThread(
                   node: root,
                   depth: 0,
                   strings: widget.strings,
@@ -791,7 +932,8 @@ class _CommentsContentState extends State<_CommentsContent> {
                   onDelete: _deleteComment,
                   onReply: (comment) {
                     if (!widget.isAuthenticated) {
-                      widget.onAuthenticationRequired();
+                      widget.onReplyIntent?.call(comment.id);
+                      widget.onAuthenticationRequired(AuthGateReason.reply);
                       return;
                     }
                     setState(() {
@@ -799,7 +941,7 @@ class _CommentsContentState extends State<_CommentsContent> {
                     });
                   },
                 ),
-              ),
+              ],
             if (thread.hasMore)
               _LoadMoreComments(
                 strings: widget.strings,
@@ -810,10 +952,17 @@ class _CommentsContentState extends State<_CommentsContent> {
           ],
         );
 
+        // E2E-18: every part is its own screen-reader node. Without this the reply box
+        // absorbed the section title and the empty text and could not be focused.
+        final section = Semantics(
+          container: true,
+          explicitChildNodes: true,
+          child: content,
+        );
         if (!widget.showCardChrome) {
           return Padding(
             padding: widget.padding,
-            child: content,
+            child: section,
           );
         }
 
@@ -822,7 +971,7 @@ class _CommentsContentState extends State<_CommentsContent> {
           child: Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: content,
+              child: section,
             ),
           ),
         );
@@ -834,7 +983,7 @@ class _CommentsContentState extends State<_CommentsContent> {
       error: (error, stackTrace) => AppStatePanel(
         icon: Icons.error_outline,
         title: widget.title ?? widget.strings.comments,
-        message: widget.strings.couldNotLoadSection,
+        message: widget.strings.loadFailed(error),
         action: FilledButton(
           onPressed: widget.onRefresh,
           child: Text(widget.strings.retry),
@@ -885,13 +1034,19 @@ class _LoadMoreComments extends StatelessWidget {
               child: Text(
                 strings.couldNotLoadMoreComments,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
               ),
             ),
           Center(
             child: OutlinedButton.icon(
               onPressed: onLoadMore,
-              icon: Icon(failed ? Icons.refresh : Icons.expand_more),
+              style: AppButtonStyles.small(context),
+              icon: Icon(
+                failed ? Icons.refresh_rounded : Icons.expand_more_rounded,
+                size: 20,
+              ),
               label: Text(failed ? strings.retry : strings.showMoreComments),
             ),
           ),
@@ -939,7 +1094,6 @@ class _CommentEditDialogState extends State<_CommentEditDialog> {
         minLines: 1,
         maxLines: 6,
         maxLength: 1000,
-        decoration: const InputDecoration(border: OutlineInputBorder()),
       ),
       actions: [
         TextButton(
@@ -1024,16 +1178,18 @@ class _CommentThread extends StatelessWidget {
           onReply: () => onReply(node.comment),
         ),
         if (replies.isNotEmpty)
+          // Replies hang from a hairline under the middle of the avatar.
           Container(
-            margin: EdgeInsets.only(left: nested ? 17 : 0),
-            padding: EdgeInsets.only(left: nested ? 14 : 0),
+            margin: EdgeInsetsDirectional.only(
+              start: nested ? _commentAvatarSize / 2 : 0,
+            ),
+            padding: EdgeInsetsDirectional.only(
+              start: nested ? AppSpacing.md : 0,
+            ),
             decoration: nested
                 ? BoxDecoration(
-                    border: Border(
-                      left: BorderSide(
-                        color: colors.outlineVariant,
-                        width: 2,
-                      ),
+                    border: BorderDirectional(
+                      start: BorderSide(color: colors.outlineVariant),
                     ),
                   )
                 : null,
@@ -1074,138 +1230,205 @@ class _CommentBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final userId = comment.user?.id;
     final userName = comment.user?.name ?? strings.anonymous;
-    final avatarUrl = comment.user?.avatarUrl;
     final isOwn = comment.user?.id != null && comment.user?.id == currentUserId;
+    final muted = theme.textTheme.bodySmall;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                radius: 18,
-                child: avatarUrl == null
-                    ? Text(_avatarInitial(userName))
-                    : ClipOval(
-                        child: AppRemoteImage(
-                          avatarUrl,
-                          width: 36,
-                          height: 36,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              Text(_avatarInitial(userName)),
+          // Level with the name, which is centred in the 44px menu row.
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: _CommentAvatar(
+              name: userName,
+              avatarUrl: comment.user?.avatarUrl,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(AppRadii.badge),
+                        onTap: userId == null
+                            ? null
+                            : () => context.push('/users/$userId'),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.md,
+                          ),
+                          // Name in bold, then the muted time; a long name
+                          // gives way first.
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  userName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              ExcludeSemantics(
+                                child: Text(' · ', style: muted),
+                              ),
+                              Flexible(
+                                child: Text(
+                                  '${MaterialLocalizations.of(context).formatMediumDate(comment.createdAt.toLocal())}${comment.editedAt == null ? '' : ' · ${strings.edited}'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: muted,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: userId == null
-                      ? null
-                      : () => context.push('/users/$userId'),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          userName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${_formatDate(comment.createdAt)}${comment.editedAt == null ? '' : ' · ${strings.edited}'}',
-                          softWrap: true,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                        ),
-                      ],
                     ),
+                    PopupMenuButton<String>(
+                      enabled: !busy,
+                      tooltip: strings.commentActions,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(AppSizes.touch),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onSelected: (value) {
+                        if (value == 'edit') onEdit();
+                        if (value == 'delete') onDelete();
+                        if (value == 'report') {
+                          context.push(
+                            Uri(
+                              path: '/report',
+                              queryParameters: {
+                                'type': 'comment',
+                                'id': comment.id,
+                                'label': comment.content,
+                              },
+                            ).toString(),
+                          );
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        if (canEdit)
+                          PopupMenuItem<String>(
+                            value: 'edit',
+                            child: Text(strings.editComment),
+                          ),
+                        if (!isOwn)
+                          PopupMenuItem<String>(
+                            value: 'report',
+                            child: Text(strings.report),
+                          ),
+                        if (canDelete)
+                          PopupMenuItem<String>(
+                            value: 'delete',
+                            child: Text(
+                              isModerator && !isOwn
+                                  ? strings.deleteCommentAsModerator
+                                  : strings.deleteComment,
+                              style: TextStyle(color: colors.error),
+                            ),
+                          ),
+                      ],
+                      icon: busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(Icons.more_vert,
+                              size: 20, color: colors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+                Padding(
+                  // Clear of the menu button above, so long lines use the
+                  // width up to its dots.
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+                  child: Text(
+                    comment.content,
+                    softWrap: true,
+                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
                   ),
                 ),
-              ),
-              PopupMenuButton<String>(
-                enabled: !busy,
-                tooltip: strings.postActions,
-                onSelected: (value) {
-                  if (value == 'edit') onEdit();
-                  if (value == 'delete') onDelete();
-                  if (value == 'report') {
-                    context.push(
-                      Uri(
-                        path: '/report',
-                        queryParameters: {
-                          'type': 'comment',
-                          'id': comment.id,
-                          'label': comment.content,
-                        },
-                      ).toString(),
-                    );
-                  }
-                },
-                itemBuilder: (context) => [
-                  if (canEdit)
-                    PopupMenuItem<String>(
-                      value: 'edit',
-                      child: Text(strings.editComment),
+                TextButton.icon(
+                  onPressed: onReply,
+                  icon: const Icon(Icons.reply_rounded, size: 18),
+                  label: Text(strings.reply),
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.onSurfaceVariant,
+                    textStyle: theme.textTheme.labelLarge,
+                    padding: const EdgeInsetsDirectional.only(
+                      end: AppSpacing.sm,
                     ),
-                  if (!isOwn)
-                    PopupMenuItem<String>(
-                      value: 'report',
-                      child: Text(strings.report),
-                    ),
-                  if (canDelete)
-                    PopupMenuItem<String>(
-                      value: 'delete',
-                      child: Text(
-                        isModerator && !isOwn
-                            ? strings.deleteCommentAsModerator
-                            : strings.deleteComment,
-                      ),
-                    ),
-                ],
-                icon: busy
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(Icons.more_vert,
-                        size: 20, color: colors.onSurfaceVariant),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 46, top: 8),
-            child: Text(comment.content, softWrap: true),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 38, top: 2),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: onReply,
-                icon: const Icon(Icons.reply, size: 17),
-                label: Text(strings.reply),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: const Size(48, 48),
+                    minimumSize: const Size(48, 48),
+                    alignment: AlignmentDirectional.centerStart,
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Height of the comment field and its round send button.
+const _composerHeight = 44.0;
+
+const _commentAvatarSize = 32.0;
+
+/// The commenter's photo; without one, the initial on a tinted circle. The
+/// tint is picked from the name, so a person keeps theirs down the thread.
+class _CommentAvatar extends StatelessWidget {
+  const _CommentAvatar({required this.name, required this.avatarUrl});
+
+  final String name;
+  final String? avatarUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // Neutral, like every other avatar: status tints are kept for statuses.
+    final background = scheme.surfaceContainer;
+    final foreground = scheme.onSurface;
+    final initial = Text(
+      _avatarInitial(name),
+      textScaler: TextScaler.noScaling,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: foreground,
+        fontWeight: FontWeight.w700,
+        height: 1,
+      ),
+    );
+    final url = avatarUrl;
+    return CircleAvatar(
+      radius: _commentAvatarSize / 2,
+      backgroundColor: background,
+      child: url == null
+          ? initial
+          : ClipOval(
+              child: AppRemoteImage(
+                url,
+                width: _commentAvatarSize,
+                height: _commentAvatarSize,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => initial,
+              ),
+            ),
     );
   }
 }
@@ -1248,11 +1471,6 @@ bool isCommentEditable(CommentData comment, {DateTime? now}) {
   final editUntil =
       comment.editUntil ?? comment.createdAt.add(const Duration(minutes: 30));
   return (now ?? DateTime.now()).toUtc().isBefore(editUntil.toUtc());
-}
-
-String _formatDate(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  return '${local.year.toString().padLeft(4, '0')}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
 }
 
 /// On computers (Windows, macOS, Linux, also the web app in a desktop

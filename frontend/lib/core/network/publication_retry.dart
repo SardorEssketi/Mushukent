@@ -145,6 +145,18 @@ bool publicationOutcomeUncertain(Object error) =>
           'SESSION_CHANGED'
         }.contains(error.code));
 
+/// The publish request could not connect (no internet, or the server could not be reached), as
+/// opposed to a timeout or a failure after the data was sent. The outcome stays uncertain and
+/// the same publication key is kept, but the message no longer suggests a post may exist
+/// (E2E-16).
+bool publicationConnectionFailed(Object error) =>
+    error is MushukistanApiException &&
+    error.kind == ApiFailureKind.network &&
+    switch (error.details) {
+      {'transport_type': 'connectionError' || 'connectionTimeout'} => true,
+      _ => false,
+    };
+
 void logPublicationFailure(String stage, Object error, {String? key}) {
   debugPrint(
       'Publication failure: stage=$stage operation=${key ?? "unassigned"} type=${error.runtimeType}');

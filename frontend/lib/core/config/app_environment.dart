@@ -31,6 +31,15 @@ class AppEnvironment {
   final bool isWeb;
   final bool isAndroid;
 
+  /// The public site: the API is served from the same origin under /api/v1, so links to
+  /// public pages (Community Guidelines, shared posts) use the API's scheme, host and port.
+  Uri get publicWebUri => Uri(
+        scheme: apiBaseUri.scheme,
+        host: apiBaseUri.host,
+        port: apiBaseUri.hasPort ? apiBaseUri.port : null,
+        path: '/',
+      );
+
   bool get isGoogleSignInConfigured => isWeb
       ? googleClientId != null && googleClientId!.isNotEmpty
       : isAndroid

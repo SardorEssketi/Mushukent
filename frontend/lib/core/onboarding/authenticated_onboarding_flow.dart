@@ -8,7 +8,9 @@ import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../localization/app_strings.dart';
 import '../localization/language_controller.dart';
 import '../network/mushukistan_api.dart';
+import '../theme/app_design_tokens.dart';
 import 'authenticated_onboarding_store.dart';
+import '../navigation/app_dialog_queue.dart';
 
 class AuthenticatedOnboardingFlow extends ConsumerStatefulWidget {
   const AuthenticatedOnboardingFlow({
@@ -57,12 +59,24 @@ class _AuthenticatedOnboardingFlowState
         return;
       }
 
-      final currentLanguage = ref.read(appLanguageProvider);
-      final selectedLanguage = await _showLanguageDialog(
-        context,
-        initialLanguage: currentLanguage,
-      );
+      // Shown once per account on this device, also when it is closed by a reload without an
+      // answer: the language stays changeable in Settings (QA W3).
+      await store.markSeen(userId);
+      _handledUserId = userId;
       if (!mounted) {
+        return;
+      }
+      final currentLanguage = ref.read(appLanguageProvider);
+      final selectedLanguage =
+          await ref.read(appDialogQueueProvider).run<AppLanguage?>(
+                () async => mounted
+                    ? await _showLanguageDialog(
+                        context,
+                        initialLanguage: currentLanguage,
+                      )
+                    : null,
+              );
+      if (!mounted || selectedLanguage == null) {
         return;
       }
 
@@ -84,8 +98,6 @@ class _AuthenticatedOnboardingFlowState
         }
       }
 
-      await store.markSeen(userId);
-      _handledUserId = userId;
     } finally {
       _isRunning = false;
     }
@@ -138,7 +150,7 @@ Future<AppLanguage> _showLanguageDialog(
                       ),
                     ),
                     const SizedBox(height: 20),
-                    for (final language in AppLanguage.values) ...[
+                    for (final language in AppLanguage.pickerOrder) ...[
                       _LanguageOption(
                         language: language,
                         selected: pendingLanguage == language,
@@ -189,14 +201,14 @@ class _LanguageOption extends StatelessWidget {
     return Material(
       color: selected ? colorScheme.primaryContainer : colorScheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         side: BorderSide(
           color: selected ? colorScheme.primary : colorScheme.outlineVariant,
         ),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(

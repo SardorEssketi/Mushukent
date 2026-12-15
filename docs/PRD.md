@@ -208,8 +208,10 @@ the owner's phone number from their profile.
 
 Users without a profile phone number may view lost pet posts, but must add a phone number before creating one.
 
-Publishing a Lost Pet also requires explicit confirmation that the profile phone
-number will be shown publicly on the post.
+The profile phone number is the consent to show it on the post (owner decision 2026-11-24,
+CONTACT_PRIVACY.md): the form names the number that signed-in users will see; there is no
+separate confirmation checkbox. After saving a phone number from the Lost Pet prompt the user
+returns to the form. Nearby alerts and notifications are offered after the post is published.
 
 Profile phone numbers used for lost pet contact shall use the Uzbekistan format `+998 XX XXX XXXX`. Invalid or non-Uzbek phone numbers shall be rejected with a clear validation message.
 
@@ -420,7 +422,7 @@ Notification behavior
 - New Lost Pets create in-app alerts only for users who explicitly enabled alerts and saved a private point within 500 m. The owner is excluded. Android push follows the same eligibility when permission and a device token are available.
 - Existing one-hour Lost Pet/Rehoming follow-ups remain the sole lifecycle source. A due cycle can enqueue one Android push per device; the existing in-app follow-up dialog remains authoritative.
 - An inactivity reminder is push-only, **enabled by default** (owner decision 2026-11-25), and sent once after seven full days without coarse authenticated app activity. Returning resets the inactivity cycle.
-- Comments, replies, follow-ups and inactivity reminders are enabled by default, subject to Android permission; nearby alerts start disabled until the user consents. Each of them is a switch on the Android notification settings page and the user's choice is kept (the server no longer forces them back on). No permission prompt appears on first launch. The app asks once per account, with a one-line reason, after the user's first successful cat post, rehoming post, Forum topic or comment/reply (audit RET-01, 2026-12-04), and from Lost Pets and the notification settings page as before; after that the settings page opens the Android settings.
+- Comments, replies, follow-ups and inactivity reminders are enabled by default, subject to Android permission; nearby alerts start disabled until the user consents. Each of them is a switch on the Android notification settings page and the user's choice is kept (the server no longer forces them back on). No permission prompt appears on first launch. The app asks once per account, with a one-line reason, after the user's first successful cat post, rehoming post, Forum topic or comment/reply (audit RET-01, 2026-12-04), after a published Lost Pet (with the nearby-alert consent, QA P6, 2026-12-11) and from the notification settings page; after that the settings page opens the Android settings.
 - History: from the first notification release (2026-10-13) until 2026-11-25 the server forced comments, replies, follow-ups and inactivity on for everyone, and no released client offered switches. Migration `20261125_0037` sets the stored values to that effective state (all on) and makes `inactivity_enabled` default to true.
 - The authenticated bell opens a paginated inbox. Opening an item marks only that item read; opening the inbox does not mark all read. Deleted or inaccessible targets show an unavailable-content message. Push and inbox text support English, Russian, and Uzbek.
 

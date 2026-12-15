@@ -11,6 +11,7 @@ import '../../../posts/presentation/widgets/publication_detail_parts.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../profile/presentation/screens/user_activity_screen.dart';
 import '../screens/feed_screen.dart';
+import '../../../moderation/presentation/widgets/removal_reason.dart';
 
 enum FeedCardAction { save, edit, history, report, delete }
 
@@ -156,24 +157,15 @@ class FeedCardMenu extends ConsumerWidget {
         ),
       _ => (strings.deletePost, strings.deletePostMessage),
     };
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(asModerator ? strings.removePostAsModerator : title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(strings.delete),
-          ),
-        ],
-      ),
+    final choice = await confirmRemoval(
+      context,
+      asModerator: asModerator,
+      title: asModerator ? strings.removePostAsModerator : title,
+      message: message,
+      cancelLabel: strings.cancel,
+      deleteLabel: strings.delete,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (choice == null || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     // The card can scroll away or be rebuilt during the request: everything
     // after it goes through the app-wide container, not this widget's ref.
@@ -182,20 +174,22 @@ class FeedCardMenu extends ConsumerWidget {
     try {
       switch (item) {
         case LostPetData():
-          await api.deleteLostPet(item.id);
+          await api.deleteLostPet(item.id, removalReason: choice.reason?.code);
           container.read(deletedLostPetIdsProvider.notifier).state = {
             ...container.read(deletedLostPetIdsProvider),
             item.id,
           };
         case AdoptionPostData():
-          await api.deleteAdoptionPost(item.id);
+          await api.deleteAdoptionPost(item.id,
+              removalReason: choice.reason?.code);
           container.read(deletedAdoptionIdsProvider.notifier).state = {
             ...container.read(deletedAdoptionIdsProvider),
             item.id,
           };
         case PostSummary():
           if (asModerator) {
-            await api.deleteModerationPost(item.id);
+            await api.deleteModerationPost(item.id,
+                removalReason: choice.reason?.code);
           } else {
             await api.deleteObservation(item.id);
           }
@@ -218,7 +212,7 @@ class FeedCardMenu extends ConsumerWidget {
                 ? strings.postDeleted
                 : strings.listingDeleted)));
     } on MushukistanApiException catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.userMessage)));
+      messenger.showSnackBar(SnackBar(content: Text(strings.apiError(error))));
     } catch (_) {
       messenger.showSnackBar(
         SnackBar(content: Text(strings.couldNotSaveChanges)),

@@ -7,10 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as image;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:mushukistan_frontend/core/navigation/tab_actions.dart';
 import 'package:mushukistan_frontend/core/localization/app_strings.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
+import 'package:mushukistan_frontend/core/theme/app_design_tokens.dart';
+import 'package:mushukistan_frontend/core/theme/app_theme.dart';
+import 'package:mushukistan_frontend/features/notifications/application/notification_push.dart';
 import 'package:mushukistan_frontend/features/add_observation/application/add_observation_controller.dart';
 import 'package:mushukistan_frontend/features/add_observation/presentation/screens/add_observation_details_screen.dart';
 import 'package:mushukistan_frontend/features/add_observation/presentation/screens/add_observation_screen.dart';
@@ -51,6 +55,11 @@ Future<(ProviderContainer, GoRouter)> _mount(
       builder: (_, __) => const Scaffold(body: Text('Feed destination')),
     ),
     GoRoute(
+      path: '/posts/:id',
+      builder: (_, state) =>
+          Scaffold(body: Text('Post page ${state.pathParameters['id']}')),
+    ),
+    GoRoute(
       path: '/add',
       builder: (_, __) => const AddObservationScreen(),
       routes: [
@@ -84,20 +93,22 @@ Future<(ProviderContainer, GoRouter)> _mount(
   return (container, router);
 }
 
+const _addPhotoTile = ValueKey('cat-post-add-photo');
+
 void main() {
   testWidgets('Create shows four cards in a compact wide grid', (tester) async {
     _size(tester, 1280);
     await _mount(tester, FakeApiClient());
     expect(find.text('Cat post'), findsOneWidget);
     expect(find.text('Cat needs help'), findsOneWidget);
-    expect(find.text('Lost Pet'), findsOneWidget);
+    expect(find.text('Lost pet'), findsOneWidget);
     expect(find.text('Find a new home'), findsOneWidget);
     expect(
-        find.text('Choose the kind of cat help or update you want to share.'),
+        find.text('Choose a type: it decides who sees the post.'),
         findsOneWidget);
     final first = tester.getTopLeft(find.text('Cat post'));
     final second = tester.getTopLeft(find.text('Cat needs help'));
-    final third = tester.getTopLeft(find.text('Lost Pet'));
+    final third = tester.getTopLeft(find.text('Lost pet'));
     expect((first.dy - second.dy).abs(), lessThan(2));
     expect(second.dx, greaterThan(first.dx));
     expect(third.dy, greaterThan(first.dy));
@@ -151,6 +162,58 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('design B rows fit 360 dp in every language, theme and at 1.3',
+      (tester) async {
+    _size(tester, 360);
+    for (final language in AppLanguage.values) {
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        final strings = AppStrings.forLanguage(language);
+        await tester.pumpWidget(ProviderScope(
+          key: ValueKey('${language.code}-${theme.brightness}'),
+          overrides: [
+            appLanguageProvider.overrideWith((ref) => language),
+          ],
+          child: MaterialApp(
+            theme: theme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: const AddObservationScreen(),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        // The four types, each with its hint, in the fixed order.
+        final titles = [
+          strings.catObservation,
+          strings.needsHelp,
+          strings.lostPet,
+          strings.findANewHome,
+        ];
+        for (var i = 1; i < titles.length; i++) {
+          await tester.ensureVisible(find.text(titles[i]));
+          expect(tester.getTopLeft(find.text(titles[i])).dy,
+              greaterThan(tester.getTopLeft(find.text(titles[i - 1])).dy));
+        }
+        // The status rows are tinted; the plain cat post is the grey Surface.
+        final colors = theme.extension<AppColors>()!;
+        Color rowColor(String title) => tester
+            .widget<Material>(find
+                .ancestor(
+                    of: find.text(title), matching: find.byType(Material))
+                .first)
+            .color!;
+        expect(rowColor(strings.catObservation),
+            theme.colorScheme.surfaceContainer);
+        expect(rowColor(strings.needsHelp), colors.help.tint);
+        expect(rowColor(strings.lostPet), colors.lost.tint);
+        expect(rowColor(strings.findANewHome), colors.home.tint);
+      }
+    }
+  });
+
   testWidgets('Cat post gallery keeps five-photo limit and kind',
       (tester) async {
     _size(tester, 800);
@@ -160,6 +223,9 @@ void main() {
     addTearDown(() => ImagePickerPlatform.instance = original);
     final (container, _) = await _mount(tester, FakeApiClient());
     await tester.tap(find.text('Cat post'));
+    await tester.pumpAndSettle();
+    // The add tile of the photo picker offers the two sources.
+    await tester.tap(find.byKey(_addPhotoTile));
     await tester.pumpAndSettle();
     expect(find.text('Choose from gallery'), findsOneWidget);
     expect(find.text('Take a photo'), findsOneWidget);
@@ -181,6 +247,8 @@ void main() {
     final (container, _) = await _mount(tester, FakeApiClient());
     await tester.tap(find.text('Cat needs help'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_addPhotoTile));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Take a photo'));
     await tester.pumpAndSettle();
     expect(picker.cameraCalls, 1);
@@ -194,7 +262,7 @@ void main() {
     final client = FakeApiClient();
     client.setHandler('GET', 'users/me', (_) => _profile(phone: '12345'));
     await _mount(tester, client);
-    await tester.tap(find.text('Lost Pet'));
+    await tester.tap(find.text('Lost pet'));
     await tester.pumpAndSettle();
     expect(
         find.text(AppStrings.forLanguage(AppLanguage.english)
@@ -221,7 +289,7 @@ void main() {
     client.setHandler(
         'GET', 'users/me', (_) => _profile(phone: '+998 90 123 4567'));
     final (_, router) = await _mount(tester, client);
-    await tester.tap(find.text('Lost Pet'));
+    await tester.tap(find.text('Lost pet'));
     await tester.pumpAndSettle();
     expect(find.text('Lost Pet form'), findsOneWidget);
     router.go('/add');
@@ -337,13 +405,17 @@ void main() {
     await _mount(tester, FakeApiClient());
     await tester.tap(find.text('Cat post'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_addPhotoTile));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Choose from gallery'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Preparing photo for upload...'), findsOneWidget);
     expect(find.text('Share a cat post'), findsOneWidget);
-    await tester.tap(find.text('Choose from gallery'));
-    await tester.pump();
+    // The busy tile does not open the sources again.
+    await tester.tap(find.byKey(_addPhotoTile));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Choose from gallery'), findsNothing);
     expect(picker.galleryCalls, 1);
     expect(find.text('Preparing photo for upload...'), findsOneWidget);
     picker.completeDelayed();
@@ -351,8 +423,8 @@ void main() {
     expect(find.text('Share a cat post'), findsOneWidget);
   });
 
-  testWidgets('normal post publishes to Feed without a UUID page',
-      (tester) async {
+  // E2E-07: publishing opens the new post over the Feed; Back returns to the Feed.
+  testWidgets('normal post publishes and opens the new post', (tester) async {
     _size(tester, 800);
     final client = FakeApiClient();
     client.setHandler(
@@ -386,11 +458,16 @@ void main() {
     // The longer optional-location helper pushes the button below the fold.
     await tester.drag(find.byType(ListView).first, const Offset(0, -300));
     await tester.pumpAndSettle();
+    final scrollRequests = container.read(feedScrollToTopRequestsProvider);
     await tester.tap(find.text('Publish post'));
     await tester.pumpAndSettle();
-    expect(find.text('Feed destination'), findsOneWidget);
+    expect(find.text('Post page secret-post-id'), findsOneWidget);
     expect(find.text('Post published'), findsOneWidget);
-    expect(find.text('secret-post-id'), findsNothing);
+    expect(container.read(feedScrollToTopRequestsProvider), scrollRequests + 1);
+    expect(container.read(pushPromptRequestProvider), PushPromptContext.post);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Feed destination'), findsOneWidget);
     expect(container.read(addObservationControllerProvider).hasDraft, isFalse);
   });
 
@@ -416,12 +493,18 @@ void main() {
         findsOneWidget);
     await tester.scrollUntilVisible(find.text('Publish help request'), 200,
         scrollable: find.byType(Scrollable).first);
+    // Bring the whole button into view, not only its first pixels.
+    await tester.ensureVisible(find.text('Publish help request'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Publish help request'));
     await tester.pumpAndSettle();
     expect(find.text('A location is required for a Cat needs help post.'),
         findsOneWidget);
     controller.setLocation(const GeoPoint(latitude: 41.31, longitude: 69.28));
     await tester.pumpAndSettle();
+    // UX-15: the message goes once the location is set.
+    expect(find.text('A location is required for a Cat needs help post.'),
+        findsNothing);
     await tester.drag(find.byType(ListView).last, const Offset(0, -250));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Publish help request'), 200,
@@ -430,9 +513,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Describe what help the cat needs.'), findsOneWidget);
     expect(client.calls.where((call) => call.path == 'posts'), isEmpty);
+    controller.setDescription('   ');
+    await tester.pumpAndSettle();
+    expect(find.text('Describe what help the cat needs.'), findsOneWidget);
+    controller.setDescription('Injured paw');
+    await tester.pumpAndSettle();
+    expect(find.text('Describe what help the cat needs.'), findsNothing);
   });
 
-  testWidgets('help request publishes and returns to Feed', (tester) async {
+  testWidgets('help request publishes and opens the new post', (tester) async {
     _size(tester, 800);
     final client = FakeApiClient();
     client.setHandler(
@@ -468,10 +557,56 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Publish help request'));
     await tester.pumpAndSettle();
-    expect(find.text('Feed destination'), findsOneWidget);
+    expect(find.text('Post page secret-help-id'), findsOneWidget);
     expect(find.text('Help request published'), findsOneWidget);
-    expect(find.text('secret-help-id'), findsNothing);
   });
+
+  for (final (failure, settings) in [
+    (LocateFailure.denied, false),
+    (LocateFailure.deniedForever, true),
+  ]) {
+    testWidgets('a refused location says why and offers the way on ($failure)',
+        (tester) async {
+      // QA P5: a refused permission used to leave the form silent.
+      _size(tester, 800);
+      final location = _TestLocationService(failure: failure);
+      final container = ProviderContainer(overrides: [
+        mushukistanApiProvider
+            .overrideWithValue(MushukistanApi(client: FakeApiClient())),
+        locationServiceProvider.overrideWithValue(location),
+      ]);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: AddObservationDetailsScreen()),
+      ));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Use current location'));
+      await tester.tap(find.text('Use current location'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('location-failure-dialog')),
+          findsOneWidget);
+      expect(
+          find.text(settings
+              ? 'Location access for Mushukistan is turned off in your phone settings. You can turn it on there.'
+              : 'Mushukistan was not allowed to use your location. You can allow it on the next try.'),
+          findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('location-failure-map')), findsOneWidget);
+      expect(find.byKey(const ValueKey('location-failure-settings')),
+          settings ? findsOneWidget : findsNothing);
+      if (settings) {
+        await tester
+            .tap(find.byKey(const ValueKey('location-failure-settings')));
+        await tester.pumpAndSettle();
+        expect(location.settingsOpened, 1);
+      }
+      expect(container.read(addObservationControllerProvider).hasLocation,
+          isFalse);
+    });
+  }
 
   testWidgets('current location selection and removal keep form draft',
       (tester) async {
@@ -561,9 +696,25 @@ void main() {
 }
 
 class _TestLocationService extends LocationService {
+  _TestLocationService({this.failure});
+
+  final LocateFailure? failure;
+  var settingsOpened = 0;
+
   @override
   Future<GeoPoint?> resolveCurrentLocation() async =>
       const GeoPoint(latitude: 41.31, longitude: 69.28);
+
+  @override
+  Future<LocateResult> locate() async => failure == null
+      ? const LocateResult.found(GeoPoint(latitude: 41.31, longitude: 69.28))
+      : LocateResult.failed(failure!);
+
+  @override
+  Future<bool> openSettings() async {
+    settingsOpened++;
+    return true;
+  }
 }
 
 class _EntryPicker extends ImagePickerPlatform {

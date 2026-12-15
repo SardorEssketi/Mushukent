@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/localization/auth_message_strings.dart';
+import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/brand_header.dart';
 import '../../../../core/widgets/empty_screen.dart';
 import '../../application/auth_controller.dart';
 
@@ -24,25 +26,19 @@ class AuthGateScreen extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 360),
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(AppSpacing.xl),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Mushukistan',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 24),
-                  const Icon(Icons.pets, size: 64),
-                  const SizedBox(height: 24),
+                  const Center(child: BrandWordmark(fontSize: 28)),
+                  const SizedBox(height: AppSpacing.xl),
                   Text(
                     ref.watch(authMessageStringsProvider).notice(authState.notice) ??
                         strings.sessionCheckFailed,
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.xl),
                   FilledButton(
                     onPressed: authState.retryable
                         ? () {
@@ -51,7 +47,7 @@ class AuthGateScreen extends ConsumerWidget {
                         : null,
                     child: Text(strings.retry),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   TextButton(
                     onPressed: () => context.go('/register'),
                     child: Text(strings.createAccount),
@@ -71,20 +67,16 @@ class AuthGateScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.pets,
-                size: 72,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Mushukistan',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 16),
+              const BrandWordmark(fontSize: 28),
+              const SizedBox(height: AppSpacing.xl),
               const CircularProgressIndicator(),
-              const SizedBox(height: 16),
-              Text(strings.restoringSession),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                strings.restoringSession,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
             ],
           ),
         ),

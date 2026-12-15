@@ -165,7 +165,12 @@ Startup/session restore:
 - public product UI renders independently of session restoration.
 - valid access token -> restore the authenticated account without blocking public navigation.
 - expired access token with valid refresh session -> silently refresh and persist renewed credentials.
-- invalid/revoked/expired refresh session -> clear local auth state and continue as a guest.
+- invalid/revoked/expired refresh session -> clear local auth state and continue as a guest; the
+  app says the session expired (or that the account is suspended) and offers Login.
+- a refresh refused while the app is in use (the API client deletes the credentials) -> the app
+  shows Login over the current page with "session expired" and the email filled in; a sign-out
+  in the app deletes the credentials too but has already left the signed-in state, so it shows
+  no message.
 - transient network/server failure during refresh -> keep public browsing available; protected actions can offer retry/sign-in.
 - browsing public feed, map, public content details, places, leaderboards, and permitted public profiles does not require authentication.
 - creating or changing content, liking, commenting, reporting, account routes, and moderation require authentication at the point of action.
@@ -261,7 +266,10 @@ bounded retry after an integrity violation. A locked read refreshes ORM state.
 
 8.2 Active State
 - `is_active = true` means login allowed.
-- `is_active = false` means authentication denied with 403 `ACCOUNT_DISABLED`.
+- `is_active = false` means authentication denied with 403 `ACCOUNT_DISABLED`. For a suspended
+  account (`suspended_at` set) the error carries `details: {"reason": "suspended"}` and the app
+  explains the suspension and the appeal address of the Terms instead of a bare "unavailable"
+  (QA P9). A deleted account has no `details`; the code is unchanged for released apps.
 - `email_verified = false` means password login is denied with 401 `EMAIL_NOT_VERIFIED`.
 - Google email verification follows section 2.4; an external non-hosted claim alone does not establish current mailbox ownership.
 

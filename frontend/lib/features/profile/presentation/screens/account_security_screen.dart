@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../auth/infrastructure/account_security_repository.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 class AccountSecurityScreen extends ConsumerStatefulWidget {
   const AccountSecurityScreen({super.key});
@@ -131,9 +132,13 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(accountSecurityStringsProvider);
+    final appStrings = ref.watch(appStringsProvider);
     final user = ref.watch(currentUserProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(strings.title)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile/settings'),
+        title: Text(strings.title),
+      ),
       body: AppContentWidth(
         maxWidth: AppWidths.compact,
         child: FutureBuilder<SignInMethods>(
@@ -155,8 +160,8 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
                 Text(strings.emailAddress,
-                    style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: AppSpacing.lg),
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.sm),
                 AppCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,25 +176,27 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
                                 : Icons.info_outline,
                             size: 18,
                             color: methods.emailVerified
-                                ? Theme.of(context).colorScheme.primary
+                                ? AppColors.of(context).home.onTint
                                 : Theme.of(context)
                                     .colorScheme
                                     .onSurfaceVariant,
                           ),
                           const SizedBox(width: AppSpacing.xs),
-                          Text(methods.emailVerified
-                              ? strings.emailVerified
-                              : strings.emailNeedsVerification),
+                          Expanded(
+                            child: Text(methods.emailVerified
+                                ? strings.emailVerified
+                                : strings.emailNeedsVerification),
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.xl),
                 if (methods.hasPassword) ...[
                   Text(strings.password,
-                      style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: AppSpacing.lg),
+                      style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.sm),
                   AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -197,8 +204,9 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.lock_outline),
-                          title: Text(strings.password),
-                          subtitle: Text(strings.passwordSet),
+                          // The heading above already says «Пароль»; the
+                          // row states the fact in one line.
+                          title: Text(appStrings.passwordIsSet),
                         ),
                         const SizedBox(height: AppSpacing.md),
                         if (!_editingPassword)
@@ -236,7 +244,7 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
                                     labelText: strings.newPassword,
                                     suffixIcon: PasswordVisibilityButton(
                                       obscured: !_showPassword,
-                                      strings: ref.watch(appStringsProvider),
+                                      strings: appStrings,
                                       onPressed: _busy
                                           ? null
                                           : () => setState(() =>
@@ -274,16 +282,28 @@ class _AccountSecurityScreenState extends ConsumerState<AccountSecurityScreen> {
                     ),
                   ),
                 ],
-                TextButton(
-                  onPressed: _busy
+                if (methods.hasPassword) const SizedBox(height: AppSpacing.lg),
+                // A full row instead of a small text link, in the error
+                // colour like the other account actions that end something.
+                const Divider(height: 1),
+                ListTile(
+                  key: const ValueKey('security-logout'),
+                  contentPadding: EdgeInsets.zero,
+                  minTileHeight: 56,
+                  iconColor: Theme.of(context).colorScheme.error,
+                  textColor: Theme.of(context).colorScheme.error,
+                  leading: const Icon(Icons.logout_outlined),
+                  title: Text(appStrings.logout),
+                  enabled: !_busy,
+                  onTap: _busy
                       ? null
                       : () async {
                           await ref
                               .read(authControllerProvider.notifier)
                               .logout();
                         },
-                  child: Text(ref.watch(appStringsProvider).logout),
                 ),
+                const Divider(height: 1),
                 if (_error != null) ...[
                   const SizedBox(height: AppSpacing.md),
                   Text(_error!,

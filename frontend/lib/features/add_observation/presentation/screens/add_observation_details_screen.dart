@@ -6,13 +6,20 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/location/location_failure_dialog.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/media/image_picker_options.dart';
+import '../../../../core/media/photo_limit_notice.dart';
 import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_field_counter.dart';
+import '../../../../core/widgets/app_photo_picker.dart';
 import '../../../../core/widgets/app_surface.dart';
-import '../../../../core/widgets/form_icon_buttons.dart';
+import '../../../../core/widgets/draft_leave_guard.dart';
+import '../../../../core/navigation/new_publication.dart';
 import '../../application/add_observation_controller.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../leaderboards/presentation/screens/leaderboard_screen.dart';
@@ -33,6 +40,20 @@ class _AddObservationDetailsScreenState
   bool _locating = false;
   String? _error;
 
+  /// A picker failure, shown under the photo buttons (UX-11).
+  String? _photoError;
+
+  /// What Publish found missing. Shown until that part of the draft is filled in (UX-15).
+  _Missing? _missing;
+
+  static _Missing? _missingFor(AddObservationState state) {
+    if (!state.hasPhoto) return _Missing.photo;
+    if (state.kind != 'needs_help') return null;
+    if (!state.hasLocation) return _Missing.location;
+    if (state.description.trim().isEmpty) return _Missing.helpDetails;
+    return null;
+  }
+
   Future<void> _pick(ImageSource source) async {
     final attemptId = ref.read(addObservationControllerProvider).publicationId;
     if (_picking || ref.read(addObservationControllerProvider).locked) {
@@ -43,6 +64,7 @@ class _AddObservationDetailsScreenState
     setState(() {
       _picking = true;
       _error = null;
+      _photoError = null;
     });
     try {
       final picker = ImagePicker();
@@ -69,6 +91,8 @@ class _AddObservationDetailsScreenState
         limit: 5 - current.length,
       );
       if (!mounted) return;
+      showDroppedPhotosNotice(context,
+          picked: files.length, room: 5 - current.length, max: 5);
       if (ref.read(addObservationControllerProvider).publicationId !=
           attemptId) {
         return;
@@ -85,7 +109,7 @@ class _AddObservationDetailsScreenState
     } catch (error) {
       logPhotoPipelineFailure('cat_post_picker', error);
       if (mounted) {
-        setState(() => _error =
+        setState(() => _photoError =
             selectedImageErrorMessage(ref.read(appStringsProvider), error));
       }
     } finally {
@@ -120,8 +144,8 @@ class _AddObservationDetailsScreenState
       _error = null;
     });
     try {
-      final location =
-          await ref.read(locationServiceProvider).resolveCurrentLocation();
+      final service = ref.read(locationServiceProvider);
+      final result = await service.locate();
       if (!mounted) return;
       if (ref.read(addObservationControllerProvider).publicationId !=
           attemptId) {
@@ -130,8 +154,17 @@ class _AddObservationDetailsScreenState
       if (ref.read(addObservationControllerProvider).locked) {
         return;
       }
+      final location = result.point;
       if (location == null) {
-        setState(() => _error = strings.couldNotResolveYourLocation);
+        // QA P5: say why and offer the settings or the map picker.
+        setState(() => _locating = false);
+        await explainLocationFailure(
+          context,
+          strings: strings,
+          failure: result.failure!,
+          service: service,
+          onChooseOnMap: () => context.push('/add/location'),
+        );
       } else {
         ref
             .read(addObservationControllerProvider.notifier)
@@ -150,212 +183,241 @@ class _AddObservationDetailsScreenState
     final controller = ref.read(addObservationControllerProvider.notifier);
     final strings = ref.watch(appStringsProvider);
     final needsHelp = state.kind == 'needs_help';
+    // UX-15: once the missing part is filled in, its message goes (the next one, if any, is
+    // shown on the next Publish).
+    ref.listen<AddObservationState>(addObservationControllerProvider,
+        (previous, next) {
+      final missing = _missing;
+      if (missing != null && _missingFor(next) != missing) {
+        setState(() => _missing = null);
+      }
+      // A location that could not be found is no longer a problem once one is chosen.
+      if (_error != null &&
+          next.hasLocation &&
+          previous?.location != next.location) {
+        setState(() => _error = null);
+      }
+    });
+    final missingMessage = switch (_missing) {
+      _Missing.photo => strings.addAtLeastOnePhoto,
+      _Missing.location => strings.needsHelpLocationRequired,
+      _Missing.helpDetails => strings.helpDetailsRequired,
+      null => null,
+    };
+    final formError = _error ?? missingMessage ?? state.errorMessage;
 
-    return Scaffold(
-      appBar: AppBar(
-          title: Text(needsHelp ? strings.needsHelp : strings.catObservation)),
-      body: AppContentWidth(
-        maxWidth: AppWidths.readable,
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          children: [
-            Align(
-                alignment: Alignment.centerLeft,
-                child: AppBadge(
-                  label: needsHelp ? strings.needsHelp : strings.catObservation,
-                  icon: needsHelp
-                      ? Icons.volunteer_activism_outlined
-                      : Icons.photo_outlined,
-                  color: needsHelp
-                      ? Theme.of(context).colorScheme.tertiary
-                      : Theme.of(context).colorScheme.primary,
-                )),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              needsHelp ? strings.helpThisCat : strings.shareCatPost,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(needsHelp
-                ? strings.helpThisCatSubtitle
-                : strings.shareCatPostSubtitle),
-            const SizedBox(height: AppSpacing.xl),
-            FormSection(
-              title: strings.photos,
-              trailing: Text('${state.photos.length}/5',
-                  style: Theme.of(context).textTheme.labelMedium),
-              children: [
-                if (state.photos.isNotEmpty) ...[
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (var index = 0; index < state.photos.length; index++)
-                      Stack(children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadii.md),
-                          child: Image.memory(state.photos[index].bytes,
-                              width: 96, height: 96, fit: BoxFit.cover),
-                        ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: PhotoRemoveButton(
-                            position: index + 1,
-                            total: state.photos.length,
-                            strings: strings,
-                            onPressed: _picking || state.locked
-                                ? null
-                                : () {
-                                    final photos = [...state.photos]
-                                      ..removeAt(index);
-                                    controller.setPhotos(photos);
-                                  },
-                          ),
-                        ),
-                      ]),
-                  ]),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-                AppActionGroup(children: [
-                  FilledButton.tonalIcon(
-                    onPressed:
-                        _picking || state.locked || state.photos.length >= 5
-                            ? null
-                            : () => unawaited(_pick(ImageSource.gallery)),
-                    icon: const Icon(Icons.photo_library_outlined),
-                    label: Text(strings.chooseFromGallery),
-                  ),
-                  FilledButton.tonalIcon(
-                    onPressed:
-                        _picking || state.locked || state.photos.length >= 5
-                            ? null
-                            : () => unawaited(_pick(ImageSource.camera)),
-                    icon: const Icon(Icons.photo_camera_outlined),
-                    label: Text(strings.takeAPhoto),
-                  ),
-                ]),
-                if (_picking) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  const LinearProgressIndicator(),
-                  Text(strings.preparingPhotoForUpload),
-                ],
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            TextFormField(
-              key: ValueKey('${state.publicationId}:name'),
-              enabled: !state.locked,
-              initialValue: state.catName,
-              decoration: InputDecoration(
-                labelText: strings.catNameOptionalLabel,
-              ),
-              maxLength: 100,
-              textCapitalization: TextCapitalization.words,
-              onChanged: controller.setCatName,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            FormSection(
-              title: needsHelp ? strings.location : strings.locationOptional,
-              helper: state.location == null
-                  ? (needsHelp
-                      ? strings.needsHelpLocationHelp
-                      : strings.optionalCatPostLocationHelp)
-                  : null,
-              children: [
-                if (state.location != null)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.location_on_outlined),
-                    title: Text(strings.locationSelected),
-                    subtitle:
-                        Text('${state.location!.latitude.toStringAsFixed(5)}, '
-                            '${state.location!.longitude.toStringAsFixed(5)}'),
-                    trailing: needsHelp
-                        ? null
-                        : IconButton(
-                            tooltip: strings.removeLocation,
-                            onPressed:
-                                state.locked ? null : controller.clearLocation,
-                            icon: const Icon(Icons.close),
-                          ),
-                  ),
-                AppActionGroup(children: [
-                  OutlinedButton.icon(
-                    onPressed:
-                        _locating || state.locked ? null : _useCurrentLocation,
-                    icon: _locating
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.my_location_outlined),
-                    label: Text(strings.updateLocationFromDevice),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: state.locked
-                        ? null
-                        : () => context.push('/add/location'),
-                    icon: const Icon(Icons.map_outlined),
-                    label: Text(strings.chooseOnMap),
-                  ),
-                ]),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            TextFormField(
-              key: ValueKey('${state.publicationId}:description'),
-              enabled: !state.locked,
-              initialValue: state.description,
-              decoration: InputDecoration(
-                labelText: needsHelp
-                    ? strings.helpDetailsLabel
-                    : strings.addNoteOptional,
-              ),
-              maxLength: 2000,
-              maxLines: 4,
-              onChanged: controller.setDescription,
-            ),
-            if (_error != null || state.errorMessage != null) ...[
-              const SizedBox(height: AppSpacing.lg),
+    return DraftLeaveGuard(
+      // QA P4: Back with content asks whether to keep the draft.
+      hasDraft: state.hasDraft && !state.locked,
+      onDiscard: () =>
+          ref.read(addObservationControllerProvider.notifier).reset(),
+      keptMessage: strings.draftKeptInCreate,
+      fallbackLocation: '/add',
+      child: Scaffold(
+        appBar: AppBar(
+            leading: const AppBackButton(fallbackLocation: '/add'),
+            title:
+                Text(needsHelp ? strings.needsHelp : strings.catObservation)),
+        body: AppContentWidth(
+          maxWidth: AppWidths.readable,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.screen,
+                AppSpacing.lg, AppSpacing.screen, AppSpacing.xl),
+            children: [
+              Align(
+                  alignment: Alignment.centerLeft,
+                  child: needsHelp
+                      ? StatusBadge(
+                          label: strings.needsHelp,
+                          status: AppStatus.help,
+                          icon: Icons.favorite_outline_rounded,
+                        )
+                      : AppBadge(
+                          label: strings.catObservation,
+                          icon: Icons.photo_camera_outlined,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        )),
+              const SizedBox(height: AppSpacing.md),
               Text(
-                _error ?? state.errorMessage!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                needsHelp ? strings.helpThisCat : strings.shareCatPost,
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
-            ],
-            const SizedBox(height: AppSpacing.xl),
-            FilledButton(
-              onPressed: state.submitting ||
-                      state.completedUnavailable ||
-                      _picking ||
-                      _locating
-                  ? null
-                  : () async {
-                      if (!state.hasPhoto) {
-                        setState(() => _error = strings.addAtLeastOnePhoto);
-                        return;
-                      }
-                      if (needsHelp && !state.hasLocation) {
-                        setState(
-                            () => _error = strings.needsHelpLocationRequired);
-                        return;
-                      }
-                      if (needsHelp && state.description.trim().isEmpty) {
-                        setState(() => _error = strings.helpDetailsRequired);
-                        return;
-                      }
-                      setState(() => _error = null);
-                      try {
-                        await controller.submit(
-                          strings: strings,
-                        );
-                        ref.invalidate(feedPostsProvider);
-                        ref.read(postMutationRevisionProvider.notifier).state++;
-                        ref.invalidate(profileMeProvider);
-                        ref.invalidate(leaderboardProvider);
-                        requestPushPromptAfterSuccess(
-                            ref, PushPromptContext.post);
-                        controller.reset();
-                        if (context.mounted) {
-                          final messenger = ScaffoldMessenger.of(context);
-                          context.go('/feed');
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                needsHelp
+                    ? strings.helpThisCatSubtitle
+                    : strings.shareCatPostSubtitle,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              FormSection(
+                title: strings.photos,
+                children: [
+                  // The add tile shows the count and opens the gallery / camera choice.
+                  AppPhotoPicker(
+                    thumbnails: [
+                      for (final photo in state.photos)
+                        Image.memory(photo.bytes, fit: BoxFit.cover),
+                    ],
+                    limit: 5,
+                    addLabel: strings.addPhotosCount(state.photos.length),
+                    addTileKey: const ValueKey('cat-post-add-photo'),
+                    galleryOptionKey: const ValueKey('cat-post-photo-gallery'),
+                    cameraOptionKey: const ValueKey('cat-post-photo-camera'),
+                    onPickGallery: () => unawaited(_pick(ImageSource.gallery)),
+                    onPickCamera: () => unawaited(_pick(ImageSource.camera)),
+                    galleryLabel: strings.chooseFromGallery,
+                    cameraLabel: strings.takeAPhoto,
+                    onRemove: (index) {
+                      final photos = [...state.photos]..removeAt(index);
+                      controller.setPhotos(photos);
+                    },
+                    removeLabel: (index) => strings.removePhotoNumber(
+                        index + 1, state.photos.length),
+                    // A photo is not removed while new ones are being added: the picked
+                    // photos are appended to the list as it was when the picker opened.
+                    enabled: !state.locked && !_picking,
+                    busy: _picking,
+                    errorText: _photoError,
+                  ),
+                  if (_picking) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(strings.preparingPhotoForUpload,
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              TextFormField(
+                key: ValueKey('${state.publicationId}:name'),
+                enabled: !state.locked,
+                initialValue: state.catName,
+                decoration: InputDecoration(
+                  labelText: strings.catNameOptionalLabel,
+                ),
+                maxLength: 100,
+                buildCounter: appFieldCounter,
+                textCapitalization: TextCapitalization.words,
+                onChanged: controller.setCatName,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FormSection(
+                title: needsHelp ? strings.location : strings.locationOptional,
+                helper: state.location == null
+                    ? (needsHelp
+                        ? strings.needsHelpLocationHelp
+                        : strings.optionalCatPostLocationHelp)
+                    : null,
+                children: [
+                  if (state.location != null)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.location_on_outlined),
+                      title: Text(strings.locationSelected),
+                      subtitle: Text(strings.placeName(
+                          state.location!.latitude, state.location!.longitude)),
+                      trailing: needsHelp
+                          ? null
+                          : IconButton(
+                              tooltip: strings.removeLocation,
+                              onPressed: state.locked
+                                  ? null
+                                  : controller.clearLocation,
+                              icon: const Icon(Icons.close),
+                            ),
+                    ),
+                  AppActionGroup(children: [
+                    OutlinedButton.icon(
+                      onPressed: _locating || state.locked
+                          ? null
+                          : _useCurrentLocation,
+                      icon: _locating
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.my_location_outlined),
+                      label: Text(strings.updateLocationFromDevice),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: state.locked
+                          ? null
+                          : () => context.push('/add/location'),
+                      icon: const Icon(Icons.map_outlined),
+                      label: Text(strings.chooseOnMap),
+                    ),
+                  ]),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              TextFormField(
+                key: ValueKey('${state.publicationId}:description'),
+                enabled: !state.locked,
+                initialValue: state.description,
+                decoration: InputDecoration(
+                  labelText: needsHelp
+                      ? strings.helpDetailsLabel
+                      : strings.addNoteOptional,
+                ),
+                maxLength: 2000,
+                buildCounter: appFieldCounter,
+                maxLines: 4,
+                onChanged: controller.setDescription,
+              ),
+              if (formError != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  formError,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.xl),
+              FilledButton(
+                onPressed: state.submitting ||
+                        state.completedUnavailable ||
+                        _picking ||
+                        _locating
+                    ? null
+                    : () async {
+                        final issue = _missingFor(state);
+                        if (issue != null) {
+                          setState(() {
+                            _missing = issue;
+                            _error = null;
+                          });
+                          return;
+                        }
+                        setState(() {
+                          _error = null;
+                          _missing = null;
+                        });
+                        // Read before the await: the screen may be gone when publishing
+                        // ends (APP-01).
+                        final container =
+                            ProviderScope.containerOf(context, listen: false);
+                        final router = GoRouter.maybeOf(context);
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          final post = await controller.submit(
+                            strings: strings,
+                          );
+                          container.invalidate(feedPostsProvider);
+                          container
+                              .read(postMutationRevisionProvider.notifier)
+                              .state++;
+                          container.invalidate(profileMeProvider);
+                          container.invalidate(leaderboardProvider);
+                          container
+                              .read(pushPromptRequestProvider.notifier)
+                              .state = PushPromptContext.post;
+                          controller.reset();
+                          // E2E-07: open the new post over the Feed.
+                          openNewPublication(
+                              container, router, '/posts/${post.id}');
                           messenger
                             ..hideCurrentSnackBar()
                             ..showSnackBar(SnackBar(
@@ -363,30 +425,32 @@ class _AddObservationDetailsScreenState
                                   ? strings.helpRequestPublished
                                   : strings.postPublished),
                             ));
+                        } catch (_) {
+                          // Error is surfaced by controller state.
                         }
-                      } catch (_) {
-                        // Error is surfaced by controller state.
-                      }
-                    },
-              child: state.submitting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(
-                      state.completedUnavailable
-                          ? strings.publicationAlreadyPublished
-                          : state.outcomeUnknown
-                              ? strings.checkPublicationStatus
-                              : needsHelp
-                                  ? strings.publishNeedsHelp
-                                  : strings.publishObservation,
-                    ),
-            ),
-          ],
+                      },
+                child: state.submitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        state.completedUnavailable
+                            ? strings.publicationAlreadyPublished
+                            : state.outcomeUnknown
+                                ? strings.checkPublicationStatus
+                                : needsHelp
+                                    ? strings.publishNeedsHelp
+                                    : strings.publishObservation,
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
+
+enum _Missing { photo, location, helpDetails }

@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/localization/language_controller.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
+import '../../../../core/theme/app_design_tokens.dart';
 
 class AdoptionHelpScreen extends ConsumerWidget {
   const AdoptionHelpScreen({super.key});
@@ -22,13 +24,17 @@ class AdoptionHelpScreen extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.adoptionHelp)),
+      appBar: AppBar(
+        leading: const DetailBackButton(),
+        title: Text(strings.adoptionHelp),
+      ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screen, AppSpacing.md, AppSpacing.screen, AppSpacing.xxl),
             children: [
               _Notice(text: strings.adoptionHelpDisclaimer),
               const SizedBox(height: 16),
@@ -52,9 +58,7 @@ class AdoptionHelpScreen extends ConsumerWidget {
               const SizedBox(height: 18),
               Text(
                 strings.adoptionOfficialSources,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
               _SourceTile(
@@ -95,8 +99,8 @@ class _Notice extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(8),
+        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadii.card),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -105,14 +109,14 @@ class _Notice extends StatelessWidget {
           children: [
             Icon(
               Icons.info_outline,
-              color: colorScheme.onPrimaryContainer,
+              color: colorScheme.onSurface,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 text,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onPrimaryContainer,
+                      color: AppColors.of(context).bodyText,
                     ),
               ),
             ),
@@ -140,9 +144,9 @@ class _Section extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Material(
-      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
+      color: colorScheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
       child: Padding(
@@ -152,14 +156,12 @@ class _Section extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, color: colorScheme.primary),
+                Icon(icon, color: colorScheme.onSurface),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: theme.textTheme.titleMedium,
                   ),
                 ),
               ],
@@ -185,12 +187,23 @@ class _Bullet extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Icon(Icons.circle, size: 6),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Icon(
+              Icons.circle,
+              size: 6,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(width: 10),
-          Expanded(child: Text(text)),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.of(context).bodyText,
+                  ),
+            ),
+          ),
         ],
       ),
     );
@@ -218,9 +231,9 @@ class _SourceTile extends StatelessWidget {
 List<String> _beforeTakingCat(AppLanguage language) {
   return switch (language) {
     AppLanguage.uzbek => [
-        'Mushuk egasiz ekaniga ishonch hosil qiling: yaqin atrofdagi odamlar, qo‘shnilar va mavjud e’lonlarni tekshiring.',
-        'Mushuk jarohatlangan, tajovuzkor yoki quturish alomatlariga o‘xshash holatda bo‘lsa, qo‘l bilan ushlamang; veterinariya xizmati yoki qarovsiz hayvonlarni tutish xizmatiga murojaat qiling.',
-        'Agar mushuk kimdandir olinayotgan bo‘lsa, beruvchi shaxsdan veterinariya hujjatlari bor-yo‘qligini so‘rang.',
+        'Mushuk egasiz ekaniga ishonch hosil qiling: yaqin atrofdagi odamlar, qoʻshnilar va mavjud eʼlonlarni tekshiring.',
+        'Mushuk jarohatlangan, tajovuzkor yoki quturish alomatlariga oʻxshash holatda boʻlsa, qoʻl bilan ushlamang; veterinariya xizmati yoki qarovsiz hayvonlarni tutish xizmatiga murojaat qiling.',
+        'Agar mushuk kimdandir olinayotgan boʻlsa, beruvchi shaxsdan veterinariya hujjatlari bor-yoʻqligini soʻrang.',
       ],
     AppLanguage.russian => [
         'Убедитесь, что у кошки нет владельца: проверьте двор, соседей и существующие объявления.',
@@ -238,10 +251,10 @@ List<String> _beforeTakingCat(AppLanguage language) {
 List<String> _vetProcedure(AppLanguage language) {
   return switch (language) {
     AppLanguage.uzbek => [
-        'Mushukni imkon qadar tezroq veterinarga olib boring: umumiy ko‘rik, parazitlarga qarshi ishlov, emlash va sterilizatsiya masalasini tekshiring.',
-        'Doimiy yoki vaqtincha yashash joyingiz bo‘yicha davlat veterinariya xizmati vakiliga murojaat qilib, identifikatsiya va hisobga olish tartibini aniqlang.',
+        'Mushukni imkon qadar tezroq veterinarga olib boring: umumiy koʻrik, parazitlarga qarshi ishlov, emlash va sterilizatsiya masalasini tekshiring.',
+        'Doimiy yoki vaqtincha yashash joyingiz boʻyicha davlat veterinariya xizmati vakiliga murojaat qilib, identifikatsiya va hisobga olish tartibini aniqlang.',
         'Veterinariya pasportida hayvonning identifikatsiya raqami, egasi, emlashlar, davolash va profilaktika ishlari qayd etiladi.',
-        'Mushuk sotib olingan yoki hadya qilingan bo‘lsa, yangi egasi veterinariya xizmatida ro‘yxatdan o‘tkazish masalasini 7 kun ichida aniqlashi kerak.',
+        'Mushuk sotib olingan yoki hadya qilingan boʻlsa, yangi egasi veterinariya xizmatida roʻyxatdan oʻtkazish masalasini 7 kun ichida aniqlashi kerak.',
       ],
     AppLanguage.russian => [
         'Как можно быстрее покажите кошку ветеринару: общий осмотр, обработка от паразитов, вакцинация и вопрос стерилизации.',
@@ -261,10 +274,10 @@ List<String> _vetProcedure(AppLanguage language) {
 List<String> _homeRules(AppLanguage language) {
   return switch (language) {
     AppLanguage.uzbek => [
-        'Ko‘p qavatli uyning alohida kvartirasida qoidalarda 1 ta mushuk saqlashga ruxsat berilishi ko‘rsatilgan; qo‘shnilar va uy-joy mulkdorlari shirkati roziligi talab qilinishi mumkin.',
-        'Mushuklarni zinapoya, chordoq, yerto‘la, oshxona, balkon va boshqa umumiy foydalanish joylarida saqlamang.',
+        'Koʻp qavatli uyning alohida kvartirasida qoidalarda 1 ta mushuk saqlashga ruxsat berilishi koʻrsatilgan; qoʻshnilar va uy-joy mulkdorlari shirkati roziligi talab qilinishi mumkin.',
+        'Mushuklarni zinapoya, chordoq, yertoʻla, oshxona, balkon va boshqa umumiy foydalanish joylarida saqlamang.',
         'Mushukni tashlab ketish, qarovsiz qoldirish, jarohat yetkazish yoki azob berish taqiqlanadi.',
-        'Mushukni sotish, sotib olish, olib kelish yoki olib ketishda hayvon sog‘lig‘i haqidagi veterinariya hujjatlari va qonunchilikda talab qilingan boshqa hujjatlar kerak bo‘lishi mumkin.',
+        'Mushukni sotish, sotib olish, olib kelish yoki olib ketishda hayvon sogʻligʻi haqidagi veterinariya hujjatlari va qonunchilikda talab qilingan boshqa hujjatlar kerak boʻlishi mumkin.',
       ],
     AppLanguage.russian => [
         'В квартире многоэтажного дома по правилам можно держать одну кошку; может понадобиться согласие соседей и ТСЖ.',
@@ -284,7 +297,7 @@ List<String> _homeRules(AppLanguage language) {
 String _sourceNote(AppLanguage language) {
   return switch (language) {
     AppLanguage.uzbek =>
-      'Manbalar: Adliya huquqiy maslahat sahifasi, Hukumat portali va davlat veterinariya/qarovsiz hayvonlar bo‘yicha ma’lumotlar.',
+      'Manbalar: Adliya huquqiy maslahat sahifasi, Hukumat portali va davlat veterinariya/qarovsiz hayvonlar boʻyicha maʼlumotlar.',
     AppLanguage.russian =>
       'Источники: правовая консультация Adliya, правительственный портал и материалы о государственной ветеринарной службе/безнадзорных животных.',
     AppLanguage.english =>

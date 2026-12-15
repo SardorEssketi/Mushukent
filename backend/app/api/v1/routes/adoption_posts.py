@@ -28,6 +28,7 @@ from app.features.auth.application.schemas import ApiSuccess
 from app.features.auth.domain.models import AuthUser
 from app.features.contact_reveal.schemas import ContactRevealResponse
 from app.features.contact_reveal.service import is_reveal_mode, mark_private
+from app.features.notifications.removal_reasons import RemovalReason
 from app.features.posts.application.schemas import GenericListResponse
 
 router = APIRouter(prefix="/adoption-posts")
@@ -239,8 +240,11 @@ def delete_adoption_post(
     adoption_post_id: UUID,
     current_user: AuthUser = Depends(get_current_active_user),
     adoption_posts_service: AdoptionPostsService = Depends(get_adoption_posts_service),
+    removal_reason: RemovalReason | None = Query(default=None),
 ) -> None:
-    adoption_posts_service.delete_adoption_post(adoption_post_id, current_user)
+    adoption_posts_service.delete_adoption_post(
+        adoption_post_id, current_user, removal_reason=removal_reason
+    )
 
 
 @router.get(

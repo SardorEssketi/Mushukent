@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
+import '../widgets/app_back_button.dart';
 
 /// Android Back on a sign-in or session page that a redirect left as the only page.
 ///
@@ -12,9 +14,17 @@ import 'package:go_router/go_router.dart';
 ///
 /// Browsers handle Back through their history, so web is left alone.
 class BackToFeedScope extends StatelessWidget {
-  const BackToFeedScope({super.key, required this.child});
+  const BackToFeedScope({
+    super.key,
+    required this.child,
+    this.location = '/feed',
+  });
 
   final Widget child;
+
+  /// Where Back goes when nothing is underneath: the Feed, or Login for
+  /// "Forgot password", which is a step of signing in.
+  final String location;
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +33,19 @@ class BackToFeedScope extends StatelessWidget {
     return PopScope<Object?>(
       canPop: hasPageBelow,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) context.go('/feed');
+        if (!didPop) context.go(location);
       },
       child: child,
     );
   }
+}
+
+/// The AppBar back arrow of a sign-in page (UX-19). With a page underneath it is the usual back
+/// button; on a page opened by its address or by a redirect it opens the Feed, as Back does.
+class BackToFeedButton extends StatelessWidget {
+  const BackToFeedButton({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const AppBackButton(fallbackLocation: '/feed');
 }

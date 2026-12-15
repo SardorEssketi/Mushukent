@@ -19,7 +19,7 @@ class ShowcaseTest(unittest.TestCase):
     def test_all_reviewed_derivatives_are_bounded_and_metadata_free(self):
         source = ROOT / "src/screenshots"
         review = json.loads((source / "publication.json").read_text())
-        self.assertEqual(len(review["variants"]), 16)
+        self.assertEqual(len(review["variants"]), 48)
         self.assertEqual({p.name for p in source.iterdir()}, set(review["variants"]) | {"publication.json"})
         for name, info in review["variants"].items():
             with self.subTest(name=name):
@@ -35,21 +35,21 @@ class ShowcaseTest(unittest.TestCase):
                     # The app navigation ends on a white surface, not Android's black bar.
                     self.assertGreater(sum(image.convert("RGB").getpixel((image.width // 2, image.height - 3))), 700)
 
-    def test_identity_regions_and_unapproved_photo_are_opaque(self):
-        # Inner rectangles within the full-size covers, expressed after 1/2 resize
-        # and the 104px status crop. Text/photo detail must not survive encoding.
-        patches = {
-            "profile": [(200, 157, 330, 161), (190, 204, 350, 208), (70, 179, 126, 196)],
-            "feed": [(130, 124, 299, 127), (130, 809, 225, 812),
-                     (63, 126, 89, 153), (64, 813, 87, 835), (150, 900, 390, 960)],
-            "leaderboard": [(195, 271, 338, 276), (195, 380, 295, 384), (190, 489, 315, 493)],
-        }
-        for name, regions in patches.items():
-            with Image.open(ROOT / f"src/screenshots/app-{name}-540.webp") as image:
-                for box in regions:
-                    patch = image.convert("RGB").crop(box)
-                    for low, high in patch.getextrema():
-                        self.assertLessEqual(high - low, 8, (name, box))  # lossy WebP quantization
+    def test_published_captures_are_the_reviewed_demo_data_set(self):
+        # Recipe 3 publishes captures of a local stack with demo accounts and
+        # free-licence stock photographs, so it has no redaction covers. Captures with real
+        # users or photographs need a new recipe (and covers) and a new review.
+        review = json.loads((ROOT / "src/screenshots/publication.json").read_text())
+        self.assertEqual(review["recipe_version"], 3)
+        self.assertEqual(review["source_size"], [1170, 2397])
+        self.assertIn("Demo accounts and free-licence stock cat photographs only",
+                      review["publication_review"])
+        self.assertEqual(set(review["source_sha256"]),
+                         {f"{lang}/{name}" for lang in CONTENT
+                          for name in ("map", "feed", "leaderboard", "profile")})
+        for content in CONTENT.values():
+            for name, _title, _caption, alt in content["screens"]:
+                self.assertNotRegex(alt, "concealed|скрыты|yashirilgan", name)
 
     def test_localized_showcase_is_complete_without_javascript(self):
         for lang, content in CONTENT.items():
@@ -58,15 +58,19 @@ class ShowcaseTest(unittest.TestCase):
                 document = page.read_text(encoding="utf-8")
                 parsed = Tags()
                 parsed.feed(document)
-                self.assertLess(document.index('id="about"'), document.index('id="showcase"'))
+                # The strip follows the hero, then the three points, then the other sections.
+                self.assertLess(document.index('class="hero"'), document.index('id="showcase"'))
                 self.assertLess(document.index('id="showcase"'), document.index('id="how"'))
+                self.assertLess(document.index('id="how"'), document.index('id="about"'))
                 self.assertIn(content["showcase_title"], " ".join(parsed.text))
                 self.assertNotIn('class="showcase-note"', document)
                 images = [p for p in parsed.all("img") if "app-" in p["src"]]
                 self.assertEqual(len(images), 4)
                 self.assertEqual(len(parsed.all("picture")), 4)
                 for image, (name, title, caption, alt) in zip(images, content["screens"]):
-                    self.assertIn(f"app-{name}-540", image["src"])
+                    # Each page shows the app in the page's own language.
+                    self.assertIn(f"app-{lang}-{name}-540", image["src"])
+                    self.assertIn(f"app-{lang}-{name}-270", image["srcset"])
                     self.assertEqual(image["alt"], alt)
                     self.assertEqual((image["width"], image["height"]), ("540", "1106"))
                     self.assertEqual(image["loading"], "lazy")
@@ -89,7 +93,7 @@ class ShowcaseTest(unittest.TestCase):
         review = json.loads((ROOT / "src/screenshots/publication.json").read_text())
         public = list(OUT.rglob("*"))
         images = [p for p in public if p.is_file() and p.name.startswith("app-")]
-        self.assertEqual(len(images), 16)
+        self.assertEqual(len(images), 48)
         for file in public:
             self.assertNotIn("original", file.name)
             self.assertNotIn("private", file.name)

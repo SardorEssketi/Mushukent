@@ -19,8 +19,8 @@ class MushukistanApiException implements Exception {
     required this.message,
     this.statusCode,
     this.details,
-    this.retryAfter,
-  });
+    Duration? retryAfter,
+  }) : serverRetryAfter = retryAfter;
 
   final ApiFailureKind kind;
   final int? statusCode;
@@ -28,8 +28,18 @@ class MushukistanApiException implements Exception {
   final String message;
   final Object? details;
 
-  /// Server-suggested wait before retrying (`Retry-After`), when it sent one.
-  final Duration? retryAfter;
+  /// The server's `Retry-After` as sent, e.g. up to an hour for the Forum topic cap (UX-14).
+  final Duration? serverRetryAfter;
+
+  /// Server-suggested wait before retrying (`Retry-After`), when it sent one, at most
+  /// 5 minutes: the wait used for automatic retries and countdowns.
+  Duration? get retryAfter {
+    final wait = serverRetryAfter;
+    if (wait == null) return null;
+    return wait > _maxRetryAfter ? _maxRetryAfter : wait;
+  }
+
+  static const _maxRetryAfter = Duration(minutes: 5);
 
   /// The server is overloaded or rate-limits this client (429, or 503 SERVICE_BUSY): wait and
   /// retry automatically instead of offering an immediate manual retry.
@@ -40,11 +50,20 @@ class MushukistanApiException implements Exception {
   static Duration? parseRetryAfter(String? value) {
     final seconds = int.tryParse(value?.trim() ?? '');
     if (seconds == null || seconds < 0) return null;
-    return Duration(seconds: seconds.clamp(0, 300));
+    return Duration(seconds: seconds);
   }
 
   bool get isRetryable =>
       kind == ApiFailureKind.network || kind == ApiFailureKind.server;
+
+  /// ACCOUNT_DISABLED because a moderator suspended the account (QA P9): the server says so in
+  /// `details.reason`. A deleted account has no reason.
+  bool get isAccountSuspended {
+    final value = details;
+    return code == 'ACCOUNT_DISABLED' &&
+        value is Map &&
+        value['reason'] == 'suspended';
+  }
 
   bool get isSessionInvalid =>
       kind == ApiFailureKind.unauthorized ||

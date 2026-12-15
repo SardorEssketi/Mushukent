@@ -11,6 +11,7 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_field_counter.dart';
 
 const feedbackMinLength = 10;
 const feedbackMaxLength = 2000;
@@ -151,6 +152,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
             minLines: 5,
             maxLines: 10,
             maxLength: feedbackMaxLength,
+            buildCounter: appFieldCounter,
             keyboardType: TextInputType.multiline,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.newline,

@@ -182,6 +182,9 @@ CLIENT_EVENT_PROPERTIES = {
     "granted",
     "trigger",
     "method",
+    # Share (PLAN_BATCH3B 0.3): closed sets.
+    "target",
+    "channel",
 }
 
 
@@ -229,6 +232,12 @@ def test_client_events_drop_personal_data_and_free_text() -> None:
         ("auth_gate_shown", {"trigger": "/forum/topics/123"}, {}),
         ("sign_up_started", {"method": "google", "email": EMAIL}, {"method": "google"}),
         ("verification_shown", {"email": EMAIL}, {}),
+        (
+            "content_shared",
+            {"target": "lost_pet", "channel": "system", "id": "abc", "app": "Telegram"},
+            {"target": "lost_pet", "channel": "system"},
+        ),
+        ("content_shared", {"target": "profile", "channel": "whatsapp"}, {}),
     ],
 )
 def test_retention_events_keep_only_known_values(event, properties, kept) -> None:

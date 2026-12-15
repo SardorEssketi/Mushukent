@@ -89,7 +89,8 @@ void main() {
     expect(isBusyError(error), isFalse);
   });
 
-  test('busy retry delay honours Retry-After and backs off to at most 60 s', () {
+  test('busy retry delay honours Retry-After and backs off to at most 60 s',
+      () {
     const busy = MushukistanApiException(
       kind: ApiFailureKind.unknown,
       code: 'RATE_LIMIT_EXCEEDED',
@@ -101,6 +102,21 @@ void main() {
     expect(busyRetryDelay(busy, 2), const Duration(seconds: 9));
     expect(busyRetryDelay(busy, 3), const Duration(seconds: 16));
     expect(busyRetryDelay(busy, 10), const Duration(seconds: 60));
+  });
+
+  test('a long Retry-After is kept as sent; automatic waits stay at 5 min', () {
+    final wait = MushukistanApiException.parseRetryAfter('3600');
+    expect(wait, const Duration(hours: 1));
+    final error = MushukistanApiException(
+      kind: ApiFailureKind.unknown,
+      code: 'FORUM_TOPIC_RATE_LIMITED',
+      message: 'x',
+      statusCode: 429,
+      retryAfter: wait,
+    );
+    // UX-14: the Forum tells the user the real time; countdowns keep their cap.
+    expect(error.serverRetryAfter, const Duration(hours: 1));
+    expect(error.retryAfter, const Duration(minutes: 5));
   });
 }
 

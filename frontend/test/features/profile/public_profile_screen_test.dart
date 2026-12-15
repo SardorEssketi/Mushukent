@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
 import 'package:mushukistan_frontend/core/network/api_error.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
-import 'package:mushukistan_frontend/features/feed/presentation/screens/feed_screen.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
@@ -24,6 +23,7 @@ void main() {
     bool privatePostsResponse = false,
     String? avatarUrl,
     bool blockedByViewer = false,
+    String? nextCursor,
   }) async {
     final client = FakeApiClient();
     client.setHandler(
@@ -54,6 +54,7 @@ void main() {
         );
       }
       return {
+        if (nextCursor != null) 'next_cursor': nextCursor,
         'items': withPost
             ? List.generate(
                 postCount,
@@ -130,7 +131,7 @@ void main() {
     return (client, container, router);
   }
 
-  testWidgets('public summary and recent Feed post hide private fields',
+  testWidgets('public summary and the photo grid hide private fields',
       (tester) async {
     tester.view.physicalSize = const Size(390, 850);
     tester.view.devicePixelRatio = 1;
@@ -143,20 +144,40 @@ void main() {
     expect(find.text('12'), findsOneWidget);
     expect(find.text('45'), findsOneWidget);
     expect(find.text('17'), findsOneWidget);
-    expect(find.text('Recent posts'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -450));
-    await tester.pumpAndSettle();
+    // The same header and tabbed grid as the own profile, without the
+    // owner-only buttons and without the tabs that have no public list.
+    expect(find.text('Recent posts'), findsNothing);
+    expect(find.byKey(const ValueKey('profile-publications-tab-cats')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-publications-tab-needs-help')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-publications-tab-lost-pets')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('profile-publications-tab-rehoming')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('profile-edit-button')), findsNothing);
+    expect(find.byKey(const ValueKey('profile-saved-posts-card')), findsNothing);
+    expect(find.byTooltip('Settings'), findsNothing);
     expect(find.textContaining('Momiq', findRichText: true), findsOneWidget);
     expect(find.text('private@example.com'), findsNothing);
     expect(find.text('+998901234567'), findsNothing);
     expect(find.text('private_handle'), findsNothing);
+    // Only the open tab's list is requested, through the public per-author
+    // list of that kind.
+    final listCall =
+        client.calls.where((call) => call.path == 'users/other/posts').single;
+    expect(listCall.queryParameters?['kind'], 'observation');
+    expect(tester.takeException(), isNull);
+
+    // The other tab loads when it is first chosen.
+    await tester
+        .tap(find.byKey(const ValueKey('profile-publications-tab-needs-help')));
+    await tester.pumpAndSettle();
     expect(
         client.calls
             .where((call) => call.path == 'users/other/posts')
-            .single
-            .queryParameters?['limit'],
-        4);
-    expect(tester.takeException(), isNull);
+            .map((call) => call.queryParameters?['kind']),
+        ['observation', 'needs_help']);
 
     await tester.tap(find.textContaining('Momiq', findRichText: true));
     await tester.pumpAndSettle();
@@ -179,7 +200,8 @@ void main() {
 
   testWidgets('wide profile keeps summary fixed while recent posts scroll',
       (tester) async {
-    tester.view.physicalSize = const Size(1440, 900);
+    // Short window: the two rows of the photo grid do not fit, so they scroll.
+    tester.view.physicalSize = const Size(1440, 420);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -190,29 +212,32 @@ void main() {
     expect(find.byType(ListView), findsOneWidget);
     final summaryTopBefore = tester.getTopLeft(summary).dy;
     final firstPostTopBefore =
-        tester.getTopLeft(find.byType(FeedPostCard).first).dy;
+        tester.getTopLeft(find.byType(ProfilePublicationTile).first).dy;
     await tester.drag(find.byType(ListView).first, const Offset(0, -560));
     await tester.pumpAndSettle();
 
     expect(tester.getTopLeft(summary).dy, summaryTopBefore);
-    expect(tester.getTopLeft(find.byType(FeedPostCard).first).dy,
+    expect(tester.getTopLeft(find.byType(ProfilePublicationTile).first).dy,
         lessThan(firstPostTopBefore));
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('compact profile keeps a single vertical scroll region',
       (tester) async {
-    tester.view.physicalSize = const Size(390, 850);
+    // Short window: the summary and the photo grid scroll together.
+    tester.view.physicalSize = const Size(390, 420);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await mount(tester, publicActivity: true, postCount: 4);
 
     expect(find.byType(ListView), findsOneWidget);
+    final summary = find.byType(ProfileSummaryCard);
+    final summaryTopBefore = tester.getTopLeft(summary).dy;
     await tester.drag(find.byType(ListView).first, const Offset(0, -560));
     await tester.pumpAndSettle();
-    expect(find.byType(ProfileSummaryCard), findsNothing);
-    expect(find.byType(FeedPostCard), findsWidgets);
+    expect(tester.getTopLeft(summary).dy, lessThan(summaryTopBefore));
+    expect(find.byType(ProfilePublicationTile), findsNWidgets(4));
     expect(tester.takeException(), isNull);
   });
 
@@ -227,6 +252,22 @@ void main() {
     expect(find.text('See all'), findsNothing);
     expect(client.calls.where((call) => call.path == 'users/other/posts'),
         hasLength(1));
+  });
+
+  testWidgets('See all and the posts count open the full list of the user',
+      (tester) async {
+    final (_, _, router) =
+        await mount(tester, publicActivity: true, nextCursor: 'more');
+    await tester.ensureVisible(
+        find.byKey(const ValueKey('profile-publications-see-all')));
+    await tester.tap(find.byKey(const ValueKey('profile-publications-see-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('Observations route'), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('12'));
+    await tester.pumpAndSettle();
+    expect(find.text('Observations route'), findsOneWidget);
   });
 
   testWidgets('guest block action uses the sign-in flow', (tester) async {
@@ -267,7 +308,10 @@ void main() {
     await tester.tap(find.byTooltip('Profile actions'));
     await tester.pumpAndSettle();
     expect(find.text('Block user'), findsNothing);
-    expect(find.text('Unblock'), findsOneWidget);
+    // In the menu and on the page's blocked notice (E2E-12).
+    expect(find.text('Unblock'), findsNWidgets(2));
+    expect(find.textContaining('You blocked this user', skipOffstage: false),
+        findsOneWidget);
     await tester.tap(find.text('Report'));
     await tester.pumpAndSettle();
     expect(find.text('Report route'), findsOneWidget);
@@ -286,7 +330,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Block user'), findsNothing);
     final revisionBefore = container.read(postMutationRevisionProvider);
-    await tester.tap(find.text('Unblock'));
+    // The menu is drawn above the page, so its Unblock is the last one.
+    await tester.tap(find.text('Unblock').last);
     await tester.pumpAndSettle();
     expect(client.calls.where((call) => call.method == 'DELETE'), hasLength(1));
     expect(
@@ -301,6 +346,31 @@ void main() {
     await tester.tap(find.byTooltip('Profile actions'));
     await tester.pumpAndSettle();
     expect(find.text('Block user'), findsOneWidget);
+  });
+
+  testWidgets(
+      'a blocked profile says so instead of an empty list and unblocks in place',
+      (tester) async {
+    final (client, _, _) = await mount(
+      tester,
+      publicActivity: true,
+      authenticated: true,
+      withPost: true,
+      blockedByViewer: true,
+    );
+    expect(
+        find.text(
+            'You blocked this user. Their posts and comments are hidden from you.'),
+        findsOneWidget);
+    expect(find.text('No posts yet.'), findsNothing);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Unblock'));
+    await tester.pumpAndSettle();
+    expect(
+        client.calls.where((call) =>
+            call.path == 'users/other/block' && call.method == 'DELETE'),
+        hasLength(1));
+    expect(find.text('User unblocked.'), findsOneWidget);
+    expect(find.textContaining('You blocked this user'), findsNothing);
   });
 
   testWidgets('a failed block keeps the menu usable and explains the failure',

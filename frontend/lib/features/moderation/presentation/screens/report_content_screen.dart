@@ -7,6 +7,7 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 class ReportContentScreen extends ConsumerStatefulWidget {
   const ReportContentScreen({
@@ -73,7 +74,10 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
 
     if (!_hasValidTarget || targetType == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(strings.reportContent)),
+        appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/feed'),
+        title: Text(strings.reportContent),
+      ),
         body: AppStatePanel(
           icon: Icons.report_outlined,
           title: strings.reportContent,
@@ -87,23 +91,49 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
     }
 
     if (_submitted) {
+      // UX-08: the user goes back to where they reported from (a topic, a post, a profile);
+      // the Feed stays as a second choice. The Feed button opens the Feed root, not the
+      // reported content. A report page opened by its address has only the Feed.
+      final canGoBack = context.canPop();
+      final feedButton = canGoBack
+          ? TextButton(
+              onPressed: () => context.go('/feed'),
+              child: Text(strings.feed),
+            )
+          : FilledButton(
+              onPressed: () => context.go('/feed'),
+              child: Text(strings.feed),
+            );
       return Scaffold(
-        appBar: AppBar(title: Text(strings.reportContent)),
+        appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/feed'),
+        title: Text(strings.reportContent),
+      ),
         body: AppStatePanel(
           icon: Icons.check_circle_outline,
           title: strings.reportSubmitted,
-          // The button is named Feed, so it opens the Feed root instead of
-          // going back to the reported content (Back still does that).
-          action: FilledButton(
-            onPressed: () => context.go('/feed'),
-            child: Text(strings.feed),
-          ),
+          action: canGoBack
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FilledButton(
+                      onPressed: () => context.pop(),
+                      child: Text(strings.reportGoBack),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    feedButton,
+                  ],
+                )
+              : feedButton,
         ),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.reportContent)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/feed'),
+        title: Text(strings.reportContent),
+      ),
       body: AppContentWidth(
         maxWidth: AppWidths.compact,
         child: Form(
@@ -111,20 +141,25 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(_targetIcon(targetType)),
-                title: Text(_targetLabel(targetType, strings)),
-                subtitle: Text(
-                  widget.initialTargetLabel?.trim().isNotEmpty == true
-                      ? widget.initialTargetLabel!.trim()
-                      : strings.reportTargetSummary,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+              // What is being reported: a flat grey row.
+              Material(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(AppRadii.card),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+                  leading: Icon(_targetIcon(targetType)),
+                  title: Text(_targetLabel(targetType, strings)),
+                  subtitle: Text(
+                    widget.initialTargetLabel?.trim().isNotEmpty == true
+                        ? widget.initialTargetLabel!.trim()
+                        : strings.reportTargetSummary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
-              const Divider(),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.xl),
               Text(
                 strings.reason,
                 style: Theme.of(context).textTheme.titleMedium,
@@ -169,7 +204,8 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.error),
                 ),
               ],
               const SizedBox(height: AppSpacing.xl),
@@ -218,7 +254,7 @@ class _ReportContentScreenState extends ConsumerState<ReportContentScreen> {
       }
     } on MushukistanApiException catch (error) {
       if (mounted) {
-        setState(() => _error = error.userMessage);
+        setState(() => _error = ref.read(appStringsProvider).apiError(error));
       }
     } catch (_) {
       if (mounted) {

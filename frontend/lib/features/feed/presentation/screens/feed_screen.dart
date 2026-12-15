@@ -12,19 +12,25 @@ import '../../../../core/navigation/tab_actions.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
+import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/brand_header.dart';
 import '../../../../core/widgets/busy_retry_action.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../auth/presentation/screens/session_unavailable_screen.dart';
 import '../../../leaderboards/presentation/screens/leaderboard_screen.dart';
 import '../../../map/application/map_viewport.dart';
 import '../../../posts/application/post_view_recorder.dart';
+import '../../../posts/application/saved_posts.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../application/feed_intro.dart';
 import '../widgets/feed_card_menu.dart';
 import '../widgets/feed_card_parts.dart';
 import '../widgets/seen_on_screen.dart';
+import '../../../../core/localization/language_picker_button.dart';
+import '../../application/pending_like.dart';
 
 final feedModeProvider = StateProvider<String>((ref) => 'recent');
 
@@ -165,6 +171,10 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   bool _pageError = false;
   Object? _pageErrorObject;
   bool _replaceOnNextPage = false;
+
+  /// A guest signed in over the Feed: the next first page only refreshes the viewer's view of
+  /// the posts already shown (liked, saved), so the list and its position stay (PLAN_BATCH3B 0.4).
+  bool _mergeNextFirstPage = false;
   bool _hasNewPosts = false;
   bool _resumeCheckInFlight = false;
 
@@ -220,7 +230,42 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     });
   }
 
+  /// Signed in over a guest view of the same list: keep it instead of starting over.
+  bool _signedInOverGuestView(String key) {
+    const guest = 'guest';
+    return _firstPage != null &&
+        _activeKey.endsWith(':$guest') &&
+        !key.endsWith(':$guest') &&
+        key.startsWith(
+            _activeKey.substring(0, _activeKey.length - guest.length));
+  }
+
+  void _adoptSignedInViewer(String key) {
+    _activeKey = key;
+    _mergeNextFirstPage = true;
+    _hasNewPosts = false;
+  }
+
   void _acceptFirstPage(ApiPage<FeedItem> page) {
+    final shown = _firstPage;
+    if (_mergeNextFirstPage && shown != null) {
+      _mergeNextFirstPage = false;
+      final fresh = {
+        for (final item in page.items) '${item.itemType}:${item.id}': item,
+      };
+      FeedItem update(FeedItem item) =>
+          fresh['${item.itemType}:${item.id}'] ?? item;
+      _firstPage = ApiPage(
+        items: [for (final item in shown.items) update(item)],
+        nextCursor: shown.nextCursor,
+        limit: shown.limit,
+      );
+      for (var index = 0; index < _laterItems.length; index++) {
+        _laterItems[index] = update(_laterItems[index]);
+      }
+      _observedFirstPage = page;
+      return;
+    }
     if (_replaceOnNextPage || !_samePageIdentity(_firstPage, page)) {
       _laterItems.clear();
       _requestedCursors.clear();
@@ -341,13 +386,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     try {
       final refreshed = ref.refresh(feedPostsProvider.future);
       await refreshed;
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       _replaceOnNextPage = false;
       if (quiet) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(ref.read(appStringsProvider).couldNotLoadSection),
+          content: Text(ref.read(appStringsProvider).loadFailed(error)),
         ),
       );
     }
@@ -440,7 +485,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     final pageAsync = ref.watch(feedPostsProvider);
     final strings = ref.watch(appStringsProvider);
 
-    if (_activeKey != key) _resetForView(key);
+    if (_activeKey != key) {
+      if (_signedInOverGuestView(key)) {
+        _adoptSignedInViewer(key);
+      } else {
+        _resetForView(key);
+      }
+    }
     // An error keeps the provider's previous value, which may belong to the
     // category shown before the filter changed: never adopt it. Data already
     // accepted for this view stays in _firstPage, so a failed refresh of the
@@ -469,6 +520,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     );
 
     final gutter = feedGutter(context);
+    // Posts run edge to edge without the rail; beside it they keep the gutter.
+    final postGutter = feedIsFullBleed(context) ? 0.0 : gutter;
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
@@ -490,9 +543,12 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
               children: [
                 const Expanded(child: _FeedHeaderTitle()),
                 const LeaderboardHeaderButton(),
-                if (authenticated) const NotificationBell(),
+                if (authenticated) const _FeedNotificationBell(),
                 if (!authenticated && sessionResolving)
                   const _FeedHeaderSessionPending(),
+                // Guests have no Settings page: the language switch lives here.
+                if (!authenticated && !sessionResolving && !sessionUnconfirmed)
+                  const LanguagePickerButton(),
                 if (!authenticated && !sessionResolving && !sessionUnconfirmed)
                   TextButton(
                     onPressed: () => context.push('/login'),
@@ -515,7 +571,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                 slivers: [
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -578,7 +634,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     SliverToBoxAdapter(
                       child: AppStatePanel(
                         icon: Icons.error_outline,
-                        title: strings.couldNotLoadSection,
+                        title: strings.loadFailed(pageAsync.error),
                         // Busy (429/503): counts down and retries by itself (FIX-7).
                         action: BusyRetryAction(
                           error: pageAsync.error,
@@ -606,10 +662,10 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                           '${items[index].itemType}:${items[index].id}',
                         ),
                         padding: EdgeInsets.fromLTRB(
-                          gutter,
+                          postGutter,
                           0,
-                          gutter,
-                          AppSpacing.md,
+                          postGutter,
+                          AppSpacing.lg,
                         ),
                         child: SeenOnScreen(
                           onSeen: () => _markSeen(items[index]),
@@ -638,7 +694,18 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                         ),
                         child: Row(
                           children: [
-                            Expanded(child: Text(strings.couldNotLoadSection)),
+                            Expanded(
+                              child: Text(
+                                strings.loadFailed(_pageErrorObject),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(
+                                      color:
+                                          AppColors.of(context).bodyText,
+                                    ),
+                              ),
+                            ),
                             BusyRetryAction(
                               error: _pageErrorObject,
                               onRetry: _loadMore,
@@ -669,12 +736,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                         child: Text(
                           strings.noMorePosts,
                           textAlign: TextAlign.center,
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
                     ),
@@ -717,11 +779,7 @@ class _NewPostsButton extends StatelessWidget {
       onPressed: onPressed,
       icon: const Icon(Icons.arrow_upward_rounded, size: 18),
       label: Text(label),
-      style: FilledButton.styleFrom(
-        elevation: 3,
-        shape: const StadiumBorder(),
-        visualDensity: VisualDensity.compact,
-      ),
+      style: AppButtonStyles.small(context),
     );
   }
 }
@@ -754,6 +812,25 @@ class _FeedHeaderSessionPending extends ConsumerWidget {
   }
 }
 
+/// The header bell. Its unread badge is the accent fill with ink on top (the
+/// "new" mark of the design); the bell itself, its name and its unread logic
+/// are the shared [NotificationBell].
+class _FeedNotificationBell extends StatelessWidget {
+  const _FeedNotificationBell();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return BadgeTheme(
+      data: BadgeTheme.of(context).copyWith(
+        backgroundColor: colors.accent,
+        textColor: colors.onAccent,
+      ),
+      child: const NotificationBell(),
+    );
+  }
+}
+
 /// Compact Feed heading. Phones show the Mushukistan wordmark (no other
 /// branding is visible there); tablet and web already show it in the
 /// navigation rail, so the heading names the section instead.
@@ -762,12 +839,6 @@ class _FeedHeaderTitle extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final style = theme.textTheme.titleLarge?.copyWith(
-      fontWeight: FontWeight.w800,
-      color: colors.onSurface,
-    );
     final withRail = AppBreakpoints.isMedium(MediaQuery.sizeOf(context).width);
     return Semantics(
       header: true,
@@ -776,57 +847,99 @@ class _FeedHeaderTitle extends ConsumerWidget {
               ref.watch(appStringsProvider).feed,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: style,
+              style: Theme.of(context).textTheme.titleLarge,
             )
-          : Row(
-              children: [
-                Icon(Icons.pets_rounded, size: 22, color: colors.primary),
-                const SizedBox(width: AppSpacing.sm),
-                Flexible(
-                  child: Text(
-                    'Mushukistan',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style,
-                  ),
-                ),
-              ],
+          : const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _FeedWordmark(),
             ),
     );
   }
 }
 
-/// First-impression card for signed-out visitors: states the product purpose
-/// and offers the two ways in (account or just exploring the map).
+/// The wordmark at its 21px size. It never wraps, so where the header is too
+/// narrow for it (320dp with large text and the guest actions) it is set in a
+/// smaller size instead of being cut off.
+class _FeedWordmark extends StatelessWidget {
+  const _FeedWordmark();
+
+  static const _size = 21.0;
+  static const _minSize = 14.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: 'Mushukistan.',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontSize: _size,
+                letterSpacing: -0.6,
+              ),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      final fits = width <= constraints.maxWidth;
+      return BrandWordmark(
+        fontSize: fits
+            ? _size
+            : math.max(_minSize, _size * constraints.maxWidth / width),
+      );
+    });
+  }
+}
+
 /// Short introduction of the main functions. Shown to everyone until it is
 /// closed; the choice is remembered on this device (see feed_intro.dart).
-class _FeedIntroCard extends StatelessWidget {
+///
+/// On phones it is one row (title, "More details", close) so the first photo
+/// stays on screen; "More details" opens the list in place. From
+/// [_FeedIntroCard.fullListWidth] the list is always shown.
+class _FeedIntroCard extends StatefulWidget {
   const _FeedIntroCard({
     required this.strings,
     required this.showSignUp,
     required this.onClose,
   });
 
+  /// Window width from which the whole list is shown without a toggle.
+  static const fullListWidth = 600.0;
+
   final AppStrings strings;
   final bool showSignUp;
   final VoidCallback onClose;
 
   @override
+  State<_FeedIntroCard> createState() => _FeedIntroCardState();
+}
+
+class _FeedIntroCardState extends State<_FeedIntroCard> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final strings = widget.strings;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    // bodyMedium (14) rather than bodySmall (12): the tips are the first
-    // thing new users read, and 12px was too small to notice.
-    final itemStyle = theme.textTheme.bodyMedium?.copyWith(
-      color: colors.onPrimaryContainer,
-      fontWeight: FontWeight.w600,
+    final collapsible =
+        MediaQuery.sizeOf(context).width < _FeedIntroCard.fullListWidth;
+    final showList = !collapsible || _expanded;
+    // 13px in the body colour, not the muted caption colour.
+    final itemStyle = theme.textTheme.bodySmall?.copyWith(
+      color: AppColors.of(context).bodyText,
+      fontWeight: FontWeight.w500,
+      height: 1.3,
     );
     Widget item(IconData icon, String text) => Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.xs),
+          padding: const EdgeInsets.only(top: 3),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 22, color: colors.onPrimaryContainer),
+              Icon(icon, size: 16, color: colors.onSurface),
               const SizedBox(width: AppSpacing.sm),
               Expanded(child: Text(text, style: itemStyle)),
             ],
@@ -835,15 +948,15 @@ class _FeedIntroCard extends StatelessWidget {
     return DecoratedBox(
       key: const ValueKey('feed-intro'),
       decoration: BoxDecoration(
-        color: colors.primaryContainer,
-        borderRadius: BorderRadius.circular(AppRadii.md),
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadii.card),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.lg,
-          AppSpacing.xs,
-          AppSpacing.xs,
-          AppSpacing.md,
+          0,
+          0,
+          showList ? AppSpacing.md : 0,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -855,48 +968,72 @@ class _FeedIntroCard extends StatelessWidget {
                     header: true,
                     child: Text(
                       strings.feedIntroTitle,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: colors.onPrimaryContainer,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      // A long translation wraps on a narrow phone; two
+                      // lines still fit the 44px row.
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontSize: 16, height: 1.2),
                     ),
                   ),
                 ),
+                if (collapsible)
+                  Semantics(
+                    expanded: _expanded,
+                    child: TextButton(
+                      key: const ValueKey('feed-intro-more'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm),
+                        minimumSize:
+                            const Size(AppSizes.touch, AppSizes.touch),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        // Keeps the 44px target under the compact theme.
+                        visualDensity: VisualDensity.standard,
+                      ),
+                      onPressed: () => setState(() => _expanded = !_expanded),
+                      child: Text(
+                        _expanded ? strings.showLess : strings.mapMoreDetails,
+                      ),
+                    ),
+                  ),
                 IconButton(
                   key: const ValueKey('feed-intro-close'),
                   tooltip: strings.feedIntroClose,
-                  onPressed: onClose,
-                  icon: Icon(Icons.close, color: colors.onPrimaryContainer),
+                  onPressed: widget.onClose,
+                  // Standard density: compact shrank the 44px target to 40.
+                  visualDensity: VisualDensity.standard,
+                  constraints: const BoxConstraints.tightFor(
+                    width: AppSizes.touch,
+                    height: AppSizes.touch,
+                  ),
+                  icon: const Icon(Icons.close_rounded, size: 18),
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  item(Icons.map_outlined, strings.feedIntroMap),
-                  item(Icons.add_circle_outline, strings.feedIntroAdd),
-                  item(Icons.search, strings.feedIntroLostPets),
-                  item(Icons.home_outlined, strings.feedIntroAdoption),
-                  if (showSignUp) ...[
-                    const SizedBox(height: AppSpacing.sm + AppSpacing.xxs),
-                    // Compact 40px button; the padded tap target keeps 48px.
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                        ),
-                        textStyle: theme.textTheme.labelLarge,
+            if (showList)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    item(Icons.map_outlined, strings.feedIntroMap),
+                    item(Icons.forum_outlined, strings.feedIntroForum),
+                    item(Icons.add_circle_outline, strings.feedIntroAdd),
+                    item(Icons.search, strings.feedIntroLostPets),
+                    item(Icons.home_outlined, strings.feedIntroAdoption),
+                    if (widget.showSignUp) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      // Compact 36px pill; the padded tap target keeps 48px.
+                      FilledButton(
+                        style: AppButtonStyles.compact(context),
+                        onPressed: () => context.push('/register'),
+                        child: Text(strings.createAccount),
                       ),
-                      onPressed: () => context.push('/register'),
-                      child: Text(strings.createAccount),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -904,6 +1041,8 @@ class _FeedIntroCard extends StatelessWidget {
   }
 }
 
+/// Placeholder posts while the first page loads: the same edge-to-edge shape
+/// as a post (author row, photo, a line of text).
 class _FeedLoading extends StatelessWidget {
   const _FeedLoading({required this.gutter});
 
@@ -912,53 +1051,66 @@ class _FeedLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: gutter),
-      child: Column(
-        children: [
-          for (var i = 0; i < 2; i++) ...[
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(AppRadii.md),
-              ),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundColor: colors.surfaceContainerHigh,
-                        ),
-                        const SizedBox(width: AppSpacing.sm + AppSpacing.xxs),
-                        Expanded(
-                          child: Container(
-                            height: 12,
-                            color: colors.surfaceContainerHigh,
-                          ),
-                        ),
-                      ],
+    final fullBleed = feedIsFullBleed(context);
+    final inset = feedCardInset(context);
+    Widget bar(double width) => Container(
+          width: width,
+          height: 12,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainer,
+            borderRadius: BorderRadius.circular(AppRadii.badge),
+          ),
+        );
+    return ExcludeSemantics(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: fullBleed ? 0 : gutter),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < 2; i++) ...[
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: inset,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: FeedAuthorAvatar.size / 2,
+                      backgroundColor: colors.surfaceContainer,
                     ),
-                  ),
-                  SizedBox(
-                    height: 220,
-                    child: ColoredBox(color: colors.surfaceContainer),
-                  ),
-                  const SizedBox(height: 64),
-                ],
+                    const SizedBox(width: 10),
+                    bar(120),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
+              Container(
+                height: 220,
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainer,
+                  borderRadius: fullBleed
+                      ? null
+                      : BorderRadius.circular(AppRadii.card),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  AppSpacing.lg,
+                  inset,
+                  AppSpacing.xl,
+                ),
+                child: bar(180),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Feed category order of the filter strip.
+// Feed category order of the filter strip.
 const feedFilterModes = <String>[
   'recent',
   'popular',
@@ -1080,10 +1232,11 @@ class _FilterTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final selected = selectedValue == value;
     return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.sm),
+      padding: const EdgeInsetsDirectional.only(end: 6),
       child: Semantics(
         button: true,
         selected: selected,
@@ -1107,31 +1260,32 @@ class _FilterTab extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: AppMotion.of(context, AppMotion.fast),
                   curve: AppMotion.curve,
+                  // Selected is ink with white text, the rest the grey
+                  // Surface fill: the same pill as the themed chips.
                   decoration: BoxDecoration(
-                    color: selected ? colors.primary : colors.surface,
+                    color:
+                        selected ? colors.primary : colors.surfaceContainer,
                     borderRadius: BorderRadius.circular(AppRadii.pill),
-                    border: Border.all(
-                      color: selected ? colors.primary : colors.outlineVariant,
-                    ),
                   ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(AppRadii.pill),
                     onTap: () => onSelected(value),
                     child: Container(
-                      constraints:
-                          const BoxConstraints(minWidth: 48, minHeight: 36),
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: AppSizes.chip,
+                      ),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       alignment: Alignment.center,
                       child: Text(
                         label,
                         maxLines: 1,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              color: selected
-                                  ? colors.onPrimary
-                                  : colors.onSurface,
-                              fontWeight:
-                                  selected ? FontWeight.w700 : FontWeight.w600,
-                            ),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color:
+                              selected ? colors.onPrimary : colors.onSurface,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),
@@ -1160,27 +1314,15 @@ class _PopularPeriodBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return AppChipRow<String>(
       padding: EdgeInsets.fromLTRB(gutter, AppSpacing.xxs, gutter, 0),
-      child: Row(
-        children: [
-          for (final (value, label) in [
-            ('day', strings.today),
-            ('month', strings.month),
-            ('all', strings.allTime),
-          ]) ...[
-            ChoiceChip(
-              label: Text(label),
-              selected: selectedPeriod == value,
-              showCheckmark: false,
-              onSelected: (_) => onSelected(value),
-              visualDensity: VisualDensity.compact,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-        ],
-      ),
+      selected: selectedPeriod,
+      onSelected: onSelected,
+      options: [
+        AppChipOption(value: 'day', label: strings.today),
+        AppChipOption(value: 'month', label: strings.month),
+        AppChipOption(value: 'all', label: strings.allTime),
+      ],
     );
   }
 }
@@ -1225,14 +1367,12 @@ class _LostPetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final info = lostPet.additionalInfo?.trim();
     final authorId = lostPet.author?.id;
     final mapLocation = mapSupportedLocation(lostPet.lastSeenLocation);
     void openPost() => context.push('/lost-pets/${lostPet.id}');
     return FeedCardFrame(
       onTap: openPost,
-      accent: colors.error,
       children: [
         FeedAuthorHeader(
           author: lostPet.author,
@@ -1240,6 +1380,13 @@ class _LostPetCard extends StatelessWidget {
           strings: strings,
           onAuthorTap:
               authorId == null ? null : () => context.push('/users/$authorId'),
+          meta: LiveFeedViewCount(
+            label: strings.views,
+            collection: PostViewCollection.lostPet,
+            id: lostPet.id,
+            count: lostPet.viewCount,
+            dense: true,
+          ),
           trailing: FeedCardMenu(item: lostPet),
         ),
         FeedMedia(
@@ -1247,28 +1394,14 @@ class _LostPetCard extends StatelessWidget {
           thumbUrl: lostPet.thumbUrl,
           photoUrls: lostPet.photoUrls,
           strings: strings,
-        ),
-        Padding(
-          padding: feedBodyPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FeedPetTitle(
-                name: lostPet.petName,
-                badge: FeedKindBadge(
-                  kind: FeedKind.lostPet,
-                  label: strings.lostPet,
-                ),
-              ),
-              if (info != null && info.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xs),
-                FeedBodyText(text: info, strings: strings),
-              ],
-            ],
+          badge: FeedStatusBadge(
+            kind: FeedKind.lostPet,
+            label: strings.feedStatusLost,
+            semanticsLabel: strings.lostPet,
           ),
         ),
         Padding(
-          padding: feedActionsPadding,
+          padding: feedActionsPadding(context),
           child: Row(
             children: [
               FeedCountAction(
@@ -1277,49 +1410,33 @@ class _LostPetCard extends StatelessWidget {
                 count: lostPet.commentCount,
                 onPressed: openPost,
               ),
+              _FeedShareAction(
+                target: ShareTarget.lostPet,
+                id: lostPet.id,
+                text: strings.shareLostPetText(lostPet.petName),
+              ),
               if (mapLocation != null)
-                LiveFeedViewCount(
-                  label: strings.views,
-                  collection: PostViewCollection.lostPet,
-                  id: lostPet.id,
-                  count: lostPet.viewCount,
-                ),
-              if (mapLocation != null)
-                // Shares the row with comments and views, so on the narrowest
-                // phones a long translation ellipsizes instead of overflowing.
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Tooltip(
-                      message: strings.viewOnMap,
-                      child: TextButton.icon(
-                        key: const ValueKey('lost-pet-view-on-map'),
-                        onPressed: () {
-                          final location = mapLocation;
-                          context.go(
-                            '/map?lat=${location.latitude}'
-                            '&lon=${location.longitude}'
-                            '&lostPetId=${lostPet.id}',
-                          );
-                        },
-                        icon: const Icon(Icons.map_outlined, size: 19),
-                        label: Text(
-                          strings.viewOnMap,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
+                _FeedViewOnMapAction(
+                  key: const ValueKey('lost-pet-view-on-map'),
+                  label: strings.viewOnMap,
+                  onPressed: () => context.go(
+                    '/map?lat=${mapLocation.latitude}'
+                    '&lon=${mapLocation.longitude}'
+                    '&lostPetId=${lostPet.id}',
                   ),
-                )
-              else ...[
-                const Spacer(),
-                LiveFeedViewCount(
-                  label: strings.views,
-                  collection: PostViewCollection.lostPet,
-                  id: lostPet.id,
-                  count: lostPet.viewCount,
                 ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: feedBodyPadding(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FeedPetTitle(name: lostPet.petName),
+              if (info != null && info.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                FeedBodyText(text: info, strings: strings),
               ],
             ],
           ),
@@ -1337,13 +1454,11 @@ class _AdoptionPostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final info = post.additionalInfo?.trim();
     final authorId = post.author?.id;
     void openPost() => context.push('/adoption-posts/${post.id}');
     return FeedCardFrame(
       onTap: openPost,
-      accent: colors.tertiary,
       children: [
         FeedAuthorHeader(
           author: post.author,
@@ -1351,6 +1466,13 @@ class _AdoptionPostCard extends StatelessWidget {
           strings: strings,
           onAuthorTap:
               authorId == null ? null : () => context.push('/users/$authorId'),
+          meta: LiveFeedViewCount(
+            label: strings.views,
+            collection: PostViewCollection.adoption,
+            id: post.id,
+            count: post.viewCount,
+            dense: true,
+          ),
           trailing: FeedCardMenu(item: post),
         ),
         FeedMedia(
@@ -1358,28 +1480,14 @@ class _AdoptionPostCard extends StatelessWidget {
           thumbUrl: post.thumbUrl,
           photoUrls: post.photoUrls,
           strings: strings,
-        ),
-        Padding(
-          padding: feedBodyPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FeedPetTitle(
-                name: post.petName,
-                badge: FeedKindBadge(
-                  kind: FeedKind.rehoming,
-                  label: strings.adoption,
-                ),
-              ),
-              if (info != null && info.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xs),
-                FeedBodyText(text: info, strings: strings),
-              ],
-            ],
+          badge: FeedStatusBadge(
+            kind: FeedKind.rehoming,
+            label: strings.feedStatusLookingForHome,
+            semanticsLabel: strings.adoption,
           ),
         ),
         Padding(
-          padding: feedActionsPadding,
+          padding: feedActionsPadding(context),
           child: Row(
             children: [
               FeedCountAction(
@@ -1388,17 +1496,140 @@ class _AdoptionPostCard extends StatelessWidget {
                 count: post.commentCount,
                 onPressed: openPost,
               ),
-              const Spacer(),
-              LiveFeedViewCount(
-                label: strings.views,
-                collection: PostViewCollection.adoption,
+              _FeedShareAction(
+                target: ShareTarget.adoptionPost,
                 id: post.id,
-                count: post.viewCount,
+                text: strings.shareRehomingText(post.petName),
               ),
             ],
           ),
         ),
+        Padding(
+          padding: feedBodyPadding(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FeedPetTitle(name: post.petName),
+              if (info != null && info.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                FeedBodyText(text: info, strings: strings),
+              ],
+            ],
+          ),
+        ),
       ],
+    );
+  }
+}
+
+/// Share in a post's actions row: the same share sheet (or copied link) and
+/// the same `content_shared` event as the publication's own page.
+class _FeedShareAction extends ConsumerWidget {
+  const _FeedShareAction({
+    required this.target,
+    required this.id,
+    required this.text,
+  });
+
+  final ShareTarget target;
+  final String id;
+  final String text;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Builder(
+      builder: (buttonContext) => IconButton(
+        key: ValueKey('feed-share:${target.event}:$id'),
+        tooltip: ref.watch(appStringsProvider).share,
+        icon: const Icon(Icons.ios_share_rounded),
+        onPressed: () => shareContent(buttonContext, ref,
+            target: target, id: id, text: text),
+      ),
+    );
+  }
+}
+
+/// Save at the end of a cat post's actions row: a filled bookmark when saved.
+/// Shown under the same rule as the menu's Save entry ([canSavePost]).
+class _FeedSaveAction extends ConsumerWidget {
+  const _FeedSaveAction({required this.post});
+
+  final PostSummary post;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!canSavePost(post, ref.watch(currentUserProvider))) {
+      return const SizedBox.shrink();
+    }
+    final strings = ref.watch(appStringsProvider);
+    final saved = isPostSaved(ref, post);
+    return IconButton(
+      key: ValueKey('feed-save:${post.id}'),
+      tooltip: saved ? strings.removeFromSaved : strings.savePost,
+      isSelected: saved,
+      icon: const Icon(Icons.bookmark_outline_rounded),
+      selectedIcon: const Icon(Icons.bookmark_rounded),
+      onPressed: () => toggleSavedPost(context, ref, post),
+    );
+  }
+}
+
+/// "View on map" at the end of the actions row of a post with a place on the
+/// Map. It takes the space the other actions leave. Where the words do not
+/// fit there, it shows the icon alone, named by its tooltip, instead of a
+/// label cut short.
+class _FeedViewOnMapAction extends StatelessWidget {
+  const _FeedViewOnMapAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Icon, gap and the button's own side padding.
+            const chrome = 56.0;
+            final painter = TextPainter(
+              text: TextSpan(
+                text: label,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              maxLines: 1,
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout();
+            final fits = painter.width + chrome <= constraints.maxWidth;
+            painter.dispose();
+            if (!fits) {
+              return IconButton(
+                tooltip: label,
+                onPressed: onPressed,
+                icon: const Icon(Icons.map_outlined),
+              );
+            }
+            return Tooltip(
+              message: label,
+              child: TextButton.icon(
+                onPressed: onPressed,
+                icon: const Icon(Icons.map_outlined, size: 20),
+                label: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -1432,7 +1663,9 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
   Future<void> _toggleLike() async {
     if (_submittingLike) return;
     if (!ref.read(authControllerProvider).isAuthenticated) {
-      requestAuthentication(context);
+      // Applied after sign-in, and the Feed stays where it is (PLAN_BATCH3B 0.4).
+      rememberPendingLike(ref, widget.post.id, _likeCount);
+      requestAuthentication(context, reason: AuthGateReason.like);
       return;
     }
     final current = ref.read(postLikeOverridesProvider)[widget.post.id];
@@ -1468,7 +1701,8 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
           likeCount: result.likeCount,
         );
       }
-      ref.invalidate(feedPostsProvider);
+      // The card and [postLikeOverridesProvider] already hold the result, so the Feed is not
+      // reloaded (APP-07); only the counters that depend on likes are.
       ref.invalidate(profileMeProvider);
       ref.invalidate(leaderboardProvider);
     } on MushukistanApiException catch (error) {
@@ -1488,7 +1722,8 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
         _restoreLike(wasLiked, oldCount);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+        ).showSnackBar(SnackBar(
+            content: Text(ref.read(appStringsProvider).apiError(error))));
       }
     } catch (_) {
       if (!mounted) return;
@@ -1513,7 +1748,6 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final strings = ref.watch(appStringsProvider);
     final override = ref.watch(postLikeOverridesProvider)[widget.post.id];
     final liked = override?.liked ?? _liked;
@@ -1527,7 +1761,6 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
         needsHelp ? mapSupportedLocation(widget.post.location) : null;
     return FeedCardFrame(
       onTap: widget.onTap,
-      accent: needsHelp ? colors.tertiary : null,
       children: [
         FeedAuthorHeader(
           author: widget.post.author,
@@ -1535,6 +1768,13 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
           strings: strings,
           onAuthorTap:
               authorId == null ? null : () => context.push('/users/$authorId'),
+          meta: LiveFeedViewCount(
+            label: strings.views,
+            collection: PostViewCollection.observation,
+            id: widget.post.id,
+            count: widget.post.viewCount,
+            dense: true,
+          ),
           trailing: FeedCardMenu(item: widget.post),
         ),
         FeedMedia(
@@ -1542,41 +1782,17 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
           thumbUrl: widget.post.thumbUrl,
           photoUrls: widget.post.photoUrls,
           strings: strings,
-        ),
-        Padding(
-          padding: feedBodyPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (hasName)
-                FeedPetTitle(
-                  name: catName,
-                  badge: needsHelp
-                      ? FeedKindBadge(
-                          kind: FeedKind.needsHelp,
-                          label: strings.needsHelp,
-                        )
-                      : null,
-                )
-              else if (needsHelp)
-                FeedKindBadge(
+          // A plain cat post has no status and no badge.
+          badge: needsHelp
+              ? FeedStatusBadge(
                   kind: FeedKind.needsHelp,
-                  label: strings.needsHelp,
+                  label: strings.feedStatusNeedsHelp,
+                  semanticsLabel: strings.needsHelp,
                 )
-              else if (description == null || description.isEmpty)
-                Text(
-                  strings.catObservation,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              if (description != null && description.isNotEmpty) ...[
-                if (hasName || needsHelp) const SizedBox(height: AppSpacing.xs),
-                FeedBodyText(text: description, strings: strings),
-              ],
-            ],
-          ),
+              : null,
         ),
         Padding(
-          padding: feedActionsPadding,
+          padding: feedActionsPadding(context),
           child: Row(
             children: [
               FeedCountAction(
@@ -1593,46 +1809,45 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
                 count: widget.post.commentCount,
                 onPressed: widget.onTap,
               ),
+              _FeedShareAction(
+                target: ShareTarget.post,
+                id: widget.post.id,
+                text: strings.sharePostText(widget.post.cat.name),
+              ),
               if (mapLocation != null)
-                LiveFeedViewCount(
-                  label: strings.views,
-                  collection: PostViewCollection.observation,
-                  id: widget.post.id,
-                  count: widget.post.viewCount,
+                _FeedViewOnMapAction(
+                  key: const ValueKey('needs-help-view-on-map'),
+                  label: strings.viewOnMap,
+                  onPressed: () => context.go(
+                    '/map?lat=${mapLocation.latitude}'
+                    '&lon=${mapLocation.longitude}&focus=needs_help',
+                  ),
                 )
               else ...[
                 const Spacer(),
-                LiveFeedViewCount(
-                  label: strings.views,
-                  collection: PostViewCollection.observation,
-                  id: widget.post.id,
-                  count: widget.post.viewCount,
-                ),
+                _FeedSaveAction(post: widget.post),
               ],
-              if (mapLocation != null)
-                // Shares the row with likes and comments, so on the narrowest
-                // phones a long translation ellipsizes instead of overflowing.
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Tooltip(
-                      message: strings.viewOnMap,
-                      child: TextButton.icon(
-                        key: const ValueKey('needs-help-view-on-map'),
-                        onPressed: () => context.go(
-                          '/map?lat=${mapLocation.latitude}'
-                          '&lon=${mapLocation.longitude}&focus=needs_help',
-                        ),
-                        icon: const Icon(Icons.map_outlined, size: 19),
-                        label: Text(
-                          strings.viewOnMap,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: feedBodyPadding(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The needs-help status is the badge on the photo.
+              if (hasName)
+                FeedPetTitle(name: catName)
+              else if (!needsHelp &&
+                  (description == null || description.isEmpty))
+                Text(
+                  strings.catObservation,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
+              if (description != null && description.isNotEmpty) ...[
+                if (hasName) const SizedBox(height: AppSpacing.xxs),
+                FeedBodyText(text: description, strings: strings),
+              ],
             ],
           ),
         ),
@@ -1641,7 +1856,7 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
   }
 }
 
-/// Trophy left of the bell in the Feed header: opens the Leaderboard, which
+// Trophy left of the bell in the Feed header: opens the Leaderboard, which
 /// left the bottom navigation for the Forum tab (ADR-0026). The tooltip is
 /// its accessible name.
 class LeaderboardHeaderButton extends ConsumerWidget {

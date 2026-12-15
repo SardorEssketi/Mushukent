@@ -211,9 +211,20 @@ class AuthController extends StateNotifier<AuthState> {
     if (tokenStore is GuardedAuthTokenStore) {
       _credentialInvalidations = tokenStore.invalidations.listen((_) {
         if (!mounted) return;
+        // Credentials removed while signed in, and not by this app's own sign-out: the server
+        // refused the session (expired, revoked elsewhere). Login says so and keeps the address
+        // (E2E-03, APP-09). A sign-out has already left the signed-in state.
+        final endedByServer = state.isAuthenticated && !_clearingLocalSession;
+        final email = state.user?.email;
         _authEpoch++;
         _cancelReconnect();
-        state = AuthState.unauthenticated();
+        state = endedByServer
+            ? AuthState.unauthenticated(
+                notice: const AuthNotice(AuthNoticeCode.sessionExpired,
+                    isError: true),
+                prefillEmail: email,
+              )
+            : AuthState.unauthenticated();
       });
     }
     unawaited(restoreSession());
@@ -235,6 +246,9 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void>? _logoutInFlight;
   StreamSubscription<void>? _credentialInvalidations;
   int _authEpoch = 0;
+
+  /// True while this controller clears the stored credentials itself (after a password reset).
+  bool _clearingLocalSession = false;
 
   Future<void> restoreSession({bool force = false}) async {
     if (!force && _restoreInFlight != null) {
@@ -292,7 +306,10 @@ class AuthController extends StateNotifier<AuthState> {
       case SessionRestoreInvalid():
         logStartupStage('Session revalidation: credentials rejected');
         _cancelReconnect();
-        state = AuthState.unauthenticated(notice: _invalidSessionNotice(result));
+        state = AuthState.unauthenticated(
+          notice: _invalidSessionNotice(result),
+          prefillEmail: state.user?.email,
+        );
       case SessionRestoreMissing():
       case SessionRestoreFailure():
         // Missing: credentials changed underneath (another login or a logout elsewhere), which
@@ -420,7 +437,8 @@ class AuthController extends StateNotifier<AuthState> {
       case SessionRestoreInvalid():
         logStartupStage('Authentication restore cleared invalid session');
         _cancelReconnect();
-        state = AuthState.unauthenticated(notice: _invalidSessionNotice(result));
+        state =
+            AuthState.unauthenticated(notice: _invalidSessionNotice(result));
         break;
       case SessionRestoreFailure(
           :final retryable,
@@ -515,6 +533,11 @@ class AuthController extends StateNotifier<AuthState> {
         );
       }
       rethrow;
+    } catch (_) {
+      // APP-08: anything else (a parse or storage failure) must not leave the form busy.
+      if (epoch != _authEpoch) rethrow;
+      state = AuthState.unauthenticated(notice: _unexpectedFailure);
+      rethrow;
     }
   }
 
@@ -532,6 +555,9 @@ class AuthController extends StateNotifier<AuthState> {
         notice: AuthNotice.fromApi(error),
         fieldErrors: _fieldErrorsFromDetails(error.details),
       );
+      rethrow;
+    } catch (_) {
+      state = AuthState.unauthenticated(notice: _unexpectedFailure);
       rethrow;
     }
   }
@@ -569,6 +595,17 @@ class AuthController extends StateNotifier<AuthState> {
         return;
       }
       rethrow;
+    } catch (_) {
+      // Unless the ID-token sign-in already said what went wrong.
+      if (state.phase == AuthPhase.authenticating) {
+        final described = describeFailure?.call(GoogleSignInFailure.failed);
+        state = AuthState.unauthenticated(
+          notice: described != null
+              ? AuthNotice.localized(described)
+              : _googleFailureNotice(GoogleSignInFailure.failed),
+        );
+      }
+      rethrow;
     }
   }
 
@@ -587,6 +624,10 @@ class AuthController extends StateNotifier<AuthState> {
     } on MushukistanApiException catch (error) {
       if (epoch != _authEpoch) return;
       state = AuthState.unauthenticated(notice: AuthNotice.fromApi(error));
+      rethrow;
+    } catch (_) {
+      if (epoch != _authEpoch) rethrow;
+      state = AuthState.unauthenticated(notice: _unexpectedFailure);
       rethrow;
     }
   }
@@ -664,11 +705,14 @@ class AuthController extends StateNotifier<AuthState> {
     );
     _authEpoch++;
     _cancelReconnect();
+    _clearingLocalSession = true;
     try {
       await _repository.clearLocalSession();
     } catch (_) {
       // The server already revoked these credentials; a failed local delete only means the
       // next request is answered 401.
+    } finally {
+      _clearingLocalSession = false;
     }
     state = AuthState.unauthenticated(
       notice: const AuthNotice(AuthNoticeCode.passwordResetDone),
@@ -735,8 +779,11 @@ class AuthController extends StateNotifier<AuthState> {
     state = AuthState.authenticated(user.withAvatarUrl(avatarUrl));
   }
 
+  /// Leaves "check your email" for Login, with the address that waits for verification filled
+  /// in (RET-08): after opening the link elsewhere, only the password is left to type.
   void returnToLogin() {
-    state = AuthState.unauthenticated();
+    state =
+        AuthState.unauthenticated(prefillEmail: state.pendingVerificationEmail);
   }
 
   /// Shows an already localized [message] on Login (an empty one clears the notice).
@@ -747,10 +794,16 @@ class AuthController extends StateNotifier<AuthState> {
   static const AuthNotice _sessionCheckFailed =
       AuthNotice(AuthNoticeCode.sessionCheckFailed, isError: true);
 
+  /// A failure that is not an API answer: shown as the generic "something went wrong".
+  static const AuthNotice _unexpectedFailure =
+      AuthNotice(AuthNoticeCode.apiError, isError: true);
+
   AuthNotice _invalidSessionNotice(SessionRestoreInvalid result) => AuthNotice(
-        result.accountDisabled
-            ? AuthNoticeCode.accountDisabled
-            : AuthNoticeCode.sessionExpired,
+        result.accountSuspended
+            ? AuthNoticeCode.accountSuspended
+            : result.accountDisabled
+                ? AuthNoticeCode.accountDisabled
+                : AuthNoticeCode.sessionExpired,
         isError: true,
       );
 

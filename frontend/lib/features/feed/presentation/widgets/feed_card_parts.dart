@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -8,71 +7,62 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../posts/application/post_view_recorder.dart';
 
-/// Horizontal gutter shared by the Feed header, filters and cards so they all
-/// align on one column edge. Phones use a narrower gutter to give photos room.
-double feedGutter(BuildContext context) =>
-    MediaQuery.sizeOf(context).width < AppWidths.compact
-        ? AppSpacing.md
-        : AppSpacing.lg;
+/// Side padding shared by the Feed header, filters and post text, so they all
+/// align on one edge.
+double feedGutter(BuildContext context) => AppSpacing.screen;
 
-/// Inset of the text block under the media; aligns with the author header.
-const feedBodyPadding =
-    EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 0);
+/// Without the navigation rail (phones, narrow windows) posts run edge to
+/// edge: the photo spans the full width and only the text keeps the gutter.
+/// Beside the rail a post sits inside the centred column and its photo gets
+/// rounded corners.
+bool feedIsFullBleed(BuildContext context) =>
+    !AppBreakpoints.isMedium(MediaQuery.sizeOf(context).width);
 
-/// Inset of the action row; the 48px targets carry their own breathing room,
-/// so the first icon still lines up with the body text.
-const feedActionsPadding =
-    EdgeInsets.fromLTRB(AppSpacing.xs, 0, AppSpacing.xs, AppSpacing.xs);
+/// Inset of a post's text and actions from the post's own edge.
+double feedCardInset(BuildContext context) =>
+    feedIsFullBleed(context) ? AppSpacing.screen : 0;
 
+/// Inset of the title and text under the actions row.
+EdgeInsets feedBodyPadding(BuildContext context) =>
+    EdgeInsets.symmetric(horizontal: feedCardInset(context));
+
+/// Inset of the actions row. Its targets carry their own padding (10px before
+/// the first icon, 12px around the last), so the icons end on the gutter.
+EdgeInsets feedActionsPadding(BuildContext context) {
+  final inset = feedCardInset(context);
+  return EdgeInsets.fromLTRB(
+    math.max(0, inset - 10),
+    AppSpacing.xs,
+    math.max(0, inset - AppSpacing.md),
+    0,
+  );
+}
+
+/// A post in the Feed: no frame, border or shadow. The whole post opens the
+/// publication; its children are laid out edge to edge.
 class FeedCardFrame extends StatelessWidget {
   const FeedCardFrame({
     super.key,
     required this.onTap,
     required this.children,
-    this.accent,
   });
 
   final VoidCallback onTap;
   final List<Widget> children;
-  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: colors.shadow.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
-      child: Material(
-        color: colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (accent != null)
-                SizedBox(height: 3, child: ColoredBox(color: accent!)),
-              ...children,
-            ],
-          ),
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
         ),
       ),
     );
@@ -87,6 +77,7 @@ class FeedAuthorHeader extends StatelessWidget {
     required this.strings,
     required this.onAuthorTap,
     this.trailing,
+    this.meta,
   });
 
   final PostAuthorData? author;
@@ -97,55 +88,84 @@ class FeedAuthorHeader extends StatelessWidget {
   /// Shown at the top right of the card, e.g. the card's "more" menu.
   final Widget? trailing;
 
+  /// Shown after the date on the muted line, e.g. the view count.
+  final Widget? meta;
+
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(height: 1.25);
+    final inset = feedCardInset(context);
     final name = author?.name?.trim().isNotEmpty == true
         ? author!.name!.trim()
         : strings.anonymous;
     final date =
         MaterialLocalizations.of(context).formatMediumDate(createdAt.toLocal());
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.sm),
+      // The menu button carries 12px of its own padding, so its dots end on
+      // the gutter.
+      padding: EdgeInsetsDirectional.fromSTEB(
+        inset,
+        AppSpacing.xs,
+        math.max(0, inset - AppSpacing.md),
+        AppSpacing.xs,
+      ),
       child: Row(children: [
         InkWell(
           onTap: onAuthorTap,
-          borderRadius: BorderRadius.circular(24),
+          customBorder: const CircleBorder(),
           child: FeedAuthorAvatar(name: name, avatarUrl: author?.avatarUrl),
         ),
-        const SizedBox(width: AppSpacing.sm + AppSpacing.xxs),
+        const SizedBox(width: 10),
         Expanded(
-          child: InkWell(
-            onTap: onAuthorTap,
-            borderRadius: BorderRadius.circular(AppRadii.sm),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: onAuthorTap,
+                borderRadius: BorderRadius.circular(AppRadii.badge),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                  child: Text(
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          height: 1.2,
-                        ),
+                    style: theme.textTheme.labelLarge?.copyWith(height: 1.25),
                   ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    date,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                          height: 1.2,
-                        ),
+                ),
+              ),
+              Row(children: [
+                Flexible(
+                  // A tap here opens the author like the name above, which
+                  // is the button assistive technology hears. The date and
+                  // [meta] stay part of the post's own description.
+                  child: GestureDetector(
+                    onTap: onAuthorTap,
+                    excludeFromSemantics: true,
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                      child: Text(
+                        date,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: muted,
+                      ),
+                    ),
+                  ),
+                ),
+                if (meta != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                    child: ExcludeSemantics(child: Text(' · ', style: muted)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                    child: meta!,
                   ),
                 ],
-              ),
-            ),
+              ]),
+            ],
           ),
         ),
         if (trailing != null) trailing!,
@@ -154,24 +174,30 @@ class FeedAuthorHeader extends StatelessWidget {
   }
 }
 
+/// The 32px author photo; without one, the initial on a grey circle.
 class FeedAuthorAvatar extends StatelessWidget {
   const FeedAuthorAvatar({super.key, required this.name, this.avatarUrl});
+
+  static const size = 32.0;
 
   final String name;
   final String? avatarUrl;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
     final fallback = CircleAvatar(
-      radius: 18,
-      backgroundColor: colors.primaryContainer,
+      radius: size / 2,
+      backgroundColor: colors.surfaceContainer,
       child: Text(
         initial,
-        style: TextStyle(
-          color: colors.onPrimaryContainer,
+        textScaler: TextScaler.noScaling,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colors.onSurface,
           fontWeight: FontWeight.w700,
+          height: 1,
         ),
       ),
     );
@@ -180,8 +206,8 @@ class FeedAuthorAvatar extends StatelessWidget {
     return ClipOval(
       child: AppRemoteImage(
         url,
-        width: 36,
-        height: 36,
+        width: size,
+        height: size,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => fallback,
       ),
@@ -189,7 +215,7 @@ class FeedAuthorAvatar extends StatelessWidget {
   }
 }
 
-/// Pointer kinds that may swipe between a card's photos (see [FeedMedia]).
+// Pointer kinds that may swipe between a card's photos (see [FeedMedia]).
 const feedMediaDragDevices = <PointerDeviceKind>{
   PointerDeviceKind.touch,
   PointerDeviceKind.stylus,
@@ -234,12 +260,17 @@ class FeedMedia extends StatefulWidget {
     required this.photoUrls,
     required this.strings,
     this.thumbUrl,
+    this.badge,
   });
 
   final String photoUrl;
   final String? thumbUrl;
   final List<String> photoUrls;
   final AppStrings strings;
+
+  /// The status of the post ([FeedStatusBadge]), drawn over the top-left
+  /// corner of the photo so it reads before anything else.
+  final Widget? badge;
 
   @override
   State<FeedMedia> createState() => _FeedMediaState();
@@ -249,14 +280,19 @@ class _FeedMediaState extends State<FeedMedia> {
   final PageController _controller = PageController();
   int _index = 0;
 
-  List<String> get _photos {
+  /// The first photo is the 480px thumbnail on phones (data cost). Beside
+  /// the navigation rail the frame is wider than the thumbnail, which looked
+  /// soft there, so [useThumb] is false and the full photo is shown.
+  List<String> _photos({required bool useThumb}) {
     final urls =
         widget.photoUrls.where((url) => url.trim().isNotEmpty).toList();
     if (urls.isEmpty) urls.add(widget.photoUrl);
     final thumb = widget.thumbUrl?.trim();
-    if (thumb != null && thumb.isNotEmpty) urls[0] = thumb;
+    if (useThumb && thumb != null && thumb.isNotEmpty) urls[0] = thumb;
     return urls;
   }
+
+  int _count = 1;
 
   @override
   void didUpdateWidget(covariant FeedMedia oldWidget) {
@@ -275,7 +311,7 @@ class _FeedMediaState extends State<FeedMedia> {
   }
 
   void _move(int delta) {
-    final next = (_index + delta).clamp(0, _photos.length - 1);
+    final next = (_index + delta).clamp(0, _count - 1);
     _controller.animateToPage(
       next,
       duration: const Duration(milliseconds: 220),
@@ -286,16 +322,16 @@ class _FeedMediaState extends State<FeedMedia> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final photos = _photos;
-    final mobile = MediaQuery.sizeOf(context).width < 700;
+    final fullBleed = feedIsFullBleed(context);
+    final photos = _photos(useThumb: fullBleed);
+    _count = photos.length;
     return LayoutBuilder(builder: (context, constraints) {
       // The API has no photo dimensions, so the frame is fixed (no layout
-      // shift when images arrive): near-square on phones, height-capped on
-      // wider layouts. Photos stay contained, never cropped; a blurred copy
-      // of the same photo fills the remaining space.
+      // shift when images arrive): square on phones, height-capped on wider
+      // layouts. Photos are cropped to fill it.
       final height = math.min(
-          constraints.maxWidth * (mobile ? 0.9 : 0.6), mobile ? 380.0 : 420.0);
-      return SizedBox(
+          constraints.maxWidth * (fullBleed ? 1.0 : 0.6), feedMediaMaxHeight);
+      final media = SizedBox(
         key: const ValueKey('feed-media'),
         height: height,
         child: Stack(fit: StackFit.expand, children: [
@@ -314,45 +350,31 @@ class _FeedMediaState extends State<FeedMedia> {
               itemBuilder: (context, index) => GalleryScrollToPage(
                 child: ColoredBox(
                   color: colors.surfaceContainer,
-                  child: Stack(fit: StackFit.expand, children: [
-                    _PhotoBackdrop(url: photos[index]),
-                    AppRemoteImage(
-                      photos[index],
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                      errorBuilder: (_, __, ___) => Center(
-                        child: Icon(Icons.image_not_supported_outlined,
-                            size: 36, color: colors.onSurfaceVariant),
-                      ),
+                  // Decoded for the frame (APP-04): a cropped photo is kept
+                  // large enough to cover it, see [remoteImageDecodeSize].
+                  child: AppRemoteImage(
+                    photos[index],
+                    fit: BoxFit.cover,
+                    width: constraints.maxWidth,
+                    height: height,
+                    errorBuilder: (_, __, ___) => Center(
+                      child: Icon(Icons.image_not_supported_outlined,
+                          size: 36, color: colors.onSurfaceVariant),
                     ),
-                  ]),
+                  ),
                 ),
               ),
             ),
           ),
           if (photos.length > 1) ...[
-            Positioned(
-              top: AppSpacing.sm,
-              right: AppSpacing.sm,
+            PositionedDirectional(
+              start: AppSpacing.md,
+              bottom: AppSpacing.md,
               child: Semantics(
                 label:
                     '${widget.strings.photos}: ${_index + 1}/${photos.length}',
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.inverseSurface.withValues(alpha: 0.88),
-                    borderRadius: BorderRadius.circular(AppRadii.sm),
-                  ),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                    child: Text(
-                      '${_index + 1}/${photos.length}',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: colors.onInverseSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                  ),
+                child: PhotoCounter(
+                  label: '${_index + 1} / ${photos.length}',
                 ),
               ),
             ),
@@ -383,189 +405,33 @@ class _FeedMediaState extends State<FeedMedia> {
                 ),
               ),
           ],
+          if (widget.badge != null)
+            PositionedDirectional(
+              top: AppSpacing.md,
+              start: AppSpacing.md,
+              // Leaves room for the corner on the other side; taps and
+              // swipes go through to the photo.
+              end: AppSpacing.md,
+              child: IgnorePointer(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: widget.badge,
+                ),
+              ),
+            ),
         ]),
+      );
+      if (fullBleed) return media;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        child: media,
       );
     });
   }
 }
 
-/// Soft, blurred fill behind a contained photo so letterbox space reads as
-/// part of the picture instead of an empty band.
-///
-/// It listens to the same [NetworkImage] the foreground [Image.network] uses,
-/// so the bytes and decoded frame come from the shared image cache (no extra
-/// request or decode). The blurred fill is rendered once per photo and frame
-/// size into a tiny bitmap (see [renderFeedBackdrop]) and then drawn as a
-/// plain scaled image: a live blur layer would cost two offscreen passes per
-/// visible photo on every frame. Failed loads simply leave the neutral frame.
-class _PhotoBackdrop extends StatefulWidget {
-  const _PhotoBackdrop({required this.url});
-
-  final String url;
-
-  @override
-  State<_PhotoBackdrop> createState() => _PhotoBackdropState();
-}
-
-class _PhotoBackdropState extends State<_PhotoBackdrop> {
-  ImageStream? _stream;
-  ImageInfo? _info;
-  ui.Image? _blurred;
-  Size? _blurredSize;
-  double? _blurredRatio;
-  int _renderGeneration = 0;
-  late final ImageStreamListener _listener = ImageStreamListener(
-    (info, _) {
-      if (!mounted) {
-        info.dispose();
-        return;
-      }
-      setState(() {
-        _info?.dispose();
-        _info = info;
-        _clearBlurred();
-      });
-    },
-    onError: (_, __) {},
-  );
-
-  void _clearBlurred() {
-    _renderGeneration++;
-    _blurred?.dispose();
-    _blurred = null;
-    _blurredSize = null;
-    _blurredRatio = null;
-  }
-
-  /// Renders the fill for [size] once; rebuilds draw the cached bitmap.
-  void _ensureBlurred(Size size, double pixelRatio) {
-    final info = _info;
-    if (info == null ||
-        size.isEmpty ||
-        (_blurredSize == size && _blurredRatio == pixelRatio)) {
-      return;
-    }
-    _blurredSize = size;
-    _blurredRatio = pixelRatio;
-    final generation = ++_renderGeneration;
-    renderFeedBackdrop(info.image, size, pixelRatio).then((image) {
-      if (!mounted || generation != _renderGeneration) {
-        image.dispose();
-        return;
-      }
-      setState(() {
-        _blurred?.dispose();
-        _blurred = image;
-      });
-    }, onError: (Object _) {});
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _resolve();
-  }
-
-  @override
-  void didUpdateWidget(covariant _PhotoBackdrop oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url) {
-      _info?.dispose();
-      _info = null;
-      _clearBlurred();
-      _resolve();
-    }
-  }
-
-  void _resolve() {
-    final stream = NetworkImage(widget.url)
-        .resolve(createLocalImageConfiguration(context));
-    if (stream.key == _stream?.key) return;
-    _stream?.removeListener(_listener);
-    _stream = stream..addListener(_listener);
-  }
-
-  @override
-  void dispose() {
-    _stream?.removeListener(_listener);
-    _info?.dispose();
-    _clearBlurred();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_info == null) return const SizedBox.shrink();
-    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final scrim = dark
-        ? Colors.black.withValues(alpha: 0.4)
-        : Theme.of(context).colorScheme.surface.withValues(alpha: 0.35);
-    return ExcludeSemantics(
-      child: RepaintBoundary(
-        child: ClipRect(
-          child: LayoutBuilder(builder: (context, constraints) {
-            _ensureBlurred(constraints.biggest, pixelRatio);
-            final blurred = _blurred;
-            if (blurred == null) return const SizedBox.shrink();
-            return Stack(fit: StackFit.expand, children: [
-              // Overscaled so the blur's soft edge falls outside the clip.
-              OverflowBox(
-                maxWidth: constraints.maxWidth * feedBackdropOverscale,
-                maxHeight: constraints.maxHeight * feedBackdropOverscale,
-                child: RawImage(
-                  image: blurred,
-                  fit: BoxFit.fill,
-                  filterQuality: FilterQuality.low,
-                ),
-              ),
-              ColoredBox(color: scrim),
-            ]);
-          }),
-        ),
-      ),
-    );
-  }
-}
-
-/// The backdrop is drawn at 1/8 of the frame, blurred there, and enlarged
-/// with bilinear filtering; [feedBackdropOverscale] pushes its soft edge
-/// outside the clip.
-const feedBackdropDownscale = 8.0;
-const feedBackdropOverscale = 1.3;
-const feedBackdropSigma = 4.0;
-
-/// Renders the blurred fill for a frame of [frameSize] (logical pixels) once:
-/// [source] is cover-fitted into a 1/[feedBackdropDownscale] surface and
-/// blurred with [feedBackdropSigma] logical pixels, at device resolution.
-@visibleForTesting
-Future<ui.Image> renderFeedBackdrop(
-  ui.Image source,
-  Size frameSize,
-  double pixelRatio,
-) {
-  final small = frameSize / feedBackdropDownscale * pixelRatio;
-  final width = math.max(1, small.width.ceil());
-  final height = math.max(1, small.height.ceil());
-  final rect = Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble());
-  final sigma = feedBackdropSigma * pixelRatio;
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder, rect);
-  canvas.saveLayer(
-    rect,
-    Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-  );
-  paintImage(
-    canvas: canvas,
-    rect: rect,
-    image: source,
-    fit: BoxFit.cover,
-    filterQuality: FilterQuality.medium,
-  );
-  canvas.restore();
-  final picture = recorder.endRecording();
-  return picture.toImage(width, height).whenComplete(picture.dispose);
-}
+/// Tallest photo frame of a feed post.
+const feedMediaMaxHeight = 420.0;
 
 class _GalleryArrow extends StatelessWidget {
   const _GalleryArrow({
@@ -601,77 +467,94 @@ class _GalleryArrow extends StatelessWidget {
 
 enum FeedKind { needsHelp, lostPet, rehoming }
 
-class FeedKindBadge extends StatelessWidget {
-  const FeedKindBadge({super.key, required this.kind, required this.label});
+/// The status a [FeedKind] is shown with.
+AppStatus feedKindStatus(FeedKind kind) => switch (kind) {
+      FeedKind.needsHelp => AppStatus.help,
+      FeedKind.lostPet => AppStatus.lost,
+      FeedKind.rehoming => AppStatus.home,
+    };
+
+IconData feedKindIcon(FeedKind kind) => switch (kind) {
+      FeedKind.needsHelp => Icons.warning_amber_rounded,
+      FeedKind.lostPet => Icons.search_rounded,
+      FeedKind.rehoming => Icons.home_outlined,
+    };
+
+/// The status of a feed post (lost, needs help, looking for a home) on its
+/// photo: a short word with its icon on the solid status colour, so it reads
+/// over any photo in both themes. Badge shape as [StatusBadge]: 26 high,
+/// radius 6, 12px bold uppercase.
+class FeedStatusBadge extends StatelessWidget {
+  const FeedStatusBadge({
+    super.key,
+    required this.kind,
+    required this.label,
+    required this.semanticsLabel,
+  });
 
   final FeedKind kind;
+
+  /// The short word on the badge ("Lost").
   final String label;
+
+  /// The full status name for screen readers ("Lost pet").
+  final String semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final (background, foreground, icon) = switch (kind) {
-      FeedKind.needsHelp => (
-          colors.tertiaryContainer,
-          colors.onTertiaryContainer,
-          Icons.warning_amber_rounded,
+    final tone = AppColors.of(context).tone(feedKindStatus(kind));
+    // White does not reach 4.5:1 on the green or amber fill; ink does. Only
+    // the red badge keeps white text.
+    final foreground =
+        kind == FeedKind.lostPet ? tone.onSolid : AppPalette.ink;
+    return Semantics(
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: AppSizes.badge),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: tone.solid,
+          borderRadius: BorderRadius.circular(AppRadii.badge),
         ),
-      FeedKind.lostPet => (
-          colors.errorContainer,
-          colors.onErrorContainer,
-          Icons.search_rounded,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(feedKindIcon(kind), size: 14, color: foreground),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.3,
+                      height: 1.2,
+                      color: foreground,
+                    ),
+              ),
+            ),
+          ],
         ),
-      FeedKind.rehoming => (
-          colors.tertiaryContainer,
-          colors.onTertiaryContainer,
-          Icons.home_outlined,
-        ),
-    };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadii.sm),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 14, color: foreground),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-        ]),
       ),
     );
   }
 }
 
+/// The pet's or cat's name under the actions row. The status is the badge on
+/// the photo ([FeedStatusBadge]).
 class FeedPetTitle extends StatelessWidget {
-  const FeedPetTitle({super.key, required this.name, this.badge});
+  const FeedPetTitle({super.key, required this.name});
 
   final String name;
-  final Widget? badge;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-          if (badge != null) badge!,
-        ],
+  Widget build(BuildContext context) => Text(
+        name,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.titleMedium,
       );
 }
 
@@ -697,7 +580,10 @@ class _FeedBodyTextState extends State<FeedBodyText> {
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
-        final textStyle = Theme.of(context).textTheme.bodyMedium!;
+        final textStyle = Theme.of(context)
+            .textTheme
+            .bodyMedium!
+            .copyWith(color: AppColors.of(context).bodyText);
         final painter = TextPainter(
           text: TextSpan(text: widget.text, style: textStyle),
           textDirection: Directionality.of(context),
@@ -742,6 +628,7 @@ class LiveFeedViewCount extends ConsumerWidget {
     required this.collection,
     required this.id,
     required this.count,
+    this.dense = false,
   });
 
   final String label;
@@ -750,32 +637,67 @@ class LiveFeedViewCount extends ConsumerWidget {
   final String collection;
   final String id;
   final int count;
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => FeedViewCount(
         label: label,
         count: liveViewCount(ref, collection, id, count),
+        dense: dense,
       );
 }
 
 class FeedViewCount extends StatelessWidget {
-  const FeedViewCount({super.key, required this.label, required this.count});
+  const FeedViewCount({
+    super.key,
+    required this.label,
+    required this.count,
+    this.dense = false,
+  });
 
   final String label;
   final int count;
 
+  /// Inline on a muted text line (the feed's author row) instead of a
+  /// 48px-high item of an actions row.
+  final bool dense;
+
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    if (dense) {
+      return Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: Semantics(
+          label: '$label: $count',
+          excludeSemantics: true,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.visibility_outlined,
+                size: 15, color: colors.onSurfaceVariant),
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              '$count',
+              maxLines: 1,
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.25),
+            ),
+          ]),
+        ),
+      );
+    }
     return Tooltip(
       message: label,
+      // E2E-18: the label below already names the count. A tooltip merged into the card
+      // made screen readers start every card with "Views".
+      excludeFromSemantics: true,
       child: Semantics(
         label: '$label: $count',
         excludeSemantics: true,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.visibility_outlined,
                   size: 20, color: colors.onSurfaceVariant),
@@ -795,6 +717,8 @@ class FeedViewCount extends StatelessWidget {
   }
 }
 
+/// An action with its count under the photo: like, comments. The icon is an
+/// outline; [active] fills it with the accent (the liked heart).
 class FeedCountAction extends StatelessWidget {
   const FeedCountAction({
     super.key,
@@ -833,21 +757,27 @@ class FeedCountAction extends StatelessWidget {
         excludeFromSemantics: true,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppRadii.sm),
+          borderRadius: BorderRadius.circular(AppRadii.pill),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon,
-                    size: 21,
-                    color: active ? colors.error : colors.onSurfaceVariant),
+                Icon(
+                  icon,
+                  size: AppSizes.icon,
+                  // The accent is a fill, never a text colour: the count
+                  // stays ink.
+                  color: active
+                      ? AppColors.of(context).accent
+                      : colors.onSurface,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   '$count',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color:
-                            active ? colors.onSurface : colors.onSurfaceVariant,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
                       ),
                 ),
               ]),

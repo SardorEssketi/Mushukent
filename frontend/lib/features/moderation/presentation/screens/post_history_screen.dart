@@ -6,6 +6,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 final postHistoryProvider = FutureProvider.autoDispose
     .family<List<PostHistoryEntry>, String>((ref, postId) {
@@ -23,7 +24,12 @@ class PostHistoryScreen extends ConsumerWidget {
     final isModerator = ref.watch(currentUserProvider)?.isModerator == true;
     if (!isModerator) {
       return Scaffold(
-        appBar: AppBar(title: Text(strings.postHistory)),
+        appBar: AppBar(
+        // Opened by its address, Back leads to the post.
+        leading: AppBackButton(
+            fallbackLocation: '/posts/${Uri.encodeComponent(postId)}'),
+        title: Text(strings.postHistory),
+      ),
         body: AppStatePanel(
           icon: Icons.lock_outline,
           title: strings.postHistory,
@@ -33,7 +39,12 @@ class PostHistoryScreen extends ConsumerWidget {
     }
     final historyAsync = ref.watch(postHistoryProvider(postId));
     return Scaffold(
-      appBar: AppBar(title: Text(strings.postHistory)),
+      appBar: AppBar(
+        // Opened by its address, Back leads to the post.
+        leading: AppBackButton(
+            fallbackLocation: '/posts/${Uri.encodeComponent(postId)}'),
+        title: Text(strings.postHistory),
+      ),
       body: historyAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => AppStatePanel(
@@ -47,7 +58,13 @@ class PostHistoryScreen extends ConsumerWidget {
         ),
         data: (entries) {
           if (entries.isEmpty) {
-            return Center(child: Text(strings.noObservationsYet));
+            return Center(
+              child: Text(
+                strings.noEditsYet,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            );
           }
           return AppContentWidth(
             maxWidth: AppWidths.readable,
@@ -81,9 +98,12 @@ class _HistoryCard extends StatelessWidget {
       (item) => !historyValuesEqual(item.value, entry.after[item.key]),
     );
     final deleted = entry.action == 'deleted';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+    final muted = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return AppCard(
+      child: DefaultTextStyle.merge(
+        // Long values read as body text (Ink 2).
+        style: TextStyle(color: AppColors.of(context).bodyText),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -92,10 +112,10 @@ class _HistoryCard extends StatelessWidget {
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text(_formatTimestamp(entry.createdAt)),
+            Text(_formatTimestamp(entry.createdAt), style: muted),
             if (entry.actorName?.trim().isNotEmpty == true) ...[
               const SizedBox(height: AppSpacing.xs),
-              Text(entry.actorName!),
+              Text(entry.actorName!, style: muted),
             ],
             if (deleted) ...[
               const SizedBox(height: AppSpacing.md),

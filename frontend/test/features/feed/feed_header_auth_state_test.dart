@@ -37,7 +37,9 @@ Future<ProviderContainer> _pumpFeed(
   AuthTokenStore? tokenStore,
   AppLanguage language = AppLanguage.english,
 }) async {
-  tester.view.physicalSize = const Size(390, 900);
+  // From 600 wide the feed introduction shows its whole list, with the
+  // guests' sign-up button; on phones it is one collapsed row.
+  tester.view.physicalSize = const Size(640, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -106,7 +108,7 @@ void main() {
     final repo = FakeAuthRepository()..restoreCompleter = restore;
     await _pumpFeed(tester, repo, language: AppLanguage.russian);
 
-    final titleBefore = tester.getRect(find.text('Mushukistan'));
+    final titleBefore = tester.getRect(find.text('Mushukistan.'));
     final slot = tester.getSize(find.byKey(_pendingKey));
     expect(slot, const Size.square(kMinInteractiveDimension));
     expect(
@@ -119,7 +121,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byType(NotificationBell), findsOneWidget);
-    expect(tester.getRect(find.text('Mushukistan')), titleBefore);
+    expect(tester.getRect(find.text('Mushukistan.')), titleBefore);
   });
 
   testWidgets('a restored session shows account controls', (tester) async {

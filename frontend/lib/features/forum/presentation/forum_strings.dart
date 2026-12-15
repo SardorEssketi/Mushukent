@@ -15,6 +15,10 @@ class ForumStrings {
 
   static const _copy = <String, Map<String, String>>{
     'en': {
+      'guidelines': 'Community guidelines',
+      'header_menu': 'Forum menu',
+      'guidelines_failed':
+          'Could not open the rules. Check the internet connection.',
       'tab': 'Forum',
       'title': 'Forum',
       'subtitle': 'Ask other cat people and share what helped',
@@ -24,6 +28,8 @@ class ForumStrings {
       'chat_failed':
           'Could not open Telegram. Check that it is installed and try again.',
       'all': 'All',
+      'unanswered': 'Unanswered',
+      'unanswered_empty': 'Every question has an answer. Thank you!',
       'category_health': 'Health and vets',
       'category_food_care': 'Food and care',
       'category_behavior': 'Behaviour and training',
@@ -36,17 +42,22 @@ class ForumStrings {
           'Could not load topics. Check your connection and try again.',
       'retry': 'Try again',
       'load_more': 'Load more',
+      'my_topics': 'My topics',
+      'my_topics_empty': 'You haven’t started any topics yet.',
       'pinned': 'Pinned',
       'no_replies': 'No replies yet',
       'deleted_author': 'Deleted account',
       'edited': 'edited',
       'new_topic': 'New topic',
+      'draft_kept': 'It opens again the next time you tap New topic.',
       'edit_topic': 'Edit topic',
       'category': 'Section',
       'category_required': 'Choose a section',
       'topic_title': 'Title',
       'topic_title_hint': 'For example: How often should a cat see a vet?',
       'title_required': 'Write a title',
+      'too_long':
+          'Too long: {count} of {max} characters. Shorten it to publish.',
       'topic_body': 'Text',
       'topic_body_hint':
           'Tell us more: the cat’s age, what happened, what you have tried',
@@ -80,6 +91,9 @@ class ForumStrings {
       'leaderboard': 'Leaderboard',
     },
     'ru': {
+      'guidelines': 'Правила сообщества',
+      'header_menu': 'Меню форума',
+      'guidelines_failed': 'Не удалось открыть правила. Проверьте интернет.',
       'tab': 'Форум',
       'title': 'Форум',
       'subtitle': 'Спросите других кошатников и поделитесь опытом',
@@ -89,6 +103,8 @@ class ForumStrings {
       'chat_failed':
           'Не удалось открыть Telegram. Проверьте, что он установлен, и попробуйте ещё раз.',
       'all': 'Все',
+      'unanswered': 'Без ответов',
+      'unanswered_empty': 'Все вопросы получили ответы. Спасибо!',
       'category_health': 'Здоровье и ветеринары',
       'category_food_care': 'Питание и уход',
       'category_behavior': 'Поведение и воспитание',
@@ -101,17 +117,22 @@ class ForumStrings {
           'Не удалось загрузить темы. Проверьте интернет и попробуйте ещё раз.',
       'retry': 'Повторить',
       'load_more': 'Загрузить ещё',
+      'my_topics': 'Мои темы',
+      'my_topics_empty': 'Вы ещё не создавали тем.',
       'pinned': 'Закреплено',
       'no_replies': 'Пока без ответов',
       'deleted_author': 'Удалённый аккаунт',
       'edited': 'изменено',
       'new_topic': 'Новая тема',
+      'draft_kept': 'Он откроется, когда вы снова нажмёте «Создать тему».',
       'edit_topic': 'Изменить тему',
       'category': 'Раздел',
       'category_required': 'Выберите раздел',
       'topic_title': 'Заголовок',
       'topic_title_hint': 'Например: как часто водить кошку к ветеринару?',
       'title_required': 'Напишите заголовок',
+      'too_long':
+          'Слишком длинно: {count} из {max} символов. Сократите, чтобы опубликовать.',
       'topic_body': 'Текст',
       'topic_body_hint':
           'Расскажите подробнее: возраст кошки, что случилось, что уже пробовали',
@@ -145,71 +166,81 @@ class ForumStrings {
       'leaderboard': 'Лидеры',
     },
     'uz': {
+      'guidelines': 'Hamjamiyat qoidalari',
+      'header_menu': 'Forum menyusi',
+      'guidelines_failed': 'Qoidalarni ochib boʻlmadi. Internetni tekshiring.',
       'tab': 'Forum',
       'title': 'Forum',
-      'subtitle': 'Boshqa mushuksevarlardan so‘rang va tajriba ulashing',
+      'subtitle': 'Boshqa mushuksevarlardan soʻrang va tajriba ulashing',
       'chat_title': 'Telegramdagi mushuksevarlar chati',
       'chat_subtitle':
-          'Erkin suhbatlashing. Telegram o‘z qoidalariga ega tashqi xizmat.',
+          'Erkin suhbatlashing. Telegram oʻz qoidalariga ega tashqi xizmat.',
       'chat_failed':
-          'Telegramni ochib bo‘lmadi. U o‘rnatilganini tekshirib, qayta urinib ko‘ring.',
+          'Telegramni ochib boʻlmadi. U oʻrnatilganini tekshirib, qayta urinib koʻring.',
       'all': 'Hammasi',
+      'unanswered': 'Javobsiz',
+      'unanswered_empty': 'Barcha savollarga javob berilgan. Rahmat!',
       'category_health': 'Salomatlik va veterinarlar',
       'category_food_care': 'Ovqatlanish va parvarish',
       'category_behavior': 'Xulq-atvor va tarbiya',
-      'category_street_cats': 'Ko‘cha mushuklari',
+      'category_street_cats': 'Koʻcha mushuklari',
       'category_about_app': 'Mushukiston haqida',
       'create': 'Mavzu yaratish',
       'empty_all':
           'Bu yer hozircha jim. Mushukingiz haqida birinchi savolni bering.',
       'empty_category':
-          'Bu bo‘limda hozircha mavzu yo‘q. Birinchisini boshlang.',
+          'Bu boʻlimda hozircha mavzu yoʻq. Birinchisini boshlang.',
       'load_failed':
-          'Mavzularni yuklab bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.',
+          'Mavzularni yuklab boʻlmadi. Internetni tekshirib, qayta urinib koʻring.',
       'retry': 'Qayta urinish',
       'load_more': 'Yana yuklash',
+      'my_topics': 'Mening mavzularim',
+      'my_topics_empty': 'Siz hali mavzu ochmagansiz.',
       'pinned': 'Mahkamlangan',
-      'no_replies': 'Hozircha javob yo‘q',
-      'deleted_author': 'O‘chirilgan hisob',
+      'no_replies': 'Hozircha javob yoʻq',
+      'deleted_author': 'Oʻchirilgan hisob',
       'edited': 'tahrirlangan',
       'new_topic': 'Yangi mavzu',
+      'draft_kept': 'U «Mavzu yaratish» tugmasini yana bosganingizda ochiladi.',
       'edit_topic': 'Mavzuni tahrirlash',
-      'category': 'Bo‘lim',
-      'category_required': 'Bo‘limni tanlang',
+      'category': 'Boʻlim',
+      'category_required': 'Boʻlimni tanlang',
       'topic_title': 'Sarlavha',
       'topic_title_hint':
           'Masalan: mushukni veterinarga qanchalik tez-tez olib borish kerak?',
       'title_required': 'Sarlavha yozing',
+      'too_long':
+          'Juda uzun: {count} / {max} belgi. Joylash uchun qisqartiring.',
       'topic_body': 'Matn',
       'topic_body_hint':
-          'Batafsil yozing: mushukning yoshi, nima bo‘ldi, nimalarni sinab ko‘rdingiz',
+          'Batafsil yozing: mushukning yoshi, nima boʻldi, nimalarni sinab koʻrdingiz',
       'body_required': 'Savolingizni yozing',
       'photos': 'Rasmlar (ixtiyoriy, 3 tagacha)',
-      'add_photos': 'Rasm qo‘shish ({count}/3)',
-      'publish': 'E’lon qilish',
+      'add_photos': 'Rasm qoʻshish ({count}/3)',
+      'publish': 'Eʼlon qilish',
       'save': 'Saqlash',
-      'published': 'Mavzu e’lon qilindi',
-      'saved': 'O‘zgarishlar saqlandi',
+      'published': 'Mavzu eʼlon qilindi',
+      'saved': 'Oʻzgarishlar saqlandi',
       'rate_limited':
-          'So‘nggi bir soatda ko‘p mavzu yaratdingiz. Keyinroq urinib ko‘ring.',
-      'save_failed': 'O‘zgarishlarni saqlab bo‘lmadi. Qayta urinib ko‘ring.',
+          'Soʻnggi bir soatda koʻp mavzu yaratdingiz. Keyinroq urinib koʻring.',
+      'save_failed': 'Oʻzgarishlarni saqlab boʻlmadi. Qayta urinib koʻring.',
       'more_actions': 'Boshqa amallar',
       'edit': 'Tahrirlash',
-      'delete': 'O‘chirish',
-      'delete_title': 'Mavzu o‘chirilsinmi?',
-      'delete_body': 'Undagi javoblar ham yo‘qoladi.',
+      'delete': 'Oʻchirish',
+      'delete_title': 'Mavzu oʻchirilsinmi?',
+      'delete_body': 'Undagi javoblar ham yoʻqoladi.',
       'cancel': 'Bekor qilish',
-      'deleted': 'Mavzu o‘chirildi',
+      'deleted': 'Mavzu oʻchirildi',
       'pin': 'Mahkamlash',
       'unpin': 'Mahkamlashni bekor qilish',
       'pinned_done': 'Mavzu mahkamlandi',
       'unpinned_done': 'Mavzu endi mahkamlanmagan',
       'report': 'Shikoyat qilish',
-      'action_failed': 'Nimadir xato ketdi. Qayta urinib ko‘ring.',
+      'action_failed': 'Nimadir xato ketdi. Qayta urinib koʻring.',
       'unavailable': 'Bu mavzu endi mavjud emas.',
       'replies': 'Javoblar',
       'reply_hint': 'Javob yozing',
-      'replies_empty': 'Hozircha javob yo‘q. Birinchi bo‘lib yordam bering.',
+      'replies_empty': 'Hozircha javob yoʻq. Birinchi boʻlib yordam bering.',
       'leaderboard': 'Yetakchilar',
     },
   };
@@ -235,6 +266,26 @@ class ForumStrings {
       default:
         return count == 1 ? '1 reply' : '$count replies';
     }
+  }
+
+  /// The hourly topic cap with the time the next topic can be published (UX-14). The time is
+  /// local, rounded up to the next minute.
+  String rateLimitedUntil(DateTime at) {
+    var local = at.toLocal();
+    if (local.second > 0 || local.millisecond > 0 || local.microsecond > 0) {
+      local = DateTime(
+          local.year, local.month, local.day, local.hour, local.minute + 1);
+    }
+    final time = '${local.hour.toString().padLeft(2, '0')}:'
+        '${local.minute.toString().padLeft(2, '0')}';
+    return switch (language) {
+      'ru' =>
+        'За последний час вы создали много тем. Следующую тему можно будет опубликовать в $time.',
+      'uz' =>
+        'Soʻnggi bir soatda koʻp mavzu yaratdingiz. Keyingi mavzuni soat $time da eʼlon qilishingiz mumkin.',
+      _ =>
+        'You have created many topics in the last hour. You can publish the next one at $time.',
+    };
   }
 
   /// Short relative time for list items: "just now", "5 min", "3 h", "2 d",

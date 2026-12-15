@@ -12,6 +12,7 @@ their own wording.
   «последнее обнаружение», «повторите попытку», «не представляется возможным».
 - Say what the person gets, not how the system works: «Объявление уберём с карты», not
   «Объявление исчезнет из выдачи».
+- Write «ё» where it is pronounced: «Комментарий удалён», «Всё время».
 
 ## Buttons and titles
 - Buttons are verbs, as short as possible: «Опубликовать», «Сохранить», «Удалить», «Войти».
@@ -64,3 +65,9 @@ Confirmations and snackbars are per type: «Пост опубликован / у
 - Numbers and units: «500 м», «5 с»; phone numbers as `+998 90 123 45 67`.
 - Gender-neutral wording where possible; «(а)» only when a past-tense verb after a name cannot
   be avoided.
+
+## Uzbek strings (spelling)
+Not Russian, but kept here so that one guide covers the app's wording. In every Uzbek string,
+oʻ and gʻ are written with the modifier letter turned comma ʻ (U+02BB), and the tutuq belgisi
+with the modifier letter apostrophe ʼ (U+02BC): «oʻchirish», «gʻamxoʻrlik», «eʼlon». Do not use
+the typographic quotes ‘ ’ or the ASCII apostrophe ' for these letters.

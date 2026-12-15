@@ -33,6 +33,7 @@ class AppCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.onTap,
     this.color,
+    this.framelessOnPhone = false,
   });
 
   final Widget child;
@@ -40,42 +41,37 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? color;
 
+  /// For a card that is the whole page (a sign-in form): on a phone it drops
+  /// the frame and its padding, so the content uses the full width.
+  final bool framelessOnPhone;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (framelessOnPhone &&
+        onTap == null &&
+        MediaQuery.sizeOf(context).width < AppBreakpoints.medium) {
+      return child;
+    }
     final content = Padding(
       padding: padding,
       child: child,
     );
 
-    final isDark = theme.brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
+    // Flat: a hairline, no shadow.
+    return Material(
+      color: color ?? theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.card),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: theme.colorScheme.shadow.withValues(alpha: 0.06),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
-      child: Material(
-        color: color ?? theme.colorScheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.card),
-          side: BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: onTap == null
-            ? content
-            : InkWell(
-                onTap: onTap,
-                child: content,
-              ),
-      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? content
+          : InkWell(
+              onTap: onTap,
+              child: content,
+            ),
     );
   }
 }
@@ -98,20 +94,24 @@ class AppBadge extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadii.pill),
+        borderRadius: BorderRadius.circular(AppRadii.badge),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 15, color: color),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -150,19 +150,17 @@ class AppStatePanel extends StatelessWidget {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer,
+                  color: theme.colorScheme.surfaceContainer,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon,
-                    size: 32, color: theme.colorScheme.onPrimaryContainer),
+                child:
+                    Icon(icon, size: 32, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: theme.textTheme.titleMedium,
               ),
               if (message != null) ...[
                 const SizedBox(height: AppSpacing.sm),

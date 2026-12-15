@@ -60,6 +60,13 @@ class AuthMessageStrings {
         uz: 'Email tasdiqlandi. Endi kiring.',
       );
 
+  /// After the link and the password verified the address and signed in (RET-08, UX-23).
+  String get emailVerifiedSignedIn => _pick(
+        en: 'Email confirmed. You are signed in.',
+        ru: 'Почта подтверждена. Вы вошли в аккаунт.',
+        uz: 'Email tasdiqlandi. Siz hisobingizga kirdingiz.',
+      );
+
   String get emailVerifiedUseGoogle => _pick(
         en: 'Email verified. Sign in with Google.',
         ru: 'Почта подтверждена. Войдите через Google.',
@@ -105,6 +112,16 @@ class AuthMessageStrings {
         uz: 'Sessiya muddati tugadi. Qaytadan kiring.',
       );
 
+  /// QA P9: a suspended user learns why and where to appeal (the contact of the Terms).
+  String get accountSuspended => _pick(
+        en: 'A moderator suspended this account for breaking the community rules. '
+            'If you think this is a mistake, write to sardor.datascience@gmail.com.',
+        ru: 'Модератор заблокировал этот аккаунт за нарушение правил сообщества. '
+            'Если это ошибка, напишите на sardor.datascience@gmail.com.',
+        uz: 'Moderator bu hisobni hamjamiyat qoidalarini buzgani uchun blokladi. '
+            'Agar bu xato boʻlsa, sardor.datascience@gmail.com manziliga yozing.',
+      );
+
   String get accountDisabled => _pick(
         en: 'Account is disabled.',
         ru: 'Этот аккаунт недоступен.',
@@ -112,7 +129,9 @@ class AuthMessageStrings {
       );
 
   String tooManyAttempts(Duration? retryAfter) {
-    final seconds = retryAfter == null || retryAfter.inSeconds < 1 ? 60 : retryAfter.inSeconds;
+    final seconds = retryAfter == null || retryAfter.inSeconds < 1
+        ? 60
+        : retryAfter.inSeconds;
     return _pick(
       en: 'Too many attempts. Try again in $seconds s.',
       ru: 'Слишком много попыток. Попробуйте через $seconds сек.',
@@ -137,6 +156,7 @@ class AuthMessageStrings {
       AuthNoticeCode.sessionCheckTimedOut => sessionCheckTimedOut,
       AuthNoticeCode.sessionExpired => sessionExpired,
       AuthNoticeCode.accountDisabled => accountDisabled,
+      AuthNoticeCode.accountSuspended => accountSuspended,
       AuthNoticeCode.googleNotConfigured => _app.googleSignInNotConfigured,
       AuthNoticeCode.googleUnavailable => _app.googleSignInUnavailable,
       AuthNoticeCode.googleFailed => _app.googleSignInFailed,
@@ -150,11 +170,13 @@ class AuthMessageStrings {
   }
 
   /// Localized text for a failed API call, chosen by its code and status only.
-  String apiError(MushukistanApiException error) => _apiCodeText(
-        error.code,
-        statusCode: error.statusCode,
-        retryAfter: error.retryAfter,
-      );
+  String apiError(MushukistanApiException error) => error.isAccountSuspended
+      ? accountSuspended
+      : _apiCodeText(
+          error.code,
+          statusCode: error.statusCode,
+          retryAfter: error.retryAfter,
+        );
 
   String _apiCodeText(String code, {int? statusCode, Duration? retryAfter}) {
     if (statusCode == 429 || code == 'RATE_LIMITED' || code == 'SERVICE_BUSY') {

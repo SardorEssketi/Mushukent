@@ -1,18 +1,21 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
 import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../feed/presentation/widgets/feed_card_parts.dart';
 
 /// Shared building blocks for the Post, Lost Pet and Rehoming detail screens.
 ///
-/// Every publication reads the same way: media, author, title and text,
-/// facts and contacts, engagement, then discussion. Type-specific content is
-/// composed by each screen from these parts.
+/// Every publication reads the same way: media, status or author, title and
+/// text, facts, engagement, then discussion; contact and owner actions sit in
+/// a bar pinned to the bottom. Type-specific content is composed by each
+/// screen from these parts.
 
 /// Viewport width at which media moves beside the content.
 const double kPublicationSplitWidth = 960;
@@ -30,9 +33,14 @@ class PublicationDetailLayout extends StatelessWidget {
     required this.details,
     required this.comments,
     this.commentsKey,
+    this.photoBar,
   });
 
   final Widget gallery;
+
+  /// Round buttons over the top of the full-bleed photo on phones
+  /// ([PublicationPhotoBar]); the page then has no app bar.
+  final Widget? photoBar;
   final List<Widget> details;
   final Widget comments;
   final GlobalKey? commentsKey;
@@ -99,7 +107,19 @@ class PublicationDetailLayout extends StatelessWidget {
                 padding: bleed
                     ? EdgeInsets.zero
                     : EdgeInsets.fromLTRB(gutter, AppSpacing.sm, gutter, 0),
-                child: gallery,
+                child: photoBar == null
+                    ? gallery
+                    : Stack(
+                        children: [
+                          gallery,
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: photoBar!,
+                          ),
+                        ],
+                      ),
               ),
               Padding(
                 padding: EdgeInsets.fromLTRB(gutter, AppSpacing.lg, gutter, 0),
@@ -118,10 +138,10 @@ class PublicationDetailLayout extends StatelessWidget {
   }
 }
 
-/// Swipeable media with a counter, dots and (on wide screens) arrows.
+/// Swipeable media with a counter and arrows.
 ///
-/// The photo is contained so nothing important is cropped; a blurred copy of
-/// it fills the frame so there are no empty bars.
+/// The photo is cropped to fill the frame (design B): full width on phones,
+/// a rounded photo inside the column on wider screens.
 class PublicationGallery extends StatefulWidget {
   const PublicationGallery({super.key, required this.photoUrls});
 
@@ -157,10 +177,9 @@ class _PublicationGalleryState extends State<PublicationGallery> {
     final count = widget.photoUrls.length;
     final split = size.width >= kPublicationSplitWidth;
     final bleed = size.width < kPublicationBleedWidth;
+    // Square beside the summary and edge to edge on phones, 4:3 in the
+    // tablet column.
     final aspect = split || bleed ? 1.0 : 4 / 3;
-    final backdrop = widget.photoUrls.isEmpty
-        ? null
-        : widget.photoUrls[_index.clamp(0, count - 1)];
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: size.height * 0.62),
       child: ClipRRect(
@@ -168,25 +187,10 @@ class _PublicationGalleryState extends State<PublicationGallery> {
         child: AspectRatio(
           aspectRatio: aspect,
           child: ColoredBox(
-            color: colors.surfaceContainerHighest,
+            color: colors.surfaceContainer,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (backdrop != null) ...[
-                  ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(
-                      sigmaX: 28,
-                      sigmaY: 28,
-                      tileMode: TileMode.clamp,
-                    ),
-                    child: AppRemoteImage(
-                      backdrop,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                    ),
-                  ),
-                  ColoredBox(color: Colors.black.withValues(alpha: 0.22)),
-                ],
                 // Same rule as the feed cards: only touch swipes change
                 // photos, so a trackpad scroll moves the page (arrows on
                 // desktop).
@@ -201,7 +205,7 @@ class _PublicationGalleryState extends State<PublicationGallery> {
                     itemBuilder: (context, index) => GalleryScrollToPage(
                       child: AppRemoteImage(
                         widget.photoUrls[index],
-                        fit: BoxFit.contain,
+                        fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) => Center(
                           child: Icon(
                             Icons.image_not_supported_outlined,
@@ -215,15 +219,9 @@ class _PublicationGalleryState extends State<PublicationGallery> {
                 ),
                 if (count > 1) ...[
                   Positioned(
-                    top: AppSpacing.md,
                     right: AppSpacing.md,
-                    child: _GalleryCounter(current: _index + 1, total: count),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
                     bottom: AppSpacing.md,
-                    child: _GalleryDots(count: count, activeIndex: _index),
+                    child: PhotoCounter(label: '${_index + 1} / $count'),
                   ),
                   // Arrows at every width (like the feed cards): only touch
                   // swipes page the gallery, so mouse and trackpad users on
@@ -233,7 +231,8 @@ class _PublicationGalleryState extends State<PublicationGallery> {
                     top: 0,
                     bottom: 0,
                     child: _GalleryArrow(
-                      icon: Icons.chevron_left,
+                      icon: Icons.chevron_left_rounded,
+                      previous: true,
                       onPressed: _index == 0 ? null : () => _move(-1),
                     ),
                   ),
@@ -242,7 +241,8 @@ class _PublicationGalleryState extends State<PublicationGallery> {
                     top: 0,
                     bottom: 0,
                     child: _GalleryArrow(
-                      icon: Icons.chevron_right,
+                      icon: Icons.chevron_right_rounded,
+                      previous: false,
                       onPressed: _index == count - 1 ? null : () => _move(1),
                     ),
                   ),
@@ -256,77 +256,102 @@ class _PublicationGalleryState extends State<PublicationGallery> {
   }
 }
 
-class _GalleryCounter extends StatelessWidget {
-  const _GalleryCounter({required this.current, required this.total});
-
-  final int current;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.62),
-        borderRadius: BorderRadius.circular(AppRadii.pill),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Text(
-          '$current / $total',
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GalleryDots extends StatelessWidget {
-  const _GalleryDots({required this.count, required this.activeIndex});
-
-  final int count;
-  final int activeIndex;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var index = 0; index < count; index++)
-          AnimatedContainer(
-            duration: AppMotion.of(context, AppMotion.fast),
-            width: index == activeIndex ? 18 : 7,
-            height: 7,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(
-                alpha: index == activeIndex ? 0.95 : 0.55,
-              ),
-              borderRadius: BorderRadius.circular(AppRadii.pill),
-              boxShadow: const [
-                BoxShadow(color: Color(0x33000000), blurRadius: 2),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _GalleryArrow extends StatelessWidget {
-  const _GalleryArrow({required this.icon, required this.onPressed});
+class _GalleryArrow extends ConsumerWidget {
+  const _GalleryArrow({
+    required this.icon,
+    required this.previous,
+    required this.onPressed,
+  });
 
   final IconData icon;
+  final bool previous;
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(appStringsProvider);
     return Center(
-      child: IconButton.filledTonal(
+      child: CircleIconButton(
+        size: 36,
+        icon: icon,
         onPressed: onPressed,
-        icon: Icon(icon),
+        // QA P21: screen readers announced the arrows with no name.
+        tooltip: previous ? strings.previousPhoto : strings.nextPhoto,
+      ),
+    );
+  }
+}
+
+/// The round paper-white buttons over the full-bleed photo on phones: Back on
+/// the left, the page actions (share, menu) on the right.
+class PublicationPhotoBar extends StatelessWidget {
+  const PublicationPhotoBar({super.key, this.actions = const []});
+
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const PublicationBackCircle(),
+          const Spacer(),
+          for (var i = 0; i < actions.length; i++) ...[
+            if (i > 0) const SizedBox(width: AppSpacing.xs),
+            actions[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// [DetailBackButton] as a round button over the photo: Back when a page is
+/// underneath, otherwise the tab this page belongs to.
+class PublicationBackCircle extends StatelessWidget {
+  const PublicationBackCircle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return CircleIconButton(
+      icon: Icons.arrow_back_ios_new_rounded,
+      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+      onPressed: () {
+        if (ModalRoute.of(context)?.canPop ?? false) {
+          Navigator.maybePop(context);
+        } else {
+          goToParentTab(context);
+        }
+      },
+    );
+  }
+}
+
+/// [ShareContentButton] as a round button over the photo.
+class PublicationShareCircle extends ConsumerWidget {
+  const PublicationShareCircle({
+    super.key,
+    required this.target,
+    required this.id,
+    required this.text,
+  });
+
+  final ShareTarget target;
+  final String id;
+  final String text;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(appStringsProvider);
+    return Builder(
+      builder: (buttonContext) => CircleIconButton(
+        key: const ValueKey('share-content'),
+        icon: Icons.ios_share_rounded,
+        tooltip: strings.share,
+        onPressed: () => shareContent(buttonContext, ref,
+            target: target, id: id, text: text),
       ),
     );
   }
@@ -341,6 +366,7 @@ class PublicationAuthorRow extends StatelessWidget {
     required this.strings,
     required this.onAuthorTap,
     this.isEdited = false,
+    this.showDate = true,
   });
 
   final PostAuthorData? author;
@@ -348,6 +374,9 @@ class PublicationAuthorRow extends StatelessWidget {
   final AppStrings strings;
   final VoidCallback? onAuthorTap;
   final bool isEdited;
+
+  /// False where the date already stands next to the status badge.
+  final bool showDate;
 
   @override
   Widget build(BuildContext context) {
@@ -360,36 +389,42 @@ class PublicationAuthorRow extends StatelessWidget {
     return Semantics(
       container: true,
       button: onAuthorTap != null,
-      label: '$name, $date',
+      label: showDate ? '$name, $date' : name,
       excludeSemantics: true,
       child: InkWell(
         onTap: onAuthorTap,
-        borderRadius: BorderRadius.circular(AppRadii.sm),
+        borderRadius: BorderRadius.circular(AppRadii.photo),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Row(
             children: [
-              FeedAuthorAvatar(name: name, avatarUrl: author?.avatarUrl),
-              const SizedBox(width: AppSpacing.md),
+              _AuthorAvatar(name: name, avatarUrl: author?.avatarUrl),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                      style: theme.textTheme.labelLarge?.copyWith(height: 1.25),
                     ),
-                    Text(
-                      isEdited ? '$date · ${strings.edited}' : date,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    if (showDate || isEdited)
+                      Text(
+                        [
+                          if (showDate) date,
+                          if (isEdited) strings.edited,
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 14,
+                          height: 1.25,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -401,34 +436,76 @@ class PublicationAuthorRow extends StatelessWidget {
   }
 }
 
-/// Type badge + title. The badge is omitted for neutral cat posts.
-class PublicationTitle extends StatelessWidget {
-  const PublicationTitle({
-    super.key,
-    required this.title,
-    this.badge,
-  });
+class _AuthorAvatar extends StatelessWidget {
+  const _AuthorAvatar({required this.name, this.avatarUrl});
 
-  final String title;
-  final Widget? badge;
+  static const _size = 32.0;
+
+  final String name;
+  final String? avatarUrl;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    final fallback = Container(
+      width: _size,
+      height: _size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        initial,
+        textScaler: TextScaler.noScaling,
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontWeight: FontWeight.w700,
+          height: 1,
+          color: theme.colorScheme.onSurface,
+        ),
+      ),
+    );
+    final url = avatarUrl?.trim();
+    if (url == null || url.isEmpty) return fallback;
+    return ClipOval(
+      child: AppRemoteImage(
+        url,
+        width: _size,
+        height: _size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      ),
+    );
+  }
+}
+
+/// The status badge with the publication date next to it.
+class PublicationStatusLine extends StatelessWidget {
+  const PublicationStatusLine({
+    super.key,
+    required this.badge,
+    required this.createdAt,
+  });
+
+  final Widget badge;
+  final DateTime createdAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final date =
+        MaterialLocalizations.of(context).formatMediumDate(createdAt.toLocal());
+    return Row(
       children: [
-        if (badge != null) ...[
-          badge!,
-          const SizedBox(height: AppSpacing.sm),
-        ],
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            style: Theme.of(context)
-                .textTheme
-                .headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
+        Flexible(child: badge),
+        const SizedBox(width: AppSpacing.sm),
+        Text(
+          date,
+          maxLines: 1,
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontSize: 14,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ],
@@ -436,37 +513,80 @@ class PublicationTitle extends StatelessWidget {
   }
 }
 
+/// The publication's name. [display] is the large name at the top of a
+/// detail page (the pet's or cat's name).
+class PublicationTitle extends StatelessWidget {
+  const PublicationTitle({
+    super.key,
+    required this.title,
+    this.display = false,
+  });
+
+  final String title;
+  final bool display;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: display ? text.displaySmall : text.titleLarge,
+      ),
+    );
+  }
+}
+
+/// Long text of a publication (Ink 2).
+class PublicationBodyText extends StatelessWidget {
+  const PublicationBodyText(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            height: 1.45,
+            color: AppColors.of(context).bodyText,
+          ),
+    );
+  }
+}
+
 /// A tinted note for the information that matters most (help needed,
-/// resolved status).
+/// resolved status), in the publication's status colour.
 class PublicationCallout extends StatelessWidget {
   const PublicationCallout({
     super.key,
     required this.icon,
-    required this.color,
+    required this.status,
     required this.body,
     this.title,
   });
 
   final IconData icon;
-  final Color color;
+  final AppStatus status;
   final String? title;
   final String body;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tone = AppColors.of(context).tone(status);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
+        color: tone.tint,
+        borderRadius: BorderRadius.circular(AppRadii.card),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 22),
+            Icon(icon, color: tone.onTint, size: 22),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
@@ -476,10 +596,16 @@ class PublicationCallout extends StatelessWidget {
                     Text(
                       title!,
                       style: theme.textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                          ?.copyWith(color: tone.onTint),
                     ),
                   if (title != null) const SizedBox(height: AppSpacing.xs),
-                  Text(body, style: theme.textTheme.bodyMedium),
+                  Text(
+                    body,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      height: 1.45,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -490,72 +616,82 @@ class PublicationCallout extends StatelessWidget {
   }
 }
 
-/// A small tappable pill for a single fact, such as the location.
-class PublicationChip extends StatelessWidget {
-  const PublicationChip({
+/// One line of the hairline fact list: muted label, semibold value, a chevron
+/// when it opens something. Looks like the shared `DetailRow`, but the label
+/// may wrap, so a long translated label never squeezes the value, and a row
+/// without a value is a plain link.
+class PublicationFactRow extends StatelessWidget {
+  const PublicationFactRow({
     super.key,
-    required this.icon,
     required this.label,
-    required this.onTap,
-    this.color,
+    this.value,
+    this.onTap,
+    this.last = false,
   });
 
-  final IconData icon;
   final String label;
-  final VoidCallback onTap;
-  final Color? color;
+  final String? value;
+  final VoidCallback? onTap;
+
+  /// Draws the closing hairline under the last row of a list.
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tint = color ?? theme.colorScheme.primary;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.pill),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Center(
-            widthFactor: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: tint.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                border: Border.all(color: tint.withValues(alpha: 0.28)),
-              ),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 18, color: tint),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: tint,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+    final scheme = theme.colorScheme;
+    final line = BorderSide(color: scheme.outlineVariant);
+    final row = Container(
+      constraints: BoxConstraints(minHeight: onTap == null ? 0 : 48),
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration: BoxDecoration(
+        border: Border(top: line, bottom: last ? line : BorderSide.none),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: value == null
+                  ? theme.textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w600)
+                  : theme.textTheme.bodyMedium
+                      ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
-        ),
+          if (value != null) ...[
+            const SizedBox(width: AppSpacing.lg),
+            Flexible(
+              child: Text(
+                value!,
+                textAlign: TextAlign.end,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+          if (onTap != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: scheme.onSurface,
+              ),
+            ),
+        ],
       ),
+    );
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      child: InkWell(onTap: onTap, child: row),
     );
   }
 }
 
-/// The page's primary call to action (contact the owner). The value, such as
-/// a phone number, is shown under the label so people see what they will call.
+/// A contact action of the bottom bar. The value, such as a phone number, is
+/// shown under the label so people see what they will call.
 class PublicationContactButton extends StatelessWidget {
   const PublicationContactButton({
     super.key,
@@ -584,8 +720,8 @@ class PublicationContactButton extends StatelessWidget {
     final child = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 22),
-        const SizedBox(width: AppSpacing.md),
+        Icon(icon, size: 20),
+        const SizedBox(width: AppSpacing.sm),
         Flexible(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -595,8 +731,12 @@ class PublicationContactButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
+                style: (value == null
+                        ? theme.textTheme.bodyLarge
+                        : theme.textTheme.labelLarge)
+                    ?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
                   color: foreground,
                 ),
               ),
@@ -605,19 +745,20 @@ class PublicationContactButton extends StatelessWidget {
                   value!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: foreground),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    height: 1.2,
+                    color: foreground,
+                  ),
                 ),
             ],
           ),
         ),
       ],
     );
-    final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(60)),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.control),
-        ),
+    // The themed pill, 52 high; it grows with large system fonts.
+    const style = ButtonStyle(
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 6),
       ),
     );
     return primary
@@ -626,8 +767,76 @@ class PublicationContactButton extends StatelessWidget {
   }
 }
 
-/// Flat engagement strip between two hairlines: an optional like toggle and a
-/// comments shortcut. Both targets share size, icon and type scale.
+/// The bar pinned to the bottom of a detail page, with a hairline on top: one
+/// primary action and, at most, one secondary action beside it. On narrow
+/// screens two actions stack, the primary one first, so long labels fit.
+class PublicationBottomBar extends StatelessWidget {
+  const PublicationBottomBar({
+    super.key,
+    required this.primary,
+    this.secondary,
+  });
+
+  final Widget primary;
+  final Widget? secondary;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.md,
+          ),
+          child: Align(
+            alignment: Alignment.center,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: AppWidths.compact),
+              child: LayoutBuilder(builder: (context, constraints) {
+                final second = secondary;
+                if (second == null) {
+                  return SizedBox(width: double.infinity, child: primary);
+                }
+                if (constraints.maxWidth < 440) {
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      primary,
+                      const SizedBox(height: AppSpacing.sm),
+                      second,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: second),
+                    const SizedBox(width: 10),
+                    Expanded(child: primary),
+                  ],
+                );
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Flat counts row above the discussion: an optional like toggle, a comments
+/// shortcut, the view count and an optional link (the map). A hairline under
+/// it opens the discussion. All targets share size, icon and type scale.
 class PublicationEngagementBar extends StatelessWidget {
   const PublicationEngagementBar({
     super.key,
@@ -638,6 +847,7 @@ class PublicationEngagementBar extends StatelessWidget {
     this.likeCount,
     this.onLike,
     this.viewCount,
+    this.trailing,
   });
 
   final AppStrings strings;
@@ -652,37 +862,141 @@ class PublicationEngagementBar extends StatelessWidget {
   final bool liked;
   final VoidCallback? onLike;
 
+  /// A link at the end of the row, such as [PublicationInlineLink].
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final line =
-        BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7));
     return DecoratedBox(
-      decoration: BoxDecoration(border: Border(top: line, bottom: line)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-        child: Row(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+        // The link drops to its own line when large counts, a long
+        // translation or a large system font leave no room beside them.
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (likeCount != null)
-              _EngagementButton(
-                icon: liked ? Icons.favorite : Icons.favorite_border,
-                count: likeCount!,
-                label: liked ? strings.unlike : strings.like,
-                color: liked ? colors.error : null,
-                selected: liked,
-                onPressed: onLike,
+            // The targets keep their padding; shift them so the first icon
+            // lines up with the text above.
+            Transform.translate(
+              offset: const Offset(-10, 0),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (likeCount != null)
+                    _EngagementButton(
+                      icon: liked
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_outline_rounded,
+                      count: likeCount!,
+                      label: liked ? strings.unlike : strings.like,
+                      // The accent is a fill only: the heart, never the number.
+                      color: liked ? AppColors.of(context).accent : null,
+                      selected: liked,
+                      onPressed: onLike,
+                    ),
+                  _EngagementButton(
+                    icon: Icons.mode_comment_outlined,
+                    count: commentCount,
+                    label: strings.comments,
+                    onPressed: onComments,
+                  ),
+                  if (viewCount != null)
+                    _ViewCount(label: strings.views, count: viewCount!),
+                ],
               ),
-            _EngagementButton(
-              icon: Icons.mode_comment_outlined,
-              count: commentCount,
-              label: strings.comments,
-              onPressed: onComments,
             ),
-            if (viewCount != null) ...[
-              const Spacer(),
-              FeedViewCount(label: strings.views, count: viewCount!),
-            ],
+            if (trailing != null) trailing!,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An ink text link inside a row ("На карте").
+class PublicationInlineLink extends StatelessWidget {
+  const PublicationInlineLink({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      link: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            // Icon and label, as on the feed card.
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.map_outlined, size: 20),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ViewCount extends StatelessWidget {
+  const _ViewCount({required this.label, required this.count});
+
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Tooltip(
+      message: label,
+      // The label below already names the count (see FeedViewCount).
+      excludeFromSemantics: true,
+      child: Semantics(
+        label: '$label: $count',
+        excludeSemantics: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.visibility_outlined,
+                  size: 22, color: colors.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Text(
+                '$count',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ]),
+          ),
         ),
       ),
     );
@@ -710,7 +1024,6 @@ class _EngagementButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final tint = color ?? colors.onSurfaceVariant;
     return Tooltip(
       message: label,
       child: Semantics(
@@ -722,19 +1035,18 @@ class _EngagementButton extends StatelessWidget {
           onTap: onPressed,
           borderRadius: BorderRadius.circular(AppRadii.pill),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 72),
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 24, color: tint),
-                  const SizedBox(width: 8),
+                  Icon(icon, size: 24, color: color ?? colors.onSurface),
+                  const SizedBox(width: 6),
                   Text(
                     '$count',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: selected ? tint : colors.onSurface,
+                    style: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -763,19 +1075,25 @@ class PublicationMenuEntry<T> {
   final bool destructive;
 }
 
-/// App-bar overflow menu. Renders nothing when the viewer has no actions, so
-/// callers only list actions the viewer is permitted to perform.
+/// Overflow menu of the app bar, or ([overPhoto]) a round paper-white button
+/// over the photo. Renders nothing when the viewer has no actions, so callers
+/// only list actions the viewer is permitted to perform.
 class PublicationActionsMenu<T> extends StatelessWidget {
   const PublicationActionsMenu({
     super.key,
     required this.tooltip,
     required this.entries,
     required this.onSelected,
+    this.overPhoto = false,
   });
 
   final String tooltip;
   final List<PublicationMenuEntry<T>> entries;
   final ValueChanged<T> onSelected;
+
+  /// Draws the button as a round paper-white button, next to
+  /// [PublicationShareCircle].
+  final bool overPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -784,6 +1102,17 @@ class PublicationActionsMenu<T> extends StatelessWidget {
     return PopupMenuButton<T>(
       tooltip: tooltip,
       onSelected: onSelected,
+      style: overPhoto
+          ? IconButton.styleFrom(
+              backgroundColor: colors.surface,
+              foregroundColor: colors.onSurface,
+              fixedSize: const Size.square(44),
+              minimumSize: const Size.square(44),
+              padding: EdgeInsets.zero,
+              iconSize: 20,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            )
+          : null,
       itemBuilder: (context) => [
         for (final entry in entries) ...[
           if (entry.destructive && entries.first != entry)

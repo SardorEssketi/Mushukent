@@ -87,7 +87,8 @@ class MushukistanAuthRepository implements AuthRepository {
         final email = map['email'];
         return EmailVerificationResult(
           email: email is String ? email : '',
-          session: map['access_token'] is String ? AuthSession.fromJson(json) : null,
+          session:
+              map['access_token'] is String ? AuthSession.fromJson(json) : null,
         );
       },
     );
@@ -223,6 +224,7 @@ class MushukistanAuthRepository implements AuthRepository {
               return SessionRestoreInvalid(
                 message: _restoreInvalidMessage(refreshError),
                 accountDisabled: refreshError.code == 'ACCOUNT_DISABLED',
+                accountSuspended: refreshError.isAccountSuspended,
               );
             }
             return _restoreFailure(refreshError);
@@ -232,6 +234,7 @@ class MushukistanAuthRepository implements AuthRepository {
           return SessionRestoreInvalid(
             message: _restoreInvalidMessage(error),
             accountDisabled: error.code == 'ACCOUNT_DISABLED',
+            accountSuspended: error.isAccountSuspended,
           );
         }
       }

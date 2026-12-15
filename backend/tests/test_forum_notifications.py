@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from uuid import UUID
 
 from cryptography.fernet import Fernet
 from forum_support import (  # noqa: F401
@@ -19,7 +20,7 @@ from forum_support import (  # noqa: F401
 from sqlalchemy import select
 
 from app.core.config import Settings
-from app.features.notifications.application.worker import NotificationWorker
+from app.features.notifications.application.worker import NotificationWorker, forum_topic_body
 from app.features.notifications.infrastructure.fcm import PushResult
 from app.features.notifications.infrastructure.repository import NotificationRepository
 from app.infrastructure.db.models import schema
@@ -107,11 +108,11 @@ def test_push_uses_forum_wording_and_reply_settings(forum_client, forum_runtime)
     )
     assert worker.deliver(datetime.now(UTC)) == 2
     by_kind = {data["kind"]: (title, body, data) for title, body, data in sender.sent}
-    assert by_kind["comment"][:2] == (
-        "Новый ответ в вашей теме",
-        "Кто-то ответил в вашей теме на форуме.",
-    )
-    assert by_kind["reply"][:2] == ("Yangi javob", "Kimdir forumdagi izohingizga javob berdi.")
+    with forum_runtime.manager.session_scope() as session:
+        topic_title = session.get(schema.ForumTopic, UUID(topic_id)).title
+    # PLAN_BATCH3B 0.1: the body names the topic, in the recipient's language.
+    assert by_kind["comment"][:2] == ("Новый ответ в вашей теме", f"В теме «{topic_title}»")
+    assert by_kind["reply"][:2] == ("Yangi javob", f"«{topic_title}» mavzusida")
     assert by_kind["comment"][2]["target_kind"] == "forum_topic"
     assert by_kind["comment"][2]["target_id"] == topic_id
     for _title, body, _data in sender.sent:
@@ -141,3 +142,36 @@ def test_push_for_a_deleted_topic_is_cancelled(forum_client, forum_runtime) -> N
     )
     assert worker.deliver(datetime.now(UTC)) == 0
     assert sender.sent == []
+
+
+def test_forum_push_body_names_a_long_topic_shortly_and_never_the_answer(
+    forum_client, forum_runtime
+) -> None:
+    key = Fernet.generate_key().decode()
+    author, helper = make_user(forum_runtime, "Author"), make_user(forum_runtime, "Helper")
+    with forum_runtime.manager.session_scope() as session:
+        NotificationRepository(session).upsert_device(author.id, "forum-long-title-device", key)
+    topic_id = make_topic(forum_client, author)
+    long_title = "Где купить корм для котёнка " + "очень " * 10  # 88 characters, within the limit
+    with forum_runtime.manager.session_scope() as session:
+        session.get(schema.ForumTopic, UUID(topic_id)).title = long_title
+    reply(forum_client, helper, topic_id, "Secret answer text")
+
+    sender = _CapturingSender()
+    worker = NotificationWorker(
+        forum_runtime.manager, Settings(PUSH_TOKEN_ENCRYPTION_KEY=key), sender
+    )
+    assert worker.deliver(datetime.now(UTC)) == 1
+    title, body, data = sender.sent[0]
+    assert title == "New answer in your topic"
+    assert body.startswith("In «Где купить корм") and body.endswith("…»")
+    assert len(body) <= len("In «»") + 60
+    assert all("Secret answer" not in str(value) for value in (title, body, *data.values()))
+
+
+def test_forum_topic_body_in_each_language() -> None:
+    assert forum_topic_body("ru", "Кот  ищет\nдом") == "В теме «Кот ищет дом»"
+    assert forum_topic_body("uz", "Mushuk") == "«Mushuk» mavzusida"
+    assert forum_topic_body("en", "Cat") == "In «Cat»"
+    assert forum_topic_body("de", "Cat") == "In «Cat»"
+    assert forum_topic_body("en", "x" * 61) == "In «" + "x" * 59 + "…»"

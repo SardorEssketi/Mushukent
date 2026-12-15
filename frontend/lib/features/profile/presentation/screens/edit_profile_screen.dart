@@ -12,9 +12,20 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/validation/phone_numbers.dart';
 import '../../../../core/widgets/app_surface.dart';
 import 'profile_screen.dart';
+import '../../../../core/widgets/app_field_counter.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
-  const EditProfileScreen({super.key});
+  const EditProfileScreen({super.key, this.returnTo});
+
+  /// The form that sent the user here to add a phone number (the lost-pet or rehoming form).
+  /// Saving goes back to it, with its draft, instead of to Profile (QA P7, E2E-08).
+  final String? returnTo;
+
+  static const _returnTargets = {'/add/lost-pet', '/add/adoption'};
+
+  /// [value] when it is one of the forms that ask for a phone number, otherwise null.
+  static String? validReturn(String? value) =>
+      _returnTargets.contains(value) ? value : null;
 
   @override
   ConsumerState<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -98,7 +109,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     ref.read(editProfileHasUnsavedChangesProvider.notifier).state = false;
     setState(() => _exitApproved = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.pop();
+      if (!mounted) return;
+      // Leaving without saving goes back to the Add choices the user came from.
+      widget.returnTo == null ? context.pop() : context.go('/add');
     });
   }
 
@@ -157,9 +170,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     decoration:
                         InputDecoration(labelText: strings.nameOptional),
                     maxLength: 100,
+                    buildCounter: appFieldCounter,
                     textCapitalization: TextCapitalization.words,
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _phoneController,
                     decoration: InputDecoration(
@@ -178,6 +192,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     ),
                     keyboardType: TextInputType.phone,
                     maxLength: 32,
+                    buildCounter: appFieldCounter,
                     validator: (value) {
                       final phone = value?.trim() ?? '';
                       if (phone.isEmpty) return null;
@@ -186,7 +201,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           : strings.invalidUzbekPhone;
                     },
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _telegramController,
                     decoration: InputDecoration(
@@ -194,6 +209,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       prefixText: '@',
                     ),
                     maxLength: 32,
+                    buildCounter: appFieldCounter,
                     validator: (value) {
                       final username =
                           value?.trim().replaceFirst('@', '') ?? '';
@@ -203,7 +219,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           : strings.telegramValidation;
                     },
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _bioController,
                     decoration: InputDecoration(
@@ -212,6 +228,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     minLines: 3,
                     maxLines: 5,
                     maxLength: 1000,
+                    buildCounter: appFieldCounter,
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: AppSpacing.md),
@@ -306,7 +323,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         final messenger = ScaffoldMessenger.of(context);
         final message = ref.read(appStringsProvider).changesSaved;
         setState(() => _exitApproved = true);
-        context.pop();
+        final returnTo = widget.returnTo;
+        returnTo == null ? context.pop() : context.go(returnTo);
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(message)));
@@ -316,7 +334,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         final strings = ref.read(appStringsProvider);
         setState(() {
           _error = error is MushukistanApiException
-              ? error.userMessage
+              ? strings.apiError(error)
               : strings.couldNotSaveChanges;
         });
         _syncUnsavedChanges();

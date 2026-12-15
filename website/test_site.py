@@ -58,6 +58,7 @@ class SiteBuildTest(unittest.TestCase):
                 self.assertEqual(len(parsed.all("h1")), 1)
                 self.assertGreaterEqual(len(parsed.all("h2")), 5)
                 self.assertIn(content["hero"], " ".join(parsed.text))
+                self.assertIn(content["hero_second"], " ".join(parsed.text))
                 self.assertIn(content["mission_body"], " ".join(parsed.text))
                 self.assertNotIn("flutter_bootstrap.js", document)
                 self.assertNotIn('class="about-rule"', document)
@@ -94,12 +95,12 @@ class SiteBuildTest(unittest.TestCase):
                     self.assertTrue(href.startswith(("/", "#", "mailto:")) or href == PLAY_URL, href)
                     if href.startswith("/"):
                         self.assertFalse(urlparse(href).netloc)
-                # Hero, mobile menu and closing call to action offer Google Play and the web app;
-                # the header offers both as compact buttons.
-                self.assertEqual(document.count(f'<a class="button button-store" href="{PLAY_URL}">'), 3)
-                self.assertEqual(document.count('<a class="button button-primary" href="/feed">'), 3)
-                self.assertIn(f'<a class="button button-small header-cta header-play" href="{PLAY_URL}">', document)
-                self.assertIn('<a class="button button-small header-cta header-open" href="/feed">', document)
+                # Hero, mobile menu and closing call to action offer Google Play (primary) and the
+                # web app (tonal); the header has one compact button that opens the web app.
+                self.assertEqual(document.count(f'<a class="button button-primary" href="{PLAY_URL}">'), 3)
+                self.assertEqual(document.count('<a class="button button-tonal" href="/feed">'), 3)
+                self.assertEqual(document.count(f'href="{PLAY_URL}"'), 3)
+                self.assertEqual(document.count('<a class="button button-small header-cta header-open" href="/feed" '), 1)
                 self.assertIn('href="/privacy"', document)
                 self.assertNotIn('href="/child-safety"', document)
                 self.assertIn('href="/delete-account"', document)
@@ -191,10 +192,36 @@ class SiteBuildTest(unittest.TestCase):
             card = (ROOT / f"src/social-{lang}.png").read_bytes()
             self.assertEqual(card[:8], b"\x89PNG\r\n\x1a\n")
             self.assertEqual(struct.unpack(">II", card[16:24]), (1200, 630))
-        hero = (ROOT / "src/hero.svg").read_text(encoding="utf-8")
-        self.assertNotIn("<script", hero)
-        self.assertNotIn('href="http', hero)
-        self.assertNotIn("url(http", hero)
+        # Any vector artwork added to the sources must stay inert and local.
+        for artwork in (ROOT / "src").glob("*.svg"):
+            svg = artwork.read_text(encoding="utf-8")
+            self.assertNotIn("<script", svg)
+            self.assertNotIn('href="http', svg)
+            self.assertNotIn("url(http", svg)
+
+    def test_font_is_bundled_and_never_fetched_from_a_third_party(self) -> None:
+        self.assertTrue((ROOT / "src/OFL.txt").is_file())
+        font = (ROOT / "src/onest.ttf").read_bytes()
+        css = next((OUT / "landing-assets").glob("site.*.css")).read_text(encoding="utf-8")
+        urls = re.findall(r"url\(([^)]+)\)", css)
+        self.assertEqual(len(urls), 1, urls)
+        self.assertRegex(urls[0], r"^/landing-assets/onest\.[0-9a-f]{12}\.ttf$")
+        self.assertEqual((OUT / urls[0].lstrip("/")).read_bytes(), font)
+        self.assertIn("font-weight:100 900", css)
+        for lang in CONTENT:
+            document = (OUT / ("index.html" if lang == "ru" else f"{lang}/index.html")).read_text(encoding="utf-8")
+            self.assertIn(f'<link rel="preload" as="font" type="font/ttf" href="{urls[0]}" crossorigin>', document)
+            for text in (document, css):
+                self.assertNotIn("fonts.googleapis.com", text)
+                self.assertNotIn("fonts.gstatic.com", text)
+                self.assertNotIn("anrope", text)
+
+    def test_uzbek_copy_uses_the_modifier_letters(self) -> None:
+        document = (OUT / "uz/index.html").read_text(encoding="utf-8")
+        self.assertIn("o\u02bb", document)
+        self.assertIn("e\u02bclon", document)
+        for wrong in ("\u2018", "\u2019", "o'", "g'", "o&#x27;", "g&#x27;"):
+            self.assertNotIn(wrong, document)
 
     def test_integrated_routing_contract(self) -> None:
         production = (ROOT.parent / "infrastructure/nginx/default.conf").read_text(encoding="utf-8")

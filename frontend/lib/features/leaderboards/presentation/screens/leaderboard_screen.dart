@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/app_remote_image.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
+import '../../../auth/application/auth_controller.dart';
 
 final leaderboardTypeProvider = StateProvider<String>((ref) => 'most_active');
 final leaderboardPeriodProvider = StateProvider<String>((ref) => 'month');
@@ -35,23 +38,27 @@ class LeaderboardScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       // Opened from the Feed header as a pushed page: a back button, no title
-      // (the hero below already names the page).
-      appBar: context.canPop()
-          ? AppBar(
-              backgroundColor: Colors.transparent,
-              surfaceTintColor: Colors.transparent,
-            )
-          : null,
+      // (the heading below already names the page). Opened by its address, the
+      // arrow leads to the Feed (E2E-04).
+      appBar: AppBar(
+        leading: const DetailBackButton(),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+      ),
       body: SafeArea(
-        top: !context.canPop(),
+        top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppContentWidth(
               maxWidth: AppWidths.readable,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: _LeaderboardHero(title: strings.leaderboard),
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screen, AppSpacing.xs, AppSpacing.screen, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _LeaderboardHero(title: strings.leaderboard),
+                ),
               ),
             ),
             _LeaderboardControls(
@@ -79,6 +86,7 @@ class LeaderboardScreen extends ConsumerWidget {
                     entries: entries,
                     type: type,
                     strings: strings,
+                    currentUserId: ref.watch(currentUserProvider)?.id,
                   );
                 },
                 loading: () => const Center(
@@ -87,7 +95,7 @@ class LeaderboardScreen extends ConsumerWidget {
                 error: (error, stackTrace) => AppStatePanel(
                   icon: Icons.error_outline,
                   title: strings.leaderboard,
-                  message: strings.couldNotLoadSection,
+                  message: strings.loadFailed(error),
                   action: FilledButton(
                     onPressed: () => ref.invalidate(leaderboardProvider),
                     child: Text(strings.retry),
@@ -102,6 +110,7 @@ class LeaderboardScreen extends ConsumerWidget {
   }
 }
 
+/// The page title in the heading size: no banner, no trophy.
 class _LeaderboardHero extends StatelessWidget {
   const _LeaderboardHero({required this.title});
 
@@ -109,74 +118,11 @@ class _LeaderboardHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [colors.primary, colors.tertiary],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: colors.primary.withValues(alpha: 0.28),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            right: -6,
-            top: -10,
-            child: ExcludeSemantics(
-              child: Icon(
-                Icons.emoji_events_rounded,
-                size: 76,
-                color: colors.onPrimary.withValues(alpha: 0.16),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colors.onPrimary.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.emoji_events_rounded,
-                  color: colors.onPrimary,
-                  size: 26,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: colors.onPrimary,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+    return Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.headlineMedium,
       ),
     );
   }
@@ -217,62 +163,38 @@ class _LeaderboardControls extends StatelessWidget {
       },
     );
 
-    final periodSelector = PopupMenuButton<String>(
-      initialValue: period,
-      onSelected: onPeriodChanged,
-      itemBuilder: (context) => [
-        PopupMenuItem(value: 'day', child: Text(strings.day)),
-        PopupMenuItem(value: 'week', child: Text(strings.week)),
-        PopupMenuItem(value: 'month', child: Text(strings.month)),
-        PopupMenuItem(value: 'all', child: Text(strings.allTime)),
-      ],
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border:
-              Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-          borderRadius: BorderRadius.circular(AppRadii.md),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_periodLabel(period, strings)),
-              const SizedBox(width: 4),
-              const Icon(Icons.expand_more, size: 20),
-            ],
+    // The period is a row of pill chips; it scrolls sideways when the
+    // translated labels do not fit.
+    final periodSelector = AppChipRow<String>(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
+      selected: period,
+      onSelected: (value) {
+        if (value != period) onPeriodChanged(value);
+      },
+      options: [
+        for (final value in const ['day', 'week', 'month', 'all'])
+          AppChipOption(
+            value: value,
+            label: _periodLabel(value, strings),
+            chipKey: ValueKey('leaderboard-period-$value'),
           ),
-        ),
-      ),
+      ],
     );
 
     return AppContentWidth(
       maxWidth: AppWidths.readable,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth < 460) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  typeSelector,
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: periodSelector,
-                  ),
-                ],
-              );
-            }
-            return Row(
-              children: [
-                Expanded(child: typeSelector),
-                const SizedBox(width: 12),
-                periodSelector,
-              ],
-            );
-          },
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screen, AppSpacing.sm, AppSpacing.screen, 0),
+            child: typeSelector,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Align(alignment: Alignment.centerLeft, child: periodSelector),
+          const SizedBox(height: AppSpacing.sm),
+        ],
       ),
     );
   }
@@ -290,217 +212,116 @@ class _LeaderboardResults extends StatelessWidget {
     required this.entries,
     required this.type,
     required this.strings,
+    required this.currentUserId,
   });
 
   final List<LeaderboardEntryData> entries;
   final String type;
   final AppStrings strings;
+
+  /// The signed-in user, whose row is highlighted; null for a guest.
+  final String? currentUserId;
 
   @override
   Widget build(BuildContext context) {
     return AppContentWidth(
       maxWidth: AppWidths.readable,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final topThree = entries.take(3).toList(growable: false);
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            children: [
-              _TopThree(
-                entries: topThree,
-                type: type,
-                strings: strings,
-                compact: constraints.maxWidth < 560,
-              ),
-              if (entries.length > 3) ...[
-                const SizedBox(height: 12),
-                Column(
-                  children: [
-                    for (var index = 3; index < entries.length; index++) ...[
-                      _LeaderboardListTile(
-                        entry: entries[index],
-                        type: type,
-                        strings: strings,
-                      ),
-                      if (index < entries.length - 1)
-                        const Divider(height: 1, indent: 48),
-                    ],
-                  ],
-                ),
-              ],
-            ],
-          );
-        },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.sm, AppSpacing.xs, AppSpacing.sm, 20),
+        children: [
+          for (final entry in entries)
+            _LeaderboardRow(
+              entry: entry,
+              type: type,
+              strings: strings,
+              isCurrentUser:
+                  currentUserId != null && entry.user.id == currentUserId,
+            ),
+        ],
       ),
     );
   }
 }
 
-class _TopThree extends StatelessWidget {
-  const _TopThree({
-    required this.entries,
-    required this.type,
-    required this.strings,
-    required this.compact,
-  });
-
-  final List<LeaderboardEntryData> entries;
-  final String type;
-  final AppStrings strings;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    if (compact) {
-      return Column(
-        children: [
-          for (final entry in entries)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _TopLeaderboardCard(
-                entry: entry,
-                type: type,
-                strings: strings,
-                compact: true,
-              ),
-            ),
-        ],
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final entry in entries)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: _TopLeaderboardCard(
-                entry: entry,
-                type: type,
-                strings: strings,
-                compact: false,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _TopLeaderboardCard extends StatelessWidget {
-  const _TopLeaderboardCard({
+/// One line of the hairline list: rank, 40 px avatar, name and the score. The
+/// top three are a little taller with a neutral rank badge; the signed-in
+/// user's row has the grey Surface fill and the word "you".
+class _LeaderboardRow extends StatelessWidget {
+  const _LeaderboardRow({
     required this.entry,
     required this.type,
     required this.strings,
-    required this.compact,
+    required this.isCurrentUser,
   });
 
   final LeaderboardEntryData entry;
   final String type;
   final AppStrings strings;
-  final bool compact;
+  final bool isCurrentUser;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final scheme = theme.colorScheme;
     final name = entry.user.name ?? strings.unnamedUser;
-    final borderColor =
-        entry.rank == 1 ? colors.primary : colors.outlineVariant;
-    final metric = _metricText(entry, type, strings);
-
-    return Card(
-      margin: EdgeInsets.zero,
-      color: entry.rank == 1
-          ? colors.primaryContainer
-          : colors.surfaceContainerLow,
-      elevation: entry.rank == 1 ? 1 : 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        side: BorderSide(
-          color: borderColor,
-          width: entry.rank == 1 ? 1.5 : 1,
-        ),
-      ),
+    final top = entry.rank <= 3;
+    return Material(
+      color: isCurrentUser ? scheme.surfaceContainer : Colors.transparent,
+      borderRadius: BorderRadius.circular(AppRadii.photo),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push('/users/${entry.user.id}'),
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: compact
-              ? Row(
-                  children: [
-                    _RankBadge(rank: entry.rank),
-                    const SizedBox(width: 10),
-                    _UserAvatar(user: entry.user, name: name, radius: 18),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _UserName(name: name, textAlign: TextAlign.start),
-                          const SizedBox(height: 4),
-                          _MetricLabel(text: metric, align: TextAlign.start),
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
-                  children: [
-                    _RankBadge(rank: entry.rank),
-                    const SizedBox(height: 10),
-                    _UserAvatar(user: entry.user, name: name, radius: 25),
-                    const SizedBox(height: 10),
-                    _UserName(name: name, textAlign: TextAlign.center),
-                    const SizedBox(height: 6),
-                    _MetricLabel(text: metric, align: TextAlign.center),
-                  ],
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: isCurrentUser
+                      ? Colors.transparent
+                      : scheme.outlineVariant,
                 ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LeaderboardListTile extends StatelessWidget {
-  const _LeaderboardListTile({
-    required this.entry,
-    required this.type,
-    required this.strings,
-  });
-
-  final LeaderboardEntryData entry;
-  final String type;
-  final AppStrings strings;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final name = entry.user.name ?? strings.unnamedUser;
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadii.md),
-      onTap: () => context.push('/users/${entry.user.id}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-        child: Row(
-          children: [
-            _RankBadge(rank: entry.rank),
-            const SizedBox(width: 8),
-            _UserAvatar(user: entry.user, name: name, radius: 18),
-            const SizedBox(width: 10),
-            Expanded(child: _UserName(name: name, textAlign: TextAlign.start)),
-            const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 112),
-              child: _MetricLabel(
-                text: _metricText(entry, type, strings),
-                align: TextAlign.end,
-                color: colors.onSurfaceVariant,
               ),
             ),
-          ],
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: top ? 14 : 10),
+              child: Row(
+                children: [
+                  _RankBadge(rank: entry.rank),
+                  const SizedBox(width: AppSpacing.md),
+                  _UserAvatar(user: entry.user, name: name, radius: 20),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _UserName(name: name, large: top),
+                        if (isCurrentUser)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              strings.leaderboardYou,
+                              key: const ValueKey('leaderboard-you'),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 112),
+                    child: _MetricLabel(
+                      text: _metricText(entry, type, strings),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -520,20 +341,27 @@ class _UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final initials = Text(
+      _initials(name),
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: colors.onSurface,
+      ),
+    );
     return CircleAvatar(
       radius: radius,
-      backgroundColor: colors.secondaryContainer,
-      foregroundColor: colors.onSecondaryContainer,
+      backgroundColor: colors.surfaceContainerHigh,
+      foregroundColor: colors.onSurface,
       child: user.avatarUrl == null
-          ? Text(_initials(name))
+          ? initials
           : ClipOval(
               child: AppRemoteImage(
                 user.avatarUrl!,
                 width: radius * 2,
                 height: radius * 2,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Text(_initials(name)),
+                errorBuilder: (_, __, ___) => initials,
               ),
             ),
     );
@@ -541,47 +369,41 @@ class _UserAvatar extends StatelessWidget {
 }
 
 class _UserName extends StatelessWidget {
-  const _UserName({required this.name, required this.textAlign});
+  const _UserName({required this.name, required this.large});
 
   final String name;
-  final TextAlign textAlign;
+
+  /// The top three use the Headline size.
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     return Text(
       name,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      textAlign: textAlign,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+      style: large ? text.titleMedium : text.titleSmall,
     );
   }
 }
 
 class _MetricLabel extends StatelessWidget {
-  const _MetricLabel({
-    required this.text,
-    required this.align,
-    this.color,
-  });
+  const _MetricLabel({required this.text});
 
   final String text;
-  final TextAlign align;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Text(
       text,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      textAlign: align,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
-          ),
+      textAlign: TextAlign.end,
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: theme.colorScheme.onSurface,
+      ),
     );
   }
 }
@@ -597,6 +419,8 @@ String _metricText(
   return strings.postCount(entry.observationCount);
 }
 
+/// The rank number. The top three sit on a small neutral ink badge (no gold,
+/// silver or bronze); the rest are plain muted numbers.
 class _RankBadge extends StatelessWidget {
   const _RankBadge({required this.rank});
 
@@ -604,33 +428,26 @@ class _RankBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final background = switch (rank) {
-      1 => colors.primary,
-      2 => colors.secondaryContainer,
-      3 => colors.tertiaryContainer,
-      _ => colors.surfaceContainerHighest,
-    };
-    final foreground = switch (rank) {
-      1 => colors.onPrimary,
-      2 => colors.onSecondaryContainer,
-      3 => colors.onTertiaryContainer,
-      _ => colors.onSurfaceVariant,
-    };
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final top = rank <= 3;
     return Container(
-      width: 36,
-      height: 36,
+      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: top
+          ? BoxDecoration(
+              color: colors.primary,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+            )
+          : null,
       child: Text(
-        '#$rank',
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w800,
-            ),
+        '$rank',
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: top ? colors.onPrimary : colors.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+          height: 1.2,
+        ),
       ),
     );
   }

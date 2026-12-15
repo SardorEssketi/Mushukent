@@ -71,7 +71,7 @@ Future<void> toggleSavedPost(
         content: Text(save ? strings.postSaved : strings.postRemovedFromSaved),
       ));
   } on MushukistanApiException catch (error) {
-    messenger.showSnackBar(SnackBar(content: Text(error.userMessage)));
+    messenger.showSnackBar(SnackBar(content: Text(strings.apiError(error))));
   } catch (_) {
     messenger.showSnackBar(
       SnackBar(content: Text(strings.couldNotSaveChanges)),

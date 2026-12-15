@@ -27,6 +27,14 @@ const int targetUploadImageBytes = 8 * 1024 * 1024;
 const int uploadImageLongestSide = 1920;
 const int maxSourceImagePixels = 25 * 1000 * 1000;
 
+/// The web app accepts larger camera files because the browser shrinks them before upload
+/// (E2E-10); the upload itself stays within [maxUploadImageBytes].
+const int maxBrowserImageInputBytes = 40 * 1024 * 1024;
+const int maxBrowserSourceImagePixels = 50 * 1000 * 1000;
+
+/// Web files above this size go through the browser's decoder first.
+const int browserDownscaleThresholdBytes = 2 * 1024 * 1024;
+
 Future<PreparedImageUpload> prepareImageForUpload({
   required Uint8List bytes,
   required String filename,
@@ -142,6 +150,16 @@ bool isHeifImage(Uint8List bytes) {
   }
   return false;
 }
+
+/// JPEG or PNG, the formats the upload accepts.
+bool isSupportedUploadImage(Uint8List bytes) => _isSupportedImage(bytes);
+
+/// A JPEG, which has no transparency to keep.
+bool isJpegImage(Uint8List bytes) =>
+    bytes.length >= 3 &&
+    bytes[0] == 0xff &&
+    bytes[1] == 0xd8 &&
+    bytes[2] == 0xff;
 
 bool _isSupportedImage(Uint8List bytes) {
   if (bytes.length >= 3 &&

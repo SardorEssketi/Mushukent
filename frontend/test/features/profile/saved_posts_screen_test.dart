@@ -82,6 +82,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove as moderator'));
     await tester.pumpAndSettle();
+    // QA P9: a moderator says why; Delete is disabled until then.
+    await tester.tap(find.byKey(const ValueKey('removal-reason-spam')));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(client.calls.where((c) => c.path == 'moderation/posts/a'),

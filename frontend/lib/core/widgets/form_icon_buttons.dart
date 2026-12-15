@@ -29,30 +29,27 @@ class PasswordVisibilityButton extends StatelessWidget {
   }
 }
 
-/// The small X on a selected photo of a publication draft. Each button is
-/// named by the photo's position ("Remove photo 2 of 3"), so assistive
-/// technology can tell several of them apart.
-class PhotoRemoveButton extends StatelessWidget {
-  const PhotoRemoveButton({
-    super.key,
-    required this.position,
-    required this.total,
-    required this.onPressed,
-    required this.strings,
-  });
+/// A photo error shown right under the photo picker (UX-11), not at the end of the form where
+/// it was missed. Announced by screen readers when it appears.
+class PhotoPickerErrorText extends StatelessWidget {
+  const PhotoPickerErrorText(this.message, {super.key});
 
-  /// One-based position of the photo in the draft.
-  final int position;
-  final int total;
-  final VoidCallback? onPressed;
-  final AppStrings strings;
+  final String message;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton.filledTonal(
-      tooltip: strings.removePhotoNumber(position, total),
-      onPressed: onPressed,
-      icon: const Icon(Icons.close, size: 16),
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          message,
+          key: const ValueKey('photo-picker-error'),
+          style: theme.textTheme.bodyMedium
+              ?.copyWith(color: theme.colorScheme.error),
+        ),
+      ),
     );
   }
 }

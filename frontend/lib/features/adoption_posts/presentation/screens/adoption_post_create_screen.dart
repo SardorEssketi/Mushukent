@@ -6,13 +6,19 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/media/image_picker_options.dart';
+import '../../../../core/media/photo_limit_notice.dart';
 import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/storage/token_store.dart';
 import '../../../../core/storage/token_store_provider.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
-import '../../../../core/widgets/form_icon_buttons.dart';
+import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_field_counter.dart';
+import '../../../../core/widgets/app_photo_picker.dart';
+import '../../../../core/widgets/draft_leave_guard.dart';
+import '../../../../core/navigation/new_publication.dart';
 import '../../../add_observation/application/pet_post_draft_controller.dart';
 import '../../../add_observation/presentation/widgets/contact_share_notice.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
@@ -31,6 +37,9 @@ class _AdoptionPostCreateScreenState
   final _formKey = GlobalKey<FormState>();
   bool _isPickingPhotos = false;
   String? _error;
+
+  /// A picker failure, shown under the photos (UX-11).
+  String? _photoError;
   StreamSubscription<void>? _sessionChanges;
 
   PetPostDraftController get _draft =>
@@ -68,6 +77,7 @@ class _AdoptionPostCreateScreenState
     setState(() {
       _isPickingPhotos = true;
       _error = null;
+      _photoError = null;
     });
     try {
       final files = await ImagePicker().pickMultiImage(
@@ -83,6 +93,10 @@ class _AdoptionPostCreateScreenState
         files,
         limit: 5 - draft.photos.length,
       );
+      if (mounted) {
+        showDroppedPhotosNotice(context,
+            picked: files.length, room: 5 - draft.photos.length, max: 5);
+      }
       final uploads = preparedPhotos
           .map(
             (prepared) => LostPetPhotoUpload(
@@ -99,7 +113,7 @@ class _AdoptionPostCreateScreenState
     } catch (error) {
       logPhotoPipelineFailure('adoption_gallery_picker', error);
       if (mounted) {
-        setState(() => _error = selectedImageErrorMessage(strings, error));
+        setState(() => _photoError = selectedImageErrorMessage(strings, error));
       }
     } finally {
       if (mounted) {
@@ -124,19 +138,24 @@ class _AdoptionPostCreateScreenState
       return;
     }
     setState(() => _error = null);
-    final published = await _draft.submit(strings: strings);
-    if (!published) return;
-    ref.invalidate(feedPostsProvider);
-    _draft.reset();
-    // Shown over the Feed once this screen has gone (REV-03).
-    requestPushPromptAfterSuccess(ref, PushPromptContext.adoptionPost);
-    if (mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      context.go('/feed');
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(strings.listingPublished)));
-    }
+    // Read before the await: the screen may be gone when publishing ends (APP-01).
+    final draftController = _draft;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final router = GoRouter.maybeOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final id = await draftController.submit(strings: strings);
+    if (id == null) return;
+    container.invalidate(feedPostsProvider);
+    container.read(postMutationRevisionProvider.notifier).state++;
+    draftController.reset();
+    // Shown once this screen has gone (REV-03).
+    container.read(pushPromptRequestProvider.notifier).state =
+        PushPromptContext.adoptionPost;
+    // E2E-07: open the new listing over the Feed, with the one-time share banner.
+    openNewPublication(container, router, '/adoption-posts/$id', bannerFor: id);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(strings.listingPublished)));
   }
 
   @override
@@ -146,139 +165,136 @@ class _AdoptionPostCreateScreenState
     final photos = draft.photos;
     final draftLocked = draft.locked;
     final error = _error ?? draft.errorMessage;
-    return Scaffold(
-      appBar: AppBar(title: Text(strings.findANewHome)),
-      body: AppContentWidth(
-        maxWidth: AppWidths.readable,
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            children: [
-              AppBadge(
-                label: strings.rehoming,
-                icon: Icons.home_outlined,
-                color: AppPalette.adoption,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                strings.createRehomingPost,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                strings.createRehomingPostHelp,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              Text(strings.photos,
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (var index = 0; index < photos.length; index++)
-                    Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.memory(
-                            photos[index].bytes,
-                            width: 92,
-                            height: 92,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: PhotoRemoveButton(
-                            position: index + 1,
-                            total: photos.length,
-                            strings: strings,
-                            onPressed: draftLocked
-                                ? null
-                                : () => _draft.removePhotoAt(index),
-                          ),
-                        ),
+    return DraftLeaveGuard(
+      // QA P4: Back with content asks whether to keep the draft.
+      hasDraft: draft.hasDraft && !draftLocked,
+      onDiscard: () => ref.read(adoptionPostDraftProvider.notifier).reset(),
+      keptMessage: strings.draftKeptInCreate,
+      fallbackLocation: '/add',
+      child: Scaffold(
+        appBar: AppBar(
+          leading: const AppBackButton(fallbackLocation: '/add'),
+          title: Text(strings.findANewHome),
+        ),
+        body: AppContentWidth(
+          maxWidth: AppWidths.readable,
+          child: Form(
+            key: _formKey,
+            // UX-15: an error goes away as soon as its field is fixed.
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacing.screen),
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StatusBadge(
+                    label: strings.rehoming,
+                    status: AppStatus.home,
+                    icon: Icons.home_outlined,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  strings.createRehomingPost,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  strings.createRehomingPostHelp,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                FormSection(
+                  title: strings.photos,
+                  children: [
+                    AppPhotoPicker(
+                      thumbnails: [
+                        for (final photo in photos)
+                          Image.memory(photo.bytes, fit: BoxFit.cover),
                       ],
+                      limit: 5,
+                      addLabel: strings.addPhotosCount(photos.length),
+                      addTileKey: const ValueKey('adoption-add-photo'),
+                      onPickGallery: () => unawaited(_pickPhotos()),
+                      onRemove: _draft.removePhotoAt,
+                      removeLabel: (index) =>
+                          strings.removePhotoNumber(index + 1, photos.length),
+                      enabled: !draftLocked,
+                      busy: _isPickingPhotos,
+                      errorText: _photoError,
                     ),
-                  OutlinedButton.icon(
-                    onPressed:
-                        draftLocked || _isPickingPhotos || photos.length >= 5
-                            ? null
-                            : _pickPhotos,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
-                    label: Text(strings.addPhotosCount(photos.length)),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                TextFormField(
+                  key: ValueKey('${draft.publicationId}:petName'),
+                  enabled: !draftLocked,
+                  initialValue: draft.petName,
+                  onChanged: _draft.setPetName,
+                  maxLength: 100,
+                  buildCounter: appFieldCounter,
+                  decoration: InputDecoration(
+                    labelText: strings.petName,
+                    hintText: strings.petNameHint,
+                  ),
+                  validator: (value) {
+                    final name = value?.trim() ?? '';
+                    if (name.isEmpty) {
+                      return strings.petNameRequired;
+                    }
+                    return null;
+                  },
+                ),
+                // Room for the next field's label, which sits over its top edge.
+                const SizedBox(height: AppSpacing.lg),
+                TextFormField(
+                  key: ValueKey('${draft.publicationId}:info'),
+                  enabled: !draftLocked,
+                  initialValue: draft.additionalInfo,
+                  onChanged: _draft.setAdditionalInfo,
+                  maxLines: 5,
+                  maxLength: 2000,
+                  buildCounter: appFieldCounter,
+                  decoration: InputDecoration(
+                    labelText: strings.additionalInformation,
+                    hintText: strings.adoptionInfoHint,
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                // The profile phone is the consent: name what will be shared.
+                const ContactShareNotice(),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    error,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 ],
-              ),
-              const SizedBox(height: 24),
-              TextFormField(
-                key: ValueKey('${draft.publicationId}:petName'),
-                enabled: !draftLocked,
-                initialValue: draft.petName,
-                onChanged: _draft.setPetName,
-                maxLength: 100,
-                decoration: InputDecoration(
-                  labelText: strings.petName,
-                  hintText: 'Mittens',
-                ),
-                validator: (value) {
-                  final name = value?.trim() ?? '';
-                  if (name.isEmpty) {
-                    return strings.petNameRequired;
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: ValueKey('${draft.publicationId}:info'),
-                enabled: !draftLocked,
-                initialValue: draft.additionalInfo,
-                onChanged: _draft.setAdditionalInfo,
-                maxLines: 5,
-                maxLength: 2000,
-                decoration: InputDecoration(
-                  labelText: strings.additionalInformation,
-                  hintText: strings.adoptionInfoHint,
-                  alignLabelWithHint: true,
-                ),
-              ),
-              // The profile phone is the consent: name what will be shared.
-              const ContactShareNotice(),
-              if (error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: draft.submitting ||
+                          _isPickingPhotos ||
+                          draft.completedUnavailable
+                      ? null
+                      : () => unawaited(_submit()),
+                  icon: draft.submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.publish_outlined),
+                  label: Text(draft.completedUnavailable
+                      ? strings.publicationAlreadyPublished
+                      : draft.outcomeUnknown
+                          ? strings.checkPublicationStatus
+                          : strings.publishAdoptionPost),
                 ),
               ],
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: draft.submitting ||
-                        _isPickingPhotos ||
-                        draft.completedUnavailable
-                    ? null
-                    : () => unawaited(_submit()),
-                icon: draft.submitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.publish_outlined),
-                label: Text(draft.completedUnavailable
-                    ? strings.publicationAlreadyPublished
-                    : draft.outcomeUnknown
-                        ? strings.checkPublicationStatus
-                        : strings.publishAdoptionPost),
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -128,7 +128,7 @@ void main() {
   testWidgets('avatar shows a camera badge and is a named button',
       (tester) async {
     await _mount(tester);
-    expect(find.byIcon(Icons.photo_camera), findsOneWidget);
+    expect(find.byIcon(Icons.photo_camera_outlined), findsOneWidget);
     expect(find.bySemanticsLabel('Change photo'), findsOneWidget);
   });
 

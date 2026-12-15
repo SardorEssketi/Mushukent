@@ -47,6 +47,8 @@ class CatSummary:
     latest_post_kind: PostKind | None = None
     distance_meters: float | None = None
     created_at: datetime | None = None
+    # Thumbnail of the first photo of the latest post this viewer may see (map pins).
+    preview_thumb_url: str | None = None
 
 
 @dataclass(slots=True)

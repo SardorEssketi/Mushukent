@@ -7,12 +7,13 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
+import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/publication_unavailable.dart';
 import '../../../comments/presentation/screens/comments_screen.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
-import '../../../feed/presentation/widgets/feed_card_parts.dart';
 import '../../application/post_view_recorder.dart';
 import '../../application/saved_posts.dart';
 import '../widgets/publication_detail_parts.dart';
@@ -20,6 +21,9 @@ import '../../../leaderboards/presentation/screens/leaderboard_screen.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../profile/presentation/screens/user_activity_screen.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
+import '../../../moderation/presentation/widgets/removal_reason.dart';
+import '../../../feed/application/pending_like.dart';
 
 final postDetailProvider =
     FutureProvider.autoDispose.family<PostDetail, String>((ref, postId) async {
@@ -79,33 +83,24 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
 
     final deletingAsModerator = !isOwner && isModerator;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          deletingAsModerator
-              ? strings.removePostAsModerator
-              : strings.deletePost,
-        ),
-        content: Text(strings.deletePostMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(strings.delete),
-          ),
-        ],
-      ),
+    final choice = await confirmRemoval(
+      context,
+      asModerator: deletingAsModerator,
+      title: deletingAsModerator
+          ? strings.removePostAsModerator
+          : strings.deletePost,
+      message: strings.deletePostMessage,
+      cancelLabel: strings.cancel,
+      deleteLabel: strings.delete,
     );
-    if (confirmed != true || !mounted) {
+    if (choice == null || !mounted) {
       return;
     }
     try {
       if (deletingAsModerator) {
-        await ref.read(mushukistanApiProvider).deleteModerationPost(post.id);
+        await ref
+            .read(mushukistanApiProvider)
+            .deleteModerationPost(post.id, removalReason: choice.reason?.code);
       } else {
         await ref.read(mushukistanApiProvider).deleteObservation(post.id);
       }
@@ -128,7 +123,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     } on MushukistanApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.userMessage)),
+          SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))),
         );
       }
     }
@@ -139,7 +134,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       return;
     }
     if (!ref.read(authControllerProvider).isAuthenticated) {
-      requestAuthentication(context);
+      rememberPendingLike(ref, post.id, _likeCountOverride ?? post.likeCount);
+      requestAuthentication(context, reason: AuthGateReason.like);
       return;
     }
 
@@ -179,8 +175,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         );
       }
 
-      ref.invalidate(postDetailProvider(widget.postId));
-      ref.invalidate(feedPostsProvider);
+      // The page and [postLikeOverridesProvider] already hold the result, so neither this page
+      // nor the Feed is reloaded (APP-07); only the counters that depend on likes are.
       ref.invalidate(profileMeProvider);
       ref.invalidate(leaderboardProvider);
     } on MushukistanApiException catch (error) {
@@ -201,7 +197,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.userMessage)),
+          SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))),
         );
       }
     } finally {
@@ -245,6 +241,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   }) {
     final canSave = canSavePost(post, ref.watch(currentUserProvider));
     return [
+      if (post.isPublic)
+        PublicationMenuEntry(
+          value: _PostAction.copyLink,
+          label: strings.copyLink,
+          icon: Icons.link,
+        ),
       if (canSave)
         isPostSaved(ref, post)
             ? PublicationMenuEntry(
@@ -301,167 +303,214 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     final loadedAuthorId = loaded?.author?.id;
     final isOwner = loadedAuthorId != null && loadedAuthorId == currentUser?.id;
     final isModerator = currentUser?.isModerator == true;
-
+    final needsHelp = loaded?.kind == 'needs_help';
+    // As on the Lost Pet and Rehoming pages: on phones the photo runs edge to
+    // edge and the actions float over it.
+    final overPhoto = loaded != null &&
+        MediaQuery.sizeOf(context).width < kPublicationBleedWidth;
+    final pageActions = <Widget>[
+      // PLAN_BATCH3B 0.3: share a public cat post (needs-help posts too).
+      if (loaded != null && loaded.isPublic)
+        overPhoto
+            ? PublicationShareCircle(
+                target: ShareTarget.post,
+                id: loaded.id,
+                text: strings.sharePostText(loaded.cat.name),
+              )
+            : ShareContentButton(
+                target: ShareTarget.post,
+                id: loaded.id,
+                text: strings.sharePostText(loaded.cat.name),
+              ),
+      if (loaded != null)
+        PublicationActionsMenu<_PostAction>(
+          tooltip: strings.postActions,
+          overPhoto: overPhoto,
+          entries: _menuEntries(
+            strings: strings,
+            isOwner: isOwner,
+            isModerator: isModerator,
+            post: loaded,
+          ),
+          onSelected: (action) {
+            if (action == _PostAction.copyLink) {
+              copyContentLink(context, ref,
+                  target: ShareTarget.post, id: loaded.id);
+              return;
+            }
+            if (action == _PostAction.save) {
+              toggleSavedPost(context, ref, loaded);
+              return;
+            }
+            if (action == _PostAction.report) {
+              _report(loaded);
+              return;
+            }
+            _handlePostAction(
+              action: action,
+              post: loaded,
+              isOwner: isOwner,
+              isModerator: isModerator,
+              strings: strings,
+            );
+          },
+        ),
+    ];
     return Scaffold(
-      appBar: AppBar(
-        title: Text(loaded?.kind == 'needs_help'
-            ? strings.needsHelp
-            : strings.catObservation),
-        actions: [
-          if (loaded != null)
-            PublicationActionsMenu<_PostAction>(
-              tooltip: strings.postActions,
-              entries: _menuEntries(
-                strings: strings,
-                isOwner: isOwner,
-                isModerator: isModerator,
-                post: loaded,
-              ),
-              onSelected: (action) {
-                if (action == _PostAction.save) {
-                  toggleSavedPost(context, ref, loaded);
-                  return;
-                }
-                if (action == _PostAction.report) {
-                  _report(loaded);
-                  return;
-                }
-                _handlePostAction(
-                  action: action,
-                  post: loaded,
-                  isOwner: isOwner,
-                  isModerator: isModerator,
-                  strings: strings,
-                );
-              },
+      appBar: overPhoto
+          ? null
+          : AppBar(
+              leading: const DetailBackButton(),
+              // The bar names the kind of page; the author is in the body.
+              title:
+                  Text(needsHelp ? strings.needsHelp : strings.catObservation),
+              actions: pageActions,
             ),
-        ],
+      body: SafeArea(
+        bottom: false,
+        child: _body(
+          context,
+          strings,
+          postAsync,
+          photoBar:
+              overPhoto ? PublicationPhotoBar(actions: pageActions) : null,
+        ),
       ),
-      // A failed reload keeps the post that is already shown instead of an error page.
-      body: postAsync.when(
-        skipError: true,
-        // Keep the page (and scroll position) while a mutation reloads it, as
-        // the Lost Pet and Adoption details do. Showing the loading state here
-        // unmounted the discussion and reset its loaded pages to page 1.
-        skipLoadingOnReload: true,
-        data: (post) {
-          final likeOverride = ref.watch(postLikeOverridesProvider)[post.id];
-          final isLiked =
-              likeOverride?.liked ?? _likedOverride ?? post.isLikedByMe;
-          final likeCount =
-              likeOverride?.likeCount ?? _likeCountOverride ?? post.likeCount;
-          final authorId = post.author?.id;
-          final needsHelp = post.kind == 'needs_help';
-          final catName = post.cat.name?.trim();
-          final hasName = catName != null &&
-              catName.isNotEmpty &&
-              catName.toLowerCase() != strings.unnamedCat.toLowerCase() &&
-              catName.toLowerCase() != 'unknown';
-          final location = post.location;
-          final description = post.description?.trim();
-          final colors = Theme.of(context).colorScheme;
-          return PublicationDetailLayout(
-            commentsKey: _commentsKey,
-            gallery: PublicationGallery(photoUrls: post.photoUrls),
-            details: [
-              PublicationAuthorRow(
-                author: post.author,
-                createdAt: post.createdAt,
-                isEdited: post.isEdited,
-                strings: strings,
-                onAuthorTap: authorId == null
-                    ? null
-                    : () => context.push('/users/$authorId'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              PublicationTitle(
-                title: hasName
-                    ? catName
-                    : needsHelp
-                        ? strings.needsHelp
-                        : strings.catObservation,
-                badge: needsHelp
-                    ? FeedKindBadge(
-                        kind: FeedKind.needsHelp,
-                        label: strings.needsHelp,
-                      )
-                    : null,
-              ),
-              if (description != null && description.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.md),
-                if (needsHelp)
-                  PublicationCallout(
-                    icon: Icons.volunteer_activism_outlined,
-                    color: colors.tertiary,
-                    title: strings.helpNeededSection,
-                    body: description,
-                  )
-                else
-                  Text(
-                    description,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyLarge
-                        ?.copyWith(height: 1.45),
-                  ),
-              ],
-              if (location != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                PublicationChip(
-                  icon: Icons.location_on_outlined,
-                  color: needsHelp ? colors.tertiary : colors.primary,
+    );
+  }
+
+  Widget _body(
+    BuildContext context,
+    AppStrings strings,
+    AsyncValue<PostDetail> postAsync, {
+    required Widget? photoBar,
+  }) {
+    // A failed reload keeps the post that is already shown instead of an error page.
+    return postAsync.when(
+      skipError: true,
+      // Keep the page (and scroll position) while a mutation reloads it, as
+      // the Lost Pet and Adoption details do. Showing the loading state here
+      // unmounted the discussion and reset its loaded pages to page 1.
+      skipLoadingOnReload: true,
+      data: (post) {
+        final likeOverride = ref.watch(postLikeOverridesProvider)[post.id];
+        final isLiked =
+            likeOverride?.liked ?? _likedOverride ?? post.isLikedByMe;
+        final likeCount =
+            likeOverride?.likeCount ?? _likeCountOverride ?? post.likeCount;
+        final authorId = post.author?.id;
+        final needsHelp = post.kind == 'needs_help';
+        final catName = post.cat.name?.trim();
+        final hasName = catName != null &&
+            catName.isNotEmpty &&
+            catName.toLowerCase() != strings.unnamedCat.toLowerCase() &&
+            catName.toLowerCase() != 'unknown';
+        final location = post.location;
+        final description = post.description?.trim();
+        // The cat's name is the title. Without a name there is none: a
+        // needs-help page already says so in its badge, and a post starts
+        // with its text.
+        final authorRow = PublicationAuthorRow(
+          author: post.author,
+          createdAt: post.createdAt,
+          isEdited: post.isEdited,
+          strings: strings,
+          // A needs-help page has the date next to its badge.
+          showDate: !needsHelp,
+          onAuthorTap:
+              authorId == null ? null : () => context.push('/users/$authorId'),
+        );
+        final engagement = PublicationEngagementBar(
+          strings: strings,
+          liked: isLiked,
+          likeCount: likeCount,
+          commentCount: post.commentCount,
+          viewCount: liveViewCount(
+            ref,
+            PostViewCollection.observation,
+            post.id,
+            post.viewCount,
+          ),
+          onLike: _submittingLike ? null : () => _toggleLike(post),
+          onComments: _openComments,
+          trailing: location == null
+              ? null
+              : PublicationInlineLink(
                   label: strings.viewOnMap,
                   onTap: () => context.go(
                     '/map?lat=${location.latitude}&lon=${location.longitude}',
                   ),
                 ),
-              ],
-              const SizedBox(height: AppSpacing.md),
-              PublicationEngagementBar(
-                strings: strings,
-                liked: isLiked,
-                likeCount: likeCount,
-                commentCount: post.commentCount,
-                viewCount: liveViewCount(
-                  ref,
-                  PostViewCollection.observation,
-                  post.id,
-                  post.viewCount,
-                ),
-                onLike: _submittingLike ? null : () => _toggleLike(post),
-                onComments: _openComments,
-              ),
-            ],
-            comments: CommentDeepLinkFocus(
-              focus: widget.focusComments,
-              ready: !widget.focusComments ||
-                  !ref.watch(commentsProvider(widget.postId)).isLoading,
-              child: PostCommentsSection(
-                postId: widget.postId,
-                padding: EdgeInsets.zero,
-              ),
-            ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        // Gone for good (deleted, removed, hidden, blocked or unknown id):
-        // explain neutrally and offer the Feed; other failures keep Retry.
-        error: (error, stackTrace) =>
-            isPublicationUnavailable(error, 'POST_NOT_FOUND')
-                ? PublicationUnavailablePanel(strings: strings)
-                : AppStatePanel(
-                    icon: Icons.error_outline,
-                    title: strings.post,
-                    message: strings.couldNotLoadSection,
-                    action: FilledButton(
-                      onPressed: () =>
-                          ref.invalidate(postDetailProvider(widget.postId)),
-                      child: Text(strings.retry),
+        );
+        return PublicationDetailLayout(
+          commentsKey: _commentsKey,
+          photoBar: photoBar,
+          gallery: PublicationGallery(photoUrls: post.photoUrls),
+          details: needsHelp
+              ? [
+                  PublicationStatusLine(
+                    createdAt: post.createdAt,
+                    badge: StatusBadge(
+                      label: strings.needsHelp,
+                      status: AppStatus.help,
                     ),
                   ),
-      ),
+                  if (hasName) ...[
+                    const SizedBox(height: 10),
+                    PublicationTitle(title: catName, display: true),
+                  ],
+                  if (description != null && description.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    PublicationCallout(
+                      icon: Icons.volunteer_activism_outlined,
+                      status: AppStatus.help,
+                      title: strings.helpNeededSection,
+                      body: description,
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.sm),
+                  authorRow,
+                  engagement,
+                ]
+              : [
+                  if (hasName) PublicationTitle(title: catName, display: true),
+                  if (description != null && description.isNotEmpty) ...[
+                    if (hasName) const SizedBox(height: 6),
+                    PublicationBodyText(description),
+                  ],
+                  const SizedBox(height: AppSpacing.sm),
+                  authorRow,
+                  engagement,
+                ],
+          comments: CommentDeepLinkFocus(
+            focus: widget.focusComments,
+            ready: !widget.focusComments ||
+                !ref.watch(commentsProvider(widget.postId)).isLoading,
+            child: PostCommentsSection(
+              postId: widget.postId,
+              padding: EdgeInsets.zero,
+            ),
+          ),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      // Gone for good (deleted, removed, hidden, blocked or unknown id):
+      // explain neutrally and offer the Feed; other failures keep Retry.
+      error: (error, stackTrace) =>
+          isPublicationUnavailable(error, 'POST_NOT_FOUND')
+              ? PublicationUnavailablePanel(strings: strings)
+              : AppStatePanel(
+                  icon: Icons.error_outline,
+                  title: strings.post,
+                  message: strings.loadFailed(error),
+                  action: FilledButton(
+                    onPressed: () =>
+                        ref.invalidate(postDetailProvider(widget.postId)),
+                    child: Text(strings.retry),
+                  ),
+                ),
     );
   }
 }
 
-enum _PostAction { save, edit, delete, history, report }
+enum _PostAction { copyLink, save, edit, delete, history, report }

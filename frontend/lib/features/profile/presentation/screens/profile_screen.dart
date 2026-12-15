@@ -8,10 +8,12 @@ import '../../../../core/navigation/settings_changes_guard.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/localization/feedback_strings.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../widgets/profile_avatar_actions.dart';
 import '../widgets/profile_components.dart';
+import '../widgets/profile_publications.dart';
 
 final profileMeProvider =
     FutureProvider.autoDispose<UserProfileData>((ref) async {
@@ -43,165 +45,203 @@ class ProfileScreen extends ConsumerWidget {
       }
     }
 
+    /// The page for [profile], or, while it loads, for what the session already knows about the
+    /// user (UX-20): name, photo and bio, with the counts shown as dashes.
+    Widget content(UserProfileData? profile) {
+      final summary = ProfileSummaryCard(
+        name: profile?.name ?? currentUser?.name ?? strings.unnamedUser,
+        strings: strings,
+        // The profile is authoritative: after removing the photo the
+        // signed-in user's cached avatar must not show through. Until it
+        // arrives, the session's copy is shown (UX-20).
+        avatarUrl: profile == null ? currentUser?.avatarUrl : profile.avatarUrl,
+        bio: profile == null ? currentUser?.bio : profile.bio,
+        observationCount: profile?.observationCount,
+        likesReceived: profile?.totalLikesReceived,
+        commentCount: profile?.commentCount,
+        onObservationsTap: () => context.push('/profile/observations'),
+        onCommentsTap: () => context.push('/profile/comments'),
+        onAvatarTap: profile == null
+            ? null
+            : () => handleProfileAvatarTap(context, ref,
+                avatarUrl: profile.avatarUrl),
+        avatarBusy: ref.watch(profileAvatarBusyProvider),
+      );
+      // The visible label is short; assistive technology hears the full name.
+      Widget buttonLabel(String text, String fullName) => FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(text, semanticsLabel: fullName, maxLines: 1),
+          );
+      final buttons = Row(
+        children: [
+          Expanded(
+            child: FilledButton.tonal(
+              key: const ValueKey('profile-edit-button'),
+              style: AppButtonStyles.small(context),
+              onPressed: () => context.push('/profile/edit'),
+              child: buttonLabel(strings.profileEditShort, strings.editProfile),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          // Saved posts are other people's posts, so they sit apart from
+          // the tabs of the user's own posts.
+          Expanded(
+            child: FilledButton.tonal(
+              key: const ValueKey('profile-saved-posts-card'),
+              style: AppButtonStyles.small(context),
+              onPressed: () => context.push('/profile/saved-posts'),
+              child: buttonLabel(strings.profileSavedShort, strings.savedPosts),
+            ),
+          ),
+        ],
+      );
+      final userId = profile?.id ?? currentUser?.id;
+      final publications = userId == null || userId.isEmpty
+          ? null
+          : ProfilePublicationTabs(key: ValueKey(userId), userId: userId);
+      // Everything the profile opens that is not a tab of the user's own
+      // posts. Settings and Edit profile are in the header.
+      final links = ProfileLinkList(
+        children: [
+          ProfileActionRow(
+            key: const ValueKey('profile-my-activity-row'),
+            icon: Icons.dynamic_feed_outlined,
+            title: strings.yourActivities,
+            onTap: () => context.push('/profile/activity'),
+          ),
+          ProfileActionRow(
+            icon: Icons.menu_book_outlined,
+            title: strings.adoptionHelpTooltip,
+            onTap: () => context.push('/adoption-guide'),
+          ),
+          ProfileActionRow(
+            icon: Icons.rate_review_outlined,
+            title: feedbackStrings.entryTitle,
+            badge: feedbackStrings.beta,
+            onTap: () => context.push('/profile/feedback'),
+          ),
+          if (profile?.isModerator == true || currentUser?.isModerator == true)
+            ProfileActionRow(
+              icon: Icons.admin_panel_settings_outlined,
+              title: strings.moderationReports,
+              onTap: () => context.push('/moderation/reports'),
+            ),
+          ProfileActionRow(
+            key: const ValueKey('profile-donate-row'),
+            icon: Icons.volunteer_activism_outlined,
+            title: strings.donateToAuthor,
+            onTap: () => _showDonationDialog(context, strings),
+          ),
+          ProfileActionRow(
+            key: const ValueKey('profile-logout'),
+            icon: Icons.logout_outlined,
+            title: strings.logout,
+            showChevron: false,
+            onTap: authState.isBusy ? null : logout,
+          ),
+        ],
+      );
+      const side = EdgeInsets.symmetric(horizontal: AppSpacing.screen);
+      return AppContentWidth(
+        maxWidth: AppWidths.wide,
+        child: LayoutBuilder(builder: (context, constraints) {
+          final wide = constraints.maxWidth >= AppWidths.readable;
+          if (wide) {
+            return ListView(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(padding: side, child: summary),
+                        const SizedBox(height: 14),
+                        Padding(padding: side, child: buttons),
+                        const SizedBox(height: AppSpacing.xl),
+                        links,
+                        const Divider(height: 1),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xl),
+                  if (publications != null)
+                    Expanded(flex: 6, child: publications)
+                  else
+                    const Spacer(flex: 6),
+                ]),
+              ],
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.only(
+              top: AppSpacing.sm,
+              bottom: AppSpacing.xl,
+            ),
+            children: [
+              Padding(padding: side, child: summary),
+              const SizedBox(height: 14),
+              Padding(padding: side, child: buttons),
+              const SizedBox(height: 18),
+              if (publications != null) ...[
+                publications,
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              links,
+              const Divider(height: 1),
+            ],
+          );
+        }),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        titleSpacing: AppSpacing.screen,
+        // The display name is shown once, under the avatar; the bar names the
+        // screen (also the page heading for assistive technology).
+        title: Text(strings.profile, maxLines: 1),
         actions: [
-          if (MediaQuery.sizeOf(context).width < AppWidths.compact)
-            IconButton(
-              tooltip: strings.donateToAuthor,
-              onPressed: () => _showDonationDialog(context, strings),
-              icon: const Icon(Icons.volunteer_activism_outlined),
-            )
-          else
-            Tooltip(
-              message: strings.donateToAuthor,
-              child: TextButton.icon(
-                onPressed: () => _showDonationDialog(context, strings),
-                icon: const Icon(Icons.volunteer_activism_outlined),
-                label: Text(strings.donateToAuthor),
-              ),
-            ),
           IconButton(
             tooltip: strings.editProfile,
             onPressed: () => context.push('/profile/edit'),
             icon: const Icon(Icons.edit_outlined),
           ),
-          // Logout is the only account action here (Settings has its own row
-          // on the page), so it is a direct button instead of a one-item menu.
-          if (MediaQuery.sizeOf(context).width < AppWidths.compact)
-            IconButton(
-              key: const ValueKey('profile-logout'),
-              tooltip: strings.logout,
-              onPressed: authState.isBusy ? null : logout,
-              icon: const Icon(Icons.logout),
-            )
-          else
-            TextButton.icon(
-              key: const ValueKey('profile-logout'),
-              onPressed: authState.isBusy ? null : logout,
-              icon: const Icon(Icons.logout),
-              label: Text(strings.logout),
-            ),
+          IconButton(
+            tooltip: strings.settings,
+            onPressed: () => context.push('/profile/settings'),
+            icon: const Icon(Icons.settings_outlined),
+          ),
+          const SizedBox(width: AppSpacing.xs),
         ],
       ),
       body: profileAsync.when(
-        data: (profile) {
-          final summary = ProfileSummaryCard(
-            name: profile.name ?? currentUser?.name ?? strings.unnamedUser,
-            strings: strings,
-            // The profile is authoritative: after removing the photo the
-            // signed-in user's cached avatar must not show through.
-            avatarUrl: profile.avatarUrl,
-            bio: profile.bio,
-            email: profile.email,
-            phoneNumber: profile.phoneNumber,
-            telegramUsername: profile.telegramUsername,
-            observationCount: profile.observationCount,
-            likesReceived: profile.totalLikesReceived,
-            commentCount: profile.commentCount,
-            onObservationsTap: () => context.push('/profile/observations'),
-            onCommentsTap: () => context.push('/profile/comments'),
-            onAvatarTap: () => handleProfileAvatarTap(context, ref,
-                avatarUrl: profile.avatarUrl),
-            avatarBusy: ref.watch(profileAvatarBusyProvider),
-          );
-          final actions = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ProfileSectionHeading(title: strings.yourActivity),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: ProfileActionRow(
-                  key: const ValueKey('profile-my-activity-row'),
-                  icon: Icons.dynamic_feed_outlined,
-                  title: strings.yourActivities,
-                  onTap: () => context.push('/profile/activity'),
-                ),
-              ),
-              // Saved posts are other people's posts, so they get their own
-              // card instead of sitting in the list of the user's own posts.
-              const SizedBox(height: AppSpacing.md),
-              AppCard(
-                key: const ValueKey('profile-saved-posts-card'),
-                padding: EdgeInsets.zero,
-                child: ProfileActionRow(
-                  icon: Icons.bookmark_outline,
-                  title: strings.savedPosts,
-                  onTap: () => context.push('/profile/saved-posts'),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              ProfileSectionHeading(title: strings.resourcesAndAccount),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(children: [
-                  ProfileActionRow(
-                    icon: Icons.menu_book_outlined,
-                    title: strings.adoptionHelpTooltip,
-                    onTap: () => context.push('/profile/adoption-help'),
-                  ),
-                  const Divider(height: 1),
-                  ProfileActionRow(
-                    icon: Icons.settings_outlined,
-                    title: strings.settings,
-                    onTap: () => context.push('/profile/settings'),
-                  ),
-                  const Divider(height: 1),
-                  ProfileActionRow(
-                    icon: Icons.rate_review_outlined,
-                    title: feedbackStrings.entryTitle,
-                    badge: feedbackStrings.beta,
-                    onTap: () => context.push('/profile/feedback'),
-                  ),
-                ]),
-              ),
-              if (profile.isModerator || currentUser?.isModerator == true) ...[
-                const SizedBox(height: AppSpacing.xl),
-                ProfileSectionHeading(title: strings.moderationReports),
-                AppCard(
-                  padding: EdgeInsets.zero,
-                  child: ProfileActionRow(
-                    icon: Icons.admin_panel_settings_outlined,
-                    title: strings.moderationReports,
-                    onTap: () => context.push('/moderation/reports'),
-                  ),
-                ),
-              ],
-            ],
-          );
-          return AppContentWidth(
-            maxWidth: AppWidths.wide,
-            child: LayoutBuilder(builder: (context, constraints) {
-              final wide = constraints.maxWidth >= AppWidths.readable;
-              return ListView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                children: [
-                  if (wide)
-                    Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 5, child: summary),
-                          const SizedBox(width: AppSpacing.xl),
-                          Expanded(flex: 6, child: actions),
-                        ])
-                  else ...[
-                    summary,
-                    const SizedBox(height: AppSpacing.xl),
-                    actions,
-                  ],
-                ],
-              );
-            }),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
+        data: content,
+        loading: () => currentUser == null
+            ? const Center(child: CircularProgressIndicator())
+            : content(null),
         error: (error, stackTrace) => AppStatePanel(
           icon: Icons.error_outline,
           title: strings.profile,
-          message: strings.couldNotLoadProfile,
-          action: FilledButton(
-            onPressed: () => ref.invalidate(profileMeProvider),
-            child: Text(strings.retry),
+          message:
+              strings.loadFailed(error, otherwise: strings.couldNotLoadProfile),
+          // Logging out must stay possible when the profile cannot load.
+          action: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FilledButton(
+                onPressed: () => ref.invalidate(profileMeProvider),
+                child: Text(strings.retry),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextButton(
+                key: const ValueKey('profile-logout'),
+                onPressed: authState.isBusy ? null : logout,
+                child: Text(strings.logout),
+              ),
+            ],
           ),
         ),
       ),

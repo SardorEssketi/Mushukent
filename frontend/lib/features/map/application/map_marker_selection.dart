@@ -10,6 +10,8 @@ class MapMarkerSelection {
   ValueListenable<bool> listenableFor(String key) =>
       _selectedByKey.putIfAbsent(key, () => ValueNotifier(false));
 
+  bool isSelected(String key) => _selectedKey == key;
+
   void select(String key) {
     if (_selectedKey == key) return;
     final previous = _selectedKey;

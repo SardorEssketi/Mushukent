@@ -62,6 +62,14 @@ class NotificationItem(BaseModel):
     comment_id: UUID | None
     created_at: datetime
     read_at: datetime | None
+    # publication_removed only (QA P9, PLAN_BATCH3B 0.2): the moderator's category, when one
+    # was chosen. Null for every other kind.
+    removal_reason: str | None = None
+    # The target's name (topic title, pet name or cat name) when it still exists; a removal
+    # notice names the owner's own removed item (UX-02, PLAN_BATCH3B 0.2).
+    target_title: str | None = None
+    # The first 120 characters of the comment or reply, while it is not deleted (UX-02).
+    snippet: str | None = None
 
 
 class NotificationPage(BaseModel):

@@ -1,16 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/location/location_failure_dialog.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/media/image_picker_options.dart';
+import '../../../../core/media/photo_limit_notice.dart';
 import '../../../../core/media/selected_image_pipeline.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_field_counter.dart';
+import '../../../../core/widgets/app_photo_picker.dart';
+import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../add_observation/presentation/screens/add_observation_location_screen.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../profile/presentation/screens/user_activity_screen.dart';
@@ -93,6 +102,8 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
           )
           .toList(growable: false);
       if (mounted) {
+        showDroppedPhotosNotice(context,
+            picked: images.length, room: 5, max: 5);
         setState(() => _replacementPhotos = uploads);
       }
     } catch (error) {
@@ -129,17 +140,30 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
     if (confirmed != true || !mounted) {
       return;
     }
-    final location = await LocationService().resolveCurrentLocation();
+    final result = await LocationService().locate();
     if (!mounted) {
       return;
     }
+    final location = result.point;
     if (location == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.couldNotResolveYourLocation)),
+      await explainLocationFailure(
+        context,
+        strings: strings,
+        failure: result.failure!,
       );
       return;
     }
     setState(() => _location = location);
+  }
+
+  Future<void> _chooseOnMap() async {
+    final picked = await pickLocationOnMap(
+      context,
+      initial: _location,
+      needsHelp: _kind == 'needs_help',
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _location = picked);
   }
 
   Future<void> _save(AppStrings strings) async {
@@ -175,7 +199,13 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
       ref.invalidate(userPostsProvider);
       if (mounted) {
         final messenger = ScaffoldMessenger.of(context);
-        context.pop(true);
+        // Opened by address there is no page to return to: show the
+        // publication instead.
+        if (context.canPop()) {
+          context.pop(true);
+        } else {
+          context.go('/posts/${widget.postId}');
+        }
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(strings.changesSaved)));
@@ -204,7 +234,11 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
     final strings = ref.watch(appStringsProvider);
     final postAsync = ref.watch(postDetailProvider(widget.postId));
     return Scaffold(
-      appBar: AppBar(title: Text(strings.editObservation)),
+      appBar: AppBar(
+        // Opened by its address, Back leads to the post.
+        leading: AppBackButton(fallbackLocation: '/posts/${widget.postId}'),
+        title: Text(strings.editObservation),
+      ),
       body: postAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => AppStatePanel(
@@ -218,16 +252,48 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
         ),
         data: (post) {
           _initialize(post);
-          final photoCount =
-              _replacementPhotos?.length ?? post.photoUrls.length;
+          final replacement = _replacementPhotos;
           return AppContentWidth(
             maxWidth: AppWidths.readable,
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
+                FormSection(
+                  title: strings.photos,
+                  children: [
+                    // The tile replaces the whole set, so it stays at five photos too.
+                    AppPhotoPicker(
+                      thumbnails: [
+                        if (replacement != null)
+                          for (final photo in replacement)
+                            Image.memory(photo.bytes, fit: BoxFit.cover)
+                        else
+                          for (final url in post.photoUrls)
+                            AppRemoteImage(
+                              url,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Center(
+                                child: Icon(Icons.broken_image_outlined),
+                              ),
+                            ),
+                      ],
+                      limit: 5,
+                      addLabel: strings.replacePhotos,
+                      addCaption: strings.replacePhotosShort,
+                      addIcon: Icons.photo_library_outlined,
+                      addTileKey: const ValueKey('post-edit-replace-photos'),
+                      keepAddTileWhenFull: true,
+                      onPickGallery: () => unawaited(_replacePhotos(strings)),
+                      enabled: !_saving,
+                      busy: _pickingPhotos,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
                 TextField(
                   controller: _descriptionController,
                   maxLength: 2000,
+                  buildCounter: appFieldCounter,
                   maxLines: 4,
                   decoration: InputDecoration(
                     labelText: _kind == 'needs_help'
@@ -269,31 +335,25 @@ class _PostEditScreenState extends ConsumerState<PostEditScreen> {
                 const Divider(),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.photo_library_outlined),
-                  title: Text(strings.replacePhotos),
-                  subtitle: Text('$photoCount ${strings.photo.toLowerCase()}'),
-                  trailing: _pickingPhotos
-                      ? const SizedBox.square(
-                          dimension: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.chevron_right),
-                  onTap: _saving || _pickingPhotos
-                      ? null
-                      : () => _replacePhotos(strings),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.my_location_outlined),
                   title: Text(strings.updateLocationFromDevice),
                   subtitle: Text(_location == null
                       ? (_kind == 'needs_help'
                           ? strings.needsHelpLocationHelp
                           : strings.optionalCatPostLocationHelp)
-                      : '${_location!.latitude.toStringAsFixed(5)}, ${_location!.longitude.toStringAsFixed(5)}'),
+                      : strings.placeName(
+                          _location!.latitude, _location!.longitude)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _saving ? null : () => _useCurrentLocation(strings),
+                ),
+                // UX-12: the point can be moved on the map, like in the new-post form.
+                ListTile(
+                  key: const ValueKey('post-edit-choose-on-map'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.map_outlined),
+                  title: Text(strings.chooseOnMap),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _saving ? null : _chooseOnMap,
                 ),
                 if (_location != null && _kind != 'needs_help')
                   TextButton.icon(

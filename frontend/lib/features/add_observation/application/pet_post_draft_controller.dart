@@ -131,36 +131,40 @@ class PetPostDraftController extends StateNotifier<PetPostDraftState> {
   }
 
   /// Publishes the draft with its publicationId (the idempotency key). Errors
-  /// land in [PetPostDraftState.errorMessage]; the caller only learns success.
-  Future<bool> submit({
+  /// land in [PetPostDraftState.errorMessage]; the caller gets the new publication's id, or null
+  /// when nothing was published.
+  Future<String?> submit({
     required AppStrings strings,
   }) async {
-    if (state.submitting || state.completedUnavailable) return false;
+    if (state.submitting || state.completedUnavailable) return null;
     final attemptId = state.publicationId;
     state = state.copyWith(submitting: true, errorMessage: null);
     try {
+      final String id;
       switch (type) {
         case PetPostType.lostPet:
-          await _api.createLostPet(
+          id = (await _api.createLostPet(
             publicationId: attemptId,
             photos: state.photos,
             petName: state.petName,
             lastSeenLocation: state.location!,
             additionalInfo: state.additionalInfo,
-          );
+          ))
+              .id;
         case PetPostType.adoption:
-          await _api.createAdoptionPost(
+          id = (await _api.createAdoptionPost(
             publicationId: attemptId,
             photos: state.photos,
             petName: state.petName,
             additionalInfo: state.additionalInfo,
-          );
+          ))
+              .id;
       }
-      if (state.publicationId != attemptId) return false;
+      if (state.publicationId != attemptId) return null;
       state = state.copyWith(submitting: false, outcomeUnknown: false);
-      return true;
+      return id;
     } on MushukistanApiException catch (error) {
-      if (state.publicationId != attemptId) return false;
+      if (state.publicationId != attemptId) return null;
       _failed(error);
       state = state.copyWith(
         submitting: false,
@@ -171,13 +175,13 @@ class PetPostDraftController extends StateNotifier<PetPostDraftState> {
         completedUnavailable: publicationCompletedUnavailable(error),
         errorMessage: publicationErrorMessage(strings, error),
       );
-      return false;
+      return null;
     } catch (error) {
-      if (state.publicationId != attemptId) return false;
+      if (state.publicationId != attemptId) return null;
       _failed(error);
       state = state.copyWith(
           submitting: false, errorMessage: strings.couldNotSaveChanges);
-      return false;
+      return null;
     }
   }
 

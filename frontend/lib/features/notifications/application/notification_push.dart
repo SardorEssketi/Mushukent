@@ -18,6 +18,7 @@ import '../presentation/nearby_alert_privacy.dart';
 import '../presentation/notification_strings.dart';
 import 'nearby_alerts.dart';
 import 'notification_target_refresh.dart';
+import '../../../core/navigation/app_dialog_queue.dart';
 
 class AndroidPushConfiguration {
   static const enabled = bool.fromEnvironment('ENABLE_ANDROID_PUSH');
@@ -146,6 +147,7 @@ Future<bool> askForNotificationsOnce(BuildContext context, WidgetRef ref,
     if (user == null) return false;
     final consent = ref.read(nearbyConsentStoreProvider);
     final copy = ref.read(notificationStringsProvider);
+    final dialogs = ref.read(appDialogQueueProvider);
     // context.mounted first: ref must not be read after the widget is gone.
     bool stillCurrent() =>
         context.mounted && ref.read(currentUserProvider)?.id == user;
@@ -154,7 +156,10 @@ Future<bool> askForNotificationsOnce(BuildContext context, WidgetRef ref,
         ref.read(nearbyAlertsAndroidProvider) &&
         await consent.read(user) == null) {
       if (!context.mounted || !stillCurrent()) return false;
-      final granted = await discloseNearbyAlerts(context, copy) ?? false;
+      final granted = await dialogs.run(() async => context.mounted
+              ? await discloseNearbyAlerts(context, copy)
+              : null) ??
+          false;
       if (!stillCurrent()) return false;
       await ref.read(nearbyAlertsProvider).setConsent(user, granted);
     }
@@ -172,7 +177,9 @@ Future<bool> askForNotificationsOnce(BuildContext context, WidgetRef ref,
     final where = {'context': promptContext.analyticsKey};
     analytics.track('push_permission_prompted', where);
     final reasonKey = promptContext.reasonKey();
-    final allowed = await showDialog<bool>(
+    final allowed = await dialogs.run<bool?>(() async {
+      if (!context.mounted) return null;
+      return showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
               content: reasonKey == null
@@ -195,6 +202,7 @@ Future<bool> askForNotificationsOnce(BuildContext context, WidgetRef ref,
                     child: Text(copy.get('allow'))),
               ],
             ));
+    });
     var granted = false;
     if (allowed == true && stillCurrent()) {
       // The grant notifier is app-wide; read it before the system dialog so a
@@ -371,8 +379,10 @@ class _NotificationLifecycleState extends ConsumerState<NotificationLifecycle>
     if (!mounted) return;
     final navigator = widget.router.routerDelegate.navigatorKey.currentContext;
     if (navigator == null || !navigator.mounted) return;
+    // A published lost-pet listing is also when nearby alerts are offered (QA P6).
     await askForNotificationsOnce(navigator, ref,
-        includeNearby: false, promptContext: promptContext);
+        includeNearby: promptContext == PushPromptContext.lostPet,
+        promptContext: promptContext);
   }
 
   void _handlePush(RemoteMessage message) {
@@ -417,8 +427,16 @@ class _NotificationLifecycleState extends ConsumerState<NotificationLifecycle>
       return;
     }
     if (message.data['kind'] == 'publication_removed') {
-      // The publication was removed; show the notice instead of a dead link.
-      openNotificationDestination(widget.router, '/notifications');
+      // The publication was removed: open the inbox with its notice (reason, rules, QA P9)
+      // instead of a dead link.
+      final id = message.data['notification_id'];
+      openNotificationDestination(
+        widget.router,
+        id == null
+            ? '/notifications'
+            : Uri(path: '/notifications', queryParameters: {'open': id})
+                .toString(),
+      );
       return;
     }
     final kind = message.data['target_kind'];

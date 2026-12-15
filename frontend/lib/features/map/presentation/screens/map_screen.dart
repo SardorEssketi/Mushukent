@@ -10,13 +10,14 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/lifecycle/app_resume.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/location/location_failure_dialog.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/validation/phone_numbers.dart';
+import '../../../../core/widgets/app_components.dart' show PhotoPin;
 import '../../../../core/widgets/marker_detail_actions.dart';
 import '../../../../core/widgets/osm_attribution.dart';
-import '../../../feed/presentation/widgets/feed_card_parts.dart';
 import '../../../posts/application/post_view_recorder.dart';
 import '../../application/map_marker_selection.dart';
 import '../../application/map_places_cache.dart';
@@ -27,6 +28,7 @@ import '../widgets/map_clustered_marker_layer.dart';
 import '../widgets/map_floating_controls.dart';
 import '../widgets/map_marker_visual.dart';
 import '../widgets/map_post_preview.dart';
+import '../widgets/map_sheet_height_reporter.dart';
 import '../widgets/place_category_display.dart';
 
 /// This stays null until the user explicitly asks to use device location.
@@ -34,7 +36,7 @@ import '../widgets/place_category_display.dart';
 final _mapSearchLocationProvider = StateProvider<GeoPoint?>((ref) => null);
 
 enum _MapLayer {
-  observations(Icons.pets, null),
+  observations(Icons.pets_outlined, null),
   needsHelp(Icons.warning_amber_outlined, null),
   lostPets(Icons.search_outlined, null),
   vets(Icons.local_hospital_outlined, 'veterinary'),
@@ -59,6 +61,21 @@ final _mapLayersProvider = StateProvider<Set<_MapLayer>>(
     _MapLayer.shelters,
   },
 );
+
+/// Height of the row of layer pills at the top of the map (their tap target).
+const _layerPillsHeight = 48.0;
+
+/// Width of the fade at the end of the row of layer pills.
+const _layerPillsFade = 24.0;
+
+/// How far the top scrim fades out below the layer pills.
+const _topScrimFade = 20.0;
+
+/// Half of the selected place dot.
+const _selectedPlaceDotRadius = 14.0;
+
+/// Height of a bottom sheet's drag handle (Material 3).
+const _sheetDragHandleHeight = 48.0;
 
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({
@@ -280,7 +297,19 @@ class _MapScreenState extends ConsumerState<MapScreen>
     }
   }
 
-  void _centerOnLocation(LatLng targetCenter, double targetZoom) {
+  void _centerOnLocation(
+    LatLng targetCenter,
+    double targetZoom, {
+    double targetRotation = 0,
+    Duration duration = const Duration(milliseconds: 500),
+  }) {
+    if (duration == Duration.zero) {
+      // Reduced motion: the map jumps.
+      _centerAnimationController?.dispose();
+      _centerAnimationController = null;
+      _mapController.moveAndRotate(targetCenter, targetZoom, targetRotation);
+      return;
+    }
     final camera = _mapController.camera;
     final latTween = Tween<double>(
       begin: camera.center.latitude,
@@ -295,11 +324,12 @@ class _MapScreenState extends ConsumerState<MapScreen>
       end: targetZoom,
     );
     final rotationStart = camera.rotation;
-    final rotationDelta = _shortestRotationDelta(rotationStart, 0);
+    final rotationDelta =
+        _shortestRotationDelta(rotationStart, targetRotation);
 
     _centerAnimationController?.dispose();
     final controller = AnimationController(
-      duration: const Duration(milliseconds: 500),
+      duration: duration,
       vsync: this,
     );
     _centerAnimationController = controller;
@@ -326,7 +356,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
       }
       if (status == AnimationStatus.completed && mounted) {
         // Normalize shortest-path rotations such as 350° -> 360° to 0°.
-        _mapController.moveAndRotate(targetCenter, targetZoom, 0);
+        _mapController.moveAndRotate(targetCenter, targetZoom, targetRotation);
       }
       if (identical(_centerAnimationController, controller)) {
         _centerAnimationController = null;
@@ -370,7 +400,8 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 maxHeight: MediaQuery.sizeOf(context).height * 0.8,
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screen, 0, AppSpacing.screen, AppSpacing.xl),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,8 +441,8 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             avatar: Icon(layer.icon,
                                 size: 18,
                                 color: selected.contains(layer)
-                                    ? colors.onSecondaryContainer
-                                    : colors.onSurfaceVariant),
+                                    ? colors.onPrimary
+                                    : colors.onSurface),
                             label: Text(_layerLabel(layer, strings)),
                             selected: selected.contains(layer),
                             onSelected: (value) {
@@ -431,7 +462,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                           Navigator.of(sheetContext).pop();
                           unawaited(_refreshMap());
                         },
-                        icon: const Icon(Icons.refresh, size: 20),
+                        icon: const Icon(Icons.refresh_rounded, size: 20),
                         label: Text(strings.refresh),
                       ),
                     ),
@@ -477,16 +508,21 @@ class _MapScreenState extends ConsumerState<MapScreen>
       return;
     }
     setState(() => _requestingLocation = true);
-    final location = await LocationService().resolveCurrentLocation();
+    final service = ref.read(locationServiceProvider);
+    final result = await service.locate();
     if (!mounted) {
       return;
     }
     setState(() => _requestingLocation = false);
+    final location = result.point;
     if (location == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(ref.read(appStringsProvider).couldNotResolveLocation),
-        ),
+      // QA P5: "could not determine" read like a GPS fault after a refused permission, and a
+      // second refusal did nothing at all.
+      await explainLocationFailure(
+        context,
+        strings: ref.read(appStringsProvider),
+        failure: result.failure!,
+        service: service,
       );
       return;
     }
@@ -548,13 +584,68 @@ class _MapScreenState extends ConsumerState<MapScreen>
     _centerOnLocation(point, math.min(camera.zoom + 2, 16));
   }
 
-  void _selectMarker(String key, Future<void> Function() openSheet) {
+  /// Selects the marker at [point] and opens its preview. [openSheet] reports the preview's
+  /// height, and the map then moves so that the marker is not under it.
+  void _selectMarker(
+    String key,
+    LatLng point,
+    Future<void> Function(ValueChanged<double> onSheetHeight) openSheet, {
+    bool place = false,
+  }) {
     _markerSelection.select(key);
-    unawaited(openSheet().whenComplete(() {
+    unawaited(openSheet(
+      (height) => _revealMarker(key, point, height, place: place),
+    ).whenComplete(() {
       if (mounted) {
         _markerSelection.clearIfSelected(key);
       }
     }));
+  }
+
+  /// Moves the map just enough for the selected marker at [point] to stand in the free part
+  /// of the map: under the layer pills and above its preview, which is [sheetHeight] tall.
+  /// A marker that is already there does not move.
+  void _revealMarker(
+    String key,
+    LatLng point,
+    double sheetHeight, {
+    required bool place,
+  }) {
+    if (!mounted || !_mapReady || !_markerSelection.isSelected(key)) return;
+    final camera = _mapController.camera;
+    final size = camera.nonRotatedSize;
+    const gap = AppSpacing.md;
+    // How far the selected graphic reaches from its point: a photo pin stands on the point
+    // with its stem, a place is a dot around it.
+    final above = place
+        ? _selectedPlaceDotRadius
+        : PhotoPin.selectedSize + PhotoPin.stemHeight;
+    final below = place ? _selectedPlaceDotRadius : 0.0;
+    final side = math.min(PhotoPin.selectedSize / 2 + gap, size.width / 2);
+    final top = MediaQuery.paddingOf(context).top +
+        AppSpacing.md +
+        _layerPillsHeight +
+        gap +
+        above;
+    final bottom = size.height - sheetHeight - gap - below;
+    final current = camera.latLngToScreenOffset(point);
+    final target = Offset(
+      current.dx.clamp(side, size.width - side),
+      // Too little room for both (a short window): rather over the preview's
+      // edge than under the preview.
+      bottom >= top
+          ? current.dy.clamp(top, bottom)
+          : math.max(bottom, top - _layerPillsHeight - gap),
+    );
+    final shift = target - current;
+    if (shift.distance < 1) return;
+    _centerOnLocation(
+      // The point that has to come to the middle for the marker to move by [shift].
+      camera.screenOffsetToLatLng(size.center(Offset.zero) - shift),
+      camera.zoom,
+      targetRotation: camera.rotation,
+      duration: AppMotion.of(context, const Duration(milliseconds: 300)),
+    );
   }
 
   List<MapMarkerGroup> _placeGroups(
@@ -584,11 +675,14 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 selected: selected,
                 onTap: () => _selectMarker(
                     key,
-                    () => _showPlaceSheet(
+                    LatLng(place.location.latitude, place.location.longitude),
+                    place: true,
+                    (onSheetHeight) => _showPlaceSheet(
                           context,
                           place,
                           strings,
                           ref.read(mushukistanApiProvider),
+                          onSheetHeight: onSheetHeight,
                         )),
               ),
             ),
@@ -676,7 +770,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
           child: IgnorePointer(
             child: _FocusRingMarker(
               key: const ValueKey('focus-lost-pet-marker'),
-              color: Theme.of(context).colorScheme.error,
+              color: AppColors.of(context).lost.solid,
             ),
           ),
         ),
@@ -688,7 +782,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
           child: IgnorePointer(
             child: _FocusRingMarker(
               key: const ValueKey('focus-needs-help-marker'),
-              color: Theme.of(context).colorScheme.tertiary,
+              color: AppColors.of(context).help.solid,
             ),
           ),
         ),
@@ -717,13 +811,16 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 : MapMarkerVisualKind.observations,
             label: needsHelp ? strings.needsHelp : strings.cats,
             selected: selected,
+            photoUrl: cat.previewThumbUrl ?? cat.coverPhotoUrl,
             onTap: () => _selectMarker(
                 key,
-                () => _showCatSheet(
+                LatLng(location.latitude, location.longitude),
+                (onSheetHeight) => _showCatSheet(
                       context,
                       cat,
                       strings,
                       ref.read(mushukistanApiProvider),
+                      onSheetHeight: onSheetHeight,
                       onOpenPost: (postId) => postId == null
                           ? unawaited(_openLatestCatPost(cat))
                           : context.push('/posts/$postId'),
@@ -750,6 +847,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 lastSeenLocation: override.lastSeenLocation!,
                 createdAt: lostPet.createdAt,
                 isResolved: override.isResolved,
+                thumbUrl: override.thumbUrl ?? lostPet.thumbUrl,
               );
         if (visiblePet.isResolved) continue;
         lostPetSpecs.add(
@@ -766,13 +864,19 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 kind: MapMarkerVisualKind.lostPets,
                 label: strings.lostPets,
                 selected: selected,
+                photoUrl: visiblePet.thumbUrl,
                 onTap: () => _selectMarker(
                     'pet:${visiblePet.id}',
-                    () => _showLostPetSheet(
+                    LatLng(
+                      visiblePet.lastSeenLocation.latitude,
+                      visiblePet.lastSeenLocation.longitude,
+                    ),
+                    (onSheetHeight) => _showLostPetSheet(
                           context,
                           visiblePet,
                           strings,
                           ref.read(mushukistanApiProvider),
+                          onSheetHeight: onSheetHeight,
                         )),
               ),
             ),
@@ -858,25 +962,107 @@ class _MapScreenState extends ConsumerState<MapScreen>
               const OsmAttribution(),
             ],
           ),
+          // QA P18: the status bar text sat on the map with no background.
+          // The same scrim runs on under the layer pills and fades out below
+          // them, so a pin that slides under the pills reads as under a bar,
+          // not as one of the pills.
           Positioned(
-            left: 12,
-            right: 12,
-            top: 8,
+            key: const ValueKey('map-status-bar-scrim'),
+            top: 0,
+            left: 0,
+            right: 0,
+            height: _topScrimHeight(context),
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: _topScrimGradient(context),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: AppSpacing.screen,
+            top: AppSpacing.md,
             child: SafeArea(
               bottom: false,
-              child: Align(
-                alignment: Alignment.topRight,
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: _refreshingMap,
-                  builder: (context, refreshing, _) => MapLayersControl(
-                    key: const ValueKey('map-layers-button'),
-                    label: strings.filters,
-                    selectedCount: selectedLayers.length,
-                    totalCount: _MapLayer.values.length,
-                    loading: refreshing,
-                    onPressed: () => _openLayerFilterSheet(strings),
+              child: Row(
+                children: [
+                  Expanded(
+                    // The row fades out before the round button, so a pill cut by the
+                    // edge reads as "scroll for more"; the last pill scrolls clear of
+                    // the fade. Taps are not affected.
+                    child: ShaderMask(
+                      key: const ValueKey('map-layer-pills-fade'),
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (rect) => LinearGradient(
+                        colors: const [
+                          Colors.black,
+                          Colors.black,
+                          Colors.transparent
+                        ],
+                        stops: [
+                          0,
+                          (1 - _layerPillsFade / rect.width).clamp(0.0, 1.0),
+                          1,
+                        ],
+                      ).createShader(rect),
+                      child: SingleChildScrollView(
+                      key: const ValueKey('map-layer-pills'),
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.only(
+                        left: AppSpacing.screen,
+                        right: _layerPillsFade,
+                      ),
+                      child: Row(
+                        children: [
+                          for (final layer in _MapLayer.values.take(3)) ...[
+                            MapLayerPill(
+                              key: ValueKey('map-layer-pill:${layer.name}'),
+                              label: _layerLabel(layer, strings),
+                              selected: selectedLayers.contains(layer),
+                              dotColor: _layerDotColor(layer, context),
+                              onChanged: (value) => _setLayers(value
+                                  ? {...selectedLayers, layer}
+                                  : selectedLayers.difference({layer})),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          // One switch for every kind of place; the filter
+                          // sheet still switches them one by one.
+                          MapLayerPill(
+                            key: const ValueKey('map-layer-pill:places'),
+                            label: strings.mapPlaces,
+                            selected: selectedLayers
+                                .any((layer) => layer.placeCategory != null),
+                            dotColor: AppColors.of(context).placeDot,
+                            onChanged: (value) {
+                              final places = _MapLayer.values
+                                  .where((layer) => layer.placeCategory != null)
+                                  .toSet();
+                              _setLayers(value
+                                  ? selectedLayers.union(places)
+                                  : selectedLayers.difference(places));
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: AppSpacing.sm),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _refreshingMap,
+                    builder: (context, refreshing, _) => MapLayersControl(
+                      key: const ValueKey('map-layers-button'),
+                      label: strings.filters,
+                      selectedCount: selectedLayers.length,
+                      totalCount: _MapLayer.values.length,
+                      loading: refreshing,
+                      onPressed: () => _openLayerFilterSheet(strings),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -885,9 +1071,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
             builder: (context, error, _) => error == null
                 ? const SizedBox.shrink()
                 : Positioned(
-                    left: 12,
-                    right: 12,
-                    top: 74,
+                    left: AppSpacing.screen,
+                    right: AppSpacing.screen,
+                    top: 68,
                     child: SafeArea(
                       bottom: false,
                       child: Center(
@@ -896,7 +1082,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                               const BoxConstraints(maxWidth: AppWidths.compact),
                           child: _MapLoadError(
                             error: error,
-                            message: strings.couldNotLoadSection,
+                            message: strings.loadFailed(error),
                             retryLabel: strings.retry,
                             busyLabel: strings.busyRetryingIn,
                             onRetry: _refreshMap,
@@ -907,7 +1093,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                   ),
           ),
           Positioned(
-            right: 12,
+            right: AppSpacing.screen,
             bottom: 24,
             child: SafeArea(
               top: false,
@@ -921,6 +1107,35 @@ class _MapScreenState extends ConsumerState<MapScreen>
           ),
         ],
       ),
+    );
+  }
+
+  /// The status bar, the layer pills and a fade below them.
+  static double _topScrimHeight(BuildContext context) =>
+      MediaQuery.paddingOf(context).top +
+      AppSpacing.md +
+      _layerPillsHeight +
+      _topScrimFade;
+
+  static LinearGradient _topScrimGradient(BuildContext context) {
+    final surface = Theme.of(context).colorScheme.surface;
+    final height = _topScrimHeight(context);
+    final statusBar = MediaQuery.paddingOf(context).top;
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        surface.withValues(alpha: 0.85),
+        surface.withValues(alpha: 0.85),
+        surface.withValues(alpha: 0.6),
+        surface.withValues(alpha: 0),
+      ],
+      stops: [
+        0,
+        statusBar / height,
+        (statusBar + AppSpacing.md + _layerPillsHeight / 2) / height,
+        1,
+      ],
     );
   }
 
@@ -991,6 +1206,7 @@ Future<void> _showCatSheet(
   AppStrings strings,
   MushukistanApi api, {
   required void Function(String? postId) onOpenPost,
+  required ValueChanged<double> onSheetHeight,
 }) {
   final markerKind = mapMarkerKindForPostKind(cat.latestPostKind);
   final needsHelp = markerKind == MapMarkerKind.needsHelp;
@@ -1009,11 +1225,14 @@ Future<void> _showCatSheet(
       );
   return showModalBottomSheet<void>(
     context: context,
-    showDragHandle: true,
+    // A card floating over the map, which stays in view behind it.
+    showDragHandle: false,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.transparent,
+    elevation: 0,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: AppWidths.compact),
     builder: (sheetContext) {
-      final colors = Theme.of(sheetContext).colorScheme;
       final dates = MaterialLocalizations.of(sheetContext);
       return FutureBuilder<PostSummary?>(
         future: latestPost,
@@ -1021,6 +1240,7 @@ Future<void> _showCatSheet(
           final post = snapshot.data;
           final seenAt = cat.lastSeenAt ?? post?.createdAt;
           return _MarkerPostSheet(
+            onHeight: onSheetHeight,
             child: MapPostPreview(
               data: MapPostPreviewData(
                 title: named
@@ -1029,19 +1249,18 @@ Future<void> _showCatSheet(
                         ? strings.needsHelp
                         : strings.catObservation,
                 // Without a name the title already says what kind of post it is.
-                badge: named && needsHelp
-                    ? FeedKindBadge(
-                        kind: FeedKind.needsHelp,
-                        label: strings.needsHelp,
-                      )
-                    : null,
+                statusLabel: named && needsHelp ? strings.needsHelp : null,
+                status: needsHelp ? AppStatus.help : null,
                 dateLine: seenAt == null
                     ? null
                     : '${strings.lastSeen}: '
                         '${dates.formatShortDate(seenAt.toLocal())}',
                 // The post's own photo once it is known; the cat's cover
                 // photo until then, or if the post cannot be loaded.
-                photoUrl: post?.thumbUrl ?? post?.photoUrl ?? cat.coverPhotoUrl,
+                photoUrl: post?.thumbUrl ??
+                    post?.photoUrl ??
+                    cat.previewThumbUrl ??
+                    cat.coverPhotoUrl,
                 description: post?.description,
                 authorName: post?.author?.name,
                 likeCount: post?.likeCount,
@@ -1055,12 +1274,6 @@ Future<void> _showCatSheet(
                       ),
               ),
               fallbackIcon: mapMarkerIconForKind(markerKind),
-              accent: needsHelp
-                  ? colors.tertiaryContainer
-                  : colors.secondaryContainer,
-              onAccent: needsHelp
-                  ? colors.onTertiaryContainer
-                  : colors.onSecondaryContainer,
               openLabel: strings.openPost,
               likesLabel: strings.likes,
               commentsLabel: strings.comments,
@@ -1097,21 +1310,28 @@ class _LiveViews extends ConsumerWidget {
 
 /// Padding and growth animation shared by the marker post cards.
 class _MarkerPostSheet extends StatelessWidget {
-  const _MarkerPostSheet({required this.child});
+  const _MarkerPostSheet({required this.child, required this.onHeight});
 
   final Widget child;
 
+  /// The height the card takes from the bottom of the map, margins included.
+  final ValueChanged<double> onHeight;
+
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        // The card grows a little when the post's text and counts arrive.
-        child: AnimatedSize(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          alignment: Alignment.topCenter,
-          child: child,
+    return MapSheetHeightReporter(
+      onHeight: onHeight,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          // Room for the card's shadow inside the scroll view's clip.
+          padding: const EdgeInsets.all(AppSpacing.md),
+          // The card grows a little when the post's text and counts arrive.
+          child: AnimatedSize(
+            duration: AppMotion.of(context, const Duration(milliseconds: 180)),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: child,
+          ),
         ),
       ),
     );
@@ -1122,8 +1342,9 @@ Future<void> _showPlaceSheet(
   BuildContext context,
   PlaceSummary place,
   AppStrings strings,
-  MushukistanApi api,
-) {
+  MushukistanApi api, {
+  required ValueChanged<double> onSheetHeight,
+}) {
   final markerPlace = place;
   return showModalBottomSheet<void>(
     context: context,
@@ -1131,7 +1352,10 @@ Future<void> _showPlaceSheet(
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: AppWidths.compact),
     builder: (sheetContext) {
-      return FutureBuilder<PlaceSummary>(
+      return MapSheetHeightReporter(
+        // The sheet's drag handle sits above this content.
+        onHeight: (height) => onSheetHeight(height + _sheetDragHandleHeight),
+        child: FutureBuilder<PlaceSummary>(
         future: api.getPlace(markerPlace.id),
         initialData: markerPlace,
         builder: (sheetContext, snapshot) {
@@ -1148,7 +1372,8 @@ Future<void> _showPlaceSheet(
                 maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.8,
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screen, 0, AppSpacing.screen, AppSpacing.xl),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1272,7 +1497,9 @@ Future<void> _showPlaceSheet(
                             const SizedBox(height: 12),
                             Text(
                               place.description!,
-                              style: theme.textTheme.bodyMedium,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: AppColors.of(sheetContext).bodyText,
+                              ),
                             ),
                           ],
                         ],
@@ -1291,6 +1518,7 @@ Future<void> _showPlaceSheet(
             ),
           );
         },
+        ),
       );
     },
   );
@@ -1302,31 +1530,34 @@ Future<void> _showLostPetSheet(
   BuildContext context,
   LostPetMapData lostPet,
   AppStrings strings,
-  MushukistanApi api,
-) {
+  MushukistanApi api, {
+  required ValueChanged<double> onSheetHeight,
+}) {
   final details = api
       .getLostPet(lostPet.id)
       .then<LostPetData?>((post) => post, onError: (Object _) => null);
   return showModalBottomSheet<void>(
     context: context,
-    showDragHandle: true,
+    // A card floating over the map, which stays in view behind it.
+    showDragHandle: false,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.transparent,
+    elevation: 0,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: AppWidths.compact),
     builder: (sheetContext) {
-      final colors = Theme.of(sheetContext).colorScheme;
       final dates = MaterialLocalizations.of(sheetContext);
       return FutureBuilder<LostPetData?>(
         future: details,
         builder: (sheetContext, snapshot) {
           final post = snapshot.data;
           return _MarkerPostSheet(
+            onHeight: onSheetHeight,
             child: MapPostPreview(
               data: MapPostPreviewData(
                 title: post?.petName ?? lostPet.petName,
-                badge: FeedKindBadge(
-                  kind: FeedKind.lostPet,
-                  label: strings.lostPet,
-                ),
+                statusLabel: strings.lostPet,
+                status: AppStatus.lost,
                 dateLine: '${strings.mapPostedOn} '
                     '${dates.formatShortDate(lostPet.createdAt.toLocal())}',
                 photoUrl: post?.thumbUrl ?? post?.photoUrl,
@@ -1341,9 +1572,7 @@ Future<void> _showLostPetSheet(
                         loaded: post.viewCount,
                       ),
               ),
-              fallbackIcon: Icons.search,
-              accent: colors.errorContainer,
-              onAccent: colors.onErrorContainer,
+              fallbackIcon: Icons.search_rounded,
               openLabel: strings.openPost,
               likesLabel: strings.likes,
               commentsLabel: strings.comments,
@@ -1445,6 +1674,17 @@ String _layerLabel(_MapLayer layer, AppStrings strings) {
   };
 }
 
+/// The status dot of a layer switch; ordinary cats have none.
+Color? _layerDotColor(_MapLayer layer, BuildContext context) {
+  final colors = AppColors.of(context);
+  return switch (layer) {
+    _MapLayer.needsHelp => colors.help.solid,
+    _MapLayer.lostPets => colors.lost.solid,
+    _MapLayer.observations => null,
+    _ => colors.placeDot,
+  };
+}
+
 String _placeCategoryLabel(String category, AppStrings strings) {
   return mapPlaceCategoryLabel(category, strings);
 }
@@ -1460,7 +1700,7 @@ class _PlaceBadge extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return CircleAvatar(
       backgroundColor: colors.surfaceContainer,
-      child: Icon(mapVisualIcon(kind), color: mapVisualAccent(kind, colors)),
+      child: Icon(mapVisualIcon(kind), color: colors.onSurface),
     );
   }
 }
@@ -1475,15 +1715,15 @@ class _PlaceCategoryChip extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(8),
+        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadii.badge),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         child: Text(
           label,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: colorScheme.onSecondaryContainer,
+                color: colorScheme.onSurface,
               ),
         ),
       ),
@@ -1504,14 +1744,15 @@ class _PlaceDetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(icon, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text)),
+          Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
         ],
       ),
     );
@@ -1520,7 +1761,7 @@ class _PlaceDetailRow extends StatelessWidget {
     }
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadii.photo),
       child: row,
     );
   }
@@ -1543,28 +1784,39 @@ class _MapLoadError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      elevation: 2,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 12, right: 8),
-        child: Row(
-          children: [
-            const Icon(Icons.error_outline, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child:
-                  Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
-            ),
-            // Busy (429/503): counts down and retries by itself (load audit FIX-7).
-            BusyRetryAction(
-              error: error,
-              onRetry: onRetry,
-              retryLabel: retryLabel,
-              busyLabel: busyLabel,
-            ),
-          ],
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        boxShadow: AppColors.of(context).floatingShadow,
+      ),
+      child: Material(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        child: Padding(
+          padding:
+              const EdgeInsets.only(left: AppSpacing.md, right: AppSpacing.sm),
+          child: Row(
+            children: [
+              Icon(Icons.error_outline_rounded,
+                  size: 20, color: theme.colorScheme.error),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(message,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.onSurface)),
+              ),
+              // Busy (429/503): counts down and retries by itself (load audit FIX-7).
+              BusyRetryAction(
+                error: error,
+                onRetry: onRetry,
+                retryLabel: retryLabel,
+                busyLabel: busyLabel,
+              ),
+            ],
+          ),
         ),
       ),
     );

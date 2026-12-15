@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
+import 'package:mushukistan_frontend/core/theme/app_theme.dart';
+import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
+import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/leaderboards/presentation/screens/leaderboard_screen.dart';
 
 void main() {
@@ -50,14 +53,61 @@ void main() {
     expect(find.text('Profile user-4'), findsOneWidget);
   });
 
-  testWidgets('title is a trophy banner and fits a narrow phone', (
+  testWidgets('title is a plain heading and fits a narrow phone', (
     tester,
   ) async {
     await _setWidth(tester, 320);
     await _pumpLeaderboard(tester, entries: _entries);
 
     expect(find.text('Leaderboard'), findsOneWidget);
-    expect(find.byIcon(Icons.emoji_events_rounded), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('period chips switch the period', (tester) async {
+    await _setWidth(tester, 390);
+    final container = await _pumpLeaderboard(tester, entries: _entries);
+
+    expect(container.read(leaderboardPeriodProvider), 'month');
+    await tester.tap(find.byKey(const ValueKey('leaderboard-period-week')));
+    await tester.pumpAndSettle();
+    expect(container.read(leaderboardPeriodProvider), 'week');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the signed-in user row is marked with a word', (tester) async {
+    await _setWidth(tester, 360);
+    await _pumpLeaderboard(tester, entries: _entries, currentUserId: 'user-4');
+
+    final you = find.byKey(const ValueKey('leaderboard-you'));
+    expect(you, findsOneWidget);
+    expect(tester.widget<Text>(you).data, 'you');
+    // The word sits in that user's row, under the name.
+    expect(
+      (tester.getTopLeft(you).dx -
+              tester.getTopLeft(find.text('Sardor Muxtorov')).dx)
+          .abs(),
+      lessThan(1),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a guest sees no highlighted row', (tester) async {
+    await _pumpLeaderboard(tester, entries: _entries);
+    expect(find.byKey(const ValueKey('leaderboard-you')), findsNothing);
+  });
+
+  testWidgets('rows fit 360 dp in the dark theme at large text', (
+    tester,
+  ) async {
+    await _setWidth(tester, 360);
+    await _pumpLeaderboard(
+      tester,
+      entries: _entries,
+      currentUserId: 'user-1',
+      theme: AppTheme.dark,
+      textScale: 1.3,
+    );
+    expect(find.text('Alice Example'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -142,16 +192,27 @@ const _entries = <LeaderboardEntryData>[
   ),
 ];
 
-Future<void> _pumpLeaderboard(
+Future<ProviderContainer> _pumpLeaderboard(
   WidgetTester tester, {
   List<LeaderboardEntryData> entries = const [],
   Future<List<LeaderboardEntryData>>? result,
   String type = 'most_active',
   Object? error,
   bool settle = true,
+  String? currentUserId,
+  ThemeData? theme,
+  double textScale = 1,
 }) async {
   final container = ProviderContainer(
     overrides: [
+      // The screen reads the signed-in user to mark their own row; a guest
+      // by default.
+      currentUserProvider.overrideWithValue(currentUserId == null
+          ? null
+          : MushukistanUser(
+              id: currentUserId,
+              registeredAt: DateTime.utc(2026),
+            )),
       leaderboardProvider.overrideWith((ref) {
         if (result != null) {
           return result;
@@ -185,7 +246,15 @@ Future<void> _pumpLeaderboard(
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(
+        routerConfig: router,
+        theme: theme,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+      ),
     ),
   );
   if (settle) {
@@ -193,6 +262,7 @@ Future<void> _pumpLeaderboard(
   } else {
     await tester.pump();
   }
+  return container;
 }
 
 Future<void> _setWidth(WidgetTester tester, double width) async {

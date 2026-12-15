@@ -8,17 +8,20 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
+import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
-import '../../../../core/widgets/marker_detail_actions.dart';
+import '../../../../core/widgets/contact_choice_sheet.dart';
 import '../../../../core/widgets/publication_unavailable.dart';
 import '../../../comments/presentation/screens/comments_screen.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
-import '../../../feed/presentation/widgets/feed_card_parts.dart';
 import '../../../posts/application/post_view_recorder.dart';
 import '../../../posts/presentation/widgets/publication_detail_parts.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
+import '../../../moderation/presentation/widgets/removal_reason.dart';
 
 final lostPetDetailProvider = FutureProvider.autoDispose
     .family<LostPetData, String>((ref, lostPetId) async {
@@ -36,7 +39,7 @@ final lostPetDetailProvider = FutureProvider.autoDispose
   }
 });
 
-enum _LostPetDetailAction { report, edit, delete }
+enum _LostPetDetailAction { copyLink, report, edit, reopen, delete }
 
 class LostPetDetailScreen extends ConsumerStatefulWidget {
   const LostPetDetailScreen(
@@ -88,6 +91,27 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
       );
       if (confirmed != true || !mounted) return;
     }
+    if (!resolving) {
+      // QA P23: reopening puts the post back in the Feed and the contact buttons back.
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(strings.reopenLostPet),
+          content: Text(strings.reopenPublicationMessage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(strings.reopenLostPet),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
     setState(() => _statusInFlight = true);
     try {
       final updated =
@@ -117,7 +141,7 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
     } on MushukistanApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.userMessage)),
+          SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))),
         );
       }
     } catch (_) {
@@ -144,28 +168,20 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
     LostPetData lostPet,
   ) async {
     final asModerator = lostPet.author?.id != ref.read(currentUserProvider)?.id;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(asModerator
-            ? strings.removePostAsModerator
-            : strings.deleteLostPet),
-        content: Text(strings.deleteLostPetMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(strings.delete),
-          ),
-        ],
-      ),
+    final choice = await confirmRemoval(
+      context,
+      asModerator: asModerator,
+      title:
+          asModerator ? strings.removePostAsModerator : strings.deleteLostPet,
+      message: strings.deleteLostPetMessage,
+      cancelLabel: strings.cancel,
+      deleteLabel: strings.delete,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (choice == null || !context.mounted) return;
     try {
-      await ref.read(mushukistanApiProvider).deleteLostPet(lostPet.id);
+      await ref
+          .read(mushukistanApiProvider)
+          .deleteLostPet(lostPet.id, removalReason: choice.reason?.code);
       ref.read(deletedLostPetIdsProvider.notifier).state = {
         ...ref.read(deletedLostPetIdsProvider),
         lostPet.id,
@@ -183,7 +199,7 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
     } on MushukistanApiException catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.userMessage)),
+          SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))),
         );
       }
     } catch (_) {
@@ -200,7 +216,7 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
       {bool telegram = false}) async {
     if (_contactInFlight) return;
     if (!ref.read(authControllerProvider).isAuthenticated) {
-      requestAuthentication(context);
+      requestAuthentication(context, reason: AuthGateReason.contact);
       return;
     }
     _contactInFlight = true;
@@ -224,8 +240,13 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
         final handle = contact.telegramUsername;
         if (handle != null) await _openTelegram(handle);
       } else {
-        await launchPublicPhone(context,
-            phone: contact.phoneNumber, strings: strings);
+        await showContactChoiceSheet(
+          context,
+          strings: strings,
+          phone: contact.phoneNumber,
+          telegramUsername: contact.telegramUsername,
+          openTelegram: _openTelegram,
+        );
       }
     } on MushukistanApiException catch (error) {
       if (error.code == 'LOST_PET_NOT_ACTIVE') {
@@ -305,211 +326,272 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
     final loadedIsOwner = viewerId != null && loaded?.author?.id == viewerId;
     final viewerIsModerator =
         ref.watch(currentUserProvider)?.isModerator == true;
+    final overPhoto = loaded != null &&
+        MediaQuery.sizeOf(context).width < kPublicationBleedWidth;
+    final pageActions = <Widget>[
+      // PLAN_BATCH3B 0.3: share while the pet is still missing.
+      if (loaded != null && !loaded.isResolved)
+        overPhoto
+            ? PublicationShareCircle(
+                target: ShareTarget.lostPet,
+                id: loaded.id,
+                text: strings.shareLostPetText(loaded.petName),
+              )
+            : ShareContentButton(
+                target: ShareTarget.lostPet,
+                id: loaded.id,
+                text: strings.shareLostPetText(loaded.petName),
+              ),
+      if (loaded != null)
+        PublicationActionsMenu<_LostPetDetailAction>(
+          tooltip: strings.postActions,
+          overPhoto: overPhoto,
+          entries: [
+            if (!loaded.isResolved)
+              PublicationMenuEntry(
+                value: _LostPetDetailAction.copyLink,
+                label: strings.copyLink,
+                icon: Icons.link,
+              ),
+            if (loadedIsOwner) ...[
+              PublicationMenuEntry(
+                value: _LostPetDetailAction.edit,
+                label: strings.editLostPet,
+                icon: Icons.edit_outlined,
+              ),
+              // QA P23: reopening sits in this menu, away from the bottom of the screen
+              // where a stray tap used to reopen it, and asks first.
+              if (loaded.isResolved)
+                PublicationMenuEntry(
+                  value: _LostPetDetailAction.reopen,
+                  label: strings.reopenLostPet,
+                  icon: Icons.replay_outlined,
+                ),
+              PublicationMenuEntry(
+                value: _LostPetDetailAction.delete,
+                label: strings.deleteLostPet,
+                icon: Icons.delete_outline,
+                destructive: true,
+              ),
+            ] else ...[
+              PublicationMenuEntry(
+                value: _LostPetDetailAction.report,
+                label: strings.report,
+                icon: Icons.flag_outlined,
+              ),
+              // The server allows moderators to remove other users' posts.
+              if (viewerIsModerator)
+                PublicationMenuEntry(
+                  value: _LostPetDetailAction.delete,
+                  label: strings.removePostAsModerator,
+                  icon: Icons.delete_outline,
+                  destructive: true,
+                ),
+            ],
+          ],
+          onSelected: (action) => switch (action) {
+            _LostPetDetailAction.copyLink => copyContentLink(context, ref,
+                target: ShareTarget.lostPet, id: loaded.id),
+            _LostPetDetailAction.report => _report(loaded),
+            _LostPetDetailAction.edit => _editLostPet(loaded),
+            _LostPetDetailAction.reopen => _setResolution(loaded, strings),
+            _LostPetDetailAction.delete =>
+              _deleteLostPet(context, strings, loaded),
+          },
+        ),
+    ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.lostPet),
-        actions: [
-          if (loaded != null)
-            PublicationActionsMenu<_LostPetDetailAction>(
-              tooltip: strings.postActions,
-              entries: [
-                if (loadedIsOwner) ...[
-                  PublicationMenuEntry(
-                    value: _LostPetDetailAction.edit,
-                    label: strings.editLostPet,
-                    icon: Icons.edit_outlined,
-                  ),
-                  PublicationMenuEntry(
-                    value: _LostPetDetailAction.delete,
-                    label: strings.deleteLostPet,
-                    icon: Icons.delete_outline,
-                    destructive: true,
-                  ),
-                ] else ...[
-                  PublicationMenuEntry(
-                    value: _LostPetDetailAction.report,
-                    label: strings.report,
-                    icon: Icons.flag_outlined,
-                  ),
-                  // The server allows moderators to remove other users' posts.
-                  if (viewerIsModerator)
-                    PublicationMenuEntry(
-                      value: _LostPetDetailAction.delete,
-                      label: strings.removePostAsModerator,
-                      icon: Icons.delete_outline,
-                      destructive: true,
-                    ),
-                ],
-              ],
-              onSelected: (action) => switch (action) {
-                _LostPetDetailAction.report => _report(loaded),
-                _LostPetDetailAction.edit => _editLostPet(loaded),
-                _LostPetDetailAction.delete =>
-                  _deleteLostPet(context, strings, loaded),
-              },
+      // On phones the photo runs edge to edge and the actions float over it.
+      appBar: overPhoto
+          ? null
+          : AppBar(
+              leading: const DetailBackButton(),
+              title: Text(strings.lostPet),
+              actions: pageActions,
             ),
-        ],
+      bottomNavigationBar: loaded == null ||
+              // The bar would sit on top of the keyboard while writing a comment.
+              MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : _bottomBar(context, strings, loaded, isOwner: loadedIsOwner),
+      body: SafeArea(
+        bottom: false,
+        child: _body(
+          context,
+          strings,
+          lostPetAsync,
+          photoBar:
+              overPhoto ? PublicationPhotoBar(actions: pageActions) : null,
+        ),
       ),
-      body: lostPetAsync.when(
-        skipError: true,
-        // Keep the page (and scroll position) while a mutation reloads it.
-        skipLoadingOnReload: true,
-        data: (lostPet) {
-          final info = lostPet.additionalInfo?.trim();
-          final isOwner = viewerId != null && lostPet.author?.id == viewerId;
-          final canContact = !lostPet.isResolved &&
-              lostPet.contactAvailable &&
-              lostPet.author?.id != null &&
-              lostPet.author?.id != viewerId;
-          final authorId = lostPet.author?.id;
-          final colors = Theme.of(context).colorScheme;
-          return PublicationDetailLayout(
-            commentsKey: _commentsKey,
-            gallery: PublicationGallery(photoUrls: lostPet.photoUrls),
-            details: [
-              PublicationAuthorRow(
-                author: lostPet.author,
-                createdAt: lostPet.createdAt,
-                strings: strings,
-                onAuthorTap: authorId == null
-                    ? null
-                    : () => context.push('/users/$authorId'),
+    );
+  }
+
+  /// Contact actions for other people, "found" for the owner; nothing once
+  /// the pet is found.
+  Widget? _bottomBar(
+    BuildContext context,
+    AppStrings strings,
+    LostPetData lostPet, {
+    required bool isOwner,
+  }) {
+    final viewerId = ref.watch(currentUserProvider)?.id;
+    final canContact = !lostPet.isResolved &&
+        lostPet.contactAvailable &&
+        lostPet.author?.id != null &&
+        lostPet.author?.id != viewerId;
+    if (canContact) {
+      final telegram =
+          _revealed?.telegramUsername ?? lostPet.ownerTelegramUsername;
+      return PublicationBottomBar(
+        primary: PublicationContactButton(
+          icon: Icons.phone_outlined,
+          label: strings.contactOwner,
+          value: _revealed?.phoneNumber ?? lostPet.ownerPhoneNumber,
+          onPressed: () => _contactOwner(context, strings, lostPet),
+        ),
+        secondary: telegram == null
+            ? null
+            : PublicationContactButton(
+                primary: false,
+                icon: Icons.alternate_email,
+                label: 'Telegram',
+                value: '@$telegram',
+                onPressed: () => _contactOwner(
+                  context,
+                  strings,
+                  lostPet,
+                  telegram: true,
+                ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              PublicationTitle(
-                title: lostPet.petName,
-                badge: lostPet.isResolved
-                    ? AppBadge(
-                        label: strings.reunitedLostPet,
-                        icon: Icons.check_circle_outline,
-                        color: AppPalette.found,
-                      )
-                    : FeedKindBadge(
-                        kind: FeedKind.lostPet,
-                        label: strings.lostPet,
-                      ),
+      );
+    }
+    if (isOwner && !lostPet.isResolved) {
+      return PublicationBottomBar(
+        primary: FilledButton.icon(
+          onPressed:
+              _statusInFlight ? null : () => _setResolution(lostPet, strings),
+          icon: const Icon(Icons.check_circle_outline),
+          label: Text(strings.markLostPetFound),
+        ),
+      );
+    }
+    return null;
+  }
+
+  Widget _body(
+    BuildContext context,
+    AppStrings strings,
+    AsyncValue<LostPetData> lostPetAsync, {
+    required Widget? photoBar,
+  }) {
+    final lostPetId = widget.lostPetId;
+    final viewerId = ref.watch(currentUserProvider)?.id;
+    return lostPetAsync.when(
+      skipError: true,
+      // Keep the page (and scroll position) while a mutation reloads it.
+      skipLoadingOnReload: true,
+      data: (lostPet) {
+        final info = lostPet.additionalInfo?.trim();
+        final isOwner = viewerId != null && lostPet.author?.id == viewerId;
+        final authorId = lostPet.author?.id;
+        return PublicationDetailLayout(
+          commentsKey: _commentsKey,
+          photoBar: photoBar,
+          gallery: PublicationGallery(photoUrls: lostPet.photoUrls),
+          details: [
+            if (isOwner && !lostPet.isResolved)
+              PublishedShareBanner(
+                target: ShareTarget.lostPet,
+                id: lostPet.id,
+                text: strings.shareLostPetText(lostPet.petName),
               ),
-              if (lostPet.isResolved) ...[
-                const SizedBox(height: AppSpacing.md),
-                PublicationCallout(
-                  icon: Icons.favorite_outline,
-                  color: AppPalette.found,
-                  body: strings.foundPostPrivateDetails,
-                ),
-              ],
-              if (info != null && info.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  strings.additionalInformation,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  info,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyLarge
-                      ?.copyWith(height: 1.45),
-                ),
-              ],
-              if (!lostPet.isResolved && lostPet.lastSeenLocation != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                PublicationChip(
-                  icon: Icons.location_on_outlined,
-                  label: strings.lastSeen,
-                  onTap: () => _openMap(context, lostPet),
-                ),
-              ],
-              if (canContact) ...[
-                const SizedBox(height: AppSpacing.md),
-                PublicationContactButton(
-                  icon: Icons.phone_outlined,
-                  label: strings.contactOwner,
-                  value: _revealed?.phoneNumber ?? lostPet.ownerPhoneNumber,
-                  onPressed: () => _contactOwner(context, strings, lostPet),
-                ),
-                if ((_revealed?.telegramUsername ??
-                        lostPet.ownerTelegramUsername) !=
-                    null) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  PublicationContactButton(
-                    primary: false,
-                    icon: Icons.alternate_email,
-                    label: 'Telegram',
-                    value:
-                        '@${_revealed?.telegramUsername ?? lostPet.ownerTelegramUsername}',
-                    onPressed: () => _contactOwner(
-                      context,
-                      strings,
-                      lostPet,
-                      telegram: true,
+            PublicationStatusLine(
+              createdAt: lostPet.createdAt,
+              // Solid red only while the pet is missing; found is green.
+              badge: lostPet.isResolved
+                  ? StatusBadge(
+                      label: strings.reunitedLostPet,
+                      status: AppStatus.home,
+                      icon: Icons.check_circle_outline,
+                    )
+                  : StatusBadge(
+                      label: strings.lostPet,
+                      status: AppStatus.lost,
+                      solid: true,
                     ),
-                  ),
-                ],
-              ],
-              if (isOwner) ...[
-                const SizedBox(height: AppSpacing.md),
-                lostPet.isResolved
-                    ? OutlinedButton.icon(
-                        onPressed: _statusInFlight
-                            ? null
-                            : () => _setResolution(lostPet, strings),
-                        icon: const Icon(Icons.replay_outlined),
-                        label: Text(strings.reopenLostPet),
-                      )
-                    : FilledButton.tonalIcon(
-                        onPressed: _statusInFlight
-                            ? null
-                            : () => _setResolution(lostPet, strings),
-                        icon: Icon(
-                          Icons.check_circle_outline,
-                          color: colors.onSecondaryContainer,
-                        ),
-                        label: Text(strings.markLostPetFound),
-                      ),
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              PublicationEngagementBar(
-                strings: strings,
-                commentCount: lostPet.commentCount,
-                viewCount: liveViewCount(
-                  ref,
-                  PostViewCollection.lostPet,
-                  lostPet.id,
-                  lostPet.viewCount,
-                ),
-                onComments: _openComments,
+            ),
+            const SizedBox(height: 10),
+            PublicationTitle(title: lostPet.petName, display: true),
+            if (info != null && info.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              PublicationBodyText(info),
+            ],
+            if (lostPet.isResolved) ...[
+              const SizedBox(height: AppSpacing.md),
+              PublicationCallout(
+                icon: Icons.favorite_outline,
+                status: AppStatus.home,
+                body: strings.foundPostPrivateDetails,
               ),
             ],
-            comments: CommentDeepLinkFocus(
-              focus: widget.focusComments,
-              ready: !widget.focusComments ||
-                  !ref.watch(lostPetCommentsProvider(lostPetId)).isLoading,
-              child: LostPetCommentsSection(
-                lostPetId: lostPetId,
-                padding: EdgeInsets.zero,
+            const SizedBox(height: 14),
+            if (!lostPet.isResolved && lostPet.lastSeenLocation != null)
+              PublicationFactRow(
+                label: strings.lastSeen,
+                value: strings.viewOnMap,
+                onTap: () => _openMap(context, lostPet),
+                last: true,
               ),
+            PublicationAuthorRow(
+              author: lostPet.author,
+              createdAt: lostPet.createdAt,
+              strings: strings,
+              showDate: false,
+              onAuthorTap: authorId == null
+                  ? null
+                  : () => context.push('/users/$authorId'),
             ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        // Gone for good (deleted, removed, hidden, blocked or unknown id):
-        // explain neutrally and offer the Feed; other failures keep Retry.
-        error: (error, stackTrace) =>
-            isPublicationUnavailable(error, 'LOST_PET_NOT_FOUND')
-                ? PublicationUnavailablePanel(strings: strings)
-                : AppStatePanel(
-                    icon: Icons.error_outline,
-                    title: strings.lostPet,
-                    message: strings.couldNotLoadSection,
-                    action: FilledButton(
-                      onPressed: () =>
-                          ref.invalidate(lostPetDetailProvider(lostPetId)),
-                      child: Text(strings.retry),
-                    ),
+            PublicationEngagementBar(
+              strings: strings,
+              commentCount: lostPet.commentCount,
+              viewCount: liveViewCount(
+                ref,
+                PostViewCollection.lostPet,
+                lostPet.id,
+                lostPet.viewCount,
+              ),
+              onComments: _openComments,
+            ),
+          ],
+          comments: CommentDeepLinkFocus(
+            focus: widget.focusComments,
+            ready: !widget.focusComments ||
+                !ref.watch(lostPetCommentsProvider(lostPetId)).isLoading,
+            child: LostPetCommentsSection(
+              lostPetId: lostPetId,
+              padding: EdgeInsets.zero,
+            ),
+          ),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      // Gone for good (deleted, removed, hidden, blocked or unknown id):
+      // explain neutrally and offer the Feed; other failures keep Retry.
+      error: (error, stackTrace) =>
+          isPublicationUnavailable(error, 'LOST_PET_NOT_FOUND')
+              ? PublicationUnavailablePanel(strings: strings)
+              : AppStatePanel(
+                  icon: Icons.error_outline,
+                  title: strings.lostPet,
+                  message: strings.loadFailed(error),
+                  action: FilledButton(
+                    onPressed: () =>
+                        ref.invalidate(lostPetDetailProvider(lostPetId)),
+                    child: Text(strings.retry),
                   ),
-      ),
+                ),
     );
   }
 }

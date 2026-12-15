@@ -1,53 +1,51 @@
 # Application screenshot publication review
 
-The four captures were supplied by the owner in the original repository's
-`website/` directory as `map.jpg`, `feed.jpg`, `leaderboard.jpg`, and
-`profile.jpg`, rather than the ZIP/PNG names in the brief. They are real Android
-captures at 1080 × 2436, with the application interface in Uzbek. The private
-inputs are copied only into ignored `.data/private-screenshots/` in the isolated
-worktree. They must never be committed or copied into a release archive.
+The four homepage screenshots (`map`, `feed`, `leaderboard`, `profile`) show the
+design B app. Each page language has its own set, with the application interface
+in that language: Russian on `/`, English on `/en/`, Uzbek on `/uz/`. They are
+captures of the web build in the phone layout (390 x 799 at 3x, 1170 x 2397 PNG)
+running against a local stack with demo data. The inputs live in the ignored
+`.data/redesign-b-qa/site-captures/<lang>/` and are not committed.
 
-## Review — 2026-10-12
+## Review: 2026-12-14
 
-- Crop `(0, 104, 1080, 2316)` removes the Android status and system navigation
-  bars. The full Mushukistan bottom navigation is preserved.
-- Profile: opaque redaction of the name, email, and avatar initials.
-- Leaderboard: opaque redaction of all three displayed names and avatars;
-  the actual ranks, activity counts, tabs, and filters remain unchanged.
-- Feed: both author names and avatars are concealed. The owner explicitly
-  confirmed ownership or publication permission for the large first kitten
-  photograph. It contains no visible person, address, or precise location.
-  The visible portion of the second post photograph is covered because its
-  publication rights were not established.
-- Map: city-level Tashkent map with public pet-service icons/clusters. No
-  visible private animal pin, current-position dot, contact, or coordinates.
-  The page shows no OpenStreetMap attribution caption (owner decision).
-- No fictional users, translated screenshot UI, changed counters, replacement
-  photographs, or invented application controls are added. Opaque neutral
-  covers indicate redaction; the section explains that personal details are
-  concealed. Its Uzbek interface is disclosed in all three page languages.
+- The captures replace the set reviewed on 2026-12-13, which showed the Uzbek
+  interface on every page and generated placeholder pictures.
+- Every account is a demo account. The cat photographs are free-licence stock
+  photographs, listed in `SOURCES.md`. No real user, user photograph, contact
+  or location is shown, so nothing is cropped or redacted.
+- Recaptured later on 2026-12-14: the demo posts, pet names and account names
+  are now written in the page's language (Russian, English, Uzbek), each set
+  from its own fresh local database.
+- Map: the public basemap of Tashkent with demo pins, which show the post
+  photographs (map photo pins). The demo pins sit in the map's default view.
+  No current-position dot and no coordinates.
+- The image descriptions in the three page languages say that the data is demo
+  data.
+- Owner follow-up: replace the stock photographs with captures that show real,
+  permitted photographs of Tashkent cats when such content is available.
 
 ## Repeatable processing
 
 ```powershell
 python -m pip install -r website/tool/requirements-assets.txt
-python website/tool/prepare_screenshots.py --input .data/private-screenshots
+python website/tool/prepare_screenshots.py --input .data/redesign-b-qa/site-captures
 python website/build.py
 ```
 
 The recipe verifies exact source SHA-256 values and dimensions before writing
-any derivative, then applies fixed crop/redaction coordinates, Lanczos resizing,
-and fixed encoder options. If an input changes, processing fails and requires a
-fresh visual/privacy review. Pillow 11.2.1 is pinned for the asset workflow.
-No image dependency is needed for the static site build itself.
+any derivative, then applies Lanczos resizing and fixed encoder options. If an
+input changes, processing fails and requires a fresh visual and privacy review.
+Pillow 11.2.1 is pinned for the asset workflow. No image dependency is needed
+for the static site build itself.
 
-Only publication-safe 270px/540px WebP and progressive JPEG derivatives, plus a
-review manifest, live under `website/src/screenshots/`. Image metadata is
-discarded. The builder copies an explicit allowlist of these sixteen images
-into hashed `/landing-assets/` filenames; it never copies private inputs or the
-review manifest. Native screenshot proportions and image dimensions reserve
-layout space. WebP is preferred, JPEG is the fallback, and below-fold images
-are lazy-loaded. No runtime image service or external asset origin is added.
+Only 270px/540px WebP and progressive JPEG derivatives, plus a review manifest,
+live under `website/src/screenshots/`: 48 images, 16 per language. Image
+metadata is discarded. The builder copies an explicit allowlist of these images
+into hashed `/landing-assets/` filenames; it never copies the inputs or the
+review manifest. A page loads only the images of its own language. WebP is
+preferred, JPEG is the fallback, and below-fold images are lazy-loaded. No
+runtime image service or external asset origin is added.
 
 ## Refinement integration decision
 

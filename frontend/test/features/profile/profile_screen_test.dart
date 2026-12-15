@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +12,7 @@ import 'package:mushukistan_frontend/features/profile/presentation/screens/profi
 import '../../support/fakes.dart';
 
 void main() {
-  testWidgets('profile shows donation before edit and the support card',
+  testWidgets('profile header has edit and settings; the support card opens',
       (tester) async {
     final container = ProviderContainer(
       overrides: [
@@ -51,16 +53,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Moderation reports'), findsNothing);
+    // Design B: the header carries Edit and Settings; Support is a row.
     final appBar = tester.widget<AppBar>(find.byType(AppBar));
-    expect(appBar.actions![0], isA<Tooltip>());
-    expect((appBar.actions![0] as Tooltip).message, 'Donate to author');
-    expect(find.widgetWithText(TextButton, 'Donate to author'), findsOneWidget);
-    expect((appBar.actions![1] as IconButton).tooltip, 'Edit profile');
+    expect((appBar.actions![0] as IconButton).tooltip, 'Edit profile');
+    expect((appBar.actions![1] as IconButton).tooltip, 'Settings');
 
-    await tester.tap(find.byTooltip('Donate to author'));
+    final support = find.byKey(const ValueKey('profile-donate-row'));
+    await tester.ensureVisible(support);
+    await tester.pumpAndSettle();
+    await tester.tap(support);
     await tester.pumpAndSettle();
 
-    expect(find.text('Donate to author'), findsNWidgets(2));
+    expect(find.text('Support the app'), findsNWidgets(2));
     expect(find.byType(SelectableText), findsOneWidget);
     expect(find.text('5614 6810 1028 4564'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Copy card number'), findsOneWidget);
@@ -98,13 +102,18 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    // The name is shown once, under the avatar; the bar names the screen.
     expect(find.text('Sardor'), findsOneWidget);
     expect(find.text('Helping neighborhood cats'), findsOneWidget);
+    // Contacts stay in Edit profile and Settings, not on the profile.
+    expect(find.text('owner@example.com'), findsNothing);
+    expect(find.text('+998901234567'), findsNothing);
+    expect(find.textContaining('sardor_cat'), findsNothing);
     expect(find.text('12'), findsOneWidget);
     expect(find.text('45'), findsOneWidget);
     expect(find.text('17'), findsOneWidget);
     // One entry opens all of the user's own posts, one tab per type.
-    expect(find.text('Your activities'), findsOneWidget);
+    expect(find.text('Your posts and listings'), findsOneWidget);
     expect(
         find.byKey(const ValueKey('profile-my-activity-row')), findsOneWidget);
     for (final old in [
@@ -115,9 +124,11 @@ void main() {
     ]) {
       expect(find.text(old), findsNothing);
     }
-    expect(find.text('Saved posts'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Moderation reports'), findsNWidgets(2));
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.text('Moderation reports'), findsOneWidget);
+    expect(find.text('Support the app'), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-logout')), findsOneWidget);
   });
 
   testWidgets('compact self profile keeps app bar and stats in bounds',
@@ -152,8 +163,50 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Donate to author'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
     expect(find.byTooltip('Edit profile'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a slow profile shows the known name and entries at once (UX-20)',
+      (tester) async {
+    final pending = Completer<UserProfileData>();
+    final container = ProviderContainer(overrides: [
+      authRepositoryProvider.overrideWithValue(FakeAuthRepository(
+        restoreResult: SessionRestoreSuccess(AuthSession.restored(
+            accessToken: 'token', user: testUser(name: 'Sardor'))),
+      )),
+      googleIdentityTokenProvider.overrideWithValue(
+        FakeGoogleIdentityTokenProvider(),
+      ),
+      profileMeProvider.overrideWith((ref) => pending.future),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: ProfileScreen()),
+    ));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Sardor'), findsOneWidget);
+    expect(find.text('Cat lover'), findsOneWidget);
+    expect(find.text('Your posts and listings'), findsOneWidget);
+    // Counts are not guessed: they show a dash until the profile arrives.
+    expect(find.text('–'), findsNWidgets(3));
+    expect(find.text('12'), findsNothing);
+
+    pending.complete(UserProfileData(
+      id: testUser().id,
+      email: 'user@example.com',
+      registeredAt: DateTime.utc(2026, 7, 1),
+      observationCount: 13,
+      totalLikesReceived: 45,
+      commentCount: 17,
+      name: 'Sardor',
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('–'), findsNothing);
+    expect(find.text('13'), findsOneWidget);
   });
 }

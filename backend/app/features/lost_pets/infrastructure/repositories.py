@@ -423,6 +423,15 @@ class SqlAlchemyLostPetRepository:
     ) -> LostPetMapPage:
         min_lon, min_lat, max_lon, max_lat = bbox
         envelope = func.ST_MakeEnvelope(min_lon, min_lat, max_lon, max_lat, 4326)
+        # Map pin picture: the thumbnail of the announcement's first photo (null without one).
+        first_photo_thumb = (
+            select(schema.LostPetPhoto.thumb_url)
+            .where(schema.LostPetPhoto.lost_pet_id == schema.LostPet.id)
+            .order_by(schema.LostPetPhoto.position.asc(), schema.LostPetPhoto.id.asc())
+            .limit(1)
+            .correlate(schema.LostPet)
+            .scalar_subquery()
+        )
         statement = (
             select(
                 schema.LostPet.id,
@@ -431,6 +440,7 @@ class SqlAlchemyLostPetRepository:
                 func.ST_X(schema.LostPet.last_seen_location).label("longitude"),
                 schema.LostPet.is_resolved,
                 schema.LostPet.created_at,
+                first_photo_thumb.label("thumb_url"),
             )
             .where(
                 schema.LostPet.deleted_at.is_(None),
@@ -455,6 +465,7 @@ class SqlAlchemyLostPetRepository:
                     ),
                     is_resolved=bool(row["is_resolved"]),
                     created_at=row["created_at"],
+                    thumb_url=row["thumb_url"],
                 )
                 for row in rows
             ],

@@ -13,17 +13,28 @@ class NotificationStrings {
 
   static const _copy = <String, Map<String, String>>{
     'en': {
+      'empty_hint':
+          'Replies to your posts and comments, lost pets near you and messages from moderators will appear here.',
+      'removed_body': 'A moderator removed this because it breaks the rules.',
+      'removed_reason': 'Reason: {reason}',
+      'rules': 'Rules',
+      'close': 'Close',
+      'rules_unavailable':
+          'Could not open the rules. Check the internet connection.',
       'title': 'Notifications',
       'bell_unread': 'Notifications, {count} unread',
       'empty': 'No notifications yet',
       'error': 'Could not load notifications',
       'mark_all': 'Mark all as read',
       'load_more': 'Load more',
-      'comment': 'commented on your post',
-      'reply': 'replied to your comment',
-      'forum_comment': 'replied in your Forum topic',
-      'forum_reply': 'replied to your comment in the Forum',
+      'comment': '{actor} commented on your post',
+      'reply': '{actor} replied to your comment',
+      'forum_comment': '{actor} replied in your Forum topic',
+      'forum_reply': '{actor} replied to your comment in the Forum',
       'deleted_actor': 'Someone',
+      'forum_titled': '{actor} replied in “{title}”',
+      'comment_titled': '{actor} commented on “{title}”',
+      'reply_titled': '{actor} replied to your comment',
       'unavailable': 'This content is no longer available.',
       'permission_context':
           'Allow Android notifications to receive these alerts on this device?',
@@ -31,7 +42,8 @@ class NotificationStrings {
           "We'll let you know when someone comments on your post.",
       'permission_reason_forum_topic':
           "We'll let you know when someone replies in your topic.",
-      'permission_reason_comment': "We'll let you know when someone replies to you.",
+      'permission_reason_comment':
+          "We'll let you know when someone replies to you.",
       'allow': 'Continue',
       'cancel': 'Cancel',
       'open_android_settings': 'Open Android settings',
@@ -66,17 +78,31 @@ class NotificationStrings {
           'With your consent and Android location permission, Mushukistan privately stores only your last device location for lost-pet alerts within 500 m. It refreshes on app launch or resume, without background tracking or location history. Withdraw consent under Profile → Settings → Notifications by turning off Lost pets nearby; revoking permission also removes the point when the app next connects.',
     },
     'ru': {
+      'empty_hint':
+          'Здесь появятся ответы на ваши публикации и комментарии, пропавшие питомцы рядом и сообщения модераторов.',
+      'removed_body':
+          'Модератор удалил эту публикацию, потому что она нарушает правила.',
+      'removed_reason': 'Причина: {reason}',
+      'rules': 'Правила',
+      'close': 'Закрыть',
+      'rules_unavailable': 'Не удалось открыть правила. Проверьте интернет.',
       'title': 'Уведомления',
       'bell_unread': 'Уведомления, непрочитанных: {count}',
       'empty': 'Пока нет уведомлений',
       'error': 'Не удалось загрузить уведомления',
       'mark_all': 'Отметить все как прочитанные',
       'load_more': 'Загрузить ещё',
-      'comment': 'прокомментировал(а) вашу публикацию',
-      'reply': 'ответил(а) на ваш комментарий',
-      'forum_comment': 'ответил(а) в вашей теме на форуме',
-      'forum_reply': 'ответил(а) на ваш комментарий на форуме',
+      // One pattern for every row with a person: «Имя: что произошло». The
+      // name stays in the nominative and no verb needs a gender
+      // (docs/RU_STYLE_GUIDE.md).
+      'comment': '{actor}: комментарий к вашей публикации',
+      'reply': '{actor}: ответ на ваш комментарий',
+      'forum_comment': '{actor}: ответ в вашей теме на форуме',
+      'forum_reply': '{actor}: ответ на ваш комментарий на форуме',
       'deleted_actor': 'Пользователь',
+      'forum_titled': '{actor}: ответ в теме «{title}»',
+      'comment_titled': '{actor}: комментарий к публикации «{title}»',
+      'reply_titled': '{actor}: ответ на ваш комментарий',
       'unavailable': 'Публикация или комментарий больше недоступны.',
       'permission_context': 'Разрешить уведомления на этом телефоне?',
       'permission_reason_post':
@@ -119,20 +145,31 @@ class NotificationStrings {
           'С вашего согласия и с разрешением Android на геолокацию мы храним только последнее местоположение телефона — чтобы сообщать о пропавших питомцах в 500 м от вас. Другим пользователям оно не видно. Обновляем его, когда вы открываете приложение или возвращаетесь в него; в фоне не следим и историю перемещений не храним. Отключить можно так: Профиль → Настройки → Уведомления → Пропавшие питомцы рядом. Если вы отзовёте разрешение на геолокацию, мы удалим точку, когда приложение снова подключится.',
     },
     'uz': {
+      'empty_hint':
+          'Bu yerda postlaringiz va izohlaringizga javoblar, yaqin atrofdagi yoʻqolgan jonivorlar va moderator xabarlari paydo boʻladi.',
+      'removed_body':
+          'Moderator bu nashrni qoidalarga zid boʻlgani uchun olib tashladi.',
+      'removed_reason': 'Sabab: {reason}',
+      'rules': 'Qoidalar',
+      'close': 'Yopish',
+      'rules_unavailable': 'Qoidalarni ochib boʻlmadi. Internetni tekshiring.',
       'title': 'Bildirishnomalar',
-      'bell_unread': 'Bildirishnomalar, o‘qilmagan: {count}',
-      'empty': 'Hozircha bildirishnomalar yo‘q',
-      'error': 'Bildirishnomalarni yuklab bo‘lmadi',
-      'mark_all': 'Barchasini o‘qilgan deb belgilash',
+      'bell_unread': 'Bildirishnomalar, oʻqilmagan: {count}',
+      'empty': 'Hozircha bildirishnomalar yoʻq',
+      'error': 'Bildirishnomalarni yuklab boʻlmadi',
+      'mark_all': 'Barchasini oʻqilgan deb belgilash',
       'load_more': 'Yana yuklash',
-      'comment': 'postingizga izoh qoldirdi',
-      'reply': 'izohingizga javob berdi',
-      'forum_comment': 'forumdagi mavzuingizga javob yozdi',
-      'forum_reply': 'forumdagi izohingizga javob berdi',
+      // Uzbek verbs have no gender and the name is the subject, unsuffixed.
+      'comment': '{actor} postingizga izoh yozdi',
+      'reply': '{actor} izohingizga javob yozdi',
+      'forum_comment': '{actor} forumdagi mavzuingizga javob yozdi',
+      'forum_reply': '{actor} forumdagi izohingizga javob yozdi',
       'deleted_actor': 'Foydalanuvchi',
+      'forum_titled': '{actor} «{title}» mavzusida javob yozdi',
+      'comment_titled': '{actor} «{title}» postiga izoh yozdi',
+      'reply_titled': '{actor} izohingizga javob yozdi',
       'unavailable': 'Bu kontent endi mavjud emas.',
-      'permission_context':
-          'Bu telefonda bildirishnomalarga ruxsat berasizmi?',
+      'permission_context': 'Bu telefonda bildirishnomalarga ruxsat berasizmi?',
       'permission_reason_post':
           'Postingizga kimdir izoh qoldirsa, sizga xabar beramiz.',
       'permission_reason_forum_topic':
@@ -142,37 +179,37 @@ class NotificationStrings {
       'cancel': 'Bekor qilish',
       'open_android_settings': 'Android sozlamalarini ochish',
       'retry': 'Qayta urinish',
-      'settings_failed': 'Android sozlamalarini ochib bo‘lmadi',
+      'settings_failed': 'Android sozlamalarini ochib boʻlmadi',
       'nearby_lost_pet':
-          "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yo‘qolgani e’lon qilindi",
+          "Oxirgi ruxsat berilgan joylashuvingiz yaqinida jonivor yoʻqolgani eʼlon qilindi",
       'publication_removed_post': 'Moderator postingizni olib tashladi',
       'publication_removed_lost_pet':
-          'Moderator yo‘qolgan jonivor haqidagi postingizni olib tashladi',
+          'Moderator yoʻqolgan jonivor haqidagi postingizni olib tashladi',
       'publication_removed_adoption_post':
           'Moderator asrab olish postingizni olib tashladi',
       'publication_removed_forum_topic':
           'Moderator forumdagi mavzuingizni olib tashladi',
-      'nearby': "Yaqindagi yo‘qolgan jonivorlar",
+      'nearby': "Yaqindagi yoʻqolgan jonivorlar",
       'consent_allow': "Maxfiy yaqin atrof ogohlantirishlariga roziman",
       'consent_decline': "Joylashuvimdan foydalanmang",
       'sync_failed':
-          "Yaqin atrof ogohlantirishlarini sinxronlab bo‘lmadi. Ilova faol va tarmoqqa ulanganda qayta uriniladi.",
-      'push_off_banner': 'Bildirishnomalar telefon sozlamalarida o‘chirilgan',
+          "Yaqin atrof ogohlantirishlarini sinxronlab boʻlmadi. Ilova faol va tarmoqqa ulanganda qayta uriniladi.",
+      'push_off_banner': 'Bildirishnomalar telefon sozlamalarida oʻchirilgan',
       'enable': 'Yoqish',
       'push_unavailable_warning':
-          'Push bildirishnomalar hozir kelmayapti. Ilovada ularni baribir ko‘rasiz.',
+          'Push bildirishnomalar hozir kelmayapti. Ilovada ularni baribir koʻrasiz.',
       'pref_comments': 'Postlarimga izohlar',
       'pref_replies': 'Izohlarimga javoblar',
-      'pref_followups': 'E’lonlarim haqida eslatmalar',
-      'pref_followups_hint': 'Yo‘qolgan va uy izlayotgan jonivorlar',
+      'pref_followups': 'Eʼlonlarim haqida eslatmalar',
+      'pref_followups_hint': 'Yoʻqolgan va uy izlayotgan jonivorlar',
       'nearby_hint': 'Sizdan 500 m ichida',
       'pref_inactivity': 'Uzoq vaqt kirmasam, eslatish',
-      'save_failed': 'Saqlab bo‘lmadi. Qayta urinib ko‘ring.',
+      'save_failed': 'Saqlab boʻlmadi. Qayta urinib koʻring.',
       'nearby_permission_denied':
           'Yaqin atrofdagi ogohlantirishlar uchun joylashuvga ruxsat kerak.',
       'open_location_settings': 'Joylashuv sozlamalarini ochish',
       'nearby_disclosure':
-          'Roziligingiz va Android joylashuv ruxsati bilan Mushukistan 500 m ichidagi yo‘qolgan jonivorlar haqida ogohlantirish uchun faqat qurilmangizning oxirgi joylashuvini maxfiy saqlaydi. U ilova ishga tushganda yoki unga qaytganda yangilanadi; fon kuzatuvi va joylashuv tarixi yo‘q. Rozilikni Profil → Sozlamalar → Bildirishnomalar bo‘limida «Yaqindagi yo‘qolgan jonivorlar»ni o‘chirib bekor qilishingiz mumkin. Ruxsat bekor qilinsa, ilova keyingi ulanishda nuqtani o‘chiradi.',
+          'Roziligingiz va Android joylashuv ruxsati bilan Mushukistan 500 m ichidagi yoʻqolgan jonivorlar haqida ogohlantirish uchun faqat qurilmangizning oxirgi joylashuvini maxfiy saqlaydi. U ilova ishga tushganda yoki unga qaytganda yangilanadi; fon kuzatuvi va joylashuv tarixi yoʻq. Rozilikni Profil → Sozlamalar → Bildirishnomalar boʻlimida «Yaqindagi yoʻqolgan jonivorlar»ni oʻchirib bekor qilishingiz mumkin. Ruxsat bekor qilinsa, ilova keyingi ulanishda nuqtani oʻchiradi.',
     },
   };
 
@@ -197,9 +234,28 @@ class NotificationStrings {
     final actor = entry.actorName?.trim().isNotEmpty == true
         ? entry.actorName!
         : get('deleted_actor');
+    // UX-02: with the target's name the row says where («… : ответ в теме «…»»).
+    // Every template carries the name itself as {actor}, so each language
+    // decides where the name stands and nothing is glued on in code.
+    final title = entry.targetTitle?.trim();
+    if (title != null && title.isNotEmpty) {
+      final key = entry.targetKind == 'forum_topic'
+          ? 'forum_titled'
+          : entry.kind == 'reply'
+              ? 'reply_titled'
+              : 'comment_titled';
+      return get(key).replaceAll('{actor}', actor).replaceAll('{title}', title);
+    }
     // Forum replies have their own wording (ADR-0026); the kind stays the same.
     final key =
         entry.targetKind == 'forum_topic' ? 'forum_${entry.kind}' : entry.kind;
-    return '$actor ${get(key)}';
+    return get(key).replaceAll('{actor}', actor);
+  }
+
+  /// The quoted start of the comment or reply, for the row's second line (UX-02).
+  String? quote(NotificationEntry entry) {
+    final text = entry.snippet?.trim();
+    if (text == null || text.isEmpty) return null;
+    return language == 'en' ? '“$text”' : '«$text»';
   }
 }

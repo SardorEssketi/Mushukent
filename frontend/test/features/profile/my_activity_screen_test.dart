@@ -6,6 +6,7 @@ import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
+import 'package:mushukistan_frontend/features/feed/presentation/screens/feed_screen.dart';
 import 'package:mushukistan_frontend/features/profile/presentation/screens/my_activity_screen.dart';
 import 'package:mushukistan_frontend/features/profile/presentation/screens/profile_screen.dart';
 
@@ -27,6 +28,31 @@ Map<String, Object?> _post(String id, String kind) => {
       'author': {'id': testUser().id, 'name': 'Sardor'},
     };
 
+Map<String, Object?> _lostPet() => {
+      'id': 'pet-1',
+      'pet_name': 'Mittens',
+      'author': {'id': testUser().id, 'name': 'Sardor'},
+      'photo_url': 'invalid:',
+      'photo_urls': ['invalid:'],
+      'last_seen_location': {'latitude': 41.3, 'longitude': 69.25},
+      'created_at': '2026-09-28T09:00:00Z',
+      'is_resolved': false,
+      'comment_count': 0,
+    };
+
+Map<String, Object?> _topic() => {
+      'id': 'topic-1',
+      'category': 'health',
+      'title': 'My cat sneezes',
+      'preview': 'Since Monday.',
+      'author': {'id': testUser().id, 'name': 'Sardor'},
+      'photo_count': 0,
+      'is_pinned': false,
+      'reply_count': 2,
+      'last_activity_at': '2026-11-02T00:00:00Z',
+      'created_at': '2026-11-01T00:00:00Z',
+    };
+
 class _Backend {
   final client = FakeApiClient();
 
@@ -42,7 +68,11 @@ class _Backend {
 }
 
 Future<(_Backend, GoRouter)> _mount(WidgetTester tester,
-    {String initialLocation = '/profile/activity'}) async {
+    {String initialLocation = '/profile/activity',
+    bool openFirstWithItems = false,
+    bool withPosts = true,
+    bool withLostPet = false,
+    bool withTopic = false}) async {
   tester.view.physicalSize = const Size(800, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -53,14 +83,34 @@ Future<(_Backend, GoRouter)> _mount(WidgetTester tester,
       final kind = call.queryParameters?['kind'] as String?;
       return {
         'items': [
-          for (var i = 0; i < 30; i++) _post('$kind-$i', kind ?? 'observation')
+          if (withPosts)
+            for (var i = 0; i < 30; i++)
+              _post('$kind-$i', kind ?? 'observation')
         ],
         'next_cursor': null,
         'limit': 50,
       };
     })
-    ..setHandler('GET', 'lost-pets/mine', (_) => _empty)
-    ..setHandler('GET', 'adoption-posts/mine', (_) => _empty);
+    ..setHandler(
+        'GET',
+        'lost-pets/mine',
+        (_) => withLostPet
+            ? {
+                'items': [_lostPet()],
+                'next_cursor': null,
+                'limit': 50,
+              }
+            : _empty)
+    ..setHandler('GET', 'adoption-posts/mine', (_) => _empty)
+    ..setHandler('GET', 'forum/topics', (call) {
+      // UX-01: the tab asks for the user's own topics only.
+      expect(call.queryParameters?['mine'], true);
+      return {
+        'items': [if (withTopic) _topic()],
+        'next_cursor': null,
+        'limit': 20,
+      };
+    });
   final container = ProviderContainer(overrides: [
     authRepositoryProvider.overrideWithValue(FakeAuthRepository(
       restoreResult: SessionRestoreSuccess(
@@ -94,6 +144,8 @@ Future<(_Backend, GoRouter)> _mount(WidgetTester tester,
           builder: (_, state) => MyActivityScreen(
             initialTab:
                 MyActivityTab.fromQuery(state.uri.queryParameters['tab']),
+            openFirstWithItems: openFirstWithItems &&
+                state.uri.queryParameters['tab'] == null,
           ),
         ),
         for (final (path, tab) in [
@@ -104,6 +156,11 @@ Future<(_Backend, GoRouter)> _mount(WidgetTester tester,
         ])
           GoRoute(path: path, redirect: (_, __) => tab.location),
       ],
+    ),
+    GoRoute(
+      path: '/posts/:postId',
+      builder: (_, state) =>
+          Scaffold(body: Text('Post page ${state.pathParameters['postId']}')),
     ),
   ]);
   addTearDown(router.dispose);
@@ -119,9 +176,52 @@ TabController _controller(WidgetTester tester) =>
     tester.widget<TabBar>(find.byType(TabBar)).controller!;
 
 void main() {
+  testWidgets('opened without a tab, it moves to the first tab with items',
+      (tester) async {
+    // QA P25: someone with only a lost-pet report landed on "no cat posts yet".
+    await _mount(tester,
+        openFirstWithItems: true, withPosts: false, withLostPet: true);
+    expect(_controller(tester).index, MyActivityTab.lostPets.index);
+  });
+
+  testWidgets('with only a forum topic it opens the Forum tab', (tester) async {
+    await _mount(tester,
+        openFirstWithItems: true, withPosts: false, withTopic: true);
+    expect(_controller(tester).index, MyActivityTab.forum.index);
+    await tester.pumpAndSettle();
+    expect(find.text('My cat sneezes'), findsOneWidget);
+  });
+
+  testWidgets('?tab=forum lists own topics, or says there are none',
+      (tester) async {
+    final (backend, _) = await _mount(tester,
+        initialLocation: '/profile/activity?tab=forum', withTopic: false);
+    expect(_controller(tester).index, MyActivityTab.forum.index);
+    expect(find.text('You haven’t started any topics yet.'), findsOneWidget);
+    expect(backend.loads, contains('forum/topics'));
+  });
+
+  testWidgets('an explicit tab is kept even when it is empty', (tester) async {
+    await _mount(tester,
+        initialLocation: '/profile/activity?tab=cats',
+        openFirstWithItems: true,
+        withPosts: false,
+        withLostPet: true);
+    expect(_controller(tester).index, 0);
+  });
+
+  testWidgets('with nothing anywhere it stays on the first tab',
+      (tester) async {
+    await _mount(tester, openFirstWithItems: true, withPosts: false);
+    expect(_controller(tester).index, 0);
+  });
+
   testWidgets('the profile row opens Your activities on the Cats tab',
       (tester) async {
     final (backend, _) = await _mount(tester, initialLocation: '/profile');
+    // The profile loads only its open tab; the others wait until chosen.
+    const profileLoads = ['posts:observation'];
+    expect(backend.loads, profileLoads);
     await tester.tap(find.byKey(const ValueKey('profile-my-activity-row')));
     await tester.pumpAndSettle();
     expect(find.byType(MyActivityScreen), findsOneWidget);
@@ -129,8 +229,10 @@ void main() {
       expect(find.widgetWithText(Tab, label), findsOneWidget);
     }
     expect(_controller(tester).index, 0);
-    expect(find.text('Post observation-0'), findsOneWidget);
-    expect(backend.loads, ['posts:observation']);
+    expect(find.text('Cat observation-0'), findsOneWidget);
+    // Opening the screen loads nothing more: the Cats tab reuses the list the
+    // profile loaded, and the other tabs wait until they are opened.
+    expect(backend.loads, profileLoads);
   });
 
   testWidgets('tabs switch lists and each loads only when first opened',
@@ -140,7 +242,7 @@ void main() {
 
     await tester.tap(find.widgetWithText(Tab, 'Needs help'));
     await tester.pumpAndSettle();
-    expect(find.text('Post needs_help-0'), findsOneWidget);
+    expect(find.text('Cat needs_help-0'), findsOneWidget);
     expect(backend.loads, ['posts:observation', 'posts:needs_help']);
 
     await tester.tap(find.widgetWithText(Tab, 'Lost'));
@@ -157,8 +259,36 @@ void main() {
     final loads = backend.loads.length;
     await tester.tap(find.widgetWithText(Tab, 'Cats'));
     await tester.pumpAndSettle();
-    expect(find.text('Post observation-0'), findsOneWidget);
+    expect(find.text('Cat observation-0'), findsOneWidget);
     expect(backend.loads.length, loads);
+  });
+
+  testWidgets('the post tabs list compact rows that open the post',
+      (tester) async {
+    // Polish item 12: the Cats and Needs help tabs showed full feed cards
+    // while the other tabs showed compact rows.
+    await _mount(tester);
+    expect(find.byType(FeedPostCard), findsNothing);
+    final row = find.byKey(const ValueKey('my-activity-post-observation-0'));
+    expect(row, findsOneWidget);
+    expect(tester.getSize(row).height, lessThan(100));
+    // Thumbnail-sized row: name, then the date and the start of the text.
+    expect(find.descendant(of: row, matching: find.text('Cat observation-0')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: row, matching: find.textContaining('Post observation-0')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: row, matching: find.byIcon(Icons.chevron_right_rounded)),
+        findsOneWidget);
+    // The card's own actions are on the post page, which the row opens.
+    expect(find.byTooltip('Like'), findsNothing);
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Post page observation-0'), findsOneWidget);
   });
 
   testWidgets('a tab keeps its scroll position', (tester) async {
@@ -183,17 +313,17 @@ void main() {
   testWidgets('pull to refresh reloads the open tab', (tester) async {
     final (backend, _) = await _mount(tester);
     await tester.fling(
-        find.text('Post observation-0'), const Offset(0, 400), 1000);
+        find.text('Cat observation-0'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(backend.loads, ['posts:observation', 'posts:observation']);
   });
 
   for (final (path, index, shown) in [
-    ('/profile/cat-posts', 0, 'Post observation-0'),
-    ('/profile/needs-help-posts', 1, 'Post needs_help-0'),
+    ('/profile/cat-posts', 0, 'Cat observation-0'),
+    ('/profile/needs-help-posts', 1, 'Cat needs_help-0'),
     ('/profile/lost-pets', 2, 'No lost pets yet.'),
     ('/profile/adoption-posts', 3, 'No rehoming posts yet.'),
-    ('/profile/activity?tab=unknown', 0, 'Post observation-0'),
+    ('/profile/activity?tab=unknown', 0, 'Cat observation-0'),
   ]) {
     testWidgets('$path opens tab $index', (tester) async {
       final (backend, router) = await _mount(tester, initialLocation: path);

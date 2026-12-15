@@ -67,7 +67,8 @@ void main() {
           home: AdoptionPostDetailScreen(adoptionPostId: 'adoption-1')),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Rehomed'), findsOneWidget);
+    // The status badge shows its word in capitals.
+    expect(find.text('REHOMED'), findsOneWidget);
     expect(find.textContaining('hidden from others'), findsOneWidget);
     expect(find.text('Contact Owner'), findsNothing);
     expect(find.text('Mark as rehomed'), findsNothing);
@@ -105,9 +106,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(resolved, isTrue);
     expect(container.read(resolvedAdoptionIdsProvider), contains('adoption-1'));
-    await tester.scrollUntilVisible(find.text('Reopen rehoming post'), 250,
-        scrollable: find.byType(Scrollable).first);
+    // QA P23: no reopen button at the bottom; it is in the post menu and asks first.
+    expect(find.widgetWithText(OutlinedButton, 'Reopen rehoming post'), findsNothing);
+    await tester.tap(find.byTooltip('Post actions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reopen rehoming post'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(resolved, isTrue);
+    await tester.tap(find.widgetWithText(FilledButton, 'Reopen rehoming post'));
     await tester.pumpAndSettle();
     expect(resolved, isFalse);
     expect(container.read(resolvedAdoptionIdsProvider),
@@ -613,6 +620,9 @@ void main() {
     expect(find.text('Delete rehoming post'), findsNothing);
     expect(find.text('Report'), findsOneWidget);
     await tester.tap(find.text('Remove as moderator'));
+    await tester.pumpAndSettle();
+    // QA P9: a moderator says why; Delete is disabled until then.
+    await tester.tap(find.byKey(const ValueKey('removal-reason-spam')));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     await tester.tap(find.text('Delete'));

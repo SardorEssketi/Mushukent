@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/navigation/back_to_feed_scope.dart';
 import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
@@ -15,6 +16,7 @@ import '../../application/auth_controller.dart';
 import '../../domain/auth_models.dart';
 import '../widgets/google_sign_in_action.dart';
 import '../widgets/legal_consent_text.dart';
+import '../../../../core/localization/language_picker_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -70,7 +72,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final redirect = GoRouterState.of(context).uri.queryParameters['redirect'];
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.welcomeBack)),
+      appBar: AppBar(
+        // One heading only: the wordmark and «Войти в Mushukistan» below.
+        leading: const BackToFeedButton(),
+        actions: const [LanguagePickerButton()],
+      ),
       body: Center(
         child: AppContentWidth(
           maxWidth: 440,
@@ -81,14 +87,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               BrandHeader(title: strings.signInToMushukistan),
               const SizedBox(height: AppSpacing.xl),
               AppCard(
+                framelessOnPhone: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     LegalAgreementText(
                       prefixText: strings.googleLegalLeading,
                       betweenText: strings.agreementBetween,
-                      firstLinkText: strings.termsOfService,
-                      secondLinkText: strings.privacyPolicy,
+                      firstLinkText: strings.googleConsentTermsLink,
+                      secondLinkText: strings.googleConsentPrivacyLink,
                       suffixText: strings.googleLegalTrailing,
                       enabled: !isLoading,
                     ),
@@ -200,7 +207,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     TextButton(
                       onPressed: isLoading
                           ? null
-                          : () => context.go(
+                          : () => openAuthEntryFromGate(
+                                context,
                                 authEntryLocation('/register', redirect),
                               ),
                       child: Text(strings.createAnAccount),

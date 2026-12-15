@@ -271,7 +271,8 @@ Account Security (authenticated)
 - Response: same as login
 - Errors:
   - 401 INVALID_REFRESH_TOKEN
-  - 403 ACCOUNT_DISABLED
+  - 403 ACCOUNT_DISABLED (`details: {"reason": "suspended"}` when a moderator suspended the
+    account, QA P9)
 - Notes: Sliding renewal keeps the same refresh token under the documented MVP policy; it is not one-time token rotation.
 
 7) POST /api/v1/auth/logout
@@ -530,6 +531,10 @@ Feature: Cats
   }
 - Validation: either radius OR bbox provided for geo queries; lat/lon ranges enforced
 - Pydantic models: CatListItem
+- Map pin picture: `preview_thumb_url` is the 480 px thumbnail of the first photo of the cat's
+  latest post that this viewer may see (public, not deleted, author neither blocked nor
+  suspended), the same post that sets `latest_post_kind`. It is `null` when that photo has no
+  thumbnail; the full-size photo is never sent here.
 - Notes: Use PostGIS queries. Default limit: 20, max 100.
 
 Feature: Posts (Observations)
@@ -652,6 +657,8 @@ Feature: Posts (Observations)
 - Response: GenericListResponse[CommentResponse]
 - Pydantic: CommentResponse
 - Privacy: returns 403 ACTIVITY_PRIVATE when the target user has disabled public activity viewing, except for the owner and moderators.
+- Forum replies carry `forum_topic_title` (the topic's title) so they can be found in "My comments"; it is null on other comments and in every other comment list.
+- The profile's `comment_count` (`/users/me`, `/users/{id}`) is the number of items this list returns to the same viewer (E2E-09; `docs/COMMENT_COUNTS.md`).
 
 6) GET /api/v1/cats/{cat_id}/posts
 - Purpose: list posts for a cat (history)
@@ -770,7 +777,8 @@ Feature: Lost Pets
 - Purpose: return compact public lost-pet markers for one visible map viewport.
 - Auth: optional
 - Query params: `bbox=minLon,minLat,maxLon,maxLat`, `limit` (max 100)
-- Behavior: returns only unresolved, public, non-deleted records created in the last 30 days inside the bbox. The response excludes photos, phone numbers, descriptions, and author data; open the detail endpoint for those fields.
+- Behavior: returns only unresolved, public, non-deleted records created in the last 30 days inside the bbox. The response excludes full-size photos, phone numbers, descriptions, and author data; open the detail endpoint for those fields.
+- Map pin picture: `thumb_url` is the thumbnail of the record's first photo. The field is left out when that photo has no thumbnail.
 
 5) POST /api/v1/lost-pets/{lost_pet_id}/contact
 - Auth: Bearer required; only another user may contact an active Lost Pet owner.
@@ -1184,9 +1192,16 @@ direction, are hidden and interactions answer 404 like a missing topic.
   empty or an `https://` link); it is `null` when the setting is empty and the client hides the
   chat card. Category labels are localized in the client.
 
-2) GET /api/v1/forum/topics?category=&limit=&cursor=
+2) GET /api/v1/forum/topics?category=&mine=&unanswered=&limit=&cursor=
 - Auth: optional (a token applies the viewer's blocks)
 - Query: `category` one of the five keys (422 otherwise), `limit` 1-50 (default 20), opaque `cursor`
+- `mine=true`: only the viewer's own topics in every category (or the given one), same order and
+  cursor; blocks do not hide them; 401 without a token (UX-01, the "Forum" tab of "My posts").
+- `unanswered=true` (UX-07, "Без ответов"): only topics with no live reply from anyone other than
+  their author (the author's own follow-up is not an answer; a deleted reply no longer counts).
+  Pinned topics are left out. Combines with `category`; blocks apply as usual. Order: `created_at`
+  desc, then id desc, with its own cursor format (a cursor of the other order is refused with 422).
+  Ignored together with `mine=true`.
 - Order: pinned topics first, then `last_activity_at` desc, then id desc. A reply moves its topic
   up, so a topic can move between pages while a reader pages through the list.
 - Response: GenericListResponse[ForumTopicListItem]: `id`, `category`, `title`, `preview` (first
@@ -1269,7 +1284,8 @@ Feature: Analytics (client events, ADR-0027)
   `notification_opened {type}`, `forum_opened`, `forum_topic_viewed {category}`,
   `forum_chat_link_opened`, `push_permission_prompted {context}`,
   `push_permission_answered {context, accepted, granted}`, `auth_gate_shown {trigger}`,
-  `sign_up_started {method}`, `verification_shown`.
+  `sign_up_started {method}`, `verification_shown`, `content_shared {target, channel}`
+  (`target` post|lost_pet|adoption_post|forum_topic, `channel` system|copy).
 - Response: 204 for a well-formed body, whether or not analytics is configured; 422 for a malformed
   one. Rate limit: the telemetry bucket.
 - Related headers on other requests: `X-Client-Platform` (`android`/`web`) and `X-App-Version`
@@ -1315,7 +1331,7 @@ Feature: Moderation
 - Auth: Bearer + moderator
 - Request model: ReportHandleRequest
   Example:
-  {"status":"resolved","action":"soft_delete_post","note":"Removed spam"}
+  {"status":"resolved","action":"soft_delete_post","note":"Removed spam","removal_reason":"spam"}
 - Response: updated ReportResponse. Its `status`, `handled_by`, `handled_at` and target preview
   (`is_active`, `deleted_at`) reflect the committed decision, so they equal an immediately
   following GET of the same report.
@@ -1337,6 +1353,16 @@ Feature: Moderation
 Moderator removals (any route above, posts included) notify the publication owner once with a
 `publication_removed` notification (no actor, so the moderator is not revealed) and a push.
 Owners deleting their own publication are not notified.
+
+Removal reason (QA P9, migration `20261211_0041`): the moderator's category for the owner's notice,
+one of `child_safety`, `inappropriate`, `harassment`, `spam`, `other` (the report form's
+categories). It is optional, so moderator apps released before it keep working and the owner then
+sees the generic text; any other value is 422 and nothing is removed.
+- Direct deletion: `?removal_reason=<category>` on `DELETE /api/v1/posts/{id}`,
+  `/moderation/posts/{id}`, `/lost-pets/{id}`, `/adoption-posts/{id}` and
+  `/forum/topics/{id}`. Ignored when the owner deletes their own publication.
+- Report decision: `"removal_reason"` in `ReportHandleRequest`, allowed only with
+  `"action": "soft_delete_post"` (422 otherwise). The app preselects the report's own category.
 
 Attribution (`deleted_by_id` on lost-pet and adoption posts, the `deleted` post-history actor and
 `reports.handled_by`) lasts while the moderator's account exists. Deleting that account clears
@@ -1386,7 +1412,12 @@ Common error response examples
 
 Notification API (authenticated)
 --------------------------------
-- `GET /api/v1/notifications?limit=20&cursor=...`: newest-first keyset page. Items contain `id`, structured `kind` (`comment`, `reply`, `nearby_lost_pet`, `publication_removed`), nullable actor name, `target_kind` (`post`, `lost_pet`, `adoption_post`, `forum_topic`), `target_id`, nullable `comment_id`, `created_at`, and nullable `read_at`. The cursor is opaque. Deleted actors display generically; unavailable targets remain in history.
+- `GET /api/v1/notifications?limit=20&cursor=...`: newest-first keyset page. Items contain `id`, structured `kind` (`comment`, `reply`, `nearby_lost_pet`, `publication_removed`), nullable actor name, `target_kind` (`post`, `lost_pet`, `adoption_post`, `forum_topic`), `target_id`, nullable `comment_id`, `created_at`, and nullable `read_at`. A `publication_removed` item also has nullable `removal_reason` (the
+moderator's category, see Moderation; null for other kinds). Every item has nullable `target_title`:
+the topic's title, the pet's name or the cat's name while the target exists (a removal notice names
+the owner's own removed item), and nullable `snippet`: the first 120 characters of the comment or
+reply ("…" when cut) while it and its publication exist (UX-02; computed when read, no migration).
+The cursor is opaque. Deleted actors display generically; unavailable targets remain in history.
 - `GET /api/v1/notifications/unread-count`: `{count}` for the current user.
 - `POST /api/v1/notifications/{id}/read`: mark one of the caller's items read; 404 for another user's or missing item.
 - `POST /api/v1/notifications/read-all`: mark unread items read, returning `{marked}`. Opening the inbox itself does not change read state.
@@ -1415,3 +1446,4 @@ Change log
 - 2026-12-05: AZ-01: `POST /posts` no longer accepts `photo_url`; `POST`/`PATCH /cats` no longer accept `cover_photo_url`. Photos and covers arrive only as uploads.
 - 2026-12-06: Audit batch 2: `POST /moderation/users/{user_id}/unsuspend`; report target `status: "suspended"`; suspended accounts' content is hidden; a cat with no visible post answers 404 and is not listed (except for its creator and moderators); cat totals count public posts only.
 - 2026-12-04: Client analytics events (ADR-0027): `POST /analytics/events`, `X-Client-Platform`, `X-App-Version`, `X-Install-Id`.
+- 2026-12-14: Map photo pins: `GET /cats` items carry `preview_thumb_url`; `GET /lost-pets/map` items carry `thumb_url`.

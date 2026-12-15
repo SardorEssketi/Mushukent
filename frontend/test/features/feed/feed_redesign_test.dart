@@ -105,6 +105,10 @@ void main() {
     client.setHandler('GET', 'feed', (_) => _page([_observation('one')]));
     await _pumpFeed(tester, client);
     expect(find.text('What you can do here'), findsOneWidget);
+    // On a phone the card is one row; the button is in the opened list.
+    expect(find.text('Create account'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('feed-intro-more')));
+    await tester.pumpAndSettle();
     expect(find.text('Create account'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -126,7 +130,9 @@ void main() {
       return _page([_observation('recovered')]);
     });
     await _pumpFeed(tester, client);
-    expect(find.text('Could not load this section'), findsOneWidget);
+    // QA P13: offline reads the same on every screen.
+    expect(find.text('No connection. Check your internet and try again.'),
+        findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(requests, 2);
@@ -149,7 +155,8 @@ void main() {
     await _pumpFeed(tester, client);
 
     expect(find.text('Milo'), findsOneWidget);
-    expect(find.text('Cat needs help'), findsWidgets);
+    // The status is a short badge on the photo.
+    expect(find.text('NEEDS HELP'), findsOneWidget);
     expect(find.byType(FeedPostCard), findsWidgets);
     expect(find.byIcon(Icons.favorite_outline), findsWidgets);
     await tester.scrollUntilVisible(find.text('Lost Milo'), 350,
@@ -158,7 +165,7 @@ void main() {
                 of: find.byType(CustomScrollView),
                 matching: find.byType(Scrollable))
             .first);
-    expect(find.text('Lost Pet'), findsOneWidget);
+    expect(find.text('LOST'), findsOneWidget);
     expect(find.text('View on map'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Rehome Luna'), 350,
         scrollable: find
@@ -166,8 +173,8 @@ void main() {
                 of: find.byType(CustomScrollView),
                 matching: find.byType(Scrollable))
             .first);
-    expect(find.text('Adoption'), findsWidgets);
-    expect(find.byType(FeedKindBadge), findsWidgets);
+    expect(find.text('LOOKING FOR A HOME'), findsOneWidget);
+    expect(find.byType(FeedStatusBadge), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -252,7 +259,7 @@ void main() {
     });
     await _pumpFeed(tester, client);
     expect(find.text('Cat one'), findsOneWidget);
-    expect(find.text('Could not load this section'), findsOneWidget);
+    expect(find.text('No connection. Check your internet and try again.'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(attempts, 2);
@@ -361,11 +368,11 @@ void main() {
             ]));
     await _pumpFeed(tester, client);
     expect(find.text('A'), findsOneWidget);
-    expect(find.text('1/2'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
     expect(find.text('Read more'), findsOneWidget);
     await tester.tap(find.byTooltip('Next photo'));
     await tester.pumpAndSettle();
-    expect(find.text('2/2'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
     await tester.tap(find.text('Read more'));
     await tester.pumpAndSettle();
     expect(find.text('Show less'), findsOneWidget);
@@ -384,7 +391,9 @@ void main() {
         routes: [
           GoRoute(
               path: 'auth-required',
-              builder: (_, __) => const Scaffold(body: Text('Auth gate'))),
+              builder: (_, state) => Scaffold(
+                  body: Text(
+                      'Auth gate ${state.uri.queryParameters['reason']}'))),
           GoRoute(
               path: 'users/:id',
               builder: (_, __) => const Scaffold(body: Text('Author profile'))),
@@ -401,7 +410,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.favorite_outline));
     await tester.pumpAndSettle();
-    expect(find.text('Auth gate'), findsOneWidget);
+    // PLAN_BATCH3B 0.4: the gate is told the guest wanted to like.
+    expect(find.text('Auth gate like'), findsOneWidget);
     router.pop();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Amina'));

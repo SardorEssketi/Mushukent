@@ -8,6 +8,7 @@ import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/lifecycle/app_resume.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
@@ -17,8 +18,10 @@ import '../../../comments/presentation/screens/comments_screen.dart';
 import '../../application/forum_providers.dart';
 import '../forum_strings.dart';
 import 'forum_screen.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
+import '../../../moderation/presentation/widgets/removal_reason.dart';
 
-enum _TopicAction { edit, delete, pin, unpin, report }
+enum _TopicAction { copyLink, edit, delete, pin, unpin, report }
 
 /// Reloads a topic page's data: the topic and its replies.
 void refreshForumTopic(WidgetRef ref, String topicId) {
@@ -83,6 +86,10 @@ class _ForumTopicDetailScreenState
     final strings = ref.read(forumStringsProvider);
     final api = ref.read(mushukistanApiProvider);
     switch (action) {
+      case _TopicAction.copyLink:
+        await copyContentLink(context, ref,
+            target: ShareTarget.forumTopic, id: topic.id);
+        return;
       case _TopicAction.edit:
         await context.push('/forum/topics/${topic.id}/edit');
         return;
@@ -97,25 +104,21 @@ class _ForumTopicDetailScreenState
         ).toString());
         return;
       case _TopicAction.delete:
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(strings.get('delete_title')),
-            content: Text(strings.get('delete_body')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: Text(strings.get('cancel')),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(strings.get('delete')),
-              ),
-            ],
-          ),
+        final asModerator =
+            topic.author?.id != ref.read(currentUserProvider)?.id;
+        final choice = await confirmRemoval(
+          context,
+          asModerator: asModerator,
+          title: strings.get('delete_title'),
+          message: strings.get('delete_body'),
+          cancelLabel: strings.get('cancel'),
+          deleteLabel: strings.get('delete'),
         );
-        if (confirmed != true || !mounted) return;
-        await _run(() => api.deleteForumTopic(topic.id), strings.get('deleted'),
+        if (choice == null || !mounted) return;
+        await _run(
+            () => api.deleteForumTopic(topic.id,
+                removalReason: choice.reason?.code),
+            strings.get('deleted'),
             leave: true);
       case _TopicAction.pin:
       case _TopicAction.unpin:
@@ -166,6 +169,7 @@ class _ForumTopicDetailScreenState
     final isModerator = user?.isModerator == true;
 
     final actions = <_TopicAction>[
+      if (topic != null) _TopicAction.copyLink,
       if (topic != null && isAuthor) _TopicAction.edit,
       if (topic != null && isModerator && !topic.isPinned) _TopicAction.pin,
       if (topic != null && isModerator && topic.isPinned) _TopicAction.unpin,
@@ -175,10 +179,18 @@ class _ForumTopicDetailScreenState
 
     return Scaffold(
       appBar: AppBar(
+        leading: const DetailBackButton(),
         title: Text(topic == null
             ? strings.get('title')
             : strings.category(topic.category)),
         actions: [
+          // PLAN_BATCH3B 0.3: share the topic (system sheet; copy on the web without one).
+          if (topic != null)
+            ShareContentButton(
+              target: ShareTarget.forumTopic,
+              id: topic.id,
+              text: ref.watch(appStringsProvider).shareTopicText(topic.title),
+            ),
           if (actions.isNotEmpty)
             PopupMenuButton<_TopicAction>(
               enabled: !_busy,
@@ -188,7 +200,9 @@ class _ForumTopicDetailScreenState
                 for (final action in actions)
                   PopupMenuItem(
                     value: action,
-                    child: Text(strings.get(action.name)),
+                    child: Text(action == _TopicAction.copyLink
+                        ? ref.watch(appStringsProvider).copyLink
+                        : strings.get(action.name)),
                   ),
               ],
             ),
@@ -208,7 +222,8 @@ class _ForumTopicDetailScreenState
                 ? PublicationUnavailablePanel(strings: appStrings)
                 : AppStatePanel(
                     icon: Icons.cloud_off_outlined,
-                    title: strings.get('load_failed'),
+                    title: appStrings.loadFailed(error,
+                        otherwise: strings.get('load_failed')),
                     action: FilledButton(
                       onPressed: () =>
                           ref.invalidate(forumTopicProvider(widget.topicId)),
@@ -249,19 +264,17 @@ class _TopicBody extends ConsumerWidget {
         onRefresh: onRefresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.screen, vertical: AppSpacing.lg),
           children: [
             Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 ForumCategoryChip(label: strings.category(topic.category)),
                 if (topic.isPinned)
-                  AppBadge(
-                    label: strings.get('pinned'),
-                    icon: Icons.push_pin_outlined,
-                    color: AppPalette.terracottaDark,
-                  ),
+                  ForumPinnedLabel(label: strings.get('pinned')),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -273,12 +286,17 @@ class _TopicBody extends ConsumerWidget {
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.lg),
-            SelectableText(topic.body ?? topic.preview,
-                style: theme.textTheme.bodyLarge),
+            SelectableText(
+              topic.body ?? topic.preview,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                height: 1.5,
+                color: AppColors.of(context).bodyText,
+              ),
+            ),
             for (final photo in topic.photos) ...[
               const SizedBox(height: AppSpacing.md),
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadii.photo),
                 child: AppRemoteImage(
                   photo.photoUrl,
                   fit: BoxFit.cover,
@@ -287,6 +305,8 @@ class _TopicBody extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: AppSpacing.xl),
+            const Divider(height: 1),
+            const SizedBox(height: AppSpacing.lg),
             CommentDeepLinkFocus(
               focus: focusComments,
               ready: !focusComments ||

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.features.notifications.removal_reasons import RemovalReason
 from app.features.reports.domain.models import (
     ReportAction,
     ReportPage,
@@ -76,6 +77,9 @@ class ReportHandleRequest(BaseModel):
     status: ReportStatus
     action: ReportAction | None = None
     note: str | None = Field(default=None, max_length=1000)
+    # The category shown to the owner of a removed publication (QA P9). Optional: moderator apps
+    # released before it send none and the owner sees the generic text.
+    removal_reason: RemovalReason | None = None
 
     @model_validator(mode="after")
     def _validate_state(self) -> "ReportHandleRequest":
@@ -85,6 +89,8 @@ class ReportHandleRequest(BaseModel):
             raise ValueError("Report actions require resolved status.")
         if self.note is not None and not self.note.strip():
             raise ValueError("Note must not be blank.")
+        if self.removal_reason is not None and self.action != ReportAction.SOFT_DELETE_POST:
+            raise ValueError("A removal reason goes with the remove action only.")
         return self
 
 

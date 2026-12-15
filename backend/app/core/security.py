@@ -57,3 +57,13 @@ async def get_bearer_token(
             "Missing or invalid Authorization header.",
         )
     return token
+
+
+def account_disabled_error(user: object) -> HTTPException:
+    """403 ACCOUNT_DISABLED for an inactive account.
+
+    A suspended account (SEC-06) says so in ``details.reason`` so the app can explain the
+    suspension and how to appeal (QA P9); the code stays the same for released apps.
+    """
+    details = {"reason": "suspended"} if getattr(user, "suspended", False) else None
+    return api_error(403, "ACCOUNT_DISABLED", "Account is disabled.", details)

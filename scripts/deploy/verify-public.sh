@@ -67,7 +67,7 @@ if [ -n "$flutter_dir" ]; then
 fi
 expect_gzip "$WEB_BASE/main.dart.js" "main.dart.js" 180
 expect_gzip "$WEB_BASE/canvaskit/canvaskit.js" "canvaskit.js"
-for p in /privacy /child-safety /delete-account /robots.txt /sitemap.xml; do
+for p in /privacy /child-safety /community-guidelines /delete-account /robots.txt /sitemap.xml; do
   expect_status "$WEB_BASE$p" 200
 done
 fetch "${WEB_BASE/https:/http:}/"

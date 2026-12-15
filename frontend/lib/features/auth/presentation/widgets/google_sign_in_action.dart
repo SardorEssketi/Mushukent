@@ -86,7 +86,7 @@ class _GoogleSignInActionState extends ConsumerState<GoogleSignInAction> {
                 if (mounted) setState(() => _busy = false);
               }
             },
-      icon: const Icon(Icons.login),
+      icon: const Icon(Icons.login_outlined),
       label: Text(ref.watch(appStringsProvider).continueWithGoogle),
     );
   }

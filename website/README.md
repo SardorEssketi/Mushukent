@@ -3,9 +3,14 @@
 `website/` builds a static, Russian-default homepage for `/`, `/en/`, and `/uz/`.
 The build uses Python 3.10+ and the standard library. No package install or
 production runtime is needed. The checked-in logo and social cards derive from
-the real app icon in `frontend/assets/app_icon.png`; the hero is an original SVG
-illustration. `website/tool/render_social.py` can regenerate the small logo and
-social cards with Pillow if the brand artwork changes.
+the real app icon in `frontend/assets/app_icon.png`. The page follows design
+system B (`docs/design/redesign-b/mockups/B-Landing.html`): a centred hero, the
+strip of four app captures, three numbered points, then the remaining sections.
+The Onest variable font (`src/onest.ttf`, SIL OFL 1.1, licence in `src/OFL.txt`)
+is the same file as `frontend/assets/fonts/Onest.ttf`; it is served from
+`/landing-assets/` and never fetched from a third party.
+`website/tool/render_social.py` can regenerate the small logo and social cards
+with Pillow if the brand artwork changes.
 
 ```powershell
 python website/build.py
@@ -75,10 +80,11 @@ The new Nginx location ships with the next web release (the release package incl
 
 ## Real application showcase
 
-The four Android previews use only the reviewed derivatives under
-`src/screenshots/`. See `SCREENSHOTS.md` for the owner-confirmed photograph
-rights, crop/redaction recipe, private source handling, and exact reproduction
-command. The static build verifies their review hashes and copies an explicit
+The four app previews use only the reviewed derivatives under
+`src/screenshots/`, one set per page language. They are captures of the design B
+web build with demo data. See `SCREENSHOTS.md` for the review, the source
+handling, and the exact reproduction command, and `SOURCES.md` for the stock
+photographs that appear in them. The static build verifies their review hashes and copies an explicit
 allowlist; it does not publish the source captures or review manifest.
 WebP/JPEG sources at 270px and 540px use native image ratios, lazy loading, and
 reserved dimensions. The mobile gallery uses CSS scroll snapping and native

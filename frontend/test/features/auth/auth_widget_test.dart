@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mushukistan_frontend/core/localization/language_picker_button.dart';
+import 'package:mushukistan_frontend/core/widgets/brand_header.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
@@ -652,7 +655,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Join Mushukistan'), findsNothing);
-    expect(find.text('Welcome back'), findsNothing);
+    expect(find.text('Sign in to Mushukistan'), findsNothing);
     expect(apiClient.calls.where((call) => call.path == 'auth/refresh'),
         hasLength(1));
 
@@ -672,7 +675,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Join Mushukistan'), findsNothing);
-    expect(find.text('Welcome back'), findsNothing);
+    expect(find.text('Sign in to Mushukistan'), findsNothing);
     expect(await tokenStore.read(), 'token-456');
     expect(await tokenStore.readRefreshToken(), 'refresh-456');
     expect(apiClient.calls.where((call) => call.path == 'auth/refresh'),
@@ -804,7 +807,7 @@ void main() {
     container.read(appRouterProvider).go('/login');
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Sign in to Mushukistan'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Google sign-in is unavailable.'), findsNothing);
   });
@@ -835,7 +838,7 @@ void main() {
     container.read(appRouterProvider).go('/login');
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Sign in to Mushukistan'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
 
     await tester.tap(find.text('Continue with Google'));
@@ -1065,6 +1068,146 @@ void main() {
     expect(find.text('Verify now'), findsOneWidget);
   });
 
+  // QA P1: the Feed's welcome card pushes Register over the Feed tab; sign-up must still end on
+  // "check your email" instead of leaving the filled form on screen.
+  // "Check your email" from every way into sign-up (QA P1 follow-up): Register opened directly,
+  // with a return address, from the Login link and from the sign-in gate of a protected page.
+  for (final (name, open)
+      in <(String, Future<void> Function(WidgetTester, GoRouter))>[
+    (
+      'Register opened directly',
+      (tester, router) async => router.go('/register')
+    ),
+    (
+      'Register with a return address',
+      (tester, router) async => router.go('/register?redirect=%2Fforum%2Fnew')
+    ),
+    (
+      'the Login screen link',
+      (tester, router) async {
+        router.go('/login');
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        final link = find.text('Create an account');
+        await tester.ensureVisible(link);
+        await tester.tap(link);
+      }
+    ),
+    (
+      'the sign-in gate of a protected page',
+      (tester, router) async {
+        router.go('/auth-required?redirect=%2Fadd');
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Create account'));
+      }
+    ),
+  ]) {
+    testWidgets('sign-up from $name ends on "check your email"',
+        (tester) async {
+      final repo = FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+        registerResult:
+            const VerificationRequirement(email: 'user@example.com'),
+      );
+      final container = _containerWithRepo(repo);
+      addTearDown(container.dispose);
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      final router = container.read(appRouterProvider);
+      await open(tester, router);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Join Mushukistan'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField).at(0), 'Sardor');
+      await tester.enterText(
+          find.byType(TextFormField).at(1), 'user@example.com');
+      await tester.enterText(find.byType(TextFormField).at(2), 'password1');
+      await tester.tap(find.byType(Checkbox).at(0));
+      await tester.pump();
+      final registerButton = find.widgetWithText(FilledButton, 'Register');
+      await tester.ensureVisible(registerButton);
+      await tester.tap(registerButton);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(repo.registerCalls, 1);
+      expect(find.text('Confirm your email'), findsOneWidget);
+      expect(visibleRouteUri(router).path, '/verify-email');
+    });
+  }
+
+  testWidgets('registration from a pushed Register page opens verify email',
+      (tester) async {
+    final repo = FakeAuthRepository(
+      restoreResult: const SessionRestoreMissing(),
+      registerResult: const VerificationRequirement(email: 'user@example.com'),
+    );
+    final container = _containerWithRepo(repo);
+    addTearDown(container.dispose);
+
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+    final router = container.read(appRouterProvider);
+    router.go('/feed');
+    await tester.pump(const Duration(seconds: 1));
+    unawaited(router.push<void>('/register'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Join Mushukistan'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Sardor');
+    await tester.enterText(
+        find.byType(TextFormField).at(1), 'user@example.com');
+    await tester.enterText(find.byType(TextFormField).at(2), 'password1');
+    await tester.tap(find.byType(Checkbox).at(0));
+    await tester.pump();
+    final registerButton = find.widgetWithText(FilledButton, 'Register');
+    await tester.ensureVisible(registerButton);
+    await tester.tap(registerButton);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(repo.registerCalls, 1);
+    expect(find.text('Confirm your email'), findsOneWidget);
+    expect(find.text('Join Mushukistan'), findsNothing);
+    expect(visibleRouteUri(router).path, '/verify-email');
+  });
+
+  testWidgets('unverified sign-in from a pushed Login page opens verify email',
+      (tester) async {
+    final repo = FakeAuthRepository(
+      restoreResult: const SessionRestoreMissing(),
+    )..loginError = const MushukistanApiException(
+        kind: ApiFailureKind.forbidden,
+        statusCode: 403,
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Email is not verified.',
+      );
+    final container = _containerWithRepo(repo);
+    addTearDown(container.dispose);
+
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+    final router = container.read(appRouterProvider);
+    router.go('/feed');
+    await tester.pump(const Duration(seconds: 1));
+    unawaited(router.push<void>('/login'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.enterText(
+        find.byType(TextFormField).first, 'user@example.com');
+    await tester.enterText(find.byType(TextFormField).last, 'password1');
+    await tester.tap(find.widgetWithText(FilledButton, 'Login'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Confirm your email'), findsOneWidget);
+    expect(visibleRouteUri(router).path, '/verify-email');
+  });
+
   testWidgets('email verification link submits token from route',
       (tester) async {
     final repo = FakeAuthRepository(
@@ -1123,6 +1266,47 @@ void main() {
     expect(repo.lastVerifyPassword, 'Secret-pass1');
     expect(container.read(authControllerProvider).isAuthenticated, isTrue);
     expect(find.byKey(const ValueKey('verify-password')), findsNothing);
+    // UX-23: where the user lands, the app says what happened.
+    expect(find.text('Email confirmed. You are signed in.'), findsOneWidget);
+  });
+
+  // RET-08: after opening the link elsewhere, Login only needs the password.
+  testWidgets('"Back to login" from "check your email" fills in the address',
+      (tester) async {
+    final repo = FakeAuthRepository(
+      restoreResult: const SessionRestoreMissing(),
+      registerResult: const VerificationRequirement(email: 'new@example.com'),
+    );
+    final container = _containerWithRepo(repo);
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+    await container.read(authControllerProvider.notifier).register(
+          const RegisterCredentials(
+            name: 'Sardor',
+            email: 'new@example.com',
+            password: 'password1',
+            preferredLanguage: 'en',
+            acceptTerms: true,
+            acceptPrivacy: true,
+          ),
+        );
+    container.read(appRouterProvider).go('/verify-email');
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm your email'), findsOneWidget);
+
+    final back = find.text('Back to login');
+    await tester.ensureVisible(back);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+
+    expect(visibleRouteUri(container.read(appRouterProvider)).path, '/login');
+    expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).first)
+            .controller
+            ?.text,
+        'new@example.com');
   });
 
   testWidgets('email verification deep link survives session restore',
@@ -1167,8 +1351,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sardor'), findsWidgets);
-    expect(find.text('user@example.com'), findsOneWidget);
+    // Design B: the email is not shown on the profile (it is in Settings).
+    expect(find.text('user@example.com'), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('profile-logout')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('profile-logout')));
     await tester.pumpAndSettle();
 
@@ -1179,10 +1366,12 @@ void main() {
     expect(find.text('Sardor'), findsWidgets);
     expect(repo.logoutCalled, isFalse);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('profile-logout')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('profile-logout')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Logout'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
     await tester.pumpAndSettle();
 
     expect(
@@ -1505,7 +1694,7 @@ void main() {
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Logout'));
+      await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
       expect(repo.logoutCalled, isTrue);
       expect(find.text('Accept and continue'), findsNothing);
@@ -1778,7 +1967,7 @@ void main() {
       ),
       (
         AppLanguage.uzbek,
-        'Serverga ulanib bo‘lmadi',
+        'Serverga ulanib boʻlmadi',
         'Siz hisobingizdan chiqmadingiz.',
         'Qayta urinish',
       ),
@@ -1901,9 +2090,86 @@ void main() {
       // The address is handed over in memory, never in the URL.
       expect(location(container), '/forgot-password');
       expect(find.text('Reset password'), findsOneWidget);
-      final field = tester.widget<TextFormField>(
-          find.byKey(const ValueKey('forgot-email')));
+      final field = tester
+          .widget<TextFormField>(find.byKey(const ValueKey('forgot-email')));
       expect(field.controller!.text, 'user@example.com');
+    });
+
+    testWidgets(
+        'opened by its address, the reset page has the Login layout and Back',
+        (tester) async {
+      // Polish items 16 and 17: the page had neither the wordmark, nor an
+      // explanation, nor a Back arrow when nothing was underneath it.
+      final container = _containerWithRepo(FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      ));
+      addTearDown(container.dispose);
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/forgot-password');
+      await tester.pumpAndSettle();
+
+      expect(container.read(appRouterProvider).canPop(), isFalse);
+      expect(find.byType(BrandWordmark), findsOneWidget);
+      // One heading: the app bar repeats nothing.
+      expect(find.text('Reset password'), findsOneWidget);
+      expect(
+          find.text(
+              'Enter your email and we’ll send a link to reset your password.'),
+          findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      // "Forgot password" is a step of signing in: Back opens Login, in the
+      // app (BackToFeedScope with location /login) as in the browser.
+      expect(location(container), '/login');
+    });
+
+    testWidgets('Android Back on the reset page opens Login, not the Feed',
+        (tester) async {
+      final container = _containerWithRepo(FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      ));
+      addTearDown(container.dispose);
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/login');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('login-forgot-password')));
+      await tester.pumpAndSettle();
+      expect(location(container), '/forgot-password');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(location(container), '/login');
+    });
+
+    testWidgets('Login and Register show the wordmark and one heading',
+        (tester) async {
+      final container = _containerWithRepo(FakeAuthRepository(
+        restoreResult: const SessionRestoreMissing(),
+      ));
+      addTearDown(container.dispose);
+      await _pumpApp(tester, container);
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go('/login');
+      await tester.pumpAndSettle();
+      expect(find.byType(BrandWordmark), findsOneWidget);
+      expect(find.text('Sign in to Mushukistan'), findsOneWidget);
+      // The app bar keeps Back and the language picker, without a title.
+      expect(
+          find.descendant(of: find.byType(AppBar), matching: find.byType(Text)),
+          findsNothing);
+      expect(find.byType(LanguagePickerButton), findsOneWidget);
+      expect(find.byTooltip('Back'), findsOneWidget);
+
+      container.read(appRouterProvider).go('/register');
+      await tester.pumpAndSettle();
+      expect(find.byType(BrandWordmark), findsOneWidget);
+      expect(find.text('Join Mushukistan'), findsOneWidget);
+      expect(
+          find.descendant(of: find.byType(AppBar), matching: find.byType(Text)),
+          findsNothing);
     });
 
     testWidgets('a request shows the neutral answer and a 60 s cooldown',
@@ -1959,7 +2225,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('forgot-submit')));
       await tester.pump();
 
-      expect(find.text('Too many attempts. Try again in 42 s.'), findsOneWidget);
+      expect(
+          find.text('Too many attempts. Try again in 42 s.'), findsOneWidget);
       expect(find.byKey(const ValueKey('forgot-sent')), findsNothing);
       expect(find.text('Send again in 42 s'), findsOneWidget);
       await tester.pump(const Duration(seconds: 42));
@@ -2000,7 +2267,8 @@ void main() {
             'You have been signed out on all devices.'),
         findsOneWidget,
       );
-      final email = tester.widget<TextFormField>(find.byType(TextFormField).first);
+      final email =
+          tester.widget<TextFormField>(find.byType(TextFormField).first);
       expect(email.controller!.text, 'reset@example.com');
     });
 

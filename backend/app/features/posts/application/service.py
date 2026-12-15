@@ -242,7 +242,12 @@ class PostsService:
                 raise api_error(404, "POST_NOT_FOUND", "Post not found.")
             return to_post_response(detail)
 
-    def delete_post(self, post_id: UUID, user: AuthUser) -> None:
+    def delete_post(
+        self,
+        post_id: UUID,
+        user: AuthUser,
+        removal_reason: str | None = None,
+    ) -> None:
         with self.db_session_manager.session_scope() as session:
             post_repository = self.post_repository_factory(session)
             cat_repository = self.cat_repository_factory(session)
@@ -301,6 +306,7 @@ class PostsService:
                     moderator_id=user.id,
                     target_kind="post",
                     target_id=post_id,
+                    removal_reason=removal_reason,
                 )
             logger.info(
                 "post_deleted",

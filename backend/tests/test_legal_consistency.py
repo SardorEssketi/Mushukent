@@ -16,6 +16,8 @@ SCREEN = (
     ROOT / "frontend/lib/features/legal/presentation/screens/legal_document_screen.dart"
 ).read_text(encoding="utf-8")
 WEB_PRIVACY = (ROOT / "frontend/web/privacy/index.html").read_text(encoding="utf-8")
+GUIDELINES_MD = (ROOT / "docs/legal/COMMUNITY_GUIDELINES.md").read_text(encoding="utf-8")
+WEB_GUIDELINES = (ROOT / "frontend/web/community-guidelines/index.html").read_text(encoding="utf-8")
 STRINGS = (ROOT / "frontend/lib/core/localization/app_strings.dart").read_text(encoding="utf-8")
 
 STALE_PHRASES = (
@@ -60,7 +62,7 @@ def test_contact_visibility_is_described_everywhere() -> None:
     # the one-line notice says, in all three languages, that only signed-in users see it.
     assert "Only signed-in users will see your number" in STRINGS
     assert "увидят только вошедшие пользователи" in STRINGS
-    assert "faqat tizimga kirganlar ko‘radi" in STRINGS
+    assert "faqat tizimga kirganlar koʻradi" in STRINGS
     assert "contactConsentTitle" not in STRINGS
 
 
@@ -90,3 +92,30 @@ def test_nearby_consent_withdrawal_path_matches_the_app() -> None:
     for name, text in (("privacy", PRIVACY_MD), ("screen", SCREEN), ("web", WEB_PRIVACY)):
         assert "Profile -> Settings -> Notifications -> Lost pets nearby" in text, name
         assert "Nearby alert privacy" not in text, name
+
+
+def _markdown_units(markdown: str) -> list[str]:
+    """Paragraphs and bullets of a markdown document, each joined onto one line."""
+    units: list[str] = []
+    for line in markdown.splitlines():
+        if not line.strip() or line.startswith("#"):
+            units.append("")
+        elif line.startswith("- "):
+            units.append(line[2:].strip())
+        elif units and units[-1]:
+            units[-1] += " " + line.strip()
+        else:
+            units.append(line.strip())
+    return [unit for unit in units if unit and not unit.startswith(("Version:", "Public URL:"))]
+
+
+def test_guidelines_page_carries_the_english_document_unchanged() -> None:
+    """PLAN_BATCH3B 0.7: the web page shows the markdown's version and every English line."""
+    version = _version(GUIDELINES_MD, r"Version: (\d{4}-\d{2}-\d{2})")
+    assert f"Version: {version}" in WEB_GUIDELINES
+    assert f"Версия: {version}" in WEB_GUIDELINES
+    english = " ".join(WEB_GUIDELINES.split('<section id="english"', 1)[1].split())
+    units = _markdown_units(GUIDELINES_MD)
+    assert len(units) > 15
+    for unit in units:
+        assert unit in english, unit

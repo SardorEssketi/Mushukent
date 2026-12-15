@@ -176,7 +176,7 @@ void main() {
       await showBell(tester, unread: 0, language: AppLanguage.russian);
       expect(find.byTooltip('Уведомления'), findsOneWidget);
       await showBell(tester, unread: 3, language: AppLanguage.uzbek);
-      expect(find.byTooltip('Bildirishnomalar, o‘qilmagan: 3'), findsOneWidget);
+      expect(find.byTooltip('Bildirishnomalar, oʻqilmagan: 3'), findsOneWidget);
       await showBell(tester, unread: 0, language: AppLanguage.uzbek);
       expect(find.byTooltip('Bildirishnomalar'), findsOneWidget);
       handle.dispose();
@@ -245,7 +245,7 @@ void main() {
         expect(data.hasAction(SemanticsAction.tap), isTrue);
         await tester.tap(find.byTooltip('Remove photo 1 of 1'));
         await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.close), findsNothing);
+        expect(find.byIcon(Icons.close_rounded), findsNothing);
         handle.dispose();
       });
 
@@ -258,16 +258,9 @@ void main() {
         for (var i = 1; i <= 5; i++) {
           expect(find.byTooltip('Remove photo $i of 5'), findsOneWidget);
         }
-        // Five-photo limit still disables adding more.
-        expect(
-          tester
-              .widget<ButtonStyleButton>(find.ancestor(
-                  of: find.byIcon(Icons.add_photo_alternate_outlined),
-                  matching: find.byWidgetPredicate(
-                      (widget) => widget is ButtonStyleButton)))
-              .onPressed,
-          isNull,
-        );
+        // Five-photo limit: the add tile is gone and the count stays.
+        expect(find.byIcon(Icons.add_photo_alternate_outlined), findsNothing);
+        expect(find.text('5/5'), findsOneWidget);
 
         // Middle photo.
         await tester.tap(find.byTooltip('Remove photo 3 of 5'));
@@ -367,15 +360,14 @@ void main() {
       return router;
     }
 
-    testWidgets('app bar has a direct Logout button, not a one-item menu',
+    testWidgets('Logout is a direct row, not an item of a one-item menu',
         (tester) async {
       final handle = tester.ensureSemantics();
       await mountProfile(tester);
       expect(find.byTooltip('Profile actions'), findsNothing);
-      expect(find.byTooltip('Settings'), findsNothing);
       final logout = find.byKey(const ValueKey('profile-logout'));
       expect(logout, findsOneWidget);
-      expect(find.descendant(of: logout, matching: find.text('Logout')),
+      expect(find.descendant(of: logout, matching: find.text('Log out')),
           findsOneWidget);
       expect(
           tester
@@ -383,32 +375,34 @@ void main() {
               .getSemanticsData()
               .hasAction(SemanticsAction.tap),
           isTrue);
-      // The only control named Settings is the page row that opens settings.
-      expect(find.text('Settings'), findsOneWidget);
-      await tester.tap(find.text('Settings'));
+      // The only control named Settings is the header button (design B).
+      expect(find.text('Settings'), findsNothing);
+      expect(find.byTooltip('Settings'), findsOneWidget);
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Settings destination'), findsOneWidget);
       handle.dispose();
     });
 
-    testWidgets('Saved posts has its own card, apart from own activity',
+    testWidgets('Saved posts has its own button, apart from own activity',
         (tester) async {
       await mountProfile(tester);
       final card = find.byKey(const ValueKey('profile-saved-posts-card'));
       expect(card, findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text('Saved posts')),
+      expect(find.descendant(of: card, matching: find.text('Saved')),
           findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text('Your activities')),
+      expect(find.descendant(of: card, matching: find.text('Your posts and listings')),
           findsNothing);
-      expect(find.text('Saved posts'), findsOneWidget);
+      expect(find.text('Saved'), findsOneWidget);
     });
 
-    testWidgets('on phones Logout is an icon button named Logout',
+    testWidgets('on phones Logout is the same row, named Log out',
         (tester) async {
       await mountProfile(tester, width: 390);
       final logout = find.byKey(const ValueKey('profile-logout'));
       expect(logout, findsOneWidget);
-      expect(tester.widget<IconButton>(logout).tooltip, 'Logout');
+      expect(find.descendant(of: logout, matching: find.text('Log out')),
+          findsOneWidget);
       expect(find.byTooltip('Profile actions'), findsNothing);
     });
 
@@ -426,7 +420,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('profile-logout')));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
-          of: find.byType(AlertDialog), matching: find.text('Logout')));
+          of: find.byType(AlertDialog), matching: find.text('Log out')));
       await tester.pumpAndSettle();
       expect(auth.logoutCalled, isTrue);
       expect(find.text('Feed destination'), findsOneWidget);
@@ -538,8 +532,8 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await mountAuthScreen(tester, const LoginScreen(),
           language: AppLanguage.uzbek);
-      expect(find.byTooltip('Parolni ko‘rsatish'), findsOneWidget);
-      await tester.tap(find.byTooltip('Parolni ko‘rsatish'));
+      expect(find.byTooltip('Parolni koʻrsatish'), findsOneWidget);
+      await tester.tap(find.byTooltip('Parolni koʻrsatish'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Parolni yashirish'), findsOneWidget);
     });

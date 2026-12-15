@@ -2,6 +2,41 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_design_tokens.dart';
 
+/// The wordmark: "Mushukistan" with the accent dot. The dot is decoration, so
+/// assistive technology hears only the name.
+class BrandWordmark extends StatelessWidget {
+  const BrandWordmark({super.key, this.fontSize = 21, this.compact = false});
+
+  final double fontSize;
+
+  /// Only the initial and the dot, for the collapsed navigation rail.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text.rich(
+      TextSpan(
+        text: compact ? 'M' : 'Mushukistan',
+        children: [
+          TextSpan(
+            text: '.',
+            style: TextStyle(color: AppColors.of(context).accent),
+          ),
+        ],
+      ),
+      semanticsLabel: 'Mushukistan',
+      maxLines: 1,
+      softWrap: false,
+      style: theme.textTheme.titleLarge?.copyWith(
+        fontSize: fontSize,
+        letterSpacing: -0.6,
+        height: 1.2,
+      ),
+    );
+  }
+}
+
 /// Brand lockup used at the top of entry screens (sign in, register, etc.).
 class BrandHeader extends StatelessWidget {
   const BrandHeader({super.key, required this.title, this.subtitle});
@@ -16,22 +51,7 @@ class BrandHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            boxShadow: [
-              BoxShadow(
-                color: scheme.primary.withValues(alpha: 0.28),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Icon(Icons.pets_rounded, color: scheme.onPrimary, size: 30),
-        ),
+        const ExcludeSemantics(child: BrandWordmark()),
         const SizedBox(height: AppSpacing.xl),
         Semantics(
           header: true,
@@ -41,7 +61,7 @@ class BrandHeader extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Text(
             subtitle!,
-            style: theme.textTheme.bodyLarge?.copyWith(
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
           ),

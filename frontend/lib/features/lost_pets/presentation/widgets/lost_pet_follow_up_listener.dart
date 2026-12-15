@@ -9,6 +9,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../adoption_posts/presentation/screens/adoption_post_detail_screen.dart';
 import '../screens/lost_pet_detail_screen.dart';
+import '../../../../core/navigation/app_dialog_queue.dart';
 
 /// Checks the server for due prompts while the owner is using Mushukistan.
 /// The server's persisted due_at is the only source of timing truth.
@@ -77,7 +78,9 @@ class _LostPetFollowUpListenerState
         if (!mounted || !ref.read(authControllerProvider).isAuthenticated) {
           break;
         }
-        if (await _showFollowUp(followUp)) {
+        if (await ref
+            .read(appDialogQueueProvider)
+            .run(() async => mounted && await _showFollowUp(followUp))) {
           recheck = true;
           break;
         }
@@ -89,7 +92,8 @@ class _LostPetFollowUpListenerState
           if (!mounted || !ref.read(authControllerProvider).isAuthenticated) {
             break;
           }
-          if (await _showAdoptionFollowUp(followUp)) {
+          if (await ref.read(appDialogQueueProvider).run(
+              () async => mounted && await _showAdoptionFollowUp(followUp))) {
             recheck = true;
             break;
           }

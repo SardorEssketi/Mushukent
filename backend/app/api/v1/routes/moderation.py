@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.core.dependencies import get_moderation_service, require_moderator
 from app.features.auth.application.schemas import ApiSuccess
 from app.features.auth.domain.models import AuthUser
 from app.features.moderation.application.service import ModerationService
+from app.features.notifications.removal_reasons import RemovalReason
 from app.features.posts.application.schemas import PostHistoryEntryResponse
 from app.features.reports.application.schemas import (
     GenericListResponse,
@@ -71,8 +72,11 @@ def delete_post(
     post_id: UUID,
     current_user: AuthUser = Depends(require_moderator),
     moderation_service: ModerationService = Depends(get_moderation_service),
+    removal_reason: RemovalReason | None = Query(default=None),
 ):
-    moderation_service.delete_post(post_id, current_user=current_user)
+    moderation_service.delete_post(
+        post_id, current_user=current_user, removal_reason=removal_reason
+    )
     return None
 
 

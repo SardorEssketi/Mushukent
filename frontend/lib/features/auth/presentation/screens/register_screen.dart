@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/analytics/app_analytics.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/navigation/back_to_feed_scope.dart';
 import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/brand_header.dart';
@@ -17,6 +18,7 @@ import '../../application/auth_controller.dart';
 import '../../domain/auth_models.dart';
 import '../widgets/google_sign_in_action.dart';
 import '../widgets/legal_consent_text.dart';
+import '../../../../core/localization/language_picker_button.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -85,12 +87,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final redirect = GoRouterState.of(context).uri.queryParameters['redirect'];
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.createAccount)),
+      appBar: AppBar(
+        // One heading only: the wordmark and the page heading below.
+        leading: const BackToFeedButton(),
+        actions: const [LanguagePickerButton()],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             shrinkWrap: true,
             children: [
               BrandHeader(title: strings.joinMushukistan),
@@ -98,8 +104,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               LegalAgreementText(
                 prefixText: strings.googleLegalLeading,
                 betweenText: strings.agreementBetween,
-                firstLinkText: strings.termsOfService,
-                secondLinkText: strings.privacyPolicy,
+                firstLinkText: strings.googleConsentTermsLink,
+                secondLinkText: strings.googleConsentPrivacyLink,
                 suffixText: strings.googleLegalTrailing,
                 enabled: !isLoading,
               ),
@@ -111,7 +117,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   const Expanded(child: Divider()),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(strings.orContinueWithEmail),
+                    child: Text(
+                      strings.orRegisterWithEmail,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ),
                   const Expanded(child: Divider()),
                 ],
@@ -176,7 +185,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         prefixText: strings.registrationLegalLeading,
                         betweenText: strings.agreementBetween,
                         firstLinkText: strings.termsOfService,
-                        secondLinkText: strings.privacyPolicy,
+                        secondLinkText: strings.registrationConsentPrivacyLink,
                         suffixText: strings.registrationLegalTrailing,
                         enabled: !isLoading,
                       ),
@@ -185,7 +194,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     if (authState.hasError) ...[
                       const SizedBox(height: 8),
                       Text(
-                        ref.watch(authMessageStringsProvider).notice(authState.notice) ?? '',
+                        ref
+                                .watch(authMessageStringsProvider)
+                                .notice(authState.notice) ??
+                            '',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),
@@ -209,7 +221,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               TextButton(
                 onPressed: isLoading
                     ? null
-                    : () => context.go(authEntryLocation('/login', redirect)),
+                    : () => openAuthEntryFromGate(
+                          context,
+                          authEntryLocation('/login', redirect),
+                        ),
                 child: Text(strings.alreadyHaveAccount),
               ),
             ],

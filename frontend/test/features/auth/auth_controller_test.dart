@@ -162,6 +162,61 @@ void main() {
     expect(authText(controller.state), 'Email or password is incorrect.');
   });
 
+  // APP-08: a failure that is not an API answer must not leave the form busy.
+  test('an unexpected login failure ends "authenticating" with a message',
+      () async {
+    final repo = FakeAuthRepository()..loginError = StateError('storage');
+    final controller = AuthController(repo, FakeGoogleIdentityTokenProvider());
+    await settle();
+
+    await expectLater(
+      controller.login(
+        const AuthCredentials(email: 'user@example.com', password: 'password1'),
+      ),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(controller.state.phase, AuthPhase.unauthenticated);
+    expect(controller.state.isBusy, isFalse);
+    expect(authText(controller.state), 'Request failed.');
+  });
+
+  test('an unexpected sign-up failure ends "authenticating" with a message',
+      () async {
+    final repo = FakeAuthRepository()..registerError = StateError('parse');
+    final controller = AuthController(repo, FakeGoogleIdentityTokenProvider());
+    await settle();
+
+    await expectLater(
+      controller.register(const RegisterCredentials(
+        name: 'Sardor',
+        email: 'user@example.com',
+        password: 'password1',
+        preferredLanguage: 'ru',
+        acceptTerms: true,
+        acceptPrivacy: true,
+      )),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(controller.state.phase, AuthPhase.unauthenticated);
+    expect(authText(controller.state), 'Request failed.');
+  });
+
+  test('an unexpected Google failure ends "authenticating" with a message',
+      () async {
+    final controller = AuthController(
+      FakeAuthRepository(),
+      FakeGoogleIdentityTokenProvider(error: StateError('plugin')),
+    );
+    await settle();
+
+    await expectLater(controller.loginWithGoogle(), throwsA(isA<StateError>()));
+
+    expect(controller.state.phase, AuthPhase.unauthenticated);
+    expect(controller.state.hasError, isTrue);
+  });
+
   test('logout clears the authenticated state', () async {
     final repo = FakeAuthRepository(
       loginResult: AuthSession.restored(
@@ -230,6 +285,28 @@ void main() {
     await store.deleteIfRevision(store.revision);
     expect(controller.state.phase, AuthPhase.unauthenticated);
     expect(controller.state.user, isNull);
+    // E2E-03: Login says why and keeps the address.
+    expect(authText(controller.state),
+        'Your session expired. Please sign in again.');
+    expect(controller.state.prefillEmail, 'user@example.com');
+  });
+
+  test('signing out clears the credentials without a "session expired" notice',
+      () async {
+    final store = GuardedAuthTokenStore(InMemoryAuthTokenStore());
+    final repo = FakeAuthRepository(
+      restoreResult: SessionRestoreSuccess(AuthSession.restored(
+        accessToken: 'access-a',
+        user: testUser(),
+      )),
+    );
+    final controller = AuthController(repo, FakeGoogleIdentityTokenProvider(),
+        tokenStore: store);
+    await settle();
+    await controller.logout();
+    await store.delete();
+    expect(controller.state.phase, AuthPhase.unauthenticated);
+    expect(controller.state.notice, isNull);
   });
 
   test('register transitions to verification required', () async {
@@ -302,6 +379,7 @@ void main() {
 
     expect(controller.state.phase, AuthPhase.unauthenticated);
     expect(controller.state.pendingVerificationEmail, isNull);
+    expect(controller.state.prefillEmail, 'user@example.com');
   });
 
   test('verify email failure is thrown to the page and leaves the state',
@@ -453,7 +531,8 @@ void main() {
     expect(authText(controller.state), 'Email verified. Sign in with Google.');
   });
 
-  test('a password reset signs a signed-in tab out and prefills Login', () async {
+  test('a password reset signs a signed-in tab out and prefills Login',
+      () async {
     final repo = FakeAuthRepository(
       restoreResult: SessionRestoreSuccess(AuthSession.restored(
         accessToken: 'access-a',
@@ -465,7 +544,8 @@ void main() {
     await settle();
     expect(controller.state.isAuthenticated, isTrue);
 
-    await controller.confirmPasswordReset('reset-token', 'New-pass-123', 'New-pass-123');
+    await controller.confirmPasswordReset(
+        'reset-token', 'New-pass-123', 'New-pass-123');
 
     expect(repo.lastResetToken, 'reset-token');
     expect(repo.clearLocalSessionCalls, 1);

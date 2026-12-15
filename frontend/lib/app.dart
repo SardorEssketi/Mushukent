@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +10,7 @@ import 'core/analytics/app_analytics.dart';
 import 'core/lifecycle/app_resume.dart';
 import 'core/localization/l10n.dart';
 import 'core/localization/language_controller.dart';
+import 'core/localization/russian_material_localizations.dart';
 import 'core/routing/app_router.dart';
 import 'core/startup/startup_log.dart';
 import 'core/theme/app_theme.dart';
@@ -123,11 +125,30 @@ class _MushukistanAppState extends ConsumerState<MushukistanApp>
         locale: language.locale,
         routerConfig: router,
         localizationsDelegates: const [
+          // Before Flutter's own: fixes one Russian counter string (QA P21).
+          RussianMaterialLocalizationsDelegate(),
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: L10n.supportedLocales,
+        // The Android system bars follow the theme: without this the
+        // navigation bar stays black under the white bottom bar.
+        builder: (context, child) {
+          final scheme = Theme.of(context).colorScheme;
+          final dark = scheme.brightness == Brightness.dark;
+          final icons = dark ? Brightness.light : Brightness.dark;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: icons,
+              statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+              systemNavigationBarColor: scheme.surface,
+              systemNavigationBarIconBrightness: icons,
+            ),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
       ),
     );
   }

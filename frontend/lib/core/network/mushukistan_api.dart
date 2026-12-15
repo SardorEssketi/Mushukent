@@ -580,16 +580,21 @@ class MushukistanApi {
     );
   }
 
+  /// [mine]: only the signed-in user's own topics (UX-01).
   Future<ApiPage<ForumTopicData>> listForumTopics({
     String? category,
     int limit = 20,
     String? cursor,
+    bool mine = false,
+    bool unanswered = false,
   }) {
     return _client.get<ApiPage<ForumTopicData>>(
       'forum/topics',
       queryParameters: <String, dynamic>{
         'limit': limit,
         if (category != null) 'category': category,
+        if (mine) 'mine': true,
+        if (unanswered) 'unanswered': true,
         if (cursor != null) 'cursor': cursor,
       },
       decoder: (json) => ApiPage.fromJson(
@@ -657,8 +662,10 @@ class MushukistanApi {
     );
   }
 
-  Future<void> deleteForumTopic(String topicId) {
-    return _client.delete('forum/topics/$topicId');
+  /// [removalReason]: a moderator's category for the owner's notice (QA P9).
+  Future<void> deleteForumTopic(String topicId, {String? removalReason}) {
+    return _client.delete('forum/topics/$topicId',
+        queryParameters: _removalQuery(removalReason));
   }
 
   /// Moderators only. Pinning twice or unpinning an unpinned topic is harmless.
@@ -857,6 +864,7 @@ class MushukistanApi {
     required String status,
     String? action,
     String? note,
+    String? removalReason,
   }) {
     return _client.patchJson<ReportData>(
       'moderation/reports/$reportId',
@@ -864,13 +872,15 @@ class MushukistanApi {
         'status': status,
         if (action != null) 'action': action,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        if (removalReason != null) 'removal_reason': removalReason,
       },
       decoder: (json) => ReportData.fromJson(json),
     );
   }
 
-  Future<void> deleteModerationPost(String postId) {
-    return _client.delete('moderation/posts/$postId');
+  Future<void> deleteModerationPost(String postId, {String? removalReason}) {
+    return _client.delete('moderation/posts/$postId',
+        queryParameters: _removalQuery(removalReason));
   }
 
   /// Lifts a moderator suspension (SEC-06); the user's content becomes visible again.
@@ -1169,8 +1179,9 @@ class MushukistanApi {
     );
   }
 
-  Future<void> deleteLostPet(String lostPetId) {
-    return _client.delete('lost-pets/$lostPetId');
+  Future<void> deleteLostPet(String lostPetId, {String? removalReason}) {
+    return _client.delete('lost-pets/$lostPetId',
+        queryParameters: _removalQuery(removalReason));
   }
 
   Future<AdoptionPostData> createAdoptionPost({
@@ -1234,9 +1245,14 @@ class MushukistanApi {
     );
   }
 
-  Future<void> deleteAdoptionPost(String adoptionPostId) {
-    return _client.delete('adoption-posts/$adoptionPostId');
+  Future<void> deleteAdoptionPost(String adoptionPostId,
+      {String? removalReason}) {
+    return _client.delete('adoption-posts/$adoptionPostId',
+        queryParameters: _removalQuery(removalReason));
   }
+
+  static Map<String, dynamic>? _removalQuery(String? removalReason) =>
+      removalReason == null ? null : {'removal_reason': removalReason};
 }
 
 class LostPetPhotoUpload {
@@ -1320,12 +1336,17 @@ class CatSummary {
     this.lastSeenAt,
     this.latestPostKind,
     this.distanceMeters,
+    this.previewThumbUrl,
   });
 
   final String id;
   final String? name;
   final String status;
   final String? coverPhotoUrl;
+
+  /// Thumbnail of the first photo of the cat's latest post the viewer may
+  /// see: the map pin picture. Null when that photo has no thumbnail.
+  final String? previewThumbUrl;
   final GeoPoint? canonicalLocation;
   final DateTime? lastSeenAt;
   final String? latestPostKind;
@@ -1344,6 +1365,7 @@ class CatSummary {
       latestPostKind: _readStringOrNull(map['latest_post_kind']),
       totalObservations: _readInt(map['total_observations']),
       distanceMeters: _readDoubleOrNull(map['distance_meters']),
+      previewThumbUrl: _readStringOrNull(map['preview_thumb_url']),
     );
   }
 }
@@ -1766,6 +1788,7 @@ class LostPetMapData extends FeedItem {
     required this.lastSeenLocation,
     required this.createdAt,
     this.isResolved = false,
+    this.thumbUrl,
   }) : super();
 
   @override
@@ -1775,6 +1798,9 @@ class LostPetMapData extends FeedItem {
   final String petName;
   final GeoPoint lastSeenLocation;
   final bool isResolved;
+
+  /// Thumbnail of the announcement's first photo, for the map pin.
+  final String? thumbUrl;
   @override
   final DateTime createdAt;
 
@@ -1786,6 +1812,7 @@ class LostPetMapData extends FeedItem {
       lastSeenLocation: GeoPoint.fromJson(map['last_seen_location']),
       isResolved: _readBoolOrNull(map['is_resolved']) ?? false,
       createdAt: _readDateTime(map['created_at']),
+      thumbUrl: _readStringOrNull(map['thumb_url']),
     );
   }
 }
@@ -2084,6 +2111,7 @@ class CommentData {
     this.parentCommentId,
     this.editedAt,
     this.editUntil,
+    this.forumTopicTitle,
   });
 
   final String id;
@@ -2097,6 +2125,9 @@ class CommentData {
   final DateTime createdAt;
   final DateTime? editedAt;
   final DateTime? editUntil;
+
+  /// The topic of a forum reply; only in a user's comment list (E2E-09).
+  final String? forumTopicTitle;
 
   CommentData copyWith({
     String? content,
@@ -2114,6 +2145,7 @@ class CommentData {
       createdAt: createdAt,
       editedAt: editedAt ?? this.editedAt,
       editUntil: editUntil,
+      forumTopicTitle: forumTopicTitle,
     );
   }
 
@@ -2131,6 +2163,7 @@ class CommentData {
       createdAt: _readDateTime(map['created_at']),
       editedAt: _readDateTimeOrNull(map['edited_at']),
       editUntil: _readDateTimeOrNull(map['edit_until']),
+      forumTopicTitle: _readStringOrNull(map['forum_topic_title']),
     );
   }
 }

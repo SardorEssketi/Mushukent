@@ -2,6 +2,8 @@
 
 Version: 2026-12-02
 
+Public URL: https://mushukistan.uz/community-guidelines (Russian, Uzbek and this English text).
+
 Use Mushukistan to help cats, cat owners, and the wider cat community in Tashkent.
 
 Allowed:

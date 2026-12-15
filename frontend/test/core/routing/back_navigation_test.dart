@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mushukistan_frontend/core/analytics/app_analytics.dart';
+import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/navigation/settings_changes_guard.dart';
 import 'package:mushukistan_frontend/core/network/api_client.dart';
@@ -68,9 +69,7 @@ FakeApiClient _apiClient() {
               'categories': ['health'],
               'chat_url': null,
             })
-    ..setHandler(
-        'GET',
-        'forum/topics',
+    ..setHandler('GET', 'forum/topics',
         (_) => {'items': <Object?>[], 'next_cursor': null, 'limit': 20})
     ..setHandler('GET', 'leaderboards/most_active', (_) => <Object?>[]);
   return client;
@@ -183,10 +182,12 @@ Future<GoRouter> _guestApp(WidgetTester tester) async {
 }
 
 Future<void> _tapTab(WidgetTester tester, String label) async {
-  await tester.tap(find.descendant(
+  final text = find.descendant(
     of: find.byType(NavigationBar),
     matching: find.text(label),
-  ));
+  );
+  // Add is the square button without a text label; its name is the tooltip.
+  await tester.tap(text.evaluate().isEmpty ? find.byTooltip(label) : text);
   await tester.pumpAndSettle();
 }
 
@@ -213,8 +214,9 @@ void main() {
     final android = _AndroidBack(tester);
     final router = await _signedInApp(tester);
     final labels = [
+      // Add is a NavigationDestination subclass (the square button).
       for (final destination in tester.widgetList<NavigationDestination>(
-          find.byType(NavigationDestination)))
+          find.byWidgetPredicate((widget) => widget is NavigationDestination)))
         destination.label,
     ];
     expect(labels, ['Feed', 'Map', 'Add', 'Forum', 'Profile']);
@@ -437,6 +439,9 @@ void main() {
         addTearDown(container.dispose);
         final router = await _pumpApp(tester, container);
         await tester.pumpAndSettle();
+        // Opened from its own tab, as in the app.
+        router.go(tab);
+        await tester.pumpAndSettle();
         unawaited(router.push(page));
         await tester.pumpAndSettle();
         // What Reply or Like does for a guest on that page.
@@ -444,7 +449,9 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Login'));
         await tester.pumpAndSettle();
-        expect(_path(router), '/login');
+        // PLAN_BATCH3B 0.4: Login replaces the gate over the page; the page stays underneath.
+        expect(_visible(router), '/login');
+        expect(_path(router), tab);
 
         await container.read(authControllerProvider.notifier).login(
             const AuthCredentials(email: 'user@example.com', password: 'pw'));
@@ -481,6 +488,65 @@ void main() {
       await _back(tester);
       expect(_visible(router), '/feed');
       expect(_stack(router), hasLength(1));
+    });
+
+    // APP-03: switching between Login and Register over a page keeps the page underneath, and
+    // Back right after the switch (no transition window) returns to it in one piece.
+    testWidgets('Login and Register switch over a page; Back returns to it',
+        (tester) async {
+      final router = await _guestApp(tester);
+      unawaited(router.push('/users/user-1'));
+      await tester.pumpAndSettle();
+      unawaited(router.push('/login?redirect=%2Fusers%2Fuser-1'));
+      await tester.pump();
+
+      final register = find.text('Create an account');
+      await tester.ensureVisible(register);
+      await tester.tap(register);
+      await tester.pump();
+      expect(_visible(router), '/register');
+      expect(find.byType(BackButton), findsOneWidget);
+
+      final login = find.text('Already have an account?');
+      await tester.ensureVisible(login);
+      await tester.tap(login);
+      await tester.pump();
+      expect(_visible(router), '/login');
+      expect(_stack(router), ['/feed', '/users/user-1', '/login']);
+
+      await _back(tester);
+      expect(_visible(router), '/users/user-1');
+      await _back(tester);
+      expect(_visible(router), '/feed');
+      expect(tester.takeException(), isNull);
+    });
+
+    // UX-19: Register and Login opened by their address have a back arrow to the Feed.
+    for (final route in ['/register', '/login']) {
+      testWidgets('$route opened by its address: the back arrow opens the Feed',
+          (tester) async {
+        final router = await _guestApp(tester);
+        router.go(route);
+        await tester.pumpAndSettle();
+        expect(_stack(router), [route]);
+
+        await tester.tap(find.byType(BackButtonIcon));
+        await tester.pumpAndSettle();
+        expect(_path(router), '/feed');
+      });
+    }
+
+    // APP-09: "check your email" is the only page; Back opens the Feed instead of closing the app.
+    testWidgets('Back on "check your email" opens the Feed', (tester) async {
+      final android = _AndroidBack(tester);
+      final router = await _guestApp(tester);
+      router.go('/verify-email');
+      await tester.pumpAndSettle();
+      expect(_stack(router), ['/verify-email']);
+
+      await _back(tester);
+      expect(_path(router), '/feed');
+      expect(android.exits, 0);
     });
 
     testWidgets(
@@ -774,7 +840,8 @@ void main() {
     addTearDown(container.dispose);
     await _pumpApp(tester, container);
     await tester.pumpAndSettle();
-    expect(installIds.rotations, 0, reason: 'restoring a session is not a change');
+    expect(installIds.rotations, 0,
+        reason: 'restoring a session is not a change');
 
     await container.read(authControllerProvider.notifier).logout();
     await tester.pumpAndSettle();
@@ -785,8 +852,7 @@ void main() {
       'APP-06: an account change reloads the forum list and forgets the unread '
       'count of the previous account', (tester) async {
     final client = _apiClient()
-      ..setHandler(
-          'GET', 'notifications/unread-count', (_) => {'count': 3});
+      ..setHandler('GET', 'notifications/unread-count', (_) => {'count': 3});
     final container = _container(
       FakeAuthRepository(
         restoreResult: SessionRestoreSuccess(
@@ -811,5 +877,123 @@ void main() {
 
     expect(count('forum/topics'), greaterThan(topicLoads));
     expect(count('notifications/unread-count'), unreadLoads + 1);
+  });
+  // E2E-04: a page opened by its address (a shared link, a bookmark, a refresh) is the only page;
+  // its back arrow and system Back lead to the tab it belongs to instead of out of the app.
+  group('pages opened by their address', () {
+    for (final (route, tab) in [
+      ('/forum/topics/topic-1', '/forum'),
+      ('/users/user-1', '/feed'),
+      ('/leaderboards', '/feed'),
+      ('/notifications', '/feed'),
+    ]) {
+      testWidgets('$route: the back arrow opens $tab', (tester) async {
+        final router = await _signedInApp(tester);
+        router.go(route);
+        await tester.pumpAndSettle();
+        expect(_stack(router), [route]);
+
+        await tester.tap(find.byType(BackButtonIcon));
+        await tester.pumpAndSettle();
+        expect(_path(router), tab);
+        expect(find.byType(NavigationBar), findsOneWidget);
+      });
+
+      testWidgets('$route: system Back opens $tab', (tester) async {
+        final android = _AndroidBack(tester);
+        final router = await _signedInApp(tester);
+        router.go(route);
+        await tester.pumpAndSettle();
+
+        await _back(tester);
+        expect(_path(router), tab);
+        expect(android.exits, 0);
+      });
+    }
+
+    testWidgets('opened over a tab, the back arrow pops as before',
+        (tester) async {
+      final router = await _signedInApp(tester);
+      unawaited(router.push('/users/user-1'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      expect(_visible(router), '/feed');
+      expect(_stack(router), ['/feed']);
+    });
+  });
+  // QA W2 / E2E-13: an unknown address explains itself and leads back to the Feed.
+  for (final signedIn in [false, true]) {
+    testWidgets(
+        'unknown address (${signedIn ? 'signed in' : 'guest'}) offers the Feed',
+        (tester) async {
+      final router =
+          signedIn ? await _signedInApp(tester) : await _guestApp(tester);
+      router.go('/no-such-page');
+      await tester.pumpAndSettle();
+      expect(find.text('Page not found'), findsOneWidget);
+      expect(find.text('This page is not available.'), findsNothing);
+
+      await tester.tap(find.text('Open the Feed'));
+      await tester.pumpAndSettle();
+      expect(_path(router), '/feed');
+    });
+  }
+  // E2E-13: an unknown address under a signed-in area, opened while the stored session is still
+  // being checked, never says "Account required" and ends on "Page not found".
+  testWidgets('signed in: an unknown Profile address opened at start-up',
+      (tester) async {
+    final repository = FakeAuthRepository()
+      ..restoreCompleter = Completer<SessionRestoreResult>();
+    final container = _container(repository);
+    addTearDown(container.dispose);
+    final router = await _pumpApp(tester, container);
+    router.go('/profile/settings/about');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Account required'), findsNothing);
+    expect(find.text('Restoring session...'), findsOneWidget);
+
+    repository.restoreCompleter!.complete(SessionRestoreSuccess(
+      AuthSession.restored(accessToken: 'access', user: testUser()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Page not found'), findsOneWidget);
+    expect(find.text('Account required'), findsNothing);
+  });
+  // QA W4: the adoption guide is readable without an account, also at its old address.
+  for (final route in ['/adoption-guide', '/profile/adoption-help']) {
+    testWidgets('guest can read the adoption guide at $route', (tester) async {
+      final router = await _guestApp(tester);
+      router.go(route);
+      await tester.pumpAndSettle();
+      expect(_path(router), '/adoption-guide');
+      expect(find.text('Cat adoption help'), findsOneWidget);
+
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      expect(_path(router), '/feed');
+    });
+  }
+  // QA: guests have no Settings page; the Feed header lets them pick a language, listed by its own name.
+  testWidgets('guest picks the interface language in the Feed header',
+      (tester) async {
+    final container = _container(
+      FakeAuthRepository(restoreResult: const SessionRestoreMissing()),
+    );
+    addTearDown(container.dispose);
+    await _pumpApp(tester, container);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('guest-language')));
+    await tester.pumpAndSettle();
+    expect(find.text('Русский'), findsOneWidget);
+    expect(find.text('Oʻzbekcha'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+
+    await tester.tap(find.text('Oʻzbekcha'));
+    await tester.pumpAndSettle();
+    expect(container.read(appLanguageProvider), AppLanguage.uzbek);
   });
 }

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>B · Сайт</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F0F10}a:hover{color:#444}
+</style>
+</helmet>
+<div style="background:#FFFFFF;font-family:Onest,sans-serif;color:#0F0F10;min-height:100vh">
+  <div style="max-width:1200px;margin:0 auto;padding:0 24px">
+    <header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:22px 0">
+      <span style="font-size:22px;font-weight:700;letter-spacing:-0.6px">Mushukistan<span style="color:#FF6A3D">.</span></span>
+      <nav style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;font-size:15px;font-weight:500">
+        <a href="#" style="color:#6B6B70;text-decoration:none">Возможности</a>
+        <a href="#" style="color:#6B6B70;text-decoration:none">Карта</a>
+        <a href="#" style="color:#6B6B70;text-decoration:none">RU</a>
+        <a href="#" style="height:40px;padding:0 18px;border-radius:20px;background:#0F0F10;color:#FFFFFF;text-decoration:none;display:flex;align-items:center;font-weight:600">Открыть</a>
+      </nav>
+    </header>
+
+    <section style="text-align:center;padding:72px 0 48px">
+      <h1 style="margin:0 auto;max-width:880px;font-size:clamp(44px,7vw,88px);line-height:1;font-weight:700;letter-spacing:-3px">Коты Ташкента.<br><span style="color:#A3A3A8">На одной карте.</span></h1>
+      <p style="margin:24px auto 0;max-width:560px;font-size:19px;line-height:1.5;color:#55555A">Лента и карта уличных котов вашего района. Помогайте, ищите потерявшихся, пристраивайте.</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:32px">
+        <a href="#" style="height:56px;padding:0 28px;border-radius:28px;background:#0F0F10;color:#FFFFFF;font-size:17px;font-weight:600;display:flex;align-items:center;text-decoration:none">Скачать для Android</a>
+        <a href="#" style="height:56px;padding:0 28px;border-radius:28px;background:#F3F3F4;color:#0F0F10;font-size:17px;font-weight:600;display:flex;align-items:center;text-decoration:none">Открыть в браузере</a>
+      </div>
+    </section>
+
+    <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;padding-bottom:72px">
+      <img src="/_blob/ad2c6984b89888dcc6852d5ae1e78971" alt="Два кота" style="width:100%;height:300px;object-fit:cover;border-radius:20px;display:block">
+      <img src="/_blob/768ca4888e941c3f7f0a0705d7f38616" alt="Котёнок у бордюра" style="width:100%;height:300px;object-fit:cover;border-radius:20px;display:block">
+      <img src="/_blob/fca3c1b1838578b2cbcdb825c90ca7a2" alt="Белая кошка" style="width:100%;height:300px;object-fit:cover;border-radius:20px;display:block">
+      <img src="/_blob/9f3ad070ec5c8519d9977d336760494a" alt="Кошка ест корм" style="width:100%;height:300px;object-fit:cover;border-radius:20px;display:block">
+    </section>
+
+    <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:32px;padding:40px 0 80px;border-top:1px solid #ECECEE">
+      <div><div style="font-size:14px;font-weight:600;color:#C2410C">01</div><h3 style="margin:8px 0 6px;font-size:22px;font-weight:700;letter-spacing:-0.4px">Отмечайте</h3><p style="margin:0;font-size:16px;line-height:1.5;color:#55555A">Фото кота и точка на карте. Соседи узнают его по имени.</p></div>
+      <div><div style="font-size:14px;font-weight:600;color:#C2410C">02</div><h3 style="margin:8px 0 6px;font-size:22px;font-weight:700;letter-spacing:-0.4px">Помогайте</h3><p style="margin:0;font-size:16px;line-height:1.5;color:#55555A">Нужен корм или врач? Пост увидят люди рядом.</p></div>
+      <div><div style="font-size:14px;font-weight:600;color:#C2410C">03</div><h3 style="margin:8px 0 6px;font-size:22px;font-weight:700;letter-spacing:-0.4px">Находите</h3><p style="margin:0;font-size:16px;line-height:1.5;color:#55555A">Потерявшихся питомцев и котов, которые ищут дом.</p></div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

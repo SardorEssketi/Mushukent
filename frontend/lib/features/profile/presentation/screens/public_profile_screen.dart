@@ -7,21 +7,25 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
-import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../application/blocking.dart';
 import '../widgets/profile_components.dart';
+import '../widgets/profile_publications.dart';
+import 'user_activity_screen.dart';
+import '../../../../core/navigation/detail_page_scope.dart';
 
 class PublicProfileBundle {
   const PublicProfileBundle({
     required this.profile,
-    required this.posts,
     required this.activityAvailable,
   });
 
   final UserPublicData profile;
-  final ApiPage<PostSummary> posts;
+
+  /// False when the user hides their posts and comments from others
+  /// (`allow_public_activity_view`): no post list is requested then.
   final bool activityAvailable;
 }
 
@@ -29,39 +33,23 @@ final publicProfileProvider =
     FutureProvider.autoDispose.family<PublicProfileBundle, String>(
   (ref, userId) async {
     ref.watch(postMutationRevisionProvider);
-    final signedIn = ref.watch(
+    // The signed-in viewer gets their own block state with the profile.
+    ref.watch(
       authControllerProvider.select((state) => state.isAuthenticated),
     );
-    final api = ref.watch(mushukistanApiProvider);
-    final profile = await api.getPublicProfile(userId);
-    if (!profile.allowPublicActivityView) {
-      return PublicProfileBundle(
-        profile: profile,
-        posts: const ApiPage<PostSummary>(items: [], limit: 4),
-        activityAvailable: false,
-      );
-    }
-    try {
-      final posts = await api.listPublicProfilePosts(
-        userId,
-        limit: 4,
-        includeViewerContext: signedIn,
-      );
-      return PublicProfileBundle(
-        profile: profile,
-        posts: posts,
-        activityAvailable: true,
-      );
-    } on MushukistanApiException catch (error) {
-      if (error.code != 'ACTIVITY_PRIVATE') rethrow;
-      return PublicProfileBundle(
-        profile: profile,
-        posts: const ApiPage<PostSummary>(items: [], limit: 4),
-        activityAvailable: false,
-      );
-    }
+    final profile =
+        await ref.watch(mushukistanApiProvider).getPublicProfile(userId);
+    return PublicProfileBundle(
+      profile: profile,
+      activityAvailable: profile.allowPublicActivityView,
+    );
   },
 );
+
+/// The list behind the first tab of the grid: the screen reads its answer too,
+/// because the server can still refuse it as private.
+UserPostsQuery _firstTabQuery(String userId) =>
+    (userId: userId, kind: 'observation');
 
 enum _PublicProfileAction { report, block }
 
@@ -88,6 +76,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const DetailBackButton(),
         title: Text(strings.profile),
         actions: [
           if (profile != null)
@@ -126,7 +115,19 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
         skipLoadingOnRefresh: true,
         data: (result) {
           final profile = result.profile;
-          final activityAvailable = result.activityAvailable;
+          // A user the viewer blocked: their content is hidden by the server, so the page
+          // says so and offers Unblock instead of an empty list under their counters (E2E-12).
+          final listable = result.activityAvailable && !blocked;
+          // The server has the last word on privacy: a refused list
+          // (ACTIVITY_PRIVATE) hides the grid like the profile flag does.
+          final refused = listable &&
+              switch (ref.watch(userPostsProvider(_firstTabQuery(profile.id)))) {
+                AsyncError(:final error) =>
+                  error is MushukistanApiException &&
+                      error.code == 'ACTIVITY_PRIVATE',
+                _ => false,
+              };
+          final activityAvailable = listable && !refused;
           final summary = ProfileSummaryCard(
             name: profile.name ?? strings.unnamedUser,
             strings: strings,
@@ -142,95 +143,95 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                 ? () => context.push('/users/${profile.id}/comments')
                 : null,
           );
-          final recentHeading = ProfileSectionHeading(
-            title: strings.recentObservations,
-            action: activityAvailable && result.posts.items.isNotEmpty
-                ? TextButton(
-                    onPressed: () =>
-                        context.push('/users/${profile.id}/observations'),
-                    child: Text(strings.seeAll),
-                  )
-                : null,
-          );
-          final recentContent = !activityAvailable
-              ? AppCard(
-                  child: Row(children: [
-                    Icon(Icons.visibility_off_outlined,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(child: Text(strings.noActivityVisible)),
-                  ]),
+          Widget notice(IconData icon, String text, {Widget? action}) =>
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Icon(icon,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(child: Text(text)),
+                    ]),
+                    if (action != null) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: action,
+                      ),
+                    ],
+                  ],
+                ),
+              );
+          final hiddenNotice = blocked
+              ? notice(
+                  Icons.block_outlined,
+                  strings.blockedProfileNotice,
+                  action: OutlinedButton(
+                    style: AppButtonStyles.small(context),
+                    onPressed: _isBlocking
+                        ? null
+                        : () => _toggleBlock(profile.id, true, strings),
+                    child: Text(strings.unblockUser),
+                  ),
                 )
-              : result.posts.items.isEmpty
-                  ? AppCard(
-                      child: Row(children: [
-                        Icon(Icons.pets_outlined,
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(child: Text(strings.noObservationsYet)),
-                      ]),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                      itemCount: result.posts.items.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(height: AppSpacing.md),
-                      itemBuilder: (context, index) {
-                        final post = result.posts.items[index];
-                        return FeedPostCard(
-                          key: ValueKey(post.id),
-                          post: post,
-                          onTap: () => context.push('/posts/${post.id}'),
-                        );
-                      },
-                    );
-          final recent = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              recentHeading,
-              // Only the scrolling list fills the height; the empty and private
-              // states keep their natural size instead of stretching.
-              if (!activityAvailable || result.posts.items.isEmpty)
-                recentContent
-              else
-                Expanded(child: recentContent),
-            ],
+              : notice(
+                  Icons.visibility_off_outlined, strings.noActivityVisible);
+          // The same tabbed photo grid as on the own profile (design B),
+          // with the types that are public per author. Each tab loads when
+          // first opened; a tile opens the post, "See all" the full list.
+          final publications = ProfilePublicationTabs(
+            key: ValueKey('public-profile-publications-${profile.id}'),
+            userId: profile.id,
+            types: ProfilePublicationType.public,
+            seeAllLocation: (_) => '/users/${profile.id}/observations',
           );
+          const side = EdgeInsets.symmetric(horizontal: AppSpacing.screen);
           return AppContentWidth(
             maxWidth: AppWidths.wide,
             child: LayoutBuilder(builder: (context, constraints) {
               final wide = constraints.maxWidth >= AppWidths.readable;
               if (wide) {
                 return Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(flex: 5, child: summary),
+                      Expanded(
+                        flex: 5,
+                        child: Padding(padding: side, child: summary),
+                      ),
                       const SizedBox(width: AppSpacing.xl),
-                      Expanded(flex: 6, child: recent),
+                      Expanded(
+                        flex: 6,
+                        // Only the grid scrolls; the summary and the
+                        // notices keep their place.
+                        child: activityAvailable
+                            ? ListView(
+                                padding: const EdgeInsets.only(
+                                    bottom: AppSpacing.lg),
+                                children: [publications],
+                              )
+                            : Padding(padding: side, child: hiddenNotice),
+                      ),
                     ],
                   ),
                 );
               }
               return ListView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.only(
+                  top: AppSpacing.sm,
+                  bottom: AppSpacing.xl,
+                ),
                 children: [
-                  summary,
-                  const SizedBox(height: AppSpacing.xl),
-                  recentHeading,
-                  if (!activityAvailable || result.posts.items.isEmpty)
-                    recentContent
+                  Padding(padding: side, child: summary),
+                  const SizedBox(height: 18),
+                  if (activityAvailable)
+                    publications
                   else
-                    ...result.posts.items.expand((post) => [
-                          FeedPostCard(
-                            key: ValueKey(post.id),
-                            post: post,
-                            onTap: () => context.push('/posts/${post.id}'),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                        ]),
+                    Padding(padding: side, child: hiddenNotice),
                 ],
               );
             }),
@@ -246,7 +247,8 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           message:
               error is MushukistanApiException && error.code == 'USER_NOT_FOUND'
                   ? strings.profileNotFound
-                  : strings.couldNotLoadProfile,
+                  : strings.loadFailed(error,
+                      otherwise: strings.couldNotLoadProfile),
           action:
               error is MushukistanApiException && error.code == 'USER_NOT_FOUND'
                   ? null
@@ -267,7 +269,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   ) async {
     if (_isBlocking) return;
     if (!ref.read(authControllerProvider).isAuthenticated) {
-      requestAuthentication(context);
+      requestAuthentication(context, reason: AuthGateReason.block);
       return;
     }
     if (!currentlyBlocked) {

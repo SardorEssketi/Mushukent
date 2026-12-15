@@ -7,9 +7,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
+import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
 import 'profile_screen.dart';
+import '../../../../core/widgets/app_back_button.dart';
 
 class AboutAccountScreen extends ConsumerStatefulWidget {
   const AboutAccountScreen({super.key});
@@ -36,16 +38,17 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
       _isDeleting = true;
     });
 
+    // The app's messenger outlives this page: signing out replaces it with the Feed before the
+    // confirmation can be shown here (E2E-20).
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(mushukistanApiProvider).deleteMe();
       ref.invalidate(profileMeProvider);
       await ref.read(authControllerProvider.notifier).logout();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.accountDeleted)),
-        );
-        context.go('/feed');
-      }
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(strings.accountDeleted)));
+      if (mounted) context.go('/feed');
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -68,16 +71,21 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.aboutAccount)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile/settings'),
+        title: Text(strings.aboutAccount),
+      ),
       body: profileAsync.when(
         data: (profile) => ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.screen),
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.calendar_today_outlined),
               title: Text(strings.registered),
-              subtitle: Text(_formatDate(profile.registeredAt)),
+              // QA P22: a localized date with the year ("8 дек. 2026 г."), not 2026-12-08.
+              subtitle: Text(MaterialLocalizations.of(context)
+                  .formatShortDate(profile.registeredAt.toLocal())),
             ),
             const Divider(),
             ListTile(
@@ -103,18 +111,30 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.policy_outlined),
               title: Text(strings.privacyPolicy),
-              subtitle: Text(strings.privacyPolicySummary),
-              trailing: const Icon(Icons.chevron_right),
+              // What the document is, in one line; the text itself is one
+              // tap away.
+              subtitle: Text(
+                strings.privacyPolicyRowHint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/legal/privacy'),
             ),
+            const Divider(),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.article_outlined),
               title: Text(strings.termsOfService),
-              subtitle: Text(strings.termsOfServiceSummary),
-              trailing: const Icon(Icons.chevron_right),
+              subtitle: Text(
+                strings.termsOfServiceRowHint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/legal/terms'),
             ),
+            const Divider(),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.delete_outline, color: colorScheme.error),
@@ -122,13 +142,17 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
                 strings.accountDeletion,
                 style: TextStyle(color: colorScheme.error),
               ),
-              subtitle: Text(strings.accountDeletionSummary),
+              subtitle: Text(
+                strings.accountDeletionRowHint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: _isDeleting
                   ? const SizedBox.square(
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Icon(Icons.chevron_right, color: colorScheme.error),
+                  : Icon(Icons.chevron_right_rounded, color: colorScheme.error),
               onTap: _isDeleting ? null : _deleteAccount,
             ),
           ],
@@ -137,7 +161,8 @@ class _AboutAccountScreenState extends ConsumerState<AboutAccountScreen> {
         error: (error, stackTrace) => AppStatePanel(
           icon: Icons.error_outline,
           title: strings.aboutAccount,
-          message: strings.couldNotLoadProfile,
+          message:
+              strings.loadFailed(error, otherwise: strings.couldNotLoadProfile),
           action: FilledButton(
             onPressed: () => ref.invalidate(profileMeProvider),
             child: Text(strings.retry),
@@ -269,13 +294,6 @@ class _DeleteAccountConfirmationDialogState
       ],
     );
   }
-}
-
-String _formatDate(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  return '${local.year.toString().padLeft(4, '0')}-'
-      '${local.month.toString().padLeft(2, '0')}-'
-      '${local.day.toString().padLeft(2, '0')}';
 }
 
 String _phoneNumberLabel(String? phoneNumber, AppStrings strings) {

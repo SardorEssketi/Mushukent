@@ -77,7 +77,8 @@ void main() {
       child: const MaterialApp(home: LostPetDetailScreen(lostPetId: 'pet-1')),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Reunited'), findsOneWidget);
+    // The status badge shows its word in capitals.
+    expect(find.text('REUNITED'), findsOneWidget);
     expect(find.textContaining('hidden from others'), findsOneWidget);
     expect(find.text('Contact Owner'), findsNothing);
     expect(find.text('View on Map'), findsNothing);
@@ -115,9 +116,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(resolved, isTrue);
     expect(container.read(resolvedLostPetIdsProvider), contains('pet-1'));
-    await tester.scrollUntilVisible(find.text('Reopen search'), 250,
-        scrollable: find.byType(Scrollable).first);
+    // QA P23: no reopen button at the bottom; it is in the post menu and asks first.
+    expect(find.widgetWithText(OutlinedButton, 'Reopen search'), findsNothing);
+    await tester.tap(find.byTooltip('Post actions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reopen search'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(resolved, isTrue);
+    await tester.tap(find.widgetWithText(FilledButton, 'Reopen search'));
     await tester.pumpAndSettle();
     expect(resolved, isFalse);
     expect(
@@ -140,7 +147,7 @@ void main() {
       child: const MaterialApp(home: LostPetDetailScreen(lostPetId: 'pet-1')),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Reunited'), findsOneWidget);
+    expect(find.text('REUNITED'), findsOneWidget);
     expect(find.text('Mark as found'), findsNothing);
   });
 
@@ -700,6 +707,9 @@ void main() {
     expect(find.text('Report'), findsOneWidget);
     await tester.tap(find.text('Remove as moderator'));
     await tester.pumpAndSettle();
+    // QA P9: a moderator says why; Delete is disabled until then.
+    await tester.tap(find.byKey(const ValueKey('removal-reason-spam')));
+    await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
 
     // Cancelling sends nothing.
@@ -710,6 +720,9 @@ void main() {
     await tester.tap(find.byTooltip('Post actions'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove as moderator'));
+    await tester.pumpAndSettle();
+    // QA P9: a moderator says why; Delete is disabled until then.
+    await tester.tap(find.byKey(const ValueKey('removal-reason-spam')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete', skipOffstage: false).last);
     await tester.pumpAndSettle();
@@ -746,6 +759,9 @@ void main() {
     await tester.tap(find.byTooltip('Post actions'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove as moderator'));
+    await tester.pumpAndSettle();
+    // QA P9: a moderator says why; Delete is disabled until then.
+    await tester.tap(find.byKey(const ValueKey('removal-reason-spam')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete', skipOffstage: false).last);
     await tester.pumpAndSettle();

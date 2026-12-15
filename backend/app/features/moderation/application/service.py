@@ -57,8 +57,12 @@ class ModerationService:
     def unsuspend_user(self, user_id: UUID, *, current_user: AuthUser) -> None:
         self.reports_service.unsuspend_user(user_id, current_user)
 
-    def delete_post(self, post_id: UUID, *, current_user: AuthUser) -> None:
-        self.posts_service_factory().delete_post(post_id, current_user)
+    def delete_post(
+        self, post_id: UUID, *, current_user: AuthUser, removal_reason: str | None = None
+    ) -> None:
+        self.posts_service_factory().delete_post(
+            post_id, current_user, removal_reason=removal_reason
+        )
 
     def get_post_history(
         self,

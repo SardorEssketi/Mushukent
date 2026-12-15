@@ -126,10 +126,37 @@ Future<(FakeApiClient, ProviderContainer)> _pump(
 List<ApiCall> _patches(FakeApiClient client) =>
     client.calls.where((call) => call.method == 'PATCH').toList();
 
+/// A status badge (design B): shown in uppercase, announced with the plain word.
+Finder _badge(String label) => find.byWidgetPredicate((widget) =>
+    widget is Text &&
+    widget.data == label.toUpperCase() &&
+    widget.semanticsLabel == label);
+
 void main() {
   group('labels', () {
     final strings = AppStrings.forLanguage(AppLanguage.english);
     ReportData data(Map<String, Object?> json) => ReportData.fromJson(json);
+
+    test('the Russian removal dialog names the content in the right case', () {
+      final ru = AppStrings.forLanguage(AppLanguage.russian);
+      final type = reportTargetTypeLabel(ru, 'forum_topic');
+      expect(ru.confirmRemovalTitle('forum_topic', type), 'Удалить тему?');
+      expect(
+          ru.confirmRemovalBody('forum_topic', type, 'Кот чихает'),
+          'Тема «Кот чихает» будет скрыта из обычного просмотра, '
+          'а жалоба будет отмечена как решённая.');
+      expect(ru.confirmRemovalTitle('post', reportTargetTypeLabel(ru, 'post')),
+          'Удалить пост?');
+      expect(
+          ru.confirmRemovalBody(
+              'lost_pet', reportTargetTypeLabel(ru, 'lost_pet'), null),
+          startsWith('Объявление о пропаже будет скрыто'));
+      // English and Uzbek keep their wording.
+      expect(
+          strings.confirmRemovalTitle(
+              'post', reportTargetTypeLabel(strings, 'post')),
+          'Remove this post?');
+    });
 
     test('unknown enum values fall back without exposing raw codes', () {
       expect(reportStatusLabel(strings, 'escalated'), 'Unknown status');
@@ -190,13 +217,17 @@ void main() {
     expect(find.text('Post'), findsOneWidget);
     expect(find.text('Comment'), findsOneWidget);
     expect(find.text('Lost pet post'), findsOneWidget);
-    expect(find.text('Deleted'), findsOneWidget);
-    expect(find.text('Unavailable'), findsOneWidget);
+    expect(_badge('Deleted'), findsOneWidget);
+    expect(_badge('Unavailable'), findsOneWidget);
     expect(find.textContaining('B1 Alice · Nov 5, 2026'), findsNWidgets(2));
     expect(find.textContaining('Deleted account · '), findsOneWidget);
     expect(find.text('post'), findsNothing);
     expect(find.text('No more reports.'), findsOneWidget);
     expect(client.calls.single.queryParameters?['status'], 'open');
+    // UX-18: the card quotes what was reported; removed content is not shown again.
+    expect(find.text('Reported text of r1'), findsOneWidget);
+    expect(find.text('Reported text of r2'), findsNothing);
+    expect(find.byKey(const ValueKey('report-target-excerpt')), findsOneWidget);
   });
 
   testWidgets('status filters load resolved and dismissed history',
@@ -220,9 +251,10 @@ void main() {
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Resolved'));
     await tester.pumpAndSettle();
-    expect(find.text('Resolved'), findsNWidgets(2)); // chip + status badge
+    expect(find.text('Resolved'), findsOneWidget); // the filter chip
+    expect(_badge('Resolved'), findsOneWidget); // the status badge
     expect(find.textContaining('Handled by B1 Moderator'), findsOneWidget);
-    expect(find.text('Deleted'), findsOneWidget);
+    expect(_badge('Deleted'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Dismissed'));
     await tester.pumpAndSettle();
@@ -281,8 +313,8 @@ void main() {
     expect(find.text('B1 Alice'), findsOneWidget);
     expect(find.text('Submitted'), findsOneWidget);
     expect(find.textContaining('Nov 5, 2026'), findsOneWidget);
-    expect(find.text('Open'), findsOneWidget);
-    expect(find.text('Visible'), findsOneWidget);
+    expect(_badge('Open'), findsOneWidget);
+    expect(_badge('Visible'), findsOneWidget);
     expect(find.text('Reported text of r1'), findsOneWidget);
 
     await tester.tap(find.text('Open content'));
@@ -307,7 +339,7 @@ void main() {
     await _pump(tester,
         client: client, initialLocation: '/moderation/reports/r2');
 
-    expect(find.text('Deleted'), findsOneWidget);
+    expect(_badge('Deleted'), findsOneWidget);
     expect(find.textContaining('Deleted Nov 5, 2026'), findsOneWidget);
     expect(find.text('Reported text of r2'), findsNothing);
     expect(find.text('Resolve and remove'), findsNothing);
@@ -387,7 +419,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final patch = _patches(client).single;
-    expect(patch.body, {'status': 'resolved', 'action': 'soft_delete_post'});
+    // QA P9: the report's free-text reason preselects "Other" for the owner's notice.
+    expect(patch.body, {
+      'status': 'resolved',
+      'action': 'soft_delete_post',
+      'removal_reason': 'other',
+    });
     expect(find.text('Decision saved.'), findsOneWidget);
   });
 
@@ -464,7 +501,7 @@ void main() {
     expect(find.textContaining('Another moderator handled this report'),
         findsOneWidget);
     expect(find.text('Could not load reports.'), findsNothing);
-    expect(find.text('Dismissed'), findsOneWidget);
+    expect(_badge('Dismissed'), findsOneWidget);
     expect(find.text('B1 Other Moderator'), findsOneWidget);
     expect(find.text('Save moderation decision'), findsNothing);
     expect(find.text('This report is closed. Its decision cannot be changed.'),
@@ -541,7 +578,7 @@ void main() {
     await _pump(tester,
         client: client, initialLocation: '/moderation/reports/done');
 
-    expect(find.text('Resolved'), findsOneWidget);
+    expect(_badge('Resolved'), findsOneWidget);
     expect(find.text('Handled by'), findsOneWidget);
     expect(find.text('B1 Moderator'), findsOneWidget);
     expect(find.text('Save moderation decision'), findsNothing);
@@ -642,9 +679,9 @@ void main() {
           initialLocation: '/moderation/reports/r1',
           language: language);
 
-      expect(find.text(open), findsOneWidget);
+      expect(_badge(open), findsOneWidget);
       expect(find.text(post), findsOneWidget);
-      expect(find.text(visible), findsOneWidget);
+      expect(_badge(visible), findsOneWidget);
       expect(find.text('User text stays'), findsOneWidget);
       for (final code in ['post', 'open', 'resolved', 'unknown', raw]) {
         expect(find.text(code), findsNothing, reason: code);
@@ -657,7 +694,7 @@ void main() {
       await tester.pump();
       container.read(appLanguageProvider.notifier).state = AppLanguage.english;
       await tester.pumpAndSettle();
-      expect(find.text('Open'), findsOneWidget);
+      expect(_badge('Open'), findsOneWidget);
       final save = tester.widget<FilledButton>(
           find.widgetWithText(FilledButton, 'Save moderation decision'));
       expect(save.onPressed, isNotNull, reason: 'decision kept');

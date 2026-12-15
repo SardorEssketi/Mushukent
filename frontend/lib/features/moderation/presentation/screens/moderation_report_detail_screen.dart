@@ -6,11 +6,15 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../application/moderation_reports_controller.dart';
 import '../moderation_labels.dart';
 import '../widgets/moderation_badges.dart';
 import 'moderation_reports_screen.dart';
+import '../widgets/removal_reason.dart';
+import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_field_counter.dart';
 
 final moderationReportProvider =
     FutureProvider.autoDispose.family<ReportData, String>((ref, reportId) {
@@ -61,15 +65,32 @@ class _ModerationReportDetailScreenState
         decision == ModerationDecision.remove ? removalFor(report) : null;
     if (decision == ModerationDecision.remove && removal == null) return;
 
+    RemovalReason? removalReason;
     if (removal != null) {
       _confirming = true;
-      final bool? confirmed;
       try {
-        confirmed = await _confirm(report, removal, strings);
+        if (removal.action == 'soft_delete_post') {
+          // QA P9: the owner is told why. The report's own category is preselected.
+          final type = reportTargetTypeLabel(strings, report.targetType);
+          final title = report.target?.title?.trim();
+          final choice = await confirmRemoval(
+            context,
+            asModerator: true,
+            title: strings.confirmRemovalTitle(report.targetType, type),
+            message: strings.confirmRemovalBody(report.targetType, type, title),
+            cancelLabel: strings.cancel,
+            deleteLabel: strings.confirmRemove,
+            initialReason: RemovalReason.fromReportReason(report.reason),
+          );
+          if (!mounted || choice == null) return;
+          removalReason = choice.reason;
+        } else {
+          final confirmed = await _confirm(report, removal, strings);
+          if (!mounted || confirmed != true) return;
+        }
       } finally {
         _confirming = false;
       }
-      if (!mounted || confirmed != true) return;
     }
 
     setState(() {
@@ -84,6 +105,7 @@ class _ModerationReportDetailScreenState
                 : 'resolved',
             action: removal?.action,
             note: _noteController.text,
+            removalReason: removalReason?.code,
           );
       invalidateModerationQueues(ref);
       ref.invalidate(moderationReportProvider(report.id));
@@ -127,7 +149,7 @@ class _ModerationReportDetailScreenState
       confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          icon: const Icon(Icons.lock_open),
+          icon: const Icon(Icons.lock_open_outlined),
           title: Text(strings.confirmLiftSuspensionTitle),
           content: Text(strings.confirmLiftSuspensionBody(subject)),
           actions: [
@@ -194,15 +216,15 @@ class _ModerationReportDetailScreenState
         final colors = Theme.of(dialogContext).colorScheme;
         return AlertDialog(
           icon: Icon(
-            removal.isSuspension ? Icons.block : Icons.delete_outline,
+            removal.isSuspension ? Icons.block_outlined : Icons.delete_outline,
             color: colors.error,
           ),
           title: Text(removal.isSuspension
               ? strings.confirmSuspendTitle
-              : strings.confirmRemovalTitle(type)),
+              : strings.confirmRemovalTitle(report.targetType, type)),
           content: Text(removal.isSuspension
               ? strings.confirmSuspendBody(subject)
-              : strings.confirmRemovalBody(subject)),
+              : strings.confirmRemovalBody(report.targetType, type, title)),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -230,7 +252,11 @@ class _ModerationReportDetailScreenState
     final strings = ref.watch(appStringsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.reportDetail)),
+      appBar: AppBar(
+        leading:
+            const AppBackButton(fallbackLocation: '/moderation/reports'),
+        title: Text(strings.reportDetail),
+      ),
       body: reportAsync.when(
         skipLoadingOnRefresh: true,
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -279,7 +305,8 @@ class _ModerationReportDetailScreenState
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.error),
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),
@@ -318,11 +345,13 @@ class _ConflictNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    // A warning: the amber "needs attention" tint, with an icon and words.
+    final tone = AppColors.of(context).help;
     return Semantics(
       liveRegion: true,
-      child: Card(
-        color: colors.tertiaryContainer,
+      child: Material(
+        color: tone.tint,
+        borderRadius: BorderRadius.circular(AppRadii.card),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
@@ -330,7 +359,7 @@ class _ConflictNotice extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.sync_problem, color: colors.onTertiaryContainer),
+                  Icon(Icons.sync_problem_outlined, color: tone.onTint),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
@@ -338,7 +367,7 @@ class _ConflictNotice extends StatelessWidget {
                       style: Theme.of(context)
                           .textTheme
                           .titleMedium
-                          ?.copyWith(color: colors.onTertiaryContainer),
+                          ?.copyWith(color: tone.onTint),
                     ),
                   ),
                 ],
@@ -346,7 +375,10 @@ class _ConflictNotice extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 strings.reportAlreadyHandledMessage,
-                style: TextStyle(color: colors.onTertiaryContainer),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: tone.onTint),
               ),
               const SizedBox(height: AppSpacing.md),
               OutlinedButton(
@@ -383,7 +415,11 @@ class _InfoRow extends StatelessWidget {
               style: theme.textTheme.labelMedium
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
-            Text(value, style: theme.textTheme.bodyMedium),
+            Text(
+              value,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: AppColors.of(context).bodyText),
+            ),
           ],
         ),
       ),
@@ -400,10 +436,8 @@ class _ReportSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
+    return AppCard(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Wrap(
@@ -442,7 +476,6 @@ class _ReportSection extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 }
@@ -482,10 +515,8 @@ class _TargetSection extends StatelessWidget {
     final showsContent = state == ReportTargetState.visible ||
         state == ReportTargetState.private;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
+    return AppCard(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(strings.reportedContentLabel,
@@ -504,13 +535,18 @@ class _TargetSection extends StatelessWidget {
             ),
             if (explanation != null) ...[
               const SizedBox(height: AppSpacing.sm),
-              Text(explanation, style: theme.textTheme.bodyMedium),
+              Text(
+                explanation,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: AppColors.of(context).bodyText),
+              ),
             ],
             if (onLiftSuspension != null) ...[
               const SizedBox(height: AppSpacing.md),
               OutlinedButton.icon(
                 onPressed: busy ? null : onLiftSuspension,
-                icon: const Icon(Icons.lock_open),
+                style: AppButtonStyles.small(context),
+                icon: const Icon(Icons.lock_open_outlined),
                 label: Text(strings.liftSuspension),
               ),
             ],
@@ -518,7 +554,11 @@ class _TargetSection extends StatelessWidget {
             // to decide, and post history keeps the moderator audit trail.
             if (showsContent && title != null && title.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.md),
-              Text(title, style: theme.textTheme.bodyLarge),
+              Text(
+                title,
+                style: theme.textTheme.bodyLarge
+                    ?.copyWith(color: AppColors.of(context).bodyText),
+              ),
             ],
             if (route != null || report.targetType == 'post') ...[
               const SizedBox(height: AppSpacing.md),
@@ -529,7 +569,8 @@ class _TargetSection extends StatelessWidget {
                   if (route != null)
                     OutlinedButton.icon(
                       onPressed: () => context.push(route),
-                      icon: const Icon(Icons.open_in_new),
+                      style: AppButtonStyles.small(context),
+                      icon: const Icon(Icons.open_in_new_rounded),
                       label: Text(strings.openReportedContent),
                     ),
                   if (report.targetType == 'post' &&
@@ -537,7 +578,7 @@ class _TargetSection extends StatelessWidget {
                     TextButton.icon(
                       onPressed: () => context.push(
                           '/moderation/posts/${Uri.encodeComponent(report.targetId)}/history'),
-                      icon: const Icon(Icons.history),
+                      icon: const Icon(Icons.history_rounded),
                       label: Text(strings.viewPostHistory),
                     ),
                 ],
@@ -545,7 +586,6 @@ class _TargetSection extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 }
@@ -584,10 +624,8 @@ class _DecisionSection extends StatelessWidget {
     }.contains(report.targetType);
     final destructive = decision == ModerationDecision.remove;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
+    return AppCard(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(strings.decisionTitle, style: theme.textTheme.titleMedium),
@@ -616,7 +654,9 @@ class _DecisionSection extends StatelessWidget {
                 groupValue: decision,
                 enabled: !busy,
                 destructive: true,
-                icon: removal.isSuspension ? Icons.block : Icons.delete_outline,
+                icon: removal.isSuspension
+                    ? Icons.block_outlined
+                    : Icons.delete_outline,
                 title: removal.isSuspension
                     ? strings.decisionSuspend
                     : strings.decisionRemove,
@@ -642,9 +682,10 @@ class _DecisionSection extends StatelessWidget {
               enabled: !busy,
               maxLines: 3,
               maxLength: 1000,
+              buildCounter: appFieldCounter,
               decoration: InputDecoration(
                 labelText: strings.optionalModeratorNote,
-                border: const OutlineInputBorder(),
+                alignLabelWithHint: true,
               ),
             ),
             if (error != null) ...[
@@ -652,7 +693,8 @@ class _DecisionSection extends StatelessWidget {
               Semantics(
                 liveRegion: true,
                 child: Text(error!,
-                    style: TextStyle(color: theme.colorScheme.error)),
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: theme.colorScheme.error)),
               ),
             ],
             const SizedBox(height: AppSpacing.lg),
@@ -674,7 +716,6 @@ class _DecisionSection extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }

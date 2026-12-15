@@ -249,6 +249,39 @@ class SqlAlchemyCommentRepository(CommentRepository):
         include_private: bool,
         viewer_user_id: UUID | None = None,
     ) -> CommentPage:
+        statement = self._user_comments_statement(
+            user_id, include_private=include_private, viewer_user_id=viewer_user_id
+        ).add_columns(schema.ForumTopic.title.label("forum_topic_title"))
+        statement = self._apply_cursor(statement, cursor, order, limit)
+        rows = self.session.execute(statement).mappings().all()
+        items = [self._row_to_comment(row) for row in rows[:limit]]
+        next_cursor = (
+            self._encode_cursor(rows[limit - 1]["created_at"], rows[limit - 1]["comment_id"])
+            if len(rows) > limit
+            else None
+        )
+        return CommentPage(items=items, next_cursor=next_cursor, limit=limit)
+
+    def count_for_user(
+        self,
+        user_id: UUID,
+        *,
+        include_private: bool,
+        viewer_user_id: UUID | None = None,
+    ) -> int:
+        """The number of comments :meth:`list_for_user` returns for the same viewer (E2E-09)."""
+        statement = self._user_comments_statement(
+            user_id, include_private=include_private, viewer_user_id=viewer_user_id
+        ).subquery()
+        return int(self.session.scalar(select(func.count()).select_from(statement)) or 0)
+
+    def _user_comments_statement(
+        self,
+        user_id: UUID,
+        *,
+        include_private: bool,
+        viewer_user_id: UUID | None,
+    ):
         statement = self._comment_statement(include_deleted=False).where(
             schema.Comment.user_id == user_id
         )
@@ -284,15 +317,7 @@ class SqlAlchemyCommentRepository(CommentRepository):
         statement = exclude_blocked(statement, viewer_user_id, schema.Post.user_id)
         statement = exclude_blocked(statement, viewer_user_id, schema.LostPet.user_id)
         statement = exclude_blocked(statement, viewer_user_id, schema.AdoptionPost.user_id)
-        statement = self._apply_cursor(statement, cursor, order, limit)
-        rows = self.session.execute(statement).mappings().all()
-        items = [self._row_to_comment(row) for row in rows[:limit]]
-        next_cursor = (
-            self._encode_cursor(rows[limit - 1]["created_at"], rows[limit - 1]["comment_id"])
-            if len(rows) > limit
-            else None
-        )
-        return CommentPage(items=items, next_cursor=next_cursor, limit=limit)
+        return statement
 
     def mark_deleted(
         self,
@@ -599,6 +624,7 @@ class SqlAlchemyCommentRepository(CommentRepository):
                 if user_id is not None
                 else None
             ),
+            forum_topic_title=row.get("forum_topic_title"),
         )
 
     def _row_to_post_detail(self, row: Any) -> PostDetailRecord:

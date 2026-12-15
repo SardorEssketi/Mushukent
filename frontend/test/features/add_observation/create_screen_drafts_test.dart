@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as image;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:mushukistan_frontend/core/navigation/new_publication.dart';
 import 'package:mushukistan_frontend/core/localization/app_strings.dart';
 import 'package:mushukistan_frontend/core/localization/language_controller.dart';
 import 'package:mushukistan_frontend/core/network/api_error.dart';
@@ -109,9 +110,22 @@ Future<(ProviderContainer, GoRouter)> _mount(
       builder: (_, __) => const Scaffold(body: Text('Feed destination')),
     ),
     GoRoute(
+      path: '/lost-pets/:id',
+      builder: (_, state) =>
+          Scaffold(body: Text('Listing page ${state.pathParameters['id']}')),
+    ),
+    GoRoute(
+      path: '/adoption-posts/:id',
+      builder: (_, state) =>
+          Scaffold(body: Text('Listing page ${state.pathParameters['id']}')),
+    ),
+    GoRoute(
       path: '/add',
       builder: (_, __) => const AddObservationScreen(),
       routes: [
+        GoRoute(
+            path: 'details',
+            builder: (_, __) => const Scaffold(body: Text('Cat form'))),
         GoRoute(
             path: 'lost-pet', builder: (_, __) => const LostPetCreateScreen()),
         GoRoute(
@@ -196,6 +210,27 @@ void main() {
       }
     });
 
+    for (final keep in [true, false]) {
+      testWidgets(
+          '${t.path}: Back with content asks, then ${keep ? 'keeps' : 'deletes'} the draft',
+          (tester) async {
+        // QA P4: Back used to close a filled form without a word.
+        final (container, router) = await _mount(tester, _client());
+        router.push(t.path);
+        await tester.pumpAndSettle();
+        await _fill(tester, t);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(_english.keepDraftTitle), findsOneWidget);
+        expect(find.text(_english.draftKeptInCreate), findsOneWidget);
+        await tester.tap(find
+            .byKey(ValueKey(keep ? 'draft-leave-keep' : 'draft-leave-delete')));
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/add');
+        expect(container.read(provider).hasDraft, keep);
+      });
+    }
+
     testWidgets('${t.path}: deleting the draft leaves an empty form',
         (tester) async {
       final (container, router) = await _mount(tester, _client());
@@ -241,14 +276,23 @@ void main() {
       final publish = find.widgetWithText(FilledButton,
           t.lost ? _english.publishLostPet : _english.publishAdoptionPost);
       await tester.ensureVisible(publish);
+      final revision = container.read(postMutationRevisionProvider);
       await tester.tap(publish);
       await tester.pumpAndSettle();
 
+      // E2E-07: the new listing opens over the Feed, with the one-time share banner armed;
+      // "My posts" lists refresh.
+      final newId = t.lost ? 'lost-1' : 'adopt-1';
+      expect(find.text('Listing page $newId'), findsOneWidget);
+      expect(container.read(justPublishedProvider), newId);
+      expect(container.read(postMutationRevisionProvider), revision + 1);
+      router.pop();
+      await tester.pumpAndSettle();
       expect(find.text('Feed destination'), findsOneWidget);
-      // REV-03: a rehoming post asks for notifications like a cat post; a Lost Pet post
-      // already asked when its form opened.
+      // REV-03: a rehoming post asks for notifications like a cat post. A Lost Pet post asks
+      // (with nearby alerts) once it is published, not when its form opens (QA P6).
       expect(container.read(pushPromptRequestProvider),
-          t.lost ? isNull : PushPromptContext.adoptionPost);
+          t.lost ? PushPromptContext.lostPet : PushPromptContext.adoptionPost);
       final posts = client.calls.where((c) => c.method == 'POST').toList();
       expect(posts, hasLength(1));
       // The consent field is not sent at all.
@@ -289,7 +333,7 @@ void main() {
             ..setLocation(const GeoPoint(latitude: 41.3, longitude: 69.25));
       final id = controller.state.publicationId;
       final published = await controller.submit(strings: _english);
-      expect(published, isFalse);
+      expect(published, isNull);
       expect(controller.state.outcomeUnknown, isTrue);
       expect(controller.state.locked, isTrue);
       expect(controller.state.publicationId, id);
@@ -310,6 +354,32 @@ void main() {
         isTrue);
   });
 
+  testWidgets('Cat post asks before replacing an unfinished draft',
+      (tester) async {
+    // QA P4: tapping Cat post again wiped the draft the Create screen still listed.
+    final (container, router) = await _mount(tester, _client());
+    container
+        .read(addObservationControllerProvider.notifier)
+        .setCatName('Murka');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_english.catObservation));
+    await tester.pumpAndSettle();
+    expect(find.text(_english.unfinishedPostTitle), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('unfinished-post-continue')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cat form'), findsOneWidget);
+    expect(container.read(addObservationControllerProvider).catName, 'Murka');
+
+    router.go('/add');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_english.catObservation));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('unfinished-post-start-new')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cat form'), findsOneWidget);
+    expect(container.read(addObservationControllerProvider).hasDraft, isFalse);
+  });
+
   testWidgets('each type keeps its own draft and Create lists all of them',
       (tester) async {
     final (container, router) = await _mount(tester, _client());
@@ -323,7 +393,9 @@ void main() {
     router.go('/add');
     await tester.pumpAndSettle();
     expect(find.text('Continue draft'), findsOneWidget);
-    expect(find.text('Draft status'), findsOneWidget);
+    // UX-17: the card says what the draft is, not «Статус черновика».
+    expect(find.text('Cat post draft, no photos'), findsOneWidget);
+    expect(find.text('Draft status'), findsNothing);
     expect(find.text(_english.lostPetDraftLabel), findsOneWidget);
     expect(find.text(_english.rehomingDraftLabel), findsOneWidget);
     expect(find.text('Delete draft'), findsNWidgets(3));

@@ -1,7 +1,7 @@
-import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -145,10 +145,27 @@ void main() {
       for (final count in ['12', '7', '3']) {
         expect(viewCount(count), findsOneWidget);
       }
-      // Without a map action the count sits at the right edge of the row.
-      final plain = tester.getRect(find.byType(FeedCardFrame).first);
-      expect(
-          tester.getRect(viewCount('12')).right, greaterThan(plain.center.dx));
+      // The count sits on the muted line of the author row, above the photo.
+      final media =
+          tester.getRect(find.byKey(const ValueKey('feed-media')).first);
+      expect(tester.getRect(viewCount('12')).bottom,
+          lessThanOrEqualTo(media.top));
+    });
+
+    testWidgets('a card is not announced starting with "Views"',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      _size(tester, 390, 1600);
+      await _pumpRouted(tester, [
+        {..._post('plain'), 'view_count': 12},
+      ]);
+      final card = tester
+          .getSemantics(find.byType(FeedCardFrame).first)
+          .getSemanticsData();
+      expect(card.tooltip, isNot(contains('Views')));
+      expect(card.label, isNot(startsWith('Views')));
+      expect(card.label, contains('Views: 12'));
+      handle.dispose();
     });
 
     testWidgets('shares the row with View on map at 320px', (tester) async {
@@ -204,7 +221,7 @@ void main() {
         _lost('samarkand', {'latitude': 39.65, 'longitude': 66.96}),
         _lost('just-outside', {'latitude': 41.1799, 'longitude': 69.2}),
       ]);
-      expect(find.text('Lost Pet'), findsWidgets);
+      expect(find.text('LOST'), findsWidgets);
       expect(find.byKey(const ValueKey('lost-pet-view-on-map')), findsNothing);
       expect(find.text('View on map'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -214,7 +231,8 @@ void main() {
   group('Cat needs help View on map', () {
     testWidgets('opens the Map at the post coordinates with needs-help focus',
         (tester) async {
-      _size(tester, 390, 1400);
+      // Wide enough for the words: a narrower row shows the icon alone.
+      _size(tester, 480, 1400);
       await _pumpRouted(
           tester, [_post('help', kind: 'needs_help', location: _tashkent)]);
 
@@ -243,7 +261,7 @@ void main() {
             kind: 'needs_help',
             location: {'latitude': 39.65, 'longitude': 66.96}),
       ]);
-      expect(find.text('Cat needs help'), findsWidgets);
+      expect(find.text('NEEDS HELP'), findsWidgets);
       expect(
           find.byKey(const ValueKey('needs-help-view-on-map')), findsNothing);
       expect(find.text('View on map'), findsNothing);
@@ -277,6 +295,25 @@ void main() {
         expect(action, findsOneWidget);
         final card = tester.getRect(find.byType(FeedCardFrame));
         expect(tester.getRect(action).right, lessThanOrEqualTo(card.right));
+        // The label is whole or absent, never cut short: a row too narrow
+        // for the words shows the icon alone, named by its tooltip.
+        final labels = tester.widgetList<Text>(
+            find.descendant(of: action, matching: find.byType(Text)));
+        for (final text in labels) {
+          final box = tester.renderObject<RenderParagraph>(find.descendant(
+              of: action, matching: find.text(text.data!)));
+          expect(box.didExceedMaxLines, isFalse,
+              reason: '$width ${language.code}');
+        }
+        if (labels.isEmpty) {
+          expect(
+              find.descendant(
+                  of: action, matching: find.byType(IconButton)),
+              findsOneWidget);
+          expect(tester.getSize(find.descendant(
+                  of: action, matching: find.byType(IconButton))).shortestSide,
+              greaterThanOrEqualTo(44));
+        }
       }
     });
   });
@@ -302,7 +339,7 @@ void main() {
       _post('multi', photos: ['invalid:1', 'invalid:2', 'invalid:3'])
     ]);
     final media = find.byKey(const ValueKey('feed-media'));
-    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
 
     // Two-finger trackpad gesture that drifts sideways: photo stays.
     final trackpad =
@@ -315,22 +352,22 @@ void main() {
     }
     await trackpad.panZoomEnd();
     await tester.pumpAndSettle();
-    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
 
     await tester.dragFrom(tester.getCenter(media), const Offset(-250, 0),
         kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
 
     // A finger swipe on a phone still changes the photo.
     await tester.dragFrom(tester.getCenter(media), const Offset(-250, 0));
     await tester.pumpAndSettle();
-    expect(find.text('2/3'), findsOneWidget);
+    expect(find.text('2 / 3'), findsOneWidget);
 
     // And the arrow button still works for desktop users.
     await tester.tap(find.byTooltip('Next photo'));
     await tester.pumpAndSettle();
-    expect(find.text('3/3'), findsOneWidget);
+    expect(find.text('3 / 3'), findsOneWidget);
   });
 
   testWidgets('wheel or web-trackpad scroll over photos scrolls the feed',
@@ -349,45 +386,89 @@ void main() {
     await tester.sendEventToBinding(pointer.hover(tester.getCenter(media)));
     await tester.sendEventToBinding(pointer.scroll(const Offset(80, 120)));
     await tester.pumpAndSettle();
-    expect(find.text('1/3'), findsOneWidget, reason: 'photo must not change');
+    expect(find.text('1 / 3'), findsOneWidget, reason: 'photo must not change');
     expect(tester.getTopLeft(media).dy, lessThan(topBefore),
         reason: 'feed scrolled down');
   });
 
   group('feed introduction', () {
+    const tips = [
+      'Map – cats and pet places nearby',
+      // UX-04: the Forum is named for newcomers.
+      'Forum – ask and answer questions',
+      'Add – post a cat you saw',
+      'Lost pets – help them get home',
+      'Adoption – find or give a home',
+    ];
+
     testWidgets('is compact on phones and its sign-up button works',
         (tester) async {
       _size(tester, 390, 1400);
       await _pumpRouted(tester, [_post('one')]);
 
       final card = find.byKey(const ValueKey('feed-intro'));
-      for (final line in [
-        'What you can do here',
-        'Map – cats and pet places nearby',
-        'Add – post a cat you saw',
-        'Lost pets – help them get home',
-        'Adoption – find or give a home',
-      ]) {
-        expect(find.descendant(of: card, matching: find.text(line)),
-            findsOneWidget);
-      }
-      // flutter_test renders text in a wide square-glyph font, so copy wraps
-      // more than with Manrope.
-      expect(tester.getSize(card).height, lessThan(300));
-      // Readable size: tips use 14px body text, the title 16px.
-      final tip = tester.widget<Text>(find.descendant(
-          of: card, matching: find.text('Add – post a cat you saw')));
-      expect(tip.style?.fontSize, greaterThanOrEqualTo(14));
-      final title = tester.widget<Text>(find.descendant(
-          of: card, matching: find.text('What you can do here')));
-      expect(title.style?.fontSize, greaterThanOrEqualTo(16));
-      // Allows for the larger 14px tips; the first post still starts in the
-      // top half of a phone screen.
-      expect(tester.getTopLeft(find.byType(FeedCardFrame)).dy, lessThan(440));
+      final more = find.byKey(const ValueKey('feed-intro-more'));
+      final close = find.byKey(const ValueKey('feed-intro-close'));
+      Finder inCard(String text) =>
+          find.descendant(of: card, matching: find.text(text));
 
+      // Collapsed by default: one row with the title, "More details" and
+      // the close button, so the first photo stays on screen.
+      expect(inCard('What you can do here'), findsOneWidget);
+      expect(find.descendant(of: more, matching: find.text('More details')),
+          findsOneWidget);
+      for (final line in tips) {
+        expect(inCard(line), findsNothing);
+      }
+      expect(find.text('Create account'), findsNothing);
+      // flutter_test renders text in a wide square-glyph font, so the title
+      // wraps to two lines here; the row is still one 44px target high.
+      final collapsedHeight = tester.getSize(card).height;
+      expect(collapsedHeight, lessThanOrEqualTo(56));
+      expect(tester.getSize(more).height, greaterThanOrEqualTo(44));
+      expect(tester.getSize(close).height, greaterThanOrEqualTo(44));
+      final title = tester.widget<Text>(inCard('What you can do here'));
+      expect(title.style?.fontSize, greaterThanOrEqualTo(16));
+      expect(tester.getTopLeft(find.byType(FeedCardFrame)).dy, lessThan(200));
+
+      // "More details" opens the list in place.
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      for (final line in tips) {
+        expect(inCard(line), findsOneWidget);
+      }
+      expect(find.descendant(of: more, matching: find.text('Show less')),
+          findsOneWidget);
+      expect(tester.getSize(card).height, greaterThan(collapsedHeight));
+      // Tips are 13px in the body colour (owner decision, 2026-12-13).
+      final tip = tester.widget<Text>(inCard('Add – post a cat you saw'));
+      expect(tip.style?.fontSize, greaterThanOrEqualTo(13));
+
+      // And closes it again.
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(inCard(tips.first), findsNothing);
+      expect(tester.getSize(card).height, collapsedHeight);
+
+      // The sign-up button is in the opened list and works.
+      await tester.tap(more);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Create account'));
       await tester.pumpAndSettle();
       expect(find.text('Register screen'), findsOneWidget);
+    });
+
+    testWidgets('shows the whole list without a toggle from 600px',
+        (tester) async {
+      _size(tester, 600, 1400);
+      await _pumpRouted(tester, [_post('one')]);
+      final card = find.byKey(const ValueKey('feed-intro'));
+      for (final line in tips) {
+        expect(find.descendant(of: card, matching: find.text(line)),
+            findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('feed-intro-more')), findsNothing);
+      expect(find.text('Create account'), findsOneWidget);
     });
 
     testWidgets('closing it hides it and is remembered', (tester) async {
@@ -396,6 +477,9 @@ void main() {
       await _pumpRouted(tester, [_post('one')], introStorage: storage);
       expect(find.byKey(const ValueKey('feed-intro')), findsOneWidget);
 
+      // Closing works from the opened list as well as from the row.
+      await tester.tap(find.byKey(const ValueKey('feed-intro-more')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('feed-intro-close')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('feed-intro')), findsNothing);
@@ -417,6 +501,11 @@ void main() {
           expect(tester.takeException(), isNull, reason: language.code);
           expect(
               find.byKey(const ValueKey('feed-intro-close')), findsOneWidget);
+          // The row, and then the opened list with the sign-up button.
+          expect(find.byType(FilledButton), findsNothing);
+          await tester.tap(find.byKey(const ValueKey('feed-intro-more')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: language.code);
           expect(find.byType(FilledButton), findsOneWidget);
         }
       }
@@ -424,37 +513,6 @@ void main() {
   });
 
   group('Feed media frame', () {
-    test('backdrop renders once into a small bitmap at device resolution',
-        () async {
-      // A half-red, half-blue portrait source.
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder);
-      canvas.drawRect(const Rect.fromLTWH(0, 0, 30, 80),
-          Paint()..color = const Color(0xFFFF0000));
-      canvas.drawRect(const Rect.fromLTWH(30, 0, 30, 80),
-          Paint()..color = const Color(0xFF0000FF));
-      final source = await recorder.endRecording().toImage(60, 80);
-
-      for (final (frame, ratio) in [
-        (const Size(366, 329), 2.625),
-        (const Size(728, 420), 1.0),
-      ]) {
-        final image = await renderFeedBackdrop(source, frame, ratio);
-        expect(
-            image.width, (frame.width / feedBackdropDownscale * ratio).ceil());
-        expect(image.height,
-            (frame.height / feedBackdropDownscale * ratio).ceil());
-        // The blur blends the two halves at the seam instead of a hard edge.
-        final bytes = (await image.toByteData())!;
-        final mid = image.height ~/ 2;
-        final seam = (mid * image.width + image.width ~/ 2) * 4;
-        expect(bytes.getUint8(seam), inExclusiveRange(10, 245)); // red
-        expect(bytes.getUint8(seam + 2), inExclusiveRange(10, 245)); // blue
-        image.dispose();
-      }
-      source.dispose();
-    });
-
     Future<void> pumpMedia(WidgetTester tester, double width,
         {List<String> photos = const ['invalid:a', 'invalid:b']}) async {
       _size(tester, width, 1200);
@@ -477,20 +535,60 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('frame is fixed, contained, and responsive', (tester) async {
+    testWidgets('frame is fixed, cropped to fill, and responsive',
+        (tester) async {
       for (final width in [320.0, 360.0, 390.0, 430.0, 800.0, 1280.0]) {
         await pumpMedia(tester, width);
         final frame = tester.getSize(find.byKey(const ValueKey('feed-media')));
         final cardWidth = width - 24;
-        final expected = width < 700
-            ? (cardWidth * 0.9).clamp(0, 380)
-            : (cardWidth * 0.6).clamp(0, 420);
+        // Square without the navigation rail, wide beside it; never taller
+        // than 420.
+        final expected =
+            (width < 720 ? cardWidth : cardWidth * 0.6).clamp(0, 420);
         expect(frame.height, moreOrLessEquals(expected.toDouble()),
             reason: '$width');
-        // Photos are never cropped.
+        // Photos fill the frame (design B): no letterbox.
         final image = tester.widget<Image>(find.byType(Image).first);
-        expect(image.fit, BoxFit.contain);
+        expect(image.fit, BoxFit.cover);
         expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets(
+        'the first photo is the thumbnail on phones and the full photo '
+        'beside the navigation rail', (tester) async {
+      const full = 'https://media.mushukistan.uz/posts/full.jpg';
+      const second = 'https://media.mushukistan.uz/posts/second.jpg';
+      const thumb = 'https://media.mushukistan.uz/posts/thumb.jpg';
+      String url(Image image) {
+        var provider = image.image;
+        if (provider is ResizeImage) provider = provider.imageProvider;
+        return (provider as NetworkImage).url;
+      }
+
+      for (final (width, expected) in [
+        (360.0, thumb),
+        (719.0, thumb),
+        (720.0, full),
+        (1280.0, full),
+      ]) {
+        _size(tester, width, 1200);
+        await tester.pumpWidget(MaterialApp(
+          key: ValueKey(width),
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: FeedMedia(
+              photoUrl: full,
+              thumbUrl: thumb,
+              photoUrls: const [full, second],
+              strings: AppStrings.forLanguage(AppLanguage.english),
+            ),
+          ),
+        ));
+        expect(url(tester.widget<Image>(find.byType(Image).first)), expected,
+            reason: '$width');
+        // The gallery keeps every photo either way.
+        expect(find.text('1 / 2'), findsOneWidget, reason: '$width');
       }
     });
 
@@ -507,7 +605,7 @@ void main() {
       await pumpMedia(tester, 390);
       final next = find.byTooltip('Next photo');
       expect(next, findsOneWidget);
-      expect(find.text('1/2'), findsOneWidget);
+      expect(find.text('1 / 2'), findsOneWidget);
       final hit = tester.getSize(
           find.ancestor(of: next, matching: find.byType(IconButton)).first);
       expect(hit.width, greaterThanOrEqualTo(48));
@@ -520,7 +618,7 @@ void main() {
 
       await tester.tap(next);
       await tester.pumpAndSettle();
-      expect(find.text('2/2'), findsOneWidget);
+      expect(find.text('2 / 2'), findsOneWidget);
       expect(find.byTooltip('Previous photo'), findsOneWidget);
     });
   });

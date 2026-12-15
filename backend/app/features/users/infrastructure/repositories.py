@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 
 from app.features.auth.infrastructure.repositories import SqlAlchemyAuthUserRepository
+from app.features.comments.infrastructure.repositories import SqlAlchemyCommentRepository
 from app.features.users.domain.repositories import UserProfileRepository
 from app.infrastructure.db.models import schema
 
@@ -28,9 +29,11 @@ class SqlAlchemyUserProfileRepository(SqlAlchemyAuthUserRepository, UserProfileR
         )
         return int(self.session.scalar(statement) or 0)
 
-    def count_comments(self, user_id: UUID) -> int:
-        statement = select(func.count(schema.Comment.id)).where(
-            schema.Comment.user_id == user_id,
-            schema.Comment.deleted_at.is_(None),
+    def count_comments(
+        self, user_id: UUID, *, include_private: bool, viewer_user_id: UUID | None
+    ) -> int:
+        """The number of comments the same viewer gets from ``GET /users/{id}/comments`` (E2E-09:
+        the counter also counted comments on deleted posts and topics and on blocked content)."""
+        return SqlAlchemyCommentRepository(self.session).count_for_user(
+            user_id, include_private=include_private, viewer_user_id=viewer_user_id
         )
-        return int(self.session.scalar(statement) or 0)

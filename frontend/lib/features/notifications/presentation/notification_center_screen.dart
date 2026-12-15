@@ -6,9 +6,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/lifecycle/app_resume.dart';
 import '../../../core/network/mushukistan_api.dart';
+import '../../../core/theme/app_design_tokens.dart';
 import '../../../core/widgets/app_surface.dart';
 import '../data/notification_api.dart';
 import 'notification_strings.dart';
+import '../../../core/navigation/detail_page_scope.dart';
+import 'removal_notice_sheet.dart';
 
 String? notificationTargetPath(String kind, String id) {
   if (!RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id)) return null;
@@ -45,7 +48,10 @@ class NotificationBell extends ConsumerWidget {
 }
 
 class NotificationCenterScreen extends ConsumerStatefulWidget {
-  const NotificationCenterScreen({super.key});
+  const NotificationCenterScreen({super.key, this.openNotificationId});
+
+  /// A notice to open once the list is loaded (a tapped removal push, QA P9).
+  final String? openNotificationId;
 
   @override
   ConsumerState<NotificationCenterScreen> createState() =>
@@ -64,6 +70,11 @@ class _NotificationCenterScreenState
   /// started earlier can tell that its answer is out of date.
   int _listVersion = 0;
   bool _revalidating = false;
+
+  /// The notification being opened: its row shows a spinner and further taps are ignored
+  /// until the target has loaded or failed (APP-09: no double open, visible progress).
+  String? _openingId;
+  late String? _pendingOpen = widget.openNotificationId;
 
   @override
   void initState() {
@@ -92,6 +103,18 @@ class _NotificationCenterScreenState
         _cursor = page.nextCursor;
         _loaded = true;
       });
+      final pending = _pendingOpen;
+      if (pending != null) {
+        _pendingOpen = null;
+        for (final entry in page.items) {
+          if (entry.id == pending) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) unawaited(_open(entry));
+            });
+            break;
+          }
+        }
+      }
     } catch (_) {
       if (mounted) setState(() => _error = true);
     } finally {
@@ -126,6 +149,16 @@ class _NotificationCenterScreenState
   }
 
   Future<void> _open(NotificationEntry entry) async {
+    if (_openingId != null) return;
+    setState(() => _openingId = entry.id);
+    try {
+      await _openTarget(entry);
+    } finally {
+      if (mounted) setState(() => _openingId = null);
+    }
+  }
+
+  Future<void> _openTarget(NotificationEntry entry) async {
     final api = ref.read(notificationApiProvider);
     try {
       await api.markRead(entry.id);
@@ -133,22 +166,19 @@ class _NotificationCenterScreenState
       final index = _items.indexOf(entry);
       if (index >= 0 && mounted) {
         _listVersion++;
-        setState(() => _items[index] = NotificationEntry(
-              id: entry.id,
-              kind: entry.kind,
-              targetKind: entry.targetKind,
-              targetId: entry.targetId,
-              commentId: entry.commentId,
-              actorName: entry.actorName,
-              createdAt: entry.createdAt,
-              readAt: DateTime.now(),
-            ));
+        setState(() => _items[index] = entry.markedRead(DateTime.now()));
       }
     } catch (_) {
       // Navigation can still work if marking read is temporarily unavailable.
     }
-    // The removed publication is gone: reading the notice is all there is to do.
-    if (entry.kind == 'publication_removed') return;
+    // The removed publication is gone: the notice explains why and links the rules (QA P9).
+    if (entry.kind == 'publication_removed') {
+      if (!mounted) return;
+      // Nothing more loads: stop the row's spinner while the sheet is open.
+      setState(() => _openingId = null);
+      await showRemovalNoticeSheet(context, entry);
+      return;
+    }
     final path = notificationTargetPath(entry.targetKind, entry.targetId);
     if (path == null) return;
     final destination = entry.kind == 'comment' || entry.kind == 'reply'
@@ -193,8 +223,12 @@ class _NotificationCenterScreenState
   Widget build(BuildContext context) {
     listenForStaleResume(ref, () => unawaited(_revalidate()));
     final copy = ref.watch(notificationStringsProvider);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = AppColors.of(context);
     return Scaffold(
       appBar: AppBar(
+        leading: const DetailBackButton(),
         title: Text(copy.get('title')),
       ),
       body: RefreshIndicator(
@@ -204,35 +238,116 @@ class _NotificationCenterScreenState
             if (_items.any((item) => item.readAt == null))
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _markAll,
-                  child: Text(copy.get('mark_all')),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                  child: TextButton(
+                    onPressed: _markAll,
+                    child: Text(copy.get('mark_all')),
+                  ),
                 ),
               ),
             for (final entry in _items)
-              ListTile(
-                leading: Icon(
-                  switch (entry.kind) {
-                    'nearby_lost_pet' => Icons.pets_outlined,
-                    'publication_removed' => Icons.remove_circle_outline,
-                    _ => Icons.chat_bubble_outline,
-                  },
-                ),
-                title: Text(
-                  copy.forEntry(entry),
-                  style: entry.readAt == null
-                      ? const TextStyle(fontWeight: FontWeight.bold)
+              // A lost pet nearby is a tinted alert row; the rest are hairline
+              // rows. Unread is the bold title plus the accent dot.
+              Padding(
+                padding: entry.kind == 'nearby_lost_pet'
+                    ? const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.screen, vertical: AppSpacing.xs)
+                    : EdgeInsets.zero,
+                child: ListTile(
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: entry.kind == 'nearby_lost_pet'
+                        ? AppSpacing.md
+                        : AppSpacing.screen,
+                    vertical: AppSpacing.xs,
+                  ),
+                  tileColor: entry.kind == 'nearby_lost_pet'
+                      ? colors.lost.tint
                       : null,
+                  shape: entry.kind == 'nearby_lost_pet'
+                      ? RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.card),
+                        )
+                      : Border(
+                          bottom: BorderSide(color: scheme.outlineVariant),
+                        ),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: entry.kind == 'nearby_lost_pet'
+                          ? colors.lost.solid
+                          : scheme.surfaceContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      switch (entry.kind) {
+                        'nearby_lost_pet' => Icons.pets_outlined,
+                        'publication_removed' => Icons.remove_circle_outline,
+                        _ => Icons.chat_bubble_outline,
+                      },
+                      size: 20,
+                      color: entry.kind == 'nearby_lost_pet'
+                          ? colors.lost.onSolid
+                          : scheme.onSurface,
+                    ),
+                  ),
+                  title: Text(
+                    copy.forEntry(entry),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: entry.readAt == null
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (copy.quote(entry) case final quote?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2, bottom: 2),
+                          child: Text(
+                            quote,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium
+                                ?.copyWith(color: colors.bodyText),
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          '${MaterialLocalizations.of(context).formatMediumDate(entry.createdAt.toLocal())} '
+                          '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(entry.createdAt.toLocal()))}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: entry.kind == 'nearby_lost_pet'
+                                ? colors.bodyText
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  trailing: _openingId == entry.id
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : entry.readAt == null
+                          ? Container(
+                              key: ValueKey('notification-unread-${entry.id}'),
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: colors.accent,
+                                shape: BoxShape.circle,
+                              ),
+                            )
+                          : null,
+                  onTap: () => _open(entry),
                 ),
-                subtitle: Text(
-                  '${MaterialLocalizations.of(context).formatMediumDate(entry.createdAt.toLocal())} '
-                  '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(entry.createdAt.toLocal()))}',
-                ),
-                trailing: entry.readAt == null
-                    ? Icon(Icons.circle,
-                        size: 10, color: Theme.of(context).colorScheme.primary)
-                    : null,
-                onTap: () => _open(entry),
               ),
             if (_loaded && _items.isEmpty)
               Padding(
@@ -240,6 +355,7 @@ class _NotificationCenterScreenState
                 child: AppStatePanel(
                   icon: Icons.notifications_none_rounded,
                   title: copy.get('empty'),
+                  message: copy.get('empty_hint'),
                 ),
               ),
             if (_error)
@@ -249,7 +365,11 @@ class _NotificationCenterScreenState
                   child: Text(copy.get('error')),
                 ),
               ),
-            if (_loading) const Center(child: CircularProgressIndicator()),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: Center(child: CircularProgressIndicator()),
+              ),
             if (_cursor != null && !_loading)
               Center(
                 child: TextButton(

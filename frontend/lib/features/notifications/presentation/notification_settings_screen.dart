@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/location/location_service.dart';
 import '../../../core/theme/app_design_tokens.dart';
+import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/app_surface.dart';
 import '../../auth/application/auth_controller.dart';
 import '../application/nearby_alerts.dart';
@@ -12,6 +13,7 @@ import '../application/notification_push.dart';
 import '../data/notification_api.dart';
 import 'nearby_alert_privacy.dart';
 import 'notification_strings.dart';
+import '../../../core/widgets/app_back_button.dart';
 
 /// Android notification settings: one switch per kind of notification, each
 /// saved at once (docs/UI_UX.md, Notifications). Not shown on other platforms.
@@ -175,7 +177,10 @@ class _NotificationSettingsScreenState
     final copy = ref.watch(notificationStringsProvider);
     final preferences = _preferences;
     return Scaffold(
-      appBar: AppBar(title: Text(copy.get('title'))),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/profile/settings'),
+        title: Text(copy.get('title')),
+      ),
       body: AppContentWidth(
         maxWidth: AppWidths.compact,
         child: _loading
@@ -192,23 +197,20 @@ class _NotificationSettingsScreenState
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     children: [
                       ..._status(copy, preferences),
-                      AppCard(
-                        padding: EdgeInsets.zero,
-                        child: Column(children: [
-                          _switch(copy, preferences, 'push_comments',
-                              Icons.mode_comment_outlined, 'pref_comments'),
-                          _switch(copy, preferences, 'push_replies',
-                              Icons.reply_outlined, 'pref_replies'),
-                          _switch(copy, preferences, 'push_followups',
-                              Icons.campaign_outlined, 'pref_followups',
-                              subtitle: 'pref_followups_hint'),
-                          _switch(copy, preferences, 'nearby_enabled',
-                              Icons.location_on_outlined, 'nearby',
-                              subtitle: 'nearby_hint', onChanged: _setNearby),
-                          _switch(copy, preferences, 'inactivity_enabled',
-                              Icons.schedule_outlined, 'pref_inactivity'),
-                        ]),
-                      ),
+                      // A hairline list: one switch per line.
+                      _switch(copy, preferences, 'push_comments',
+                          Icons.mode_comment_outlined, 'pref_comments'),
+                      _switch(copy, preferences, 'push_replies',
+                          Icons.reply_outlined, 'pref_replies'),
+                      _switch(copy, preferences, 'push_followups',
+                          Icons.campaign_outlined, 'pref_followups',
+                          subtitle: 'pref_followups_hint'),
+                      _switch(copy, preferences, 'nearby_enabled',
+                          Icons.location_on_outlined, 'nearby',
+                          subtitle: 'nearby_hint', onChanged: _setNearby),
+                      _switch(copy, preferences, 'inactivity_enabled',
+                          Icons.schedule_outlined, 'pref_inactivity',
+                          last: true),
                     ],
                   ),
       ),
@@ -228,7 +230,7 @@ class _NotificationSettingsScreenState
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             color: colors.errorContainer,
-            borderRadius: BorderRadius.circular(AppRadii.md),
+            borderRadius: BorderRadius.circular(AppRadii.card),
           ),
           child: Row(children: [
             Icon(Icons.notifications_off_outlined,
@@ -236,10 +238,12 @@ class _NotificationSettingsScreenState
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(copy.get('push_off_banner'),
-                  style: TextStyle(color: colors.onErrorContainer)),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      height: 1.3, color: colors.onErrorContainer)),
             ),
             const SizedBox(width: AppSpacing.sm),
             FilledButton(
+              style: AppButtonStyles.compact(context),
               onPressed: _enableNotifications,
               child: Text(copy.get('enable')),
             ),
@@ -279,13 +283,31 @@ class _NotificationSettingsScreenState
     String title, {
     String? subtitle,
     Future<void> Function(bool value)? onChanged,
+    bool last = false,
   }) {
     final saving = _saving.contains(field);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final line = BorderSide(color: scheme.outlineVariant);
     return SwitchListTile(
       key: ValueKey('notification-switch-$field'),
-      secondary: Icon(icon),
-      title: Text(copy.get(title)),
-      subtitle: subtitle == null ? null : Text(copy.get(subtitle)),
+      contentPadding: EdgeInsets.zero,
+      shape: Border(top: line, bottom: last ? line : BorderSide.none),
+      secondary: Icon(icon, color: scheme.onSurface),
+      title: Text(
+        copy.get(title),
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface,
+        ),
+      ),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              copy.get(subtitle),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
       value: preferences.switchValue(field),
       onChanged: saving
           ? null

@@ -9,7 +9,9 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/localization/auth_message_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_back_button.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/brand_header.dart';
 import '../../../../core/widgets/form_icon_buttons.dart';
 import '../../application/auth_controller.dart';
 
@@ -112,7 +114,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             (ref.watch(pendingResetTokenProvider)?.isNotEmpty ?? false);
 
     return Scaffold(
-      appBar: AppBar(title: Text(messages.newPasswordTitle)),
+      // Same layout as Login: the wordmark and one heading.
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackLocation: '/login'),
+      ),
       body: Center(
         child: AppContentWidth(
           maxWidth: 440,
@@ -120,7 +125,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             padding: const EdgeInsets.all(AppSpacing.xl),
             shrinkWrap: true,
             children: [
+              BrandHeader(title: messages.newPasswordTitle),
+              const SizedBox(height: AppSpacing.xl),
               AppCard(
+                framelessOnPhone: true,
                 child: _invalidLink || !hasToken
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,

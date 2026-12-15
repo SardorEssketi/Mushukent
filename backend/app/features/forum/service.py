@@ -83,7 +83,13 @@ class ForumService:
         category: ForumCategory | None,
         limit: int,
         cursor: str | None,
+        mine: bool = False,
+        unanswered: bool = False,
     ) -> GenericListResponse[ForumTopicListItem]:
+        """``mine``: only the viewer's own topics, for "My posts" (UX-01); sign-in required.
+        ``unanswered``: topics nobody but their author has replied to (UX-07)."""
+        if mine and viewer is None:
+            raise api_error(401, "UNAUTHORIZED", "Missing or invalid Authorization header.")
         with self.db_session_manager.session_scope() as session:
             try:
                 rows, next_cursor = self.repository_factory(session).list_page(
@@ -91,6 +97,8 @@ class ForumService:
                     category=category.value if category is not None else None,
                     limit=limit,
                     cursor=cursor,
+                    author_id=viewer.id if mine and viewer is not None else None,
+                    unanswered=unanswered and not mine,
                 )
             except ValueError as exc:
                 raise api_error(
@@ -227,7 +235,12 @@ class ForumService:
             assert row is not None
             return ForumTopicResponse(**to_topic_response(row, detail=True))
 
-    def delete_topic(self, topic_id: UUID, user: AuthUser) -> None:
+    def delete_topic(
+        self,
+        topic_id: UUID,
+        user: AuthUser,
+        removal_reason: str | None = None,
+    ) -> None:
         """Author or moderator soft-deletes a topic; repeating it is a no-op."""
         with self.db_session_manager.session_scope() as session:
             repository = self.repository_factory(session)
@@ -260,6 +273,7 @@ class ForumService:
                         moderator_id=user.id,
                         target_kind="forum_topic",
                         target_id=topic_id,
+                        removal_reason=removal_reason,
                     )
                 logger.info(
                     "forum_topic_removed_by_moderator",

@@ -26,6 +26,7 @@ from app.features.forum.schemas import (
     ForumTopicUpdateRequest,
 )
 from app.features.forum.service import ForumService
+from app.features.notifications.removal_reasons import RemovalReason
 from app.features.posts.application.schemas import GenericListResponse
 from app.infrastructure.db.enums import ForumCategory
 
@@ -42,6 +43,8 @@ def forum_meta(
 @router.get("/topics", response_model=ApiSuccess[GenericListResponse[ForumTopicListItem]])
 def list_topics(
     category: ForumCategory | None = Query(default=None),
+    mine: bool = Query(default=False),
+    unanswered: bool = Query(default=False),
     limit: int = Query(default=20, ge=1, le=50),
     cursor: str | None = Query(default=None),
     current_user: AuthUser | None = Depends(get_optional_current_user),
@@ -49,7 +52,12 @@ def list_topics(
 ) -> ApiSuccess[GenericListResponse[ForumTopicListItem]]:
     return ApiSuccess(
         data=forum_service.list_topics(
-            viewer=current_user, category=category, limit=limit, cursor=cursor
+            viewer=current_user,
+            category=category,
+            limit=limit,
+            cursor=cursor,
+            mine=mine,
+            unanswered=unanswered,
         )
     )
 
@@ -124,8 +132,9 @@ def delete_topic(
     topic_id: UUID,
     current_user: AuthUser = Depends(get_current_active_user),
     forum_service: ForumService = Depends(get_forum_service),
+    removal_reason: RemovalReason | None = Query(default=None),
 ):
-    forum_service.delete_topic(topic_id, current_user)
+    forum_service.delete_topic(topic_id, current_user, removal_reason=removal_reason)
     return None
 
 

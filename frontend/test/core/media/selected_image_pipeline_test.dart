@@ -242,6 +242,91 @@ void main() {
     );
   });
 
+  group('web camera photos (E2E-10)', () {
+    Uint8List largeJpeg(int length) =>
+        Uint8List(length)..setRange(0, 3, <int>[0xff, 0xd8, 0xff]);
+
+    test('a 13 MB photo is shrunk by the browser and uploaded', () async {
+      final selected = XFile.fromData(largeJpeg(13 * 1024 * 1024),
+          name: 'camera.jpg', path: 'blob:camera');
+      final asked = <String>[];
+      final prepared = await preparePickedXFileForUpload(
+        selected,
+        downscale: (path) async {
+          asked.add(path);
+          return jpegBytes;
+        },
+        releaseUrl: (_) {},
+      );
+      expect(asked, <String>['blob:camera']);
+      expect(prepared.contentType, 'image/jpeg');
+      expect(prepared.bytes.length, lessThan(maxUploadImageBytes));
+    });
+
+    test('small photos skip the browser step', () async {
+      final selected =
+          XFile.fromData(jpegBytes, name: 'small.jpg', path: 'blob:small');
+      var asked = false;
+      await preparePickedXFileForUpload(
+        selected,
+        downscale: (_) async {
+          asked = true;
+          return null;
+        },
+        releaseUrl: (_) {},
+      );
+      expect(asked, isFalse);
+    });
+
+    test('a large photo the browser cannot decode is still too large',
+        () async {
+      final selected = XFile.fromData(largeJpeg(13 * 1024 * 1024),
+          name: 'camera.jpg', path: 'blob:camera');
+      await expectLater(
+        preparePickedXFileForUpload(selected,
+            downscale: (_) async => null, releaseUrl: (_) {}),
+        throwsA(isA<SelectedImageException>().having((error) => error.failure,
+            'failure', SelectedImageFailure.tooLarge)),
+      );
+    });
+
+    test('files beyond the browser limit are refused before reading', () async {
+      final selected = XFile.fromData(largeJpeg(maxBrowserImageInputBytes + 1),
+          name: 'huge.jpg', path: 'blob:huge');
+      var asked = false;
+      await expectLater(
+        preparePickedXFileForUpload(selected, downscale: (_) async {
+          asked = true;
+          return jpegBytes;
+        }, releaseUrl: (_) {}),
+        throwsA(isA<SelectedImageException>()),
+      );
+      expect(asked, isFalse);
+    });
+
+    test('a transparent PNG avatar is not flattened by the browser', () async {
+      final png = Uint8List.fromList(image
+          .encodePng(image.Image(width: 320, height: 320, numChannels: 4)));
+      final padded = Uint8List(browserDownscaleThresholdBytes + 1)
+        ..setRange(0, png.length, png);
+      var asked = false;
+      try {
+        await preparePickedXFileForUpload(
+          XFile.fromData(padded, name: 'avatar.png', path: 'blob:avatar'),
+          preserveTransparency: true,
+          downscale: (_) async {
+            asked = true;
+            return jpegBytes;
+          },
+          releaseUrl: (_) {},
+        );
+      } on SelectedImageException {
+        // The padding is not a valid PNG tail; only the browser step matters here.
+      }
+      expect(asked, isFalse);
+    });
+  });
+
   test('selection failures map to specific user-facing messages', () {
     final strings = AppStrings.forLanguage(AppLanguage.english);
 

@@ -67,6 +67,8 @@ class CommentResponse(BaseModel):
     created_at: datetime
     edited_at: datetime | None = None
     edit_until: datetime
+    # The topic of a forum reply, in the by-user list only (E2E-09: replies could not be found).
+    forum_topic_title: str | None = None
 
 
 class CommentListQuery(BaseModel):
@@ -98,6 +100,7 @@ def to_comment_response(
         created_at=comment.created_at,
         edited_at=comment.edited_at,
         edit_until=comment.created_at + timedelta(minutes=edit_window_minutes),
+        forum_topic_title=comment.forum_topic_title,
     )
 
 

@@ -1,11 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/localization/language_controller.dart';
+import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_back_button.dart';
+
+part 'legal_documents_ru.dart';
+part 'legal_documents_uz.dart';
 
 enum LegalDocumentType {
   privacyPolicy,
   termsOfService,
 }
 
-class LegalDocumentScreen extends StatelessWidget {
+/// Terms and Privacy in the app's language (QA P3). Russian and Uzbek are translations of the
+/// English original, which stays one tap away.
+class LegalDocumentScreen extends ConsumerStatefulWidget {
   const LegalDocumentScreen({
     required this.documentType,
     super.key,
@@ -14,48 +26,104 @@ class LegalDocumentScreen extends StatelessWidget {
   final LegalDocumentType documentType;
 
   @override
-  Widget build(BuildContext context) {
-    final document = _documentFor(documentType);
+  ConsumerState<LegalDocumentScreen> createState() =>
+      _LegalDocumentScreenState();
+}
 
+class _LegalDocumentScreenState extends ConsumerState<LegalDocumentScreen> {
+  var _showOriginal = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ref.watch(appStringsProvider);
+    final language = ref.watch(appLanguageProvider);
+    final translated = language != AppLanguage.english;
+    final document = _documentFor(
+      widget.documentType,
+      _showOriginal ? AppLanguage.english : language,
+    );
+
+    final theme = Theme.of(context);
+    // Long-form reading text: Ink 2 with open line spacing.
+    final body = theme.textTheme.bodyLarge?.copyWith(
+      height: 1.5,
+      color: AppColors.of(context).bodyText,
+    );
     return Scaffold(
-      appBar: AppBar(title: Text(document.title)),
+      appBar: AppBar(
+        // Linked from sign-in, the terms update and About account; opened by
+        // its address, Back leads to the Feed.
+        leading: const AppBackButton(fallbackLocation: '/feed'),
+        title: Text(document.title),
+      ),
       body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+        child: AppContentWidth(
+          maxWidth: AppWidths.readable,
           child: ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.screen, vertical: AppSpacing.xl),
             children: [
-              Text(
-                document.title,
-                style: Theme.of(context).textTheme.headlineSmall,
+              Semantics(
+                header: true,
+                child: Text(
+                  document.title,
+                  style: theme.textTheme.headlineMedium,
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
-                'Effective date: ${document.version}',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                _showOriginal
+                    ? 'Effective date: ${document.version}'
+                    : strings.legalEffectiveDate(document.version),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (translated) ...[
+                const SizedBox(height: AppSpacing.md),
+                if (!_showOriginal)
+                  Text(
+                    strings.legalTranslationNote,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.of(context).bodyText,
                     ),
-              ),
-              const SizedBox(height: 24),
+                  ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    key: const ValueKey('legal-language-toggle'),
+                    // A link: ink with an underline.
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: theme.colorScheme.onSurface,
+                      textStyle: theme.textTheme.labelLarge?.copyWith(
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                    onPressed: () =>
+                        setState(() => _showOriginal = !_showOriginal),
+                    child: Text(_showOriginal
+                        ? strings.legalShowTranslation
+                        : strings.legalShowOriginal),
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.xl),
               for (final section in document.sections) ...[
                 if (section.heading != null) ...[
-                  Text(
-                    section.heading!,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      section.heading!,
+                      style: theme.textTheme.headlineSmall,
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                 ],
                 ...section.paragraphs.map(
                   (paragraph) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      paragraph,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            height: 1.35,
-                          ),
-                    ),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: Text(paragraph, style: body),
                   ),
                 ),
                 if (section.bullets.isNotEmpty)
@@ -70,24 +138,13 @@ class LegalDocumentScreen extends StatelessWidget {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 1),
-                                  child: Icon(
-                                    Icons.check_circle_outline,
-                                    size: 18,
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                  ),
+                                // A quiet list dot; the text carries the meaning.
+                                ExcludeSemantics(
+                                  child: Text('•', style: body),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: Text(
-                                    bullet,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyLarge
-                                        ?.copyWith(height: 1.35),
-                                  ),
+                                  child: Text(bullet, style: body),
                                 ),
                               ],
                             ),
@@ -95,7 +152,7 @@ class LegalDocumentScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
               ],
             ],
           ),
@@ -105,14 +162,41 @@ class LegalDocumentScreen extends StatelessWidget {
   }
 }
 
-_LegalDocument _documentFor(LegalDocumentType documentType) {
-  switch (documentType) {
-    case LegalDocumentType.privacyPolicy:
-      return _privacyPolicy;
-    case LegalDocumentType.termsOfService:
-      return _termsOfService;
-  }
-}
+_LegalDocument _documentFor(
+  LegalDocumentType documentType,
+  AppLanguage language,
+) =>
+    switch ((documentType, language)) {
+      (LegalDocumentType.privacyPolicy, AppLanguage.russian) =>
+        _privacyPolicyRu,
+      (LegalDocumentType.privacyPolicy, AppLanguage.uzbek) => _privacyPolicyUz,
+      (LegalDocumentType.privacyPolicy, _) => _privacyPolicy,
+      (LegalDocumentType.termsOfService, AppLanguage.russian) =>
+        _termsOfServiceRu,
+      (LegalDocumentType.termsOfService, AppLanguage.uzbek) =>
+        _termsOfServiceUz,
+      (LegalDocumentType.termsOfService, _) => _termsOfService,
+    };
+
+/// Every version of a document, for tests that keep the translations in step with the English.
+@visibleForTesting
+List<({String language, String version, List<int> shape})> legalDocumentShapes(
+  LegalDocumentType type,
+) =>
+    [
+      for (final language in AppLanguage.values)
+        (
+          language: language.name,
+          version: _documentFor(type, language).version,
+          shape: [
+            for (final section in _documentFor(type, language).sections) ...[
+              section.heading == null ? 0 : 1,
+              section.paragraphs.length,
+              section.bullets.length,
+            ],
+          ],
+        ),
+    ];
 
 class _LegalDocument {
   const _LegalDocument({
