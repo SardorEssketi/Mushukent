@@ -15,6 +15,7 @@ import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/brand_header.dart';
 import '../../../../core/widgets/busy_retry_action.dart';
@@ -647,8 +648,12 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     )
                   else if (items.isEmpty)
                     SliverToBoxAdapter(
-                      child: AppStatePanel(
+                      child: AppEmptyState(
                         icon: Icons.dynamic_feed_outlined,
+                        // No mascot next to lost or help lists; the feed
+                        // header keeps the screen's stickers.
+                        playful: mode != 'lost_pets' && mode != 'needs_help',
+                        stickers: false,
                         title: strings.feedEmptyMessage(mode),
                         message:
                             mode == 'recent' ? strings.emptyFeedMessage : null,

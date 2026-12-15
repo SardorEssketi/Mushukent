@@ -9,6 +9,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 
 class MyAdoptionPostsScreen extends ConsumerStatefulWidget {
   const MyAdoptionPostsScreen({super.key, this.embedded = false});
@@ -99,15 +100,9 @@ class _MyAdoptionPostsScreenState extends ConsumerState<MyAdoptionPostsScreen> {
               slivers: [
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        strings.noAdoptionPostsYet,
-                        key: const ValueKey('my-activity-empty'),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
+                  child: AppEmptyState(
+                    key: const ValueKey('my-activity-empty'),
+                    title: strings.noAdoptionPostsYet,
                   ),
                 ),
               ],

@@ -5,6 +5,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../../core/widgets/app_back_button.dart';
 
@@ -58,12 +59,11 @@ class PostHistoryScreen extends ConsumerWidget {
         ),
         data: (entries) {
           if (entries.isEmpty) {
-            return Center(
-              child: Text(
-                strings.noEditsYet,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ),
+            // A moderation tool: the quiet note, no mascot.
+            return AppEmptyState(
+              icon: Icons.history,
+              playful: false,
+              title: strings.noEditsYet,
             );
           }
           return AppContentWidth(

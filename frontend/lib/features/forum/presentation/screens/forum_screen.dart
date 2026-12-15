@@ -13,6 +13,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
@@ -232,7 +233,7 @@ class ForumScreen extends ConsumerWidget {
           child: Column(
             children: [
               Expanded(
-                child: AppStatePanel(
+                child: AppEmptyState(
                   icon: unanswered
                       ? Icons.check_circle_outline
                       : Icons.forum_outlined,
