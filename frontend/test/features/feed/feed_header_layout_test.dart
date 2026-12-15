@@ -181,12 +181,13 @@ void main() {
       final media =
           tester.getRect(find.byKey(const ValueKey('feed-media')).first);
       if (width < 720) {
-        // Without the navigation rail posts run edge to edge: the photo
-        // spans the screen and only the text keeps the 16px gutter.
-        expect(cardLeft, 0);
-        expect(media.left, 0);
-        expect(media.width, width);
-        expect(tester.getTopLeft(find.text('Cat one')).dx, 16);
+        // Without the navigation rail a card takes the board's width less
+        // 12px on each side; the photo sits in its 4px mat and the text 10px
+        // further in.
+        expect(cardLeft, 12);
+        expect(media.left, 16);
+        expect(media.width, width - 32);
+        expect(tester.getTopLeft(find.text('Cat one')).dx, 26);
       }
       // Square on phones, wide beside the rail; never taller than 420.
       expect(media.height, lessThanOrEqualTo(420));

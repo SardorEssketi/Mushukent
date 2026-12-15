@@ -34,7 +34,7 @@ class AppButtonStyles {
       );
 }
 
-/// Status badge: 26 high, radius 6, 12 px bold uppercase. Solid for the
+/// Status badge: 26 high, radius 9, Nunito 12 px extra-bold uppercase. Solid for the
 /// urgent "lost" state, tinted otherwise. The colour never stands alone: the
 /// badge is the word itself.
 class StatusBadge extends StatelessWidget {
@@ -57,7 +57,8 @@ class StatusBadge extends StatelessWidget {
     final foreground = solid ? tone.onSolid : tone.onTint;
     return Container(
       constraints: const BoxConstraints(minHeight: AppSizes.badge),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding:
+          EdgeInsetsDirectional.fromSTEB(icon == null ? 10 : 8, 4, 10, 4),
       decoration: BoxDecoration(
         color: solid ? tone.solid : tone.tint,
         borderRadius: BorderRadius.circular(AppRadii.badge),
@@ -66,8 +67,8 @@ class StatusBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 14, color: foreground),
-            const SizedBox(width: 4),
+            Icon(icon, size: 15, color: foreground),
+            const SizedBox(width: 5),
           ],
           Flexible(
             child: Text(
@@ -75,9 +76,10 @@ class StatusBadge extends StatelessWidget {
               semanticsLabel: label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              // Nunito 12 extra-bold, uppercase: straight and plain.
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.3,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
                     height: 1.2,
                     color: foreground,
                   ),

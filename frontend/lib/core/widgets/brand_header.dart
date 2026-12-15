@@ -12,9 +12,18 @@ class BrandWordmark extends StatelessWidget {
   /// Only the initial and the dot, for the collapsed navigation rail.
   final bool compact;
 
+  /// The wordmark's text style at [fontSize]: Nunito black, as on the
+  /// «Соседи» header.
+  static TextStyle? styleOf(BuildContext context, double fontSize) =>
+      Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontSize: fontSize,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.3,
+            height: 1.2,
+          );
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Text.rich(
       TextSpan(
         text: compact ? 'M' : 'Mushukistan',
@@ -28,11 +37,7 @@ class BrandWordmark extends StatelessWidget {
       semanticsLabel: 'Mushukistan',
       maxLines: 1,
       softWrap: false,
-      style: theme.textTheme.titleLarge?.copyWith(
-        fontSize: fontSize,
-        letterSpacing: -0.6,
-        height: 1.2,
-      ),
+      style: styleOf(context, fontSize),
     );
   }
 }

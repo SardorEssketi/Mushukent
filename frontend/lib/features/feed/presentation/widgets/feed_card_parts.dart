@@ -11,39 +11,36 @@ import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../posts/application/post_view_recorder.dart';
 
-/// Side padding shared by the Feed header, filters and post text, so they all
-/// align on one edge.
+/// Side padding shared by the Feed header, filters and the column of cards on
+/// wide layouts.
 double feedGutter(BuildContext context) => AppSpacing.screen;
 
-/// Without the navigation rail (phones, narrow windows) posts run edge to
-/// edge: the photo spans the full width and only the text keeps the gutter.
-/// Beside the rail a post sits inside the centred column and its photo gets
-/// rounded corners.
+/// Side padding of the column of cards on phones: the oat board shows 12px on
+/// each side of a card.
+const feedBoardGutter = AppSpacing.md;
+
+/// Phones and narrow windows (no navigation rail): the card takes the board's
+/// width and its first photo is the 480px thumbnail. Beside the rail a card
+/// sits inside the centred column.
 bool feedIsFullBleed(BuildContext context) =>
     !AppBreakpoints.isMedium(MediaQuery.sizeOf(context).width);
 
-/// Inset of a post's text and actions from the post's own edge.
-double feedCardInset(BuildContext context) =>
-    feedIsFullBleed(context) ? AppSpacing.screen : 0;
+/// Inset of a card's text, actions and author row inside its 4px mat.
+double feedCardInset(BuildContext context) => 10;
 
 /// Inset of the title and text under the actions row.
 EdgeInsets feedBodyPadding(BuildContext context) =>
     EdgeInsets.symmetric(horizontal: feedCardInset(context));
 
-/// Inset of the actions row. Its targets carry their own padding (10px before
-/// the first icon, 12px around the last), so the icons end on the gutter.
-EdgeInsets feedActionsPadding(BuildContext context) {
-  final inset = feedCardInset(context);
-  return EdgeInsets.fromLTRB(
-    math.max(0, inset - 10),
-    AppSpacing.xs,
-    math.max(0, inset - AppSpacing.md),
-    0,
-  );
-}
+/// Inset of the actions row. Its targets carry their own padding (8px before
+/// the first icon), so the first icon lines up with the title.
+EdgeInsetsGeometry feedActionsPadding(BuildContext context) =>
+    const EdgeInsetsDirectional.only(start: 2, top: AppSpacing.xxs);
 
-/// A post in the Feed: no frame, border or shadow. The whole post opens the
-/// publication; its children are laid out edge to edge.
+/// A post in the Feed: a photo card pinned to the oat board («Соседи»). A
+/// white mat (dark: the card tone) with a hairline edge and 22px corners; the
+/// photo sits inside a 4px mat with 18px corners. No shadow. The whole card
+/// opens the publication.
 class FeedCardFrame extends StatelessWidget {
   const FeedCardFrame({
     super.key,
@@ -56,19 +53,30 @@ class FeedCardFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadii.mattedCard),
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+    );
     return Material(
-      type: MaterialType.transparency,
+      color: AppColors.of(context).mat,
+      shape: shape,
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
+        customBorder: shape,
+        child: Padding(
+          padding: const EdgeInsets.all(AppRadii.mat),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
         ),
       ),
     );
   }
 }
 
+/// The author row at the foot of a card, under a dashed hairline: avatar,
+/// name, date and views, and the card's ⋮ menu.
 class FeedAuthorHeader extends StatelessWidget {
   const FeedAuthorHeader({
     super.key,
@@ -101,14 +109,13 @@ class FeedAuthorHeader extends StatelessWidget {
         : strings.anonymous;
     final date =
         MaterialLocalizations.of(context).formatMediumDate(createdAt.toLocal());
-    return Padding(
-      // The menu button carries 12px of its own padding, so its dots end on
-      // the gutter.
+    final row = Padding(
+      // The menu button carries 12px of its own padding.
       padding: EdgeInsetsDirectional.fromSTEB(
         inset,
         AppSpacing.xs,
-        math.max(0, inset - AppSpacing.md),
-        AppSpacing.xs,
+        0,
+        AppSpacing.xxs,
       ),
       child: Row(children: [
         InkWell(
@@ -130,7 +137,11 @@ class FeedAuthorHeader extends StatelessWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(height: 1.25),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      height: 1.25,
+                    ),
                   ),
                 ),
               ),
@@ -171,14 +182,56 @@ class FeedAuthorHeader extends StatelessWidget {
         if (trailing != null) trailing!,
       ]),
     );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, AppSpacing.md, inset, 0),
+          child: const FeedDashedRule(),
+        ),
+        row,
+      ],
+    );
   }
 }
 
-/// The 32px author photo; without one, the initial on a grey circle.
+/// The dashed hairline above a card's author row. Decorative and static.
+class FeedDashedRule extends StatelessWidget {
+  const FeedDashedRule({super.key});
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: CustomPaint(
+          size: const Size.fromHeight(1),
+          painter: _DashedRulePainter(
+              Theme.of(context).colorScheme.outlineVariant),
+        ),
+      );
+}
+
+class _DashedRulePainter extends CustomPainter {
+  const _DashedRulePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (var x = 0.0; x < size.width; x += 6) {
+      canvas.drawRect(Rect.fromLTWH(x, 0, 3, 1), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRulePainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// The 36px author photo; without one, the initial on an apricot circle.
 class FeedAuthorAvatar extends StatelessWidget {
   const FeedAuthorAvatar({super.key, required this.name, this.avatarUrl});
 
-  static const size = 32.0;
+  static const size = 36.0;
 
   final String name;
   final String? avatarUrl;
@@ -190,13 +243,13 @@ class FeedAuthorAvatar extends StatelessWidget {
     final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
     final fallback = CircleAvatar(
       radius: size / 2,
-      backgroundColor: colors.surfaceContainer,
+      backgroundColor: AppColors.of(context).activePill,
       child: Text(
         initial,
         textScaler: TextScaler.noScaling,
-        style: theme.textTheme.bodySmall?.copyWith(
+        style: theme.textTheme.labelLarge?.copyWith(
           color: colors.onSurface,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
           height: 1,
         ),
       ),
@@ -407,11 +460,11 @@ class _FeedMediaState extends State<FeedMedia> {
           ],
           if (widget.badge != null)
             PositionedDirectional(
-              top: AppSpacing.md,
-              start: AppSpacing.md,
+              top: 10,
+              start: 10,
               // Leaves room for the corner on the other side; taps and
               // swipes go through to the photo.
-              end: AppSpacing.md,
+              end: 10,
               child: IgnorePointer(
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -421,9 +474,9 @@ class _FeedMediaState extends State<FeedMedia> {
             ),
         ]),
       );
-      if (fullBleed) return media;
+      // The photo inside the card's 4px mat.
       return ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadii.card),
+        borderRadius: BorderRadius.circular(AppRadii.mattedPhoto),
         child: media,
       );
     });
@@ -482,8 +535,9 @@ IconData feedKindIcon(FeedKind kind) => switch (kind) {
 
 /// The status of a feed post (lost, needs help, looking for a home) on its
 /// photo: a short word with its icon on the solid status colour, so it reads
-/// over any photo in both themes. Badge shape as [StatusBadge]: 26 high,
-/// radius 6, 12px bold uppercase.
+/// over any photo in both themes. Straight, never rotated, nothing playful on
+/// or next to it. Badge shape as [StatusBadge]: 26 high, radius 9, Nunito
+/// 12px extra-bold uppercase.
 class FeedStatusBadge extends StatelessWidget {
   const FeedStatusBadge({
     super.key,
@@ -510,7 +564,7 @@ class FeedStatusBadge extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         constraints: const BoxConstraints(minHeight: AppSizes.badge),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 10, 4),
         decoration: BoxDecoration(
           color: tone.solid,
           borderRadius: BorderRadius.circular(AppRadii.badge),
@@ -518,16 +572,16 @@ class FeedStatusBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(feedKindIcon(kind), size: 14, color: foreground),
-            const SizedBox(width: 4),
+            Icon(feedKindIcon(kind), size: 15, color: foreground),
+            const SizedBox(width: 5),
             Flexible(
               child: Text(
                 label.toUpperCase(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.3,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
                       height: 1.2,
                       color: foreground,
                     ),
@@ -552,7 +606,8 @@ class FeedPetTitle extends StatelessWidget {
         name,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.titleMedium,
+        // Nunito 20 extra-bold.
+        style: Theme.of(context).textTheme.titleLarge,
       );
 }
 
@@ -716,7 +771,7 @@ class FeedViewCount extends StatelessWidget {
 }
 
 /// An action with its count under the photo: like, comments. The icon is an
-/// outline; [active] fills it with the accent (the liked heart).
+/// outline; [active] fills it with the liked colour (the liked heart).
 class FeedCountAction extends StatelessWidget {
   const FeedCountAction({
     super.key,
@@ -726,6 +781,7 @@ class FeedCountAction extends StatelessWidget {
     required this.onPressed,
     this.active = false,
     this.toggled,
+    this.popToken = 0,
   });
 
   /// The action ("Like", "Comments"); with [count] it is the accessible name.
@@ -737,6 +793,10 @@ class FeedCountAction extends StatelessWidget {
 
   /// On/off state for toggle actions such as Like; null for plain actions.
   final bool? toggled;
+
+  /// Raised by one each time the viewer likes the post here: the heart pops
+  /// and three paws rise ([FeedLikePop]). Other cards keep 0 and do no work.
+  final int popToken;
 
   @override
   Widget build(BuildContext context) {
@@ -759,22 +819,24 @@ class FeedCountAction extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(
-                  icon,
-                  size: AppSizes.icon,
-                  // The accent is a fill, never a text colour: the count
-                  // stays ink.
-                  color: active
-                      ? AppColors.of(context).accent
-                      : colors.onSurface,
+                FeedLikePop(
+                  token: popToken,
+                  child: Icon(
+                    icon,
+                    size: AppSizes.icon,
+                    // The liked colour is a fill, never a text colour: the
+                    // count stays ink.
+                    color: active
+                        ? AppColors.of(context).liked
+                        : colors.onSurface,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   '$count',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
                         color: colors.onSurface,
                       ),
                 ),
@@ -785,4 +847,145 @@ class FeedCountAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The like pop of «Соседи»: when [token] changes, the heart scales
+/// 1 → 1.25 → 1 (220 ms, easeOutBack) and three tiny paws fade out while they
+/// rise 6px (400 ms). The controller exists only on a card that was liked
+/// here, and only the pop repaints (its own [RepaintBoundary]). Under reduced
+/// motion nothing moves: the icon and colour just change.
+class FeedLikePop extends StatefulWidget {
+  const FeedLikePop({super.key, required this.token, required this.child});
+
+  final int token;
+  final Widget child;
+
+  static const duration = Duration(milliseconds: 400);
+
+  @override
+  State<FeedLikePop> createState() => _FeedLikePopState();
+}
+
+class _FeedLikePopState extends State<FeedLikePop>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _controller;
+
+  // The heart's 220 ms of the 400 ms run: up to 1.25 and back.
+  static const _heartEnd = 220 / 400;
+  static final _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(begin: 1.0, end: 1.25)
+          .chain(CurveTween(curve: Curves.easeOutBack)),
+      weight: 1,
+    ),
+    TweenSequenceItem(
+      tween: Tween(begin: 1.25, end: 1.0)
+          .chain(CurveTween(curve: Curves.easeOutBack)),
+      weight: 1,
+    ),
+  ]);
+
+  @override
+  void didUpdateWidget(FeedLikePop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.token == oldWidget.token ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return;
+    }
+    final controller = _controller ??= AnimationController(
+      vsync: this,
+      duration: FeedLikePop.duration,
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) setState(() {});
+      });
+    setState(() {});
+    controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null || !controller.isAnimating) return widget.child;
+    final pawColor = AppColors.of(context).accent;
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: controller,
+        child: widget.child,
+        builder: (context, child) {
+          final t = controller.value;
+          final heart = (t / _heartEnd).clamp(0.0, 1.0);
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Transform.scale(
+                scale: heart >= 1 ? 1 : _scale.transform(heart),
+                child: child,
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    key: const ValueKey('feed-like-paws'),
+                    painter: _PawsPainter(progress: t, color: pawColor),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Three tiny paws above and left of the heart, fading as they rise 6px.
+class _PawsPainter extends CustomPainter {
+  const _PawsPainter({required this.progress, required this.color});
+
+  final double progress;
+  final Color color;
+
+  // Paw centres relative to the heart's box (24 x 24), size and turn.
+  static const _paws = [
+    (Offset(-3, -3), 4.5, -0.5),
+    (Offset(6, -9), 5.0, 0.0),
+    (Offset(15, -5), 4.5, 0.4),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rise = 6 * Curves.easeOut.transform(progress);
+    final opacity = (1 - progress).clamp(0.0, 1.0) * 0.8;
+    final paint = Paint()..color = color.withValues(alpha: opacity);
+    final scale = size.width / 24;
+    for (final (centre, r, turn) in _paws) {
+      canvas.save();
+      canvas.translate(centre.dx * scale, (centre.dy - rise) * scale);
+      canvas.rotate(turn);
+      final s = r / 5;
+      // Pad and four toes.
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: Offset(0, 1.6 * s), width: 4.6 * s, height: 3.9 * s),
+          paint);
+      for (final toe in const [
+        Offset(-2.6, -0.8),
+        Offset(-0.95, -2.4),
+        Offset(0.95, -2.4),
+        Offset(2.6, -0.8),
+      ]) {
+        canvas.drawCircle(toe * s, 1.0 * s, paint);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PawsPainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.color != color;
 }

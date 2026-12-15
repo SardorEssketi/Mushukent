@@ -145,11 +145,14 @@ void main() {
       for (final count in ['12', '7', '3']) {
         expect(viewCount(count), findsOneWidget);
       }
-      // The count sits on the muted line of the author row, above the photo.
+      // The count sits on the muted line of the author row, which closes the
+      // card under the photo («Соседи»).
       final media =
           tester.getRect(find.byKey(const ValueKey('feed-media')).first);
-      expect(tester.getRect(viewCount('12')).bottom,
-          lessThanOrEqualTo(media.top));
+      final card = tester.getRect(find.byType(FeedCardFrame).first);
+      final count = tester.getRect(viewCount('12'));
+      expect(count.top, greaterThanOrEqualTo(media.bottom));
+      expect(count.bottom, lessThanOrEqualTo(card.bottom));
     });
 
     testWidgets('a card is not announced starting with "Views"',
@@ -318,7 +321,7 @@ void main() {
     });
   });
 
-  testWidgets('each feed card has the post actions menu at the top right',
+  testWidgets('each feed card has the post actions menu at the bottom right',
       (tester) async {
     _size(tester, 390, 1400);
     await _pumpRouted(tester, [_post('one')]);
@@ -329,7 +332,8 @@ void main() {
     final cardRect = tester.getRect(card);
     final menuRect = tester.getRect(menu);
     expect(cardRect.right - menuRect.right, lessThan(24));
-    expect(menuRect.top - cardRect.top, lessThan(24));
+    // On the author row that closes the card.
+    expect(cardRect.bottom - menuRect.bottom, lessThan(24));
   });
 
   testWidgets('trackpad drags scroll the feed, only touch swipes photos',
