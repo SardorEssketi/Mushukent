@@ -195,6 +195,38 @@ class SiteBuildTest(unittest.TestCase):
                       ".badge-home{background:var(--home);color:#ffffff}"):
             self.assertIn(value, css)
 
+    def test_live_posts_enhance_the_demo_posts(self) -> None:
+        # The demo posts stay in the HTML (no JS, crawlers, social previews, any failure); site.js
+        # swaps them for real posts from the same-origin public API.
+        script = next((OUT / "landing-assets").glob("site.*.js")).read_text(encoding="utf-8")
+        for endpoint in ('"/api/v1/lost-pets?limit=10"', '"/api/v1/feed?filter=needs_help&limit=10"',
+                         '"/api/v1/adoption-posts?limit=10"'):
+            self.assertIn(endpoint, script)
+        for route in ('"/lost-pets/"', '"/posts/"', '"/adoption-posts/"'):
+            self.assertIn(route, script)  # guest-readable detail routes of the web app
+        self.assertNotRegex(script, r"\.(author|owner_phone_number|owner_telegram_username)\b")
+        self.assertNotRegex(script, r"innerHTML|insertAdjacentHTML|outerHTML")
+        for lang, content in CONTENT.items():
+            with self.subTest(lang=lang):
+                document = (OUT / ("index.html" if lang == "ru" else f"{lang}/index.html")).read_text(encoding="utf-8")
+                grid = re.search(r'<ul class="status-grid" data-live-open="([^"]+)" data-live-unnamed="([^"]+)" '
+                                 r'data-live-districts="(/landing-assets/districts\.[0-9a-f]{12}\.json)">', document)
+                self.assertEqual(grid.group(1, 2), (content["live_open"], content["unnamed"]))
+                data = json.loads((OUT / grid.group(3).lstrip("/")).read_text(encoding="utf-8"))
+                self.assertIn("OpenStreetMap", data["attribution"])
+                self.assertEqual(len(data["districts"]), 13)
+                for district in data["districts"]:
+                    self.assertEqual(set(district), {"uz", "ru", "en", "rings"})
+                self.assertIn("Чиланзарский район", [d["ru"] for d in data["districts"]])
+        # The production CSP (inherited by the homepage) already allows the same-origin API and
+        # media from this origin or the HTTPS media bucket.
+        production = (ROOT.parent / "infrastructure/nginx/default.conf").read_text(encoding="utf-8")
+        csp = re.search(r'server_name mushukistan\.uz.*?Content-Security-Policy "([^"]+)"', production, re.S).group(1)
+        directives = dict(part.strip().split(" ", 1) for part in csp.split(";") if part.strip())
+        self.assertIn("'self'", directives["connect-src"].split())
+        self.assertTrue({"'self'", "https:"} <= set(directives["img-src"].split()))
+        self.assertNotIn("http-equiv", (ROOT / "build.py").read_text(encoding="utf-8"))
+
     def test_old_home_green_is_gone(self) -> None:
         for file in (ROOT / "src").rglob("*"):
             if file.suffix in (".css", ".js", ".svg", ".html", ".txt", ".json"):

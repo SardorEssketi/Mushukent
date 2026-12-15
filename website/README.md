@@ -31,7 +31,8 @@ hashed files under `landing-assets/`. A build recreates only that ignored direct
 copy its contents into `frontend/build/web`.
 
 The HTML includes all content and metadata before JavaScript. The small script
-only toggles the menu and theme, and stores the chosen theme in local storage.
+toggles the menu and theme, stores the chosen theme in local storage, and swaps the
+demo posts of the statuses section for real ones (see "Live posts" below).
 Language selection is represented by a stable URL, so bookmarks and copied
 links retain the chosen language without JavaScript. The homepage does not
 register a service worker and does not use the Flutter manifest. The existing
@@ -88,7 +89,7 @@ Rules the tests enforce (`test_site.py`, `test_showcase.py`, `tool/check_browser
   is drawn within 24 px of a lost or help post; at most three stickers per section, in the
   chrome only.
 - Demo content says so in the photo descriptions only; the page shows no visible demo notes (owner
-  decision, 2026-12-15).
+  decision, 2026-12-15). With JavaScript the statuses section shows real posts instead ("Live posts").
 - No number, count, review or partner appears on the page. Add one only with a source. The
   one figure, "500 m", is the fixed radius of the nearby lost-pet alerts
   (`NEARBY_RADIUS_METERS`, privacy policy); they are Android only and opt-in, as the card says.
@@ -112,6 +113,41 @@ The page shows two reviewed captures (`feed` in the hero phone, a fragment of `m
 and three Pexels photographs in the demo posts (`src/photos/`, see `SOURCES.md`;
 `tool/prepare_photos.py` makes the 400/800 px WebP and JPEG files). Captures that would improve
 it are listed in `SCREENSHOTS.md`.
+
+## Live posts
+
+The three demo posts of the statuses section (`#statuses`) stay in the HTML: crawlers, social
+previews, visitors without JavaScript and every failure see them. When the section comes within
+800 px of the screen, `site.js` asks the public API on the same origin, anonymously (no cookies,
+no token), for the newest posts of each kind, and replaces each demo post with the newest one that
+fits:
+
+| Tile | Request | Used fields | Link |
+|---|---|---|---|
+| Lost | `GET /api/v1/lost-pets?limit=10` | `pet_name`, `additional_info`, `photo_url`, `thumb_url`, `last_seen_location` (only to name the district) | `/lost-pets/<id>` |
+| Needs help | `GET /api/v1/feed?filter=needs_help&limit=10` | `cat.name` (or «Кошка без имени»), `description`, `photo_url`, `thumb_url` | `/posts/<id>` |
+| Looking for a home | `GET /api/v1/adoption-posts?limit=10` | `pet_name`, `additional_info`, `photo_url`, `thumb_url` | `/adoption-posts/<id>` |
+
+- The API already leaves out removed, hidden, resolved and suspended accounts' content for
+  guests; the script also skips resolved items, items without a photo, ids that are not UUIDs,
+  photo URLs that are neither on this origin nor HTTPS, posts whose name or text holds what looks
+  like a contact (a phone number, an @handle, a link; dates such as 15.12.2026 count too, which errs
+  on the safe side), and lost pets outside the Tashkent districts. A post shows its photo, its name, its text shortened to 100 characters, and for a
+  lost pet the district (the app's own offline OpenStreetMap boundaries,
+  `frontend/lib/core/location/tashkent_districts_data.dart`, published by the build as
+  `landing-assets/districts.<hash>.json` with the ODbL attribution). Never the author, contacts or
+  coordinates. API text is set with `textContent` only.
+- Same elements and classes, so the same sizes: the photo is loaded before the card changes, the
+  WebP `<source>` of the demo photo is removed, the link text becomes «Открыть пост» (the app's
+  `openPost`). Status words and the rest of the copy stay from the page; API text is shown as
+  written, whatever the page language.
+- Each request has a 3 s limit, and so does the photo. A timeout, an HTTP or network error, an
+  unexpected answer or no suitable post leaves that demo post exactly as built.
+- The production CSP already allows this: `connect-src 'self'` covers `/api/`, `img-src 'self'
+  https:` covers `/media/` and the HTTPS media bucket (`R2_PUBLIC_BASE_URL`). No CSP change.
+- The hero notice board stays demo: adoption posts have no location, so its "home" card could not
+  show a district, and its photos load eagerly as the first thing on screen, where a late swap
+  would be visible.
 
 ## Favicon
 

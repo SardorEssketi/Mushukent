@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import re
 import shutil
 import struct
 from pathlib import Path
@@ -58,6 +59,7 @@ CONTENT = {
             ("home", "Looking for a home", "A listing for a pet that needs a new home. Reply if you can take it in.", "/feed", "Browse listings"),
         ],
         "seen": "Last seen",
+        "live_open": "Open post", "unnamed": "Unnamed cat",
         "how_title": "How it works",
         "how_sub": "One post, and the whole courtyard knows the cat.",
         "steps": [
@@ -113,6 +115,7 @@ CONTENT = {
             ("home", "Ищет дом", "Объявление о питомце, которому ищут дом. Откликнитесь, если готовы его взять.", "/feed", "Смотреть объявления"),
         ],
         "seen": "Где видели в последний раз",
+        "live_open": "Открыть пост", "unnamed": "Кошка без имени",
         "how_title": "Как это работает",
         "how_sub": "Один пост — и о кошке знает весь двор.",
         "steps": [
@@ -168,6 +171,7 @@ CONTENT = {
             ("home", "Uy izlayapti", "Yangi uy izlayotgan jonivor haqidagi eʼlon. Uni olishga tayyor boʻlsangiz, javob yozing.", "/feed", "Eʼlonlarni koʻrish"),
         ],
         "seen": "Oxirgi marta koʻrilgan joy",
+        "live_open": "Postni ochish", "unnamed": "Nomsiz mushuk",
         "how_title": "Bu qanday ishlaydi",
         "how_sub": "Bitta post — va mushuk haqida butun hovli biladi.",
         "steps": [
@@ -290,6 +294,26 @@ def photo_assets() -> dict:
         result[kind] = {ext: {w: asset(f"pexels-{photo}-{w}.{ext}", (ROOT / f"src/photos/pexels-{photo}-{w}.{ext}").read_bytes())
                               for w in widths} for ext in ("webp", "jpg")}
     return result
+
+
+# The app's offline Tashkent district boundaries (OpenStreetMap, ODbL 1.0). site.js names the
+# district where a real lost pet was last seen with them, the same way the app does, and never
+# shows the coordinates. Read from the app's source so the two cannot drift apart.
+DISTRICTS = ROOT.parent / "frontend/lib/core/location/tashkent_districts_data.dart"
+
+
+def districts_json() -> bytes:
+    districts = []
+    for block in DISTRICTS.read_text(encoding="utf-8").split("TashkentDistrict(")[1:]:
+        names = dict(re.findall(r"\b(uz|ru|en): '([^'\\]+)'", block))
+        rings = [[float(value) for value in ring.split(",") if value.strip()]
+                 for ring in re.findall(r"\[([-0-9., \n]+)\]", block)]
+        assert set(names) == {"uz", "ru", "en"} and rings and all(len(r) % 2 == 0 and len(r) >= 6 for r in rings), names
+        districts.append({**names, "rings": rings})
+    assert len(districts) >= 12, "Tashkent district boundaries not found"
+    data = {"attribution": "Data © OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright)",
+            "districts": districts}
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def icon(name: str, cls: str = "icon") -> str:
@@ -429,7 +453,7 @@ def page(lang: str, c: dict, assets: dict) -> str:
     <div class="header-actions"><div class="language" role="group" aria-label="{e(c['language'])}">{links}</div><button class="theme-toggle" type="button" aria-pressed="false" aria-label="{e(c['theme'])}" title="{e(c['theme'])}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5v2m0 15v2m9.5-9.5h-2m-15 0h-2m16.22-6.72-1.42 1.42M6.7 17.3l-1.42 1.42m13.44 0-1.42-1.42M6.7 6.7 5.28 5.28M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><a class="button button-small header-cta header-open" href="/feed" aria-label="{e(c['open'])}">{e(c['open_short'])}</a><button class="menu-toggle" type="button" aria-label="{e(c['menu'])}" data-open-label="{e(c['menu'])}" data-close-label="{e(c['close_menu'])}" aria-expanded="false" aria-controls="mobile-nav"><span></span><span></span></button></div>
   </div><nav id="mobile-nav" class="mobile-nav container" aria-label="{e(c['navigation'])}" hidden>{anchors}<div class="mobile-languages" role="group" aria-label="{e(c['language'])}">{links}</div>{app_choices(c)}</nav></header>
   <main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy"><p class="eyebrow">{sticker("paw", "eyebrow")}{e(c['eyebrow'])}</p><h1>{e(before)}<em>{e(highlight)}</em>{e(after)}</h1><p class="hero-intro">{e(c['intro'])}</p><div class="hero-actions">{app_choices(c)}</div><div class="hero-qr"><span class="qr-plate">{qr}</span><p><b>{e(c['qr_title'])}</b>{e(c['qr_body'])}</p></div></div>{board(c, assets, lang)}</div></section>
-  <section id="statuses" class="statuses band" aria-labelledby="statuses-title"><div class="container"><div class="section-head">{sticker("pin", "head")}<h2 id="statuses-title">{e(c['statuses_title'])}</h2></div><p class="section-sub">{e(c['statuses_sub'])}</p><ul class="status-grid">{statuses(c, assets)}</ul></div></section>
+  <section id="statuses" class="statuses band" aria-labelledby="statuses-title"><div class="container"><div class="section-head">{sticker("pin", "head")}<h2 id="statuses-title">{e(c['statuses_title'])}</h2></div><p class="section-sub">{e(c['statuses_sub'])}</p><ul class="status-grid" data-live-open="{e(c['live_open'])}" data-live-unnamed="{e(c['unnamed'])}" data-live-districts="{assets['districts']}">{statuses(c, assets)}</ul></div></section>
   <section id="how" class="how section" aria-labelledby="how-title"><div class="container"><div class="section-head">{sticker("bubble", "head")}<h2 id="how-title">{e(c['how_title'])}</h2></div><p class="section-sub">{e(c['how_sub'])}</p><ol class="steps">{steps(c, assets, lang)}</ol></div></section>
   <section id="get" class="final-cta" aria-labelledby="closing-title"><div class="container cta-grid"><div class="cta-copy"><h2 id="closing-title">{e(c['closing_title'])}</h2><p>{e(c['closing_body'])}</p><a class="button button-light" href="/map">{icon("map")}{e(c['map_action'])}</a></div><div class="get-card"><svg class="get-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="{CAT_HEAD}"/></svg><h3>{e(c['card_title'])}</h3><div class="get-row"><span class="qr-plate">{qr}</span><p>{e(c['card_body'])}</p></div><a class="button button-ink" href="{PLAY_URL}">{icon("download")}{e(c['play'])}</a></div></div></section></main>
   <footer class="site-footer"><div class="container footer-top"><div><a class="brand" href="{path}"><span>Mushukistan<span class="brand-dot" aria-hidden="true">.</span></span></a><p>{e(c['footer_tag'])}</p><div class="footer-languages" role="group" aria-label="{e(c['language'])}">{links}</div></div><nav aria-label="{e(c['navigation'])}"><a href="{path}">{e(c['home'])}</a><a href="/feed">{e(c['app'])}</a><a href="/map">{e(c['map'])}</a><a href="/privacy">{e(c['privacy'])}</a><a href="/legal/terms">{e(c['terms'])}</a><a href="/delete-account">{e(c['deletion'])}</a><a href="mailto:sardor.datascience@gmail.com">{e(c['contact'])}</a></nav></div><div class="container footer-bottom"><span>© Mushukistan</span><span>{e(c['country'])}</span></div></footer>
@@ -454,6 +478,7 @@ def main() -> None:
         "qr": asset("qr-play.svg", (ROOT / "src/qr-play.svg").read_bytes()),
         "screens": screenshot_assets(),
         "photos": photo_assets(),
+        "districts": asset("districts.json", districts_json()),
     }
     for lang, content in CONTENT.items():
         target = OUT if lang == DEFAULT_LANG else OUT / lang

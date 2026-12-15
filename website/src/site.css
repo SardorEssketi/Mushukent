@@ -142,6 +142,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset
 .post-help .photo,.post-home .photo{min-height:190px}
 .post-help .photo img{object-position:35% 50%}
 .post-home .photo img{object-position:50% 40%}
+.post.is-live .photo img{object-position:50% 50%}
 .post-body{padding:16px 18px 18px}
 .post h3{margin:0;font-size:22px;line-height:1.1}
 .post-lost h3{font-size:26px}
