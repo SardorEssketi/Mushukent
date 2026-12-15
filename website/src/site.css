@@ -9,9 +9,7 @@
 html[data-theme=dark]{color-scheme:dark;--bg:#17120f;--oat:#2c231d;--apricot:#3d2518;--card:#231c17;--ink:#f7efe6;--text-2:#d9cbbb;--muted:#b3a597;--line:#3a2f27;--accent-text:#ff9a75;--button:#f7efe6;--button-hover:#e6d9cb;--button-text:#221a14;--frame:#3a2f27;--cta-bg:#3d2518;--cta-text:#f7efe6;--cta-muted:#e6d6c6;--float-shadow:0 10px 24px rgba(0,0,0,.45);--phone-shadow:0 18px 40px rgba(0,0,0,.5)}
 @media(prefers-color-scheme:dark){html:not([data-theme=light]):not([data-theme=dark]){color-scheme:dark;--bg:#17120f;--oat:#2c231d;--apricot:#3d2518;--card:#231c17;--ink:#f7efe6;--text-2:#d9cbbb;--muted:#b3a597;--line:#3a2f27;--accent-text:#ff9a75;--button:#f7efe6;--button-hover:#e6d9cb;--button-text:#221a14;--frame:#3a2f27;--cta-bg:#3d2518;--cta-text:#f7efe6;--cta-muted:#e6d6c6;--float-shadow:0 10px 24px rgba(0,0,0,.45);--phone-shadow:0 18px 40px rgba(0,0,0,.5)}}
 
-/* The mascot is the app icon's black cat, never redrawn; on dark paper it gets a light die-cut outline. */
-html[data-theme=dark] .brand-mascot,html[data-theme=dark] .peek{filter:drop-shadow(1.5px 0 0 #f7efe6) drop-shadow(-1.5px 0 0 #f7efe6) drop-shadow(0 1.5px 0 #f7efe6) drop-shadow(0 -1.5px 0 #f7efe6)}
-@media(prefers-color-scheme:dark){html:not([data-theme=light]):not([data-theme=dark]) .brand-mascot,html:not([data-theme=light]):not([data-theme=dark]) .peek{filter:drop-shadow(1.5px 0 0 #f7efe6) drop-shadow(-1.5px 0 0 #f7efe6) drop-shadow(0 1.5px 0 #f7efe6) drop-shadow(0 -1.5px 0 #f7efe6)}}
+/* The header mark is the app icon itself; the mascot is the icon's cat in the icon's own colours, never redrawn or recoloured. */
 
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:96px;-webkit-text-size-adjust:100%}
@@ -44,7 +42,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset
 .site-header.is-hidden{transform:translateY(-100%)}
 .header-inner{display:flex;align-items:center;gap:24px;min-height:76px}
 .brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-family:Nunito,Onest,sans-serif;font-size:24px;font-weight:900;letter-spacing:-.01em;text-decoration:none;white-space:nowrap}
-.brand-mascot{width:34px;height:auto}
+.brand-logo{width:34px;height:34px;border-radius:9px}
 .brand-dot{color:var(--accent)}
 .desktop-nav{display:flex;gap:24px;margin-left:auto}
 .desktop-nav a,.mobile-nav>a{display:inline-flex;align-items:center;min-height:44px;color:var(--text-2);font-size:15px;font-weight:500;text-decoration:none}
@@ -236,7 +234,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset
 @media(max-width:860px){
   .container{width:min(100% - 32px,1168px)}
   .brand{font-size:21px}
-  .brand-mascot{width:28px}
+  .brand-logo{width:28px;height:28px;border-radius:8px}
   .hero{padding:12px 0 48px}
   .hero-grid{gap:28px}
   .eyebrow{font-size:14px}

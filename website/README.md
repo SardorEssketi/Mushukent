@@ -65,7 +65,7 @@ All copy lives in `CONTENT` in `build.py`, once per language with the same keys.
 
 | # | Section | What it shows | Links |
 |---|---|---|---|
-| 1 | Header | Mascot and Nunito wordmark with the accent dot, «Как это работает», «Карта», «Форум», language switch, theme switch, "Open" pill. Sticky; a hairline appears after scrolling | `#how`, `/map`, `/forum`, `/feed` |
+| 1 | Header | The app icon and the Nunito wordmark with the accent dot, «Как это работает», «Карта», «Форум», language switch, theme switch, "Open" pill. Sticky; a hairline appears after scrolling | `#how`, `/map`, `/forum`, `/feed` |
 | 2 | Hero | Eyebrow with a paw sticker, the only `h1` («Соседи помогают кошкам.»), the lead, two actions, and on desktop a QR code for Google Play. Beside it the notice board: the feed capture in a phone, the mascot peeking over it, three pinned demo posts (Lost straight on a tack; Needs help and Looking for a home tilted, drifting) | Google Play, `/feed` |
 | 3 | «Кому нужна помощь прямо сейчас» (`#statuses`, oat band) | Three tiles, each a badge with its word, one line of what it means, and a demo post. The lost post is the large one: photo, where it was last seen, one full-width ink button | `/map`, `/feed` |
 | 4 | «Как это работает» (`#how`) | Three steps, each shown: a fragment of the map capture, a comment exchange, two notifications | |
@@ -96,9 +96,10 @@ Rules the tests enforce (`test_site.py`, `test_showcase.py`, `tool/check_browser
 - Motion is CSS only (two posts drift) and stops under `prefers-reduced-motion`.
 - Shadows only on the phone and the pinned posts. No inline styles, no external origin in
   the markup or the stylesheet.
-- The icon is one file: `src/logo.png` feeds the favicon and the JSON-LD logo. The mascot
-  (`src/mascot.png`) is the icon's cat, used as is, never redrawn; in the dark theme it gets a
-  light outline. To change the icon, replace `frontend/assets/app_icon.png` and run
+- The icon is one file: `src/logo.png` (the app icon as it is, never recoloured) is the header
+  mark and feeds the favicon and the JSON-LD logo. The mascot (`src/mascot.png`) is the icon's cat
+  in the icon's own colours, cut out by `python frontend/tool/make_mascot.py
+  frontend/assets/app_icon.png website/src/mascot.png 360`; it is never redrawn. To change the icon, replace `frontend/assets/app_icon.png` and run
   `python website/tool/render_social.py`, which rewrites `src/logo.png` and the three social
   cards.
 

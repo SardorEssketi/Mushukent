@@ -174,10 +174,13 @@ Rules:
 
 ### Mascot
 
-The app icon's cat, cut out of the icon with a white die-cut outline by `frontend/tool/make_mascot.py`
-(`frontend/assets/mascot.png`). It is never redrawn, posed or animated, and it is decorative (hidden from screen
-readers). It appears in empty states (peeking over the note) and on the homepage. When the owner picks the final
-icon colour, rerun the script.
+The app icon stays exactly as it is, in its own dark green and cream (owner decision, 2026-12-15): it is not
+redrawn and not recoloured. The mascot is the icon's cat in those same colours: the cream cat with every line
+and the pin's hole as in the icon, and a die-cut outline in the icon's dark green, cut out of
+`frontend/assets/app_icon.png` by `frontend/tool/make_mascot.py` (`frontend/assets/mascot.png`). It is never
+redrawn, posed or animated, and it is decorative (hidden from screen readers). It appears in empty states
+(peeking over the note) and on the homepage. Where the brand sits next to the wordmark (the homepage header),
+the mark is the icon itself, not the mascot.
 
 ### Stickers
 
@@ -260,7 +263,8 @@ Rules:
   post. The lost post never tilts, moves or carries the mascot.
 - Shadows only on what floats over the board: the phone and the pinned posts. Hairlines are borders.
 - Motion: only the two drifting posts, CSS only, off under `prefers-reduced-motion`.
-- The mascot is the app icon's cat, never redrawn; in the dark theme it gets a 1.5 px light outline.
+- The header mark is the app icon itself (`src/logo.png`). The mascot is the icon's cat in the icon's own colours
+  with its dark-green die-cut outline, never redrawn or recoloured; it needs no extra outline in the dark theme.
 - The captures show the app's design B light theme in both page themes.
 - The QR code is a real code for the Google Play page, shown on desktop only.
 

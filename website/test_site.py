@@ -148,7 +148,7 @@ class SiteBuildTest(unittest.TestCase):
                 self.assertEqual(parsed.all("a")[0]["class"], "skip-link")
                 self.assertEqual(document.count('aria-current="page"'), 3)
                 for attrs in parsed.all("img"):
-                    if "mascot" in attrs["src"]:
+                    if "mascot" in attrs["src"] or "/logo." in attrs["src"]:
                         self.assertEqual(attrs["alt"], "")  # decorative: the wordmark names the brand
                     else:
                         self.assertGreater(len(attrs.get("alt", "")), 10, attrs)
@@ -286,8 +286,10 @@ class SiteBuildTest(unittest.TestCase):
         self.assertEqual(re.findall(r"\.(pc-\w+)\{[^}]*animation:drift", css), ["pc-help", "pc-home"])
 
     def test_the_icon_is_one_file_to_swap(self) -> None:
-        # Favicon and JSON-LD logo come from src/logo.png; the mascot (the icon's cat, cut out,
-        # never redrawn) is src/mascot.png, in the header and peeking over the hero phone.
+        # The header mark, the favicon and the JSON-LD logo come from src/logo.png, the app icon
+        # as it is. The mascot (the icon's cat in the icon's own colours, cut out by
+        # frontend/tool/make_mascot.py, never redrawn or recoloured) is src/mascot.png, peeking
+        # over the hero phone.
         mascot = (ROOT / "src/mascot.png").read_bytes()
         self.assertLess(len(mascot), 50_000)
         for lang in CONTENT:
@@ -295,10 +297,10 @@ class SiteBuildTest(unittest.TestCase):
             document = page.read_text(encoding="utf-8")
             used = set(re.findall(r"/landing-assets/logo\.[0-9a-f]{12}\.png", document))
             self.assertEqual(len(used), 1)
-            self.assertEqual(document.count(next(iter(used))), 2)
+            self.assertEqual(document.count(next(iter(used))), 3)
             mascots = set(re.findall(r"/landing-assets/mascot\.[0-9a-f]{12}\.png", document))
             self.assertEqual(len(mascots), 1)
-            self.assertEqual(document.count(next(iter(mascots))), 2)
+            self.assertEqual(document.count(next(iter(mascots))), 1)
             self.assertEqual((OUT / next(iter(mascots)).lstrip("/")).read_bytes(), mascot)
             self.assertNotIn("<svg viewBox=\"0 0 180 180\"", document)
 

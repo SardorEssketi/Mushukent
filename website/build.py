@@ -358,7 +358,7 @@ def board(c: dict, assets: dict, lang: str) -> str:
             f'<div class="pc-text">{badge(kind, status_words[kind])}<p class="pc-name">{e(name)}</p><p class="pc-body">{e(short)}</p>'
             f'<p class="pc-place">{icon("place")}{e(district)}</p></div></div>')
     return (f'<div class="board" role="group" aria-label="{e(c["board_label"])}">'
-            f'<img class="peek" src="{assets["mascot"]}" width="331" height="360" alt="" loading="eager" decoding="async">'
+            f'<img class="peek" src="{assets["mascot"]}" width="314" height="360" alt="" loading="eager" decoding="async">'
             f'<div class="phone phone-hero">{picture(assets["screens"][lang]["feed"], c["screens"]["feed"], "(max-width: 860px) 192px, 232px", eager=True)}</div>'
             f'{"".join(cards)}{sticker("paw", "board")}'
             f'<p class="board-note">{e(c["board_note"])}</p></div>')
@@ -434,7 +434,7 @@ def page(lang: str, c: dict, assets: dict) -> str:
   <svg class="sprite" aria-hidden="true" focusable="false"><defs>{sprite}</defs></svg>
   <a class="skip-link" href="#main">{e(c['skip'])}</a>
   <header class="site-header"><div class="container header-inner">
-    <a class="brand" href="{path}" aria-label="Mushukistan — {e(c['home'])}"><img class="brand-mascot" src="{assets['mascot']}" width="331" height="360" alt=""><span>Mushukistan<span class="brand-dot" aria-hidden="true">.</span></span></a>
+    <a class="brand" href="{path}" aria-label="Mushukistan — {e(c['home'])}"><img class="brand-logo" src="{assets['logo']}" width="34" height="34" alt=""><span>Mushukistan<span class="brand-dot" aria-hidden="true">.</span></span></a>
     <nav class="desktop-nav" aria-label="{e(c['navigation'])}">{anchors}</nav>
     <div class="header-actions"><div class="language" role="group" aria-label="{e(c['language'])}">{links}</div><button class="theme-toggle" type="button" aria-pressed="false" aria-label="{e(c['theme'])}" title="{e(c['theme'])}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5v2m0 15v2m9.5-9.5h-2m-15 0h-2m16.22-6.72-1.42 1.42M6.7 17.3l-1.42 1.42m13.44 0-1.42-1.42M6.7 6.7 5.28 5.28M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><a class="button button-small header-cta header-open" href="/feed" aria-label="{e(c['open'])}">{e(c['open_short'])}</a><button class="menu-toggle" type="button" aria-label="{e(c['menu'])}" data-open-label="{e(c['menu'])}" data-close-label="{e(c['close_menu'])}" aria-expanded="false" aria-controls="mobile-nav"><span></span><span></span></button></div>
   </div><nav id="mobile-nav" class="mobile-nav container" aria-label="{e(c['navigation'])}" hidden>{anchors}<div class="mobile-languages" role="group" aria-label="{e(c['language'])}">{links}</div>{app_choices(c)}</nav></header>

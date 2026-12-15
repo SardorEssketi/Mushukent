@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'serious_mode.dart';
 
-/// The mascot: the app icon's cat, cut out with a white die-cut outline
-/// (`assets/mascot.png`, made by `tool/make_mascot.py`). Never redrawn, posed
-/// or animated.
+/// The mascot: the app icon's cat in the icon's own colours (cream with a
+/// dark-green die-cut outline), cut out of `assets/app_icon.png` by
+/// `tool/make_mascot.py` into `assets/mascot.png`. Never redrawn, recoloured,
+/// posed or animated.
 ///
 /// Decorative: hidden from screen readers. It refuses to render inside
 /// [SeriousMode].
@@ -14,7 +15,7 @@ class AppMascot extends StatelessWidget {
   static const asset = 'assets/mascot.png';
 
   /// The source image's width / height.
-  static const aspectRatio = 421 / 480;
+  static const aspectRatio = 419 / 480;
 
   final double height;
 
