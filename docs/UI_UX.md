@@ -17,6 +17,7 @@ This document describes every MVP screen in detail, including navigation flows, 
 - Fast perceived performance on mid-range Android devices.
 - Accessibility and readability over visual complexity.
 - Visual language: design direction B «Чистый город» (owner decision, 2026-12-13). Photos lead and are cropped to fill; one orange accent used only as a fill; a status colour always comes with a word or an icon. Tokens, type scale, colours and component rules are in `docs/design/DESIGN_SYSTEM.md`; the mockups are in `docs/design/redesign-b/mockups/`. Where a mockup and this document disagree on behaviour, this document wins.
+- Warmth pass «Соседи» (owner decision, 2026-12-15, ADR-0031): B stays, with a warmer layer on top: warm paper and ink, an oat board under white-matted photo cards, Nunito for titles, numbers, buttons and labels (Onest for body text), an apricot pill for the active tab, a cat-head Add button, cat ears on map pins, the app icon's cat as a mascot in empty states, and small die-cut stickers in the chrome only. Lost-pet and help-post pages are serious: none of the playful layer appears there. Screens, flows and navigation do not change.
 
 3. Global App Structure
 -----------------------
@@ -321,6 +322,7 @@ The `/leaderboards` link still works.
 - Layout:
 - A short introduction sits above four compact, fully tappable action cards: Cat post, Cat needs help, Lost Pet, and Find a new home.
 - Design B (2026-12-13): the screen has no app bar. A large heading («Что добавим?» / "What shall we add?" / «Nima qoʻshamiz?») and one muted line sit above four large rows, each with an icon tile, the title, a one-line hint and a chevron: the Cat post row is grey, Cat needs help amber-tinted, Lost Pet red-tinted, Find a new home green-tinted. Draft entries are hairline rows under their heading.
+- Warmth pass «Соседи» (2026-12-15): the heading is Nunito with up to three small stickers beside it; the four rows are tiles with 22px corners on the card mat (Cat post) or their status tint, with the status icon on a solid tile. Lost Pet keeps the strongest urgency cue and carries no sticker.
 - Cards form a centered 2-by-2 grid on wide screens and one column on compact screens. Icons and restrained accents distinguish the types; Lost Pet has the strongest urgency cue.
 - An existing ordinary-post draft appears in a separate continuation section with Continue and Delete draft actions, not as a fifth creation type. Its card says what it is and how many photos it holds («Черновик: пост о кошке, 3 фото», «Черновик: кошке нужна помощь, без фото») instead of «Статус черновика» (UX-17). Drafts stay in memory only; a reload or a closed app loses them.
 - The Add tab lets the user choose a post type.
@@ -410,6 +412,7 @@ The `/leaderboards` link still works.
 - Keep Edit secondary and Delete clearly destructive. Put Report in the app-bar overflow menu.
 - Share (PLAN_BATCH3B 0.3): a share icon in the app bar of the Cat post (public ones, Needs help
   Design B (2026-12-13): on phones the Lost Pet, rehoming and Cat-needs-help pages have no app bar: Back, Share and the ⋮ menu are round white buttons over the photo and scroll away with it. These pages show the photo at full width, the status badge with the date, the name as a large heading, the text, hairline detail rows, and a bottom bar pinned to the screen with the contact action (or the owner action). Tablet and desktop keep the app bar.
+  Warmth pass «Соседи» (2026-12-15), serious mode: on the Lost Pet and Cat-needs-help pages a full-width status band in the status colour (red with white text, amber with ink text) runs under the photo with the icon, the word and the date, and the contact action is a full-width ink button, 56 high. These pages never show stickers, the mascot or other playful elements (`SeriousMode`, guarded by a widget test). The rehoming page keeps the status badge.
   - Polish pass (2026-12-14): the Cat post page uses the same phone layout (photo on top with the round buttons, square photo). Its title is the cat's name; without a name there is no title and the page starts with the text. The Cat-needs-help page no longer repeats its badge as a title. The author row is in the body. The comment field and the last comment end above the pinned contact bar.
   included), Lost Pet (while missing), rehoming (while not resolved) and Forum topic pages opens the
   system share sheet with a short text and the public link `https://<site>/<path>/<id>?src=share`
@@ -587,6 +590,7 @@ The `/leaderboards` link still works.
   - Polish pass (2026-12-14): the top bar shows the title «Профиль»; the display name appears once, under the avatar. The stats use short plural nouns on one line («3 поста», «3 лайка», «3 комментария»). In «Ваши посты и объявления» every tab lists compact rows (thumbnail, title, date or status, chevron).
   - Design B (2026-12-13): below them, tabs per publication type (Cat posts, Cat needs help, Lost pets, Rehoming) with counts sit over a 3-column photo grid; this replaces the list of «Мои …» rows. A tab shows at most nine tiles and a See all link into the matching tab of Your activity; a tile opens the publication. The count is the number of loaded items («50+» when there are more). Only the open tab's list is loaded when the profile opens; each other tab loads, and then shows its count, when it is first chosen.
   - Design B (2026-12-13): a hairline list under the grid keeps the other entries: Your posts and listings (also the way to My forum topics), Adoption guide, Feedback (Beta), Moderation reports (moderators only), Support the app, and Log out. Support and Log out are no longer in the app bar.
+  - Warmth pass «Соседи» (2026-12-15): the profile header sits on an oat board with the avatar (big Nunito initial on apricot) and stats; the type tabs are pills; the grid tiles are matted with rounded corners; the entries below form a grouped menu on the card mat. Behaviour, counts and loading are unchanged.
   - Your activity section: My cat posts, My Cat needs help posts, My lost pets, My rehoming posts
     and My forum topics (tab «Форум», `?tab=forum`; UX-01).
     Its row («Ваши посты и объявления» / "Your posts and listings") opens `/profile/activity` with one tab per list; opened without `?tab=`, the screen
