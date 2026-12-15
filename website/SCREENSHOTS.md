@@ -27,10 +27,14 @@ running against a local stack with demo data. The inputs live in the ignored
 
 ## Use on the page, and captures still missing (2026-12-15)
 
-The design B homepage places the reviewed set as follows: `map` in the hero (whole) and in
-the map section (a fragment, cropped by CSS), `feed` beside "How it works", `leaderboard` and
-`profile` in the community section. No new capture was published for it, and nothing on the
-page imitates an app screen in HTML.
+The homepage of the warmth pass (direction «Соседи», 2026-12-15) publishes two of the reviewed
+captures: `feed` in the hero phone and `map` as a fragment (cropped by CSS) in "How it works",
+step 1. `leaderboard` and `profile` stay reviewed in `src/screenshots/` but are no longer copied
+to `dist/`. The demo posts around the phone and in "Кому нужна помощь прямо сейчас", the comment
+exchange and the notifications in "How it works" are drawn in HTML with demo names and the
+Pexels photographs of `SOURCES.md`; each block says on the page that it shows demo data. The
+captures still show design B, not the warmth palette; a recapture after the app's warmth pass
+lands is listed below.
 
 These captures would make the page better. Each needs the three languages, the recipe
 below (new entries in `SOURCES` of `tool/prepare_screenshots.py`), the stock-photo rows in
@@ -44,6 +48,7 @@ below (new entries in `SOURCES` of `tool/prepare_screenshots.py`), the stock-pho
 | Forum | `/forum` | Community section, instead of the profile |
 | Map, desktop layout (about 1440 x 800) | `/map` | A sharper, truly wide map section |
 | Dark theme set | same routes, `color_scheme="dark"` | Shown when the page is dark |
+| Feed and map after the app's warmth pass | `/feed`, `/map` | Hero phone and step 1, so the captures match the page's palette and ear pins |
 
 How to produce them: start the local stack with demo data (the e2e stack of `e2e/`, seeded
 with demo accounts and the free-licence photographs), then capture each route at 390 x 799,
@@ -68,7 +73,7 @@ for the static site build itself.
 Only 270px/540px WebP and progressive JPEG derivatives, plus a review manifest,
 live under `website/src/screenshots/`: 48 images, 16 per language. Image
 metadata is discarded. The builder copies an explicit allowlist of these images
-into hashed `/landing-assets/` filenames; it never copies the inputs or the
+into hashed `/landing-assets/` filenames (today the `feed` and `map` sets only); it never copies the inputs or the
 review manifest. A page loads only the images of its own language. WebP is
 preferred, JPEG is the fallback, and below-fold images are lazy-loaded. No
 runtime image service or external asset origin is added.

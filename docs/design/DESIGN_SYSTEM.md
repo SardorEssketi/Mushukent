@@ -160,31 +160,52 @@ The accent is a fill for the active state only, so the button is never orange wh
 
 ## Homepage
 
-The public homepage (`website/`) uses the same tokens, written as CSS variables at the top of
-`website/src/site.css` for the light and the dark theme. `website/README.md` lists the sections.
+The public homepage (`website/`) is the first surface built in the warmth pass, direction
+«Соседи» (`docs/design/warmth/directions/neighbours/` on the design branch), with the closing call
+to action of «Кошачий квартал». Its tokens are CSS variables at the top of `website/src/site.css`
+for the light and the dark theme; until the app's own warmth tokens land, the homepage and the app
+differ in paper, ink and type. `website/README.md` lists the sections.
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| Paper (page) | `#FFFCF7` | `#17120F` |
+| Oat (band, board, steps) | `#F6EFE4` | `#2C231D` |
+| Card (tiles, pinned posts) | `#FFFFFF` | `#231C17` |
+| Apricot (active language, highlighter, my bubble) | `#FFE8DC` | `#3D2518` |
+| Ink | `#221A14` | `#F7EFE6` |
+| Text 2 (body on cards) | `#4F443B` | `#D9CBBB` |
+| Muted | `#6E6157` | `#B3A597` |
+| Line (hairlines) | `#EADFCF` | `#3A2F27` |
+| Accent (fill only: wordmark dot, unread dot, download card) | `#FF6A3D` | `#FF6A3D` |
+| Closing band | Ink `#221A14`, paper text | `#3D2518`, `#F7EFE6` text |
+| Status badges (both themes) | Lost `#D92D20` + white, Needs help `#F5A524` + ink, Looking for a home `#087F58` + white | same |
 
 | Element | Spec |
 | --- | --- |
-| Page | Paper, ink, Onest. Sections are separated by a hairline; two panels (map, mission) sit on Surface with radius 20 |
-| Display heading | 44 to 72 px / 700 / −0.034em; the second hero line is muted (`#8E8E93`, large text only) |
-| Section heading | 30 to 44 px / 700 / −0.03em |
-| Primary action | Ink pill, 56 high (48 inside a panel). Near-white with ink text in the dark theme |
-| Secondary action | 1.5 px ink outline pill, 56 high |
-| Pill link | Surface fill, 44 high, 15 / 600; Paper fill on a status card |
-| Device frame | Ink bezel 8 px, radius 38 (Line-grey bezel in the dark theme); the capture keeps its native ratio |
-| Hero chip | Paper pill, 38 high (32 on phones), 10 px status dot and the status word, the floating shadow. In the dark theme: Surface fill and a 1 px outline. Chips drift 8 px on a 7 to 9 s loop |
-| Status card | Status tint, radius 20; 44 px round icon on the solid (white glyph on red, ink glyph on amber and green); the word in "text on tint"; body in Ink 2 |
-| Numbered step | "01" in accent-as-text, 14 / 600; hairline between steps |
-| Map legend | 28 px glyphs that repeat the app's pins: white ring, red ring, amber ring, black cluster with a count, grey place dot. Each has a label |
-| App icon | `website/src/logo.png`, shown at 96 px with radius 22 in the mission panel |
+| Type | Nunito 900 for `h1`/`h2`/`h3` and names, 800 for buttons, badges, languages; Onest for body |
+| Display heading | 42 to 60 px / 900 / −0.02em, two lines at 1440 in Russian; the key word on an apricot highlighter |
+| Section heading | 31 to 44 px / 900, with a sticker before it |
+| Primary action | Ink pill, 52 high, Nunito 800 16, optional 20 px icon. Near-white with ink text in the dark theme |
+| Secondary action | 1.5 px ink outline pill, 52 high |
+| Pill link | Oat fill, 44 high, Nunito 800 15 |
+| Status badge | Radius 9, 26 high, icon 13 px and the word, uppercase Nunito 800 12, +0.04em |
+| Notice board | Oat, radius 40 (28 on phones); the feed capture in an ink phone frame (radius 40, 9 px bezel; line-coloured bezel in the dark theme); the mascot peeks over the phone |
+| Pinned post | Card, radius 22, 6 px mat, photo radius 17, the float shadow. Lost: straight, on a plain tack. Help and home: tilted 3 and −2.5 degrees, drifting 6 px |
+| Status tile | Card, radius 28, hairline; inside, a post on paper, radius 22. Lost tile is the wide one, with "last seen" and a full-width ink button |
+| Step | Oat, radius 28; a 220 px vignette on card (map fragment, comment bubbles, notifications); a 30 px ink number |
+| Download card | The cat-head shape (`CAT_HEAD` in `build.py`) filled with the accent, ink text 6.02:1, a white QR plate, an ink button |
+| Sticker | Die-cut: white 7 px outline under the colour, 1 px offset shadow, rotated −12 to +12 degrees, 30 to 44 px. Colours: accent, pink `#F2A2B1`, sky `#7DB7DA`, peach `#FFB38A`; never a status colour |
 
 Rules:
 
-- The accent appears once as a fill (the wordmark dot) and as accent-as-text only on the step numbers.
-- The three status colours are the page's colour. Each use carries the status word.
-- Shadows: only the hero chips, which float over the map capture.
-- Motion: only the chips, CSS only, off under `prefers-reduced-motion`.
-- The captures show the light theme of the app in both page themes; a dark set is not published yet.
+- A status colour always comes with its word.
+- Stickers are chrome: at most three per section, never on or within 24 px of a lost or help
+  post. The lost post never tilts, moves or carries the mascot.
+- Shadows only on what floats over the board: the phone and the pinned posts. Hairlines are borders.
+- Motion: only the two drifting posts, CSS only, off under `prefers-reduced-motion`.
+- The mascot is the app icon's cat, never redrawn; in the dark theme it gets a 1.5 px light outline.
+- The captures show the app's design B light theme in both page themes.
+- The QR code is a real code for the Google Play page, shown on desktop only.
 
 ## Decisions and known differences from the mockups
 
@@ -192,9 +213,12 @@ Rules:
 - `colorScheme.error` is `#B42318` (the "text on lost tint" red) rather than the solid `#D92D20`, so that error
   text keeps 4.5:1 on both paper and the grey field fill. The solid red is used for the lost badge and pin ring.
 - The second hero line on the homepage is darker than the mockup's `#A3A3A8`, which does not reach 3:1 on white.
-- The homepage goes beyond `B-Landing.html`: the mockup's photo strip and tonal second button became a device
-  frame with status chips, status cards, a map legend and an outline second button (owner brief, 2026-12-15).
-  The mockup's four loose cat photographs are not used: the page shows app captures only.
+- Homepage, warmth pass: the help card has no sticker (the «Соседи» mockup put a bowl on it, which breaks
+  the "never on lost or help content" rule) and the heart sticker under the lost card is dropped; the hero
+  phone shows the real design B feed capture in the page's language instead of the direction's RU mockup
+  `feed.png`; step 1 shows a fragment of the real map capture instead of drawn ear pins; the lost post's
+  button opens the map («Смотреть на карте») instead of a «Связаться с владельцем» button that would go
+  nowhere; the closing band has one «Открыть карту» button instead of district chips (no district route).
 - The mockups' "#7 в районе" rank and "Подписаться" button are illustrations of features that do not exist
   and are not implemented.
 - Map tiles are not restyled.

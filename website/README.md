@@ -3,12 +3,14 @@
 `website/` builds a static, Russian-default homepage for `/`, `/en/`, and `/uz/`.
 The build uses Python 3.10+ and the standard library. No package install or
 production runtime is needed. The checked-in logo and social cards derive from
-the real app icon in `frontend/assets/app_icon.png`. The page follows design
-system B (`docs/design/DESIGN_SYSTEM.md`, section "Homepage"); the section below
-lists its structure.
-The Onest variable font (`src/onest.ttf`, SIL OFL 1.1, licence in `src/OFL.txt`)
-is the same file as `frontend/assets/fonts/Onest.ttf`; it is served from
-`/landing-assets/` and never fetched from a third party.
+the real app icon in `frontend/assets/app_icon.png`. The page follows the warmth
+pass, direction «Соседи» (`docs/design/DESIGN_SYSTEM.md`, section "Homepage"); the
+section below lists its structure.
+Two variable fonts are bundled and served from `/landing-assets/`, never from a third
+party: Nunito for headings, numbers, buttons and badges (`src/nunito.ttf`, SIL OFL 1.1,
+licence in `src/OFL-Nunito.txt`; the app's patched file, with the Uzbek ʻ and ʼ
+narrowed) and Onest for body text (`src/onest.ttf`, licence in `src/OFL.txt`, the same
+file as `frontend/assets/fonts/Onest.ttf`).
 `website/tool/render_social.py` can regenerate the small logo and social cards
 with Pillow if the brand artwork changes.
 
@@ -18,10 +20,10 @@ python -m unittest discover -s website -p 'test_*.py' -v
 node website/test_interactions.js  # optional interaction check; not needed to build
 python website/tool/check_flutter_bundle.py frontend/build/web
 python website/tool/check_nginx_http.py --flutter frontend/build/web --website website/dist --report .data/nginx-http.json
-python -m http.server 8765 --directory website/dist
+python -m http.server 8091 --directory website/dist
 ```
 
-Open `http://localhost:8765/`, `/en/`, or `/uz/` for a site-only preview. This
+Open `http://localhost:8091/`, `/en/`, or `/uz/` for a site-only preview. This
 Python server does not provide Flutter routes, API proxying, or production
 headers. The generated output is `website/dist/` (ignored by Git): `index.html`,
 `en/index.html`, `uz/index.html`, `robots.txt`, `sitemap.xml`, `favicon.ico`, and
@@ -63,34 +65,51 @@ All copy lives in `CONTENT` in `build.py`, once per language with the same keys.
 
 | # | Section | What it shows | Links |
 |---|---|---|---|
-| 1 | Header | Wordmark with the accent dot, three anchors, language switch, theme switch, "Open" pill. Sticky; a hairline appears after scrolling | `#how`, `#map`, `#community`, `/feed` |
-| 2 | Hero | The only `h1`, one sentence, two actions, the map capture in a device frame, four floating chips (the three statuses and a place) | Google Play, `/feed` |
-| 3 | Statuses (`#statuses`) | Three cards on the status tints: Lost, Needs help, Looking for a home. Icon, word, one line, one link | `/map`, `/feed` |
-| 4 | How it works (`#how`) | Three numbered steps beside the feed capture | |
-| 5 | Map (`#map`) | A legend of what the map shows (photo pin, status rings, cluster, place dot) beside a fragment of the map capture | `/map` |
-| 6 | Community (`#community`) | Feed, forum and leaderboard, beside the leaderboard and profile captures | `/feed`, `/forum`, `/leaderboards` |
-| 7 | Mission (`#mission`) | The app icon and two sentences | |
-| 8 | Closing call to action, footer | The two actions again; legal links, account deletion, contact, languages | |
+| 1 | Header | Mascot and Nunito wordmark with the accent dot, «Как это работает», «Карта», «Форум», language switch, theme switch, "Open" pill. Sticky; a hairline appears after scrolling | `#how`, `/map`, `/forum`, `/feed` |
+| 2 | Hero | Eyebrow with a paw sticker, the only `h1` («Соседи помогают кошкам.»), the lead, two actions, and on desktop a QR code for Google Play. Beside it the notice board: the feed capture in a phone, the mascot peeking over it, three pinned demo posts (Lost straight on a tack; Needs help and Looking for a home tilted, drifting) | Google Play, `/feed` |
+| 3 | «Кому нужна помощь прямо сейчас» (`#statuses`, oat band) | Three tiles, each a badge with its word, one line of what it means, and a demo post. The lost post is the large one: photo, where it was last seen, one full-width ink button | `/map`, `/feed` |
+| 4 | «Как это работает» (`#how`) | Three steps, each shown: a fragment of the map capture, a comment exchange, two notifications | |
+| 5 | Closing band (`#get`) | Dark band «Кто живёт в вашем дворе?» with «Открыть карту», and the cat-head download card: the QR code (desktop), the nearby lost-pet alerts, the Google Play button | `/map`, Google Play |
+| 6 | Footer | Legal links, account deletion, contact, languages | |
 
-Rules the tests enforce (`test_site.py`, `test_showcase.py`):
+Cut in the warmth pass, to keep the page focused: the map section (it repeated the hero and
+now step 1), community (feed, forum, leaderboard) and mission. The map and the forum stay in
+the header, the menu and the footer; the leaderboard link is no longer on the homepage. The
+tests that checked them now check that they are gone.
 
-- A status colour always comes with its word: the cards, the chips and the legend are
-  generated from the same `CONTENT` entries. The chip row is `aria-hidden` because the
-  cards below repeat it as headings.
-- The words for the statuses are the app's own (`feedStatusLost`, `feedStatusNeedsHelp`,
-  `feedStatusLookingForHome` in `frontend/lib/core/localization/app_strings.dart`).
-- No number, count, review or partner appears on the page. Add one only with a source.
-- Motion is CSS only (the chips drift) and stops under `prefers-reduced-motion`.
-- No shadows except the floating chips. No inline styles, no external origin in the
-  markup or the stylesheet.
-- The icon is one file: `src/logo.png` feeds the favicon, the JSON-LD logo and the mission
-  panel. To change the icon, replace `frontend/assets/app_icon.png` and run
-  `python website/tool/render_social.py`, which rewrites `src/logo.png` and the three
-  social cards. Nothing else on the page draws the icon.
+Rules the tests enforce (`test_site.py`, `test_showcase.py`, `tool/check_browser.py`):
 
-The page shows four reviewed captures (`map`, `feed`, `leaderboard`, `profile`); the map
-appears twice (whole in the hero, a fragment in the map section). Captures that would
-improve it and are not published yet are listed in `SCREENSHOTS.md`.
+- A status colour always comes with its word: every badge is generated from the same
+  `CONTENT["statuses"]` entry. The words are the app's own (`feedStatusLost`,
+  `feedStatusNeedsHelp`, `feedStatusLookingForHome` in
+  `frontend/lib/core/localization/app_strings.dart`). Home green is `#087F58` (white text
+  5.02:1); `#0E9F6E` must not come back.
+- Serious mode: the lost posts have no sticker, no mascot, no tilt and no motion; no sticker
+  is drawn within 24 px of a lost or help post; at most three stickers per section, in the
+  chrome only.
+- Demo content says so: the photo descriptions and a note under each block.
+- No number, count, review or partner appears on the page. Add one only with a source. The
+  one figure, "500 m", is the fixed radius of the nearby lost-pet alerts
+  (`NEARBY_RADIUS_METERS`, privacy policy); they are Android only and opt-in, as the card says.
+- The QR code is a real code for `PLAY_URL` (`src/qr-play.svg`, generated once by
+  `tool/make_qr.py`, which documents how to regenerate it); never a dashed placeholder.
+- Motion is CSS only (two posts drift) and stops under `prefers-reduced-motion`.
+- Shadows only on the phone and the pinned posts. No inline styles, no external origin in
+  the markup or the stylesheet.
+- The icon is one file: `src/logo.png` feeds the favicon and the JSON-LD logo. The mascot
+  (`src/mascot.png`) is the icon's cat, used as is, never redrawn; in the dark theme it gets a
+  light outline. To change the icon, replace `frontend/assets/app_icon.png` and run
+  `python website/tool/render_social.py`, which rewrites `src/logo.png` and the three social
+  cards.
+
+District chips («Чиланзар», «Юнусабад» …) in the closing band are a proposal, not built: the web
+app's `/map` takes only `lat`, `lon`, `lostPetId` and `focus` and opens a point at street zoom,
+so there is no way to open the map on a district today.
+
+The page shows two reviewed captures (`feed` in the hero phone, a fragment of `map` in step 1)
+and three Pexels photographs in the demo posts (`src/photos/`, see `SOURCES.md`;
+`tool/prepare_photos.py` makes the 400/800 px WebP and JPEG files). Captures that would improve
+it are listed in `SCREENSHOTS.md`.
 
 ## Favicon
 
@@ -139,8 +158,9 @@ python website/tool/check_browser.py --origin https://mushukistan.uz --capture-o
 The browser gate starts an isolated static preview when `--origin` is omitted.
 It checks EN/RU/UZ at desktop, tablet, and touch-sized viewports, measures hero
 CTA visibility, text contrast (at least 4.5:1 in both themes) and touch targets
-(at least 44 px), checks that the chips stay inside the page and stop under reduced
-motion, checks image geometry and layout shifts, loads each page with JavaScript
+(at least 44 px), checks that the pinned posts stay inside the page, that only help and home
+drift and every animation stops under reduced motion, that no sticker sits within 24 px of a
+lost or help post, checks image geometry and layout shifts, loads each page with JavaScript
 disabled, and saves light/dark screenshots of every section.
 `--capture-only` records a baseline of a deployed page without requiring the new sections to exist.
 Use `--chrome` if Chrome has a different local path. After deployment, run it
