@@ -290,11 +290,20 @@ class ProfileAvatar extends StatelessWidget {
     final fallback = CircleAvatar(
       radius: size / 2,
       backgroundColor: AppColors.of(context).activePill,
-      child: Text(
-        initials.isEmpty ? 'MU' : initials,
-        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: colors.onSurface,
-            ),
+      // Big Nunito initials, shrunk to fit with a large system font.
+      child: Padding(
+        padding: EdgeInsets.all(size * 0.16),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            initials.isEmpty ? 'MU' : initials,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontSize: size * 0.4,
+                  fontWeight: FontWeight.w900,
+                  color: colors.onSurface,
+                ),
+          ),
+        ),
       ),
     );
     final url = avatarUrl?.trim();
