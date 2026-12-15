@@ -335,18 +335,21 @@ class AppTheme {
         shadowColor: Colors.transparent,
         elevation: 0,
         height: AppSizes.bottomBar,
-        indicatorColor: Colors.transparent,
+        // «Соседи»: an apricot pill behind the active tab's icon.
+        indicatorColor: colors.activePill,
+        indicatorShape: const StadiumBorder(),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         // The default label padding made "Leaderboard" wrap on 360 dp wide phones.
         labelPadding: EdgeInsets.zero,
+        // Nunito 12: 800 on the active tab, 700 on the others.
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? text.labelSmall?.copyWith(color: c.onSurface)
-              : text.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: c.onSurfaceVariant,
-                ),
+              ? text.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: c.onSurface,
+                )
+              : text.labelMedium?.copyWith(color: c.onSurfaceVariant),
         ),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
@@ -360,17 +363,16 @@ class AppTheme {
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: c.surface,
         elevation: 0,
-        indicatorColor: c.surfaceContainer,
+        indicatorColor: colors.activePill,
         indicatorShape: const StadiumBorder(),
         selectedIconTheme:
             IconThemeData(color: c.onSurface, size: AppSizes.icon),
         unselectedIconTheme:
             IconThemeData(color: c.onSurfaceVariant, size: AppSizes.icon),
-        selectedLabelTextStyle: text.labelLarge,
-        unselectedLabelTextStyle: text.labelLarge?.copyWith(
-          fontWeight: FontWeight.w500,
-          color: c.onSurfaceVariant,
-        ),
+        selectedLabelTextStyle:
+            text.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+        unselectedLabelTextStyle:
+            text.labelLarge?.copyWith(color: c.onSurfaceVariant),
       ),
       tabBarTheme: TabBarThemeData(
         indicator: UnderlineTabIndicator(
