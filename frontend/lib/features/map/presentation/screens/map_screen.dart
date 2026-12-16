@@ -31,6 +31,7 @@ import '../widgets/map_marker_visual.dart';
 import '../widgets/map_post_preview.dart';
 import '../widgets/map_sheet_height_reporter.dart';
 import '../widgets/place_category_display.dart';
+import '../widgets/themed_map_tiles.dart';
 
 /// This stays null until the user explicitly asks to use device location.
 /// Tashkent remains a map viewport and query fallback, never a user location.
@@ -964,7 +965,8 @@ class _MapScreenState extends ConsumerState<MapScreen>
               onPositionChanged: _onCameraChanged,
             ),
             children: [
-              _tileLayer,
+              // Dimmed in the dark theme; the pins above are not filtered.
+              ThemedMapTiles(tiles: _tileLayer),
               MarkerLayer(
                 key: const ValueKey('fixed-marker-layer'),
                 markers: fixedMarkers,
