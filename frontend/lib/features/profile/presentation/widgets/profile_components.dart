@@ -68,6 +68,8 @@ class ProfileSummaryCard extends StatelessWidget {
     this.onCommentsTap,
     this.onAvatarTap,
     this.avatarBusy = false,
+    this.friendCount,
+    this.onFriendsTap,
   });
 
   final String name;
@@ -85,6 +87,13 @@ class ProfileSummaryCard extends StatelessWidget {
   /// Set on the user's own profile: the avatar opens the photo actions.
   final VoidCallback? onAvatarTap;
   final bool avatarBusy;
+
+  /// Friends of this user, public on every profile (docs/FRIENDS.md); the
+  /// line is left out while null.
+  final int? friendCount;
+
+  /// Set on the user's own profile: the count opens their friends list.
+  final VoidCallback? onFriendsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -159,6 +168,11 @@ class ProfileSummaryCard extends StatelessWidget {
                         Expanded(flex: stat.flex, child: stat),
                     ],
                   ),
+                  if (friendCount != null)
+                    _FriendCountLine(
+                      label: strings.friendCount(friendCount!),
+                      onTap: onFriendsTap,
+                    ),
                 ],
               ),
             ),
@@ -177,6 +191,61 @@ class ProfileSummaryCard extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// "12 friends" under the counters; a link to the list on the own profile.
+class _FriendCountLine extends StatelessWidget {
+  const _FriendCountLine({required this.label, this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = onTap == null
+        ? AppColors.of(context).bodyText
+        : theme.colorScheme.onSurface;
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.people_outline, size: 18, color: color),
+        const SizedBox(width: AppSpacing.xs),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: color,
+              fontWeight: onTap == null ? FontWeight.w500 : FontWeight.w700,
+            ),
+          ),
+        ),
+        if (onTap != null) Icon(Icons.chevron_right, size: 18, color: color),
+      ],
+    );
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: onTap == null
+          ? Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: content,
+            )
+          : Semantics(
+              button: true,
+              child: InkWell(
+                key: const ValueKey('profile-friend-count'),
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(AppRadii.badge),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppSizes.touch),
+                  child: content,
+                ),
+              ),
+            ),
     );
   }
 }

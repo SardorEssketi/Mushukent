@@ -20,7 +20,7 @@ String? validatedPostAuthRedirect(String? value) {
 }
 
 /// What the guest was about to do: the sign-in gate says so (PLAN_BATCH3B 0.4, §8).
-enum AuthGateReason { like, reply, comment, newTopic, contact, block }
+enum AuthGateReason { like, reply, comment, newTopic, contact, block, friend }
 
 AuthGateReason? parseAuthGateReason(String? value) {
   for (final reason in AuthGateReason.values) {
