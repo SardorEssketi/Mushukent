@@ -164,8 +164,10 @@ Rules:
 | Photo counter | Dark translucent chip, "1 / 3" | `PhotoCounter` |
 | Detail list row | Hairline above, muted label, semibold value | `DetailRow` |
 | Card | Card mat, hairline, radius 16 to 22, no shadow | `AppCard`, `Card` |
-| Empty state | One widget for every empty list: an oat note (radius 22) with a Nunito title, a muted message and an optional action; the mascot peeks over its top edge with up to three stickers. Lost and help lists use the quiet version: an icon, no mascot, no stickers | `AppEmptyState` |
+| Empty state | One widget for every empty list: an oat note (radius 22) with a short Nunito title («Пока пусто», «Всё спокойно»), a muted Onest message with the sentence and an optional action; the mascot peeks over its top edge with up to three stickers. Lost and help lists use the quiet version: an icon, no mascot, no stickers | `AppEmptyState` |
 | Load error, loading | Stay serious: no mascot or stickers | `AppStatePanel`, progress indicator |
+| Scrolling chip and tab rows | A 24 px fade only at an edge that has more to scroll (map chips, feed filters, profile tabs, forum categories, every `AppChipRow`) | `EdgeFade` |
+| Basemap | The raster tiles as they are in the light theme; in the dark theme dimmed to 70 % brightness and 80 % saturation. Only the tiles are filtered, pins and overlays keep their colours. The tile set labels places in Russian in every language | `ThemedMapTiles` (main map and both location pickers) |
 | Photo picker | 80 px thumbnails (radius 12) with a round remove button, then a dashed tonal add tile with "n/limit" | `AppPhotoPicker` |
 | Text field | Oat fill; the label is always shown above the text (`labelText`), a placeholder goes to `hintText`; the counter shows from 80 % of the limit | `InputDecoration`, `appFieldCounter` |
 | Back button of a pushed page | Pops when a page is underneath; otherwise opens the page's logical parent | `AppBackButton(fallbackLocation:)` |
