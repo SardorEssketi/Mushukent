@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -218,6 +219,38 @@ void main() {
         of: find.byType(NavigationRail), matching: find.text('Profile')));
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/profile');
+  });
+
+  testWidgets(
+      'desktop rail destinations and the Add cat head are labelled '
+      'buttons with a selected state', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (_, router) = await _mount(tester,
+        initialLocation: '/map', size: const Size(1280, 800));
+    // The same labels as the bottom bar, Add included.
+    const labels = ['Feed', 'Map', 'Add', 'Forum', 'Profile'];
+    for (var i = 0; i < labels.length; i++) {
+      final label = labels[i];
+      final node = find.bySemanticsLabel('$label\nTab ${i + 1} of 5');
+      expect(node, findsOneWidget, reason: label);
+      expect(
+        tester.getSemantics(node),
+        containsSemantics(
+          isButton: true,
+          hasTapAction: true,
+          hasSelectedState: true,
+          isSelected: label == 'Map',
+        ),
+        reason: label,
+      );
+    }
+
+    final add = tester.getSemantics(find.bySemanticsLabel('Add\nTab 3 of 5'));
+    tester.binding.pipelineOwner.semanticsOwner!
+        .performAction(add.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/add');
+    semantics.dispose();
   });
 
   testWidgets('Profile edit then Map then Profile returns to Profile root',
