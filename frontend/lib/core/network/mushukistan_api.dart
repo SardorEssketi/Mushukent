@@ -979,6 +979,72 @@ class MushukistanApi {
     return _client.delete('users/$userId/block');
   }
 
+  /// Sends a friend request, or accepts theirs when they already asked
+  /// (docs/FRIENDS.md). Repeating it changes nothing.
+  Future<FriendshipStateData> sendFriendRequest(String userId) {
+    return _client.postJson<FriendshipStateData>(
+      'users/$userId/friend-request',
+      body: const <String, Object?>{},
+      decoder: (json) => FriendshipStateData.fromJson(json),
+    );
+  }
+
+  /// Withdraws the signed-in user's pending request. Idempotent.
+  Future<void> cancelFriendRequest(String userId) {
+    return _client.delete('users/$userId/friend-request');
+  }
+
+  Future<FriendshipStateData> acceptFriendRequest(String userId) {
+    return _client.postJson<FriendshipStateData>(
+      'users/$userId/friend-request/accept',
+      body: const <String, Object?>{},
+      decoder: (json) => FriendshipStateData.fromJson(json),
+    );
+  }
+
+  /// Declines silently: the sender is not told.
+  Future<FriendshipStateData> declineFriendRequest(String userId) {
+    return _client.postJson<FriendshipStateData>(
+      'users/$userId/friend-request/decline',
+      body: const <String, Object?>{},
+      decoder: (json) => FriendshipStateData.fromJson(json),
+    );
+  }
+
+  /// Ends a friendship. Idempotent.
+  Future<void> removeFriend(String userId) {
+    return _client.delete('users/$userId/friend');
+  }
+
+  /// The signed-in user's friends, newest first. Private to them.
+  Future<ApiPage<FriendData>> listFriends({int limit = 50, String? cursor}) {
+    return _client.get<ApiPage<FriendData>>(
+      'users/me/friends',
+      queryParameters: <String, dynamic>{
+        'limit': limit,
+        if (cursor != null) 'cursor': cursor,
+      },
+      decoder: (json) => ApiPage.fromJson(json, FriendData.fromJson),
+    );
+  }
+
+  /// Pending requests to ([incoming]) or from the signed-in user.
+  Future<ApiPage<FriendRequestData>> listFriendRequests({
+    bool incoming = true,
+    int limit = 50,
+    String? cursor,
+  }) {
+    return _client.get<ApiPage<FriendRequestData>>(
+      'users/me/friend-requests',
+      queryParameters: <String, dynamic>{
+        'direction': incoming ? 'incoming' : 'outgoing',
+        'limit': limit,
+        if (cursor != null) 'cursor': cursor,
+      },
+      decoder: (json) => ApiPage.fromJson(json, FriendRequestData.fromJson),
+    );
+  }
+
   Future<List<BlockedUserData>> listBlockedUsers() {
     return _client.get<List<BlockedUserData>>(
       'users/me/blocks',
@@ -1952,6 +2018,7 @@ class UserProfileData {
     this.allowPublicActivityView = true,
     this.bio,
     this.isModerator = false,
+    this.friendCount = 0,
   });
 
   final String id;
@@ -1968,6 +2035,9 @@ class UserProfileData {
   final int totalLikesReceived;
   final int commentCount;
   final bool isModerator;
+
+  /// Active friends of the signed-in user (docs/FRIENDS.md).
+  final int friendCount;
 
   factory UserProfileData.fromJson(Object? json) {
     final map = _readMap(json);
@@ -1987,6 +2057,89 @@ class UserProfileData {
       totalLikesReceived: _readInt(map['total_likes_received']),
       commentCount: _readInt(map['comment_count']),
       isModerator: _readBoolOrNull(map['is_moderator']) ?? false,
+      friendCount: _readInt(map['friend_count']),
+    );
+  }
+}
+
+/// The signed-in viewer's relation to another user (docs/FRIENDS.md).
+enum FriendshipStatus {
+  none,
+  requestSent,
+  requestReceived,
+  friends;
+
+  static FriendshipStatus? fromJson(Object? value) => switch (value) {
+        'none' => FriendshipStatus.none,
+        'request_sent' => FriendshipStatus.requestSent,
+        'request_received' => FriendshipStatus.requestReceived,
+        'friends' => FriendshipStatus.friends,
+        _ => null,
+      };
+}
+
+/// What a friend action returns: the new relation and the other user's
+/// friend count.
+class FriendshipStateData {
+  const FriendshipStateData({required this.status, required this.friendCount});
+
+  final FriendshipStatus status;
+  final int friendCount;
+
+  factory FriendshipStateData.fromJson(Object? json) {
+    final map = _readMap(json);
+    return FriendshipStateData(
+      status: FriendshipStatus.fromJson(map['status']) ?? FriendshipStatus.none,
+      friendCount: _readInt(map['friend_count']),
+    );
+  }
+}
+
+class FriendData {
+  const FriendData({
+    required this.id,
+    required this.friendsSince,
+    this.name,
+    this.avatarUrl,
+  });
+
+  final String id;
+  final String? name;
+  final String? avatarUrl;
+  final DateTime friendsSince;
+
+  factory FriendData.fromJson(Object? json) {
+    final map = _readMap(json);
+    return FriendData(
+      id: _readString(map['id']),
+      name: _readStringOrNull(map['name']),
+      avatarUrl: _readStringOrNull(map['avatar_url']),
+      friendsSince: _readDateTime(map['friends_since']),
+    );
+  }
+}
+
+/// A pending request; [id] is the other person.
+class FriendRequestData {
+  const FriendRequestData({
+    required this.id,
+    required this.requestedAt,
+    this.name,
+    this.avatarUrl,
+  });
+
+  final String id;
+  final String? name;
+  final String? avatarUrl;
+  final DateTime requestedAt;
+
+  factory FriendRequestData.fromJson(Object? json) {
+    final map = _readMap(json);
+    return FriendRequestData(
+      id: _readString(map['id']),
+      name: _readStringOrNull(map['name']),
+      avatarUrl: _readStringOrNull(map['avatar_url']),
+      requestedAt: _readDateTime(map['requested_at']),
     );
   }
 }
@@ -2000,6 +2153,8 @@ class UserPublicData {
     required this.commentCount,
     required this.allowPublicActivityView,
     this.isBlockedByViewer = false,
+    this.friendCount = 0,
+    this.friendshipStatus,
     this.name,
     this.avatarUrl,
     this.bio,
@@ -2018,6 +2173,13 @@ class UserPublicData {
   /// True when the signed-in viewer has blocked this user.
   final bool isBlockedByViewer;
 
+  /// Public to everyone: active friends only.
+  final int friendCount;
+
+  /// The signed-in viewer's relation to this user; null for guests and on
+  /// the viewer's own profile.
+  final FriendshipStatus? friendshipStatus;
+
   factory UserPublicData.fromJson(Object? json) {
     final map = _readMap(json);
     return UserPublicData(
@@ -2032,6 +2194,8 @@ class UserPublicData {
       allowPublicActivityView:
           _readBoolOrNull(map['allow_public_activity_view']) ?? true,
       isBlockedByViewer: _readBoolOrNull(map['is_blocked_by_viewer']) ?? false,
+      friendCount: _readInt(map['friend_count']),
+      friendshipStatus: FriendshipStatus.fromJson(map['friendship_status']),
     );
   }
 }
