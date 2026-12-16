@@ -264,6 +264,25 @@ void main() {
         ['open', 'resolved', 'dismissed']);
   });
 
+  testWidgets('desktop: the empty note shares the filters\' column',
+      (tester) async {
+    final client = FakeApiClient()
+      ..setHandler('GET', 'moderation/reports', (_) => _page([]));
+    await _pump(tester, client: client);
+    tester.view.physicalSize = const Size(1280, 800);
+    await tester.pumpAndSettle();
+
+    final chips = tester.getRect(find.byType(Wrap).first);
+    final note = tester.getRect(find
+        .ancestor(
+            of: find.text('No open reports.'),
+            matching: find.byType(DecoratedBox))
+        .first);
+    expect(note.left, moreOrLessEquals(chips.left));
+    // The column is the readable width, centred in the window.
+    expect(note.center.dx, moreOrLessEquals(640, epsilon: 1));
+  });
+
   testWidgets('queue paginates without duplicates', (tester) async {
     final client = FakeApiClient()
       ..setHandler('GET', 'moderation/reports', (call) {

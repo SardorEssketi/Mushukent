@@ -220,6 +220,36 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/profile');
   });
 
+  testWidgets(
+      'desktop rail destinations and the Add cat head are labelled '
+      'buttons with a selected state', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (_, router) = await _mount(tester,
+        initialLocation: '/map', size: const Size(1280, 800));
+    // The same labels as the bottom bar, Add included.
+    const labels = ['Feed', 'Map', 'Add', 'Forum', 'Profile'];
+    for (var i = 0; i < labels.length; i++) {
+      final label = labels[i];
+      final node = find.bySemanticsLabel('$label\nTab ${i + 1} of 5');
+      expect(node, findsOneWidget, reason: label);
+      expect(
+        tester.getSemantics(node),
+        isSemantics(
+          isButton: true,
+          hasTapAction: true,
+          hasSelectedState: true,
+          isSelected: label == 'Map',
+        ),
+        reason: label,
+      );
+    }
+
+    tester.semantics.tap(find.semantics.byLabel('Add\nTab 3 of 5'));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/add');
+    semantics.dispose();
+  });
+
   testWidgets('Profile edit then Map then Profile returns to Profile root',
       (tester) async {
     final (_, router) = await _mount(tester, initialLocation: '/profile');

@@ -138,13 +138,19 @@ class AppShellScaffold extends ConsumerWidget {
                         rail: true),
                     // The cat-head Add button carries no pill behind it.
                     indicatorColor: item.primary ? Colors.transparent : null,
-                    label: Text(item.label),
+                    // Merged into the destination's node, which carries the
+                    // label, the selected state and the tap: a button, as on
+                    // the bottom bar, not an unnamed generic element.
+                    label: Semantics(button: true, child: Text(item.label)),
                   ),
               ],
             ),
           ),
           VerticalDivider(width: 1, color: scheme.outlineVariant),
-          Expanded(child: content),
+          // A semantics boundary: the pages' modal barriers block the
+          // semantics painted before them up to the nearest boundary, which
+          // otherwise hid the whole rail from assistive technology.
+          Expanded(child: Semantics(container: true, child: content)),
         ],
       ),
     );
