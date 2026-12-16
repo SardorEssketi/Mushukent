@@ -17,6 +17,7 @@ import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../notifications/application/notification_push.dart';
+import '../../../likes/presentation/like_toggle.dart';
 import '../../application/pending_reply.dart';
 import '../../application/comment_thread_controller.dart';
 
@@ -742,7 +743,8 @@ class _CommentsContentState extends State<_CommentsContent> {
         final theme = Theme.of(context);
         final colors = theme.colorScheme;
         // The pill keeps its shape in every state; focus adds the ink outline.
-        OutlineInputBorder composerBorder([BorderSide side = BorderSide.none]) =>
+        OutlineInputBorder composerBorder(
+                [BorderSide side = BorderSide.none]) =>
             OutlineInputBorder(
               borderRadius: BorderRadius.circular(_composerHeight / 2),
               borderSide: side,
@@ -794,74 +796,73 @@ class _CommentsContentState extends State<_CommentsContent> {
               children: [
                 Expanded(
                   child: Focus(
-                      canRequestFocus: false,
-                      skipTraversal: true,
-                      onKeyEvent: (_, event) {
-                        // Holding Enter after sending must not type new
-                        // lines into the emptied box.
-                        if (commentEnterIsRepeat(event)) {
-                          return KeyEventResult.handled;
-                        }
-                        if (!commentEnterShouldSubmit(
-                            event, widget.controller.value)) {
-                          return KeyEventResult.ignored;
-                        }
-                        unawaited(_submit());
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: (_, event) {
+                      // Holding Enter after sending must not type new
+                      // lines into the emptied box.
+                      if (commentEnterIsRepeat(event)) {
                         return KeyEventResult.handled;
-                      },
-                      child: TextField(
-                        controller: widget.controller,
-                        readOnly: !widget.isAuthenticated,
-                        focusNode: _composerFocus,
-                        onTap: widget.isAuthenticated
-                            ? null
-                            : () {
-                                widget.onReplyIntent?.call(null);
-                                widget.onAuthenticationRequired(
-                                    widget.fieldGateReason);
-                              },
-                        minLines: 1,
-                        maxLines: 5,
-                        maxLength: 1000,
-                        // QA P12: text over 1000 used to be cut without a word; the counter shows
-                        // from 900 on, so the limit is visible before it is reached.
-                        buildCounter: (context,
-                                {required currentLength,
-                                required isFocused,
-                                maxLength}) =>
-                            currentLength < 900
-                                ? null
-                                : Text('$currentLength/$maxLength'),
-                        style: theme.textTheme.bodyMedium?.copyWith(
+                      }
+                      if (!commentEnterShouldSubmit(
+                          event, widget.controller.value)) {
+                        return KeyEventResult.ignored;
+                      }
+                      unawaited(_submit());
+                      return KeyEventResult.handled;
+                    },
+                    child: TextField(
+                      controller: widget.controller,
+                      readOnly: !widget.isAuthenticated,
+                      focusNode: _composerFocus,
+                      onTap: widget.isAuthenticated
+                          ? null
+                          : () {
+                              widget.onReplyIntent?.call(null);
+                              widget.onAuthenticationRequired(
+                                  widget.fieldGateReason);
+                            },
+                      minLines: 1,
+                      maxLines: 5,
+                      maxLength: 1000,
+                      // QA P12: text over 1000 used to be cut without a word; the counter shows
+                      // from 900 on, so the limit is visible before it is reached.
+                      buildCounter: (context,
+                              {required currentLength,
+                              required isFocused,
+                              maxLength}) =>
+                          currentLength < 900
+                              ? null
+                              : Text('$currentLength/$maxLength'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        height: 1.3,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: widget.inputHint ?? widget.strings.addComment,
+                        // Same line height as the text, so the empty
+                        // field is exactly the pill's 44px.
+                        hintStyle: theme.textTheme.bodyMedium?.copyWith(
                           height: 1.3,
+                          color: colors.onSurfaceVariant,
                         ),
-                        decoration: InputDecoration(
-                          hintText:
-                              widget.inputHint ?? widget.strings.addComment,
-                          // Same line height as the text, so the empty
-                          // field is exactly the pill's 44px.
-                          hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                            height: 1.3,
-                            color: colors.onSurfaceVariant,
-                          ),
-                          isDense: true,
-                          filled: true,
-                          fillColor: colors.surfaceContainer,
-                          constraints: const BoxConstraints(
-                            minHeight: _composerHeight,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.lg,
-                            vertical: AppSpacing.md,
-                          ),
-                          border: composerBorder(),
-                          enabledBorder: composerBorder(),
-                          disabledBorder: composerBorder(),
-                          focusedBorder: composerBorder(
-                            BorderSide(color: colors.onSurface, width: 1.5),
-                          ),
+                        isDense: true,
+                        filled: true,
+                        fillColor: colors.surfaceContainer,
+                        constraints: const BoxConstraints(
+                          minHeight: _composerHeight,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.md,
+                        ),
+                        border: composerBorder(),
+                        enabledBorder: composerBorder(),
+                        disabledBorder: composerBorder(),
+                        focusedBorder: composerBorder(
+                          BorderSide(color: colors.onSurface, width: 1.5),
                         ),
                       ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -882,8 +883,7 @@ class _CommentsContentState extends State<_CommentsContent> {
                           style: IconButton.styleFrom(
                             backgroundColor: colors.primary,
                             foregroundColor: colors.onPrimary,
-                            minimumSize:
-                                const Size.square(_composerHeight),
+                            minimumSize: const Size.square(_composerHeight),
                             fixedSize: const Size.square(_composerHeight),
                             padding: EdgeInsets.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1363,19 +1363,34 @@ class _CommentBubble extends StatelessWidget {
                     style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: onReply,
-                  icon: const Icon(Icons.reply_rounded, size: 18),
-                  label: Text(strings.reply),
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onSurfaceVariant,
-                    textStyle: theme.textTheme.labelLarge,
-                    padding: const EdgeInsetsDirectional.only(
-                      end: AppSpacing.sm,
+                // Wraps under large text on narrow screens instead of
+                // overflowing.
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton.icon(
+                      onPressed: onReply,
+                      icon: const Icon(Icons.reply_rounded, size: 18),
+                      label: Text(strings.reply),
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.onSurfaceVariant,
+                        textStyle: theme.textTheme.labelLarge,
+                        padding: const EdgeInsetsDirectional.only(
+                          end: AppSpacing.sm,
+                        ),
+                        minimumSize: const Size(48, 48),
+                        alignment: AlignmentDirectional.centerStart,
+                      ),
                     ),
-                    minimumSize: const Size(48, 48),
-                    alignment: AlignmentDirectional.centerStart,
-                  ),
+                    // Comments and Forum replies share one like (comment_likes).
+                    LikeAction(
+                      target: LikeTarget.comment,
+                      id: comment.id,
+                      liked: comment.isLikedByMe,
+                      likeCount: comment.likeCount,
+                      dense: true,
+                    ),
+                  ],
                 ),
               ],
             ),

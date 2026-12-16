@@ -974,6 +974,7 @@ class FeedCountAction extends StatelessWidget {
     this.active = false,
     this.toggled,
     this.popToken = 0,
+    this.dense = false,
   });
 
   /// The action ("Like", "Comments"); with [count] it is the accessible name.
@@ -990,9 +991,13 @@ class FeedCountAction extends StatelessWidget {
   /// and three paws rise ([FeedLikePop]). Other cards keep 0 and do no work.
   final int popToken;
 
+  /// A smaller icon and number, for comments and list rows. The touch target stays 48.
+  final bool dense;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     // One node per action, "Like, 4", instead of the bare count that the icon
     // and number used to merge into.
     return Semantics(
@@ -1011,13 +1016,13 @@ class FeedCountAction extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 8),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 FeedLikePop(
                   token: popToken,
                   child: Icon(
                     icon,
-                    size: AppSizes.icon,
+                    size: dense ? 18 : AppSizes.icon,
                     // The liked colour is a fill, never a text colour: the
                     // count stays ink.
                     color: active
@@ -1025,12 +1030,13 @@ class FeedCountAction extends StatelessWidget {
                         : colors.onSurface,
                   ),
                 ),
-                const SizedBox(width: 6),
+                SizedBox(width: dense ? 4 : 6),
                 Text(
                   '$count',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: colors.onSurface,
-                      ),
+                  style: (dense ? textTheme.labelLarge : textTheme.titleSmall)
+                      ?.copyWith(
+                    color: dense ? colors.onSurfaceVariant : colors.onSurface,
+                  ),
                 ),
               ]),
             ),

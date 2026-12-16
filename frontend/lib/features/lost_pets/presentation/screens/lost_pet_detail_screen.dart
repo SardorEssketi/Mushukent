@@ -17,6 +17,7 @@ import '../../../../core/widgets/publication_unavailable.dart';
 import '../../../comments/presentation/screens/comments_screen.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
+import '../../../likes/presentation/like_toggle.dart';
 import '../../../posts/application/post_view_recorder.dart';
 import '../../../posts/presentation/widgets/publication_detail_parts.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
@@ -556,16 +557,25 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
                   ? null
                   : () => context.push('/users/$authorId'),
             ),
-            PublicationEngagementBar(
-              strings: strings,
-              commentCount: lostPet.commentCount,
-              viewCount: liveViewCount(
-                ref,
-                PostViewCollection.lostPet,
-                lostPet.id,
-                lostPet.viewCount,
+            LikeToggle(
+              target: LikeTarget.lostPet,
+              id: lostPet.id,
+              liked: lostPet.isLikedByMe,
+              likeCount: lostPet.likeCount,
+              builder: (context, like) => PublicationEngagementBar(
+                strings: strings,
+                liked: like.liked,
+                likeCount: like.count,
+                onLike: like.onPressed,
+                commentCount: lostPet.commentCount,
+                viewCount: liveViewCount(
+                  ref,
+                  PostViewCollection.lostPet,
+                  lostPet.id,
+                  lostPet.viewCount,
+                ),
+                onComments: _openComments,
               ),
-              onComments: _openComments,
             ),
           ],
           comments: CommentDeepLinkFocus(

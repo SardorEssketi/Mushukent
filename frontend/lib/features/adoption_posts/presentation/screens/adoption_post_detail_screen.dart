@@ -17,6 +17,7 @@ import '../../../../core/widgets/publication_unavailable.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../comments/presentation/screens/comments_screen.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
+import '../../../likes/presentation/like_toggle.dart';
 import '../../../posts/application/post_view_recorder.dart';
 import '../../../posts/presentation/widgets/publication_detail_parts.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
@@ -537,16 +538,25 @@ class _AdoptionPostDetailScreenState
                   ? null
                   : () => context.push('/users/$authorId'),
             ),
-            PublicationEngagementBar(
-              strings: strings,
-              commentCount: post.commentCount,
-              viewCount: liveViewCount(
-                ref,
-                PostViewCollection.adoption,
-                post.id,
-                post.viewCount,
+            LikeToggle(
+              target: LikeTarget.adoptionPost,
+              id: post.id,
+              liked: post.isLikedByMe,
+              likeCount: post.likeCount,
+              builder: (context, like) => PublicationEngagementBar(
+                strings: strings,
+                liked: like.liked,
+                likeCount: like.count,
+                onLike: like.onPressed,
+                commentCount: post.commentCount,
+                viewCount: liveViewCount(
+                  ref,
+                  PostViewCollection.adoption,
+                  post.id,
+                  post.viewCount,
+                ),
+                onComments: _openComments,
               ),
-              onComments: _openComments,
             ),
           ],
           comments: CommentDeepLinkFocus(

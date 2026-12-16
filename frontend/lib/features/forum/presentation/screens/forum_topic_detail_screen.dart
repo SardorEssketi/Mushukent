@@ -15,6 +15,7 @@ import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/publication_unavailable.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../comments/presentation/screens/comments_screen.dart';
+import '../../../likes/presentation/like_toggle.dart';
 import '../../application/forum_providers.dart';
 import '../forum_strings.dart';
 import 'forum_screen.dart';
@@ -304,7 +305,21 @@ class _TopicBody extends ConsumerWidget {
                 ),
               ),
             ],
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.sm),
+            // The targets keep their padding; shift so the heart lines up with the text.
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Transform.translate(
+                offset: const Offset(-8, 0),
+                child: LikeAction(
+                  target: LikeTarget.forumTopic,
+                  id: topic.id,
+                  liked: topic.isLikedByMe,
+                  likeCount: topic.likeCount,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
             const Divider(height: 1),
             const SizedBox(height: AppSpacing.lg),
             CommentDeepLinkFocus(

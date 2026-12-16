@@ -727,6 +727,22 @@ class MushukistanApi {
     return _client.delete('posts/$postId/likes');
   }
 
+  /// Likes any [LikeTarget]; same contract as [likePost] (409 `ALREADY_LIKED` on a repeat).
+  Future<LikeData> likeTarget(LikeTarget target, String id) {
+    if (target == LikeTarget.post) return likePost(id);
+    return _client.postJson<LikeData>(
+      '${target.path(id)}/likes',
+      body: const <String, Object?>{},
+      decoder: (json) => LikeData.fromJson(json),
+    );
+  }
+
+  /// Removes the viewer's like; idempotent like [unlikePost].
+  Future<void> unlikeTarget(LikeTarget target, String id) {
+    if (target == LikeTarget.post) return unlikePost(id);
+    return _client.delete('${target.path(id)}/likes');
+  }
+
   /// Adds another user's cat post to the viewer's saved posts (idempotent).
   Future<void> savePost(String postId) async {
     await _client.postJson<Object?>(
@@ -1722,6 +1738,8 @@ class LostPetData extends FeedItem {
     required this.isResolved,
     required this.commentCount,
     this.viewCount = 0,
+    this.likeCount = 0,
+    this.isLikedByMe = false,
     this.author,
     this.thumbUrl,
     this.additionalInfo,
@@ -1747,6 +1765,8 @@ class LostPetData extends FeedItem {
   final bool isResolved;
   final int commentCount;
   final int viewCount;
+  final int likeCount;
+  final bool isLikedByMe;
   @override
   final DateTime createdAt;
 
@@ -1776,6 +1796,8 @@ class LostPetData extends FeedItem {
       isResolved: _readBool(map['is_resolved']),
       commentCount: _readInt(map['comment_count']),
       viewCount: _readInt(map['view_count']),
+      likeCount: _readInt(map['like_count']),
+      isLikedByMe: _readBoolOrNull(map['is_liked_by_me']) ?? false,
       createdAt: _readDateTime(map['created_at']),
     );
   }
@@ -1853,6 +1875,8 @@ class AdoptionPostData extends FeedItem {
     required this.createdAt,
     required this.commentCount,
     this.viewCount = 0,
+    this.likeCount = 0,
+    this.isLikedByMe = false,
     this.author,
     this.thumbUrl,
     this.additionalInfo,
@@ -1877,6 +1901,8 @@ class AdoptionPostData extends FeedItem {
   final bool isResolved;
   final int commentCount;
   final int viewCount;
+  final int likeCount;
+  final bool isLikedByMe;
   @override
   final DateTime createdAt;
 
@@ -1903,6 +1929,8 @@ class AdoptionPostData extends FeedItem {
       isResolved: map['is_resolved'] == true,
       commentCount: _readInt(map['comment_count']),
       viewCount: _readInt(map['view_count']),
+      likeCount: _readInt(map['like_count']),
+      isLikedByMe: _readBoolOrNull(map['is_liked_by_me']) ?? false,
       createdAt: _readDateTime(map['created_at']),
     );
   }
@@ -2112,6 +2140,8 @@ class CommentData {
     this.editedAt,
     this.editUntil,
     this.forumTopicTitle,
+    this.likeCount = 0,
+    this.isLikedByMe = false,
   });
 
   final String id;
@@ -2128,6 +2158,8 @@ class CommentData {
 
   /// The topic of a forum reply; only in a user's comment list (E2E-09).
   final String? forumTopicTitle;
+  final int likeCount;
+  final bool isLikedByMe;
 
   CommentData copyWith({
     String? content,
@@ -2146,6 +2178,8 @@ class CommentData {
       editedAt: editedAt ?? this.editedAt,
       editUntil: editUntil,
       forumTopicTitle: forumTopicTitle,
+      likeCount: likeCount,
+      isLikedByMe: isLikedByMe,
     );
   }
 
@@ -2164,6 +2198,8 @@ class CommentData {
       editedAt: _readDateTimeOrNull(map['edited_at']),
       editUntil: _readDateTimeOrNull(map['edit_until']),
       forumTopicTitle: _readStringOrNull(map['forum_topic_title']),
+      likeCount: _readInt(map['like_count']),
+      isLikedByMe: _readBoolOrNull(map['is_liked_by_me']) ?? false,
     );
   }
 }
@@ -2227,6 +2263,8 @@ class ForumTopicData {
     this.photos = const [],
     this.isPinned = false,
     this.replyCount = 0,
+    this.likeCount = 0,
+    this.isLikedByMe = false,
     this.editedAt,
   });
 
@@ -2243,6 +2281,8 @@ class ForumTopicData {
   final List<ForumTopicPhotoData> photos;
   final bool isPinned;
   final int replyCount;
+  final int likeCount;
+  final bool isLikedByMe;
   final DateTime lastActivityAt;
   final DateTime createdAt;
   final DateTime? editedAt;
@@ -2264,11 +2304,31 @@ class ForumTopicData {
           .toList(growable: false),
       isPinned: _readBoolOrNull(map['is_pinned']) ?? false,
       replyCount: _readInt(map['reply_count']),
+      likeCount: _readInt(map['like_count']),
+      isLikedByMe: _readBoolOrNull(map['is_liked_by_me']) ?? false,
       lastActivityAt: _readDateTime(map['last_activity_at']),
       createdAt: _readDateTime(map['created_at']),
       editedAt: _readDateTimeOrNull(map['edited_at']),
     );
   }
+}
+
+/// What a like belongs to (docs/API.md, Feature: Likes). Comments include Forum replies.
+enum LikeTarget {
+  post,
+  lostPet,
+  adoptionPost,
+  forumTopic,
+  comment;
+
+  /// The item's API path, without the `/likes` suffix.
+  String path(String id) => switch (this) {
+        LikeTarget.post => 'posts/$id',
+        LikeTarget.lostPet => 'lost-pets/$id',
+        LikeTarget.adoptionPost => 'adoption-posts/$id',
+        LikeTarget.forumTopic => 'forum/topics/$id',
+        LikeTarget.comment => 'comments/$id',
+      };
 }
 
 class LikeData {
