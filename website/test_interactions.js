@@ -144,7 +144,7 @@ const play = 'https://play.google.com/store/apps/details?id=uz.mushukistan.app';
 const expo = runBeacon({
   search: '?src=expo&fbclid=IwAR0abc&email=a%40b.uz&utm_campaign=autumn-2026',
   referrer: 'https://l.facebook.com/l.php?u=https%3A%2F%2Fmushukistan.uz%2F&h=private',
-  hrefs: [play, '/feed', '/map', '/privacy'],
+  hrefs: [play, '/feed', '/map', '/forum', '/privacy'],
 });
 assert.equal(expo.sent.length, 1);
 const props = expo.sent[0].properties;
@@ -161,6 +161,7 @@ assert.deepEqual(expo.links, [
   `${play}&referrer=utm_source%3Dexpo%26utm_campaign%3Dautumn-2026`,
   '/feed?src=expo',
   '/map?src=expo',
+  '/forum?src=expo',
   '/privacy',
 ]);
 

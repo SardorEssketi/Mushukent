@@ -51,8 +51,11 @@ The homepage of the warmth pass (direction «Соседи», 2026-12-15) publish
 captures: `feed` in the hero phone and `map` as a fragment (cropped by CSS) in "How it works",
 step 1. `leaderboard` and `profile` stay reviewed in `src/screenshots/` but are no longer copied
 to `dist/`. The demo posts around the phone and in "Кому нужна помощь прямо сейчас", the comment
-exchange and the notifications in "How it works" are drawn in HTML with demo names and the
-Pexels photographs of `SOURCES.md`; each block says on the page that it shows demo data. Since
+exchange and the notifications in "How it works", and the example topic of the forum card
+(«Спросите соседей», 2026-12-16) are drawn in HTML with demo names and the Pexels photographs of
+`SOURCES.md`; the photo descriptions say that they show demo data. The forum card publishes no
+capture: `leaderboard` was considered and left out (it is not the forum, half of it is empty
+screen, and it shows post counts). Since
 2026-12-15 the captures show the app after its warmth pass (review above).
 
 These captures would make the page better. Each needs the three languages, the recipe
@@ -64,7 +67,7 @@ below (new entries in `SOURCES` of `tool/prepare_screenshots.py`), the stock-pho
 | Create post | `/add` | "How it works", step 1 |
 | Post with comments | `/posts/<id>` | "How it works", step 2 |
 | Lost-pet listing | `/lost-pets/<id>` | "How it works", step 3, or the Lost card |
-| Forum | `/forum` | Community section, instead of the profile |
+| Forum | `/forum` | The forum card (`#forum`), instead of the example topic drawn in HTML |
 | Map, desktop layout (about 1440 x 800) | `/map` | A sharper, truly wide map section |
 | Dark theme set | same routes, `color_scheme="dark"` | Shown when the page is dark |
 

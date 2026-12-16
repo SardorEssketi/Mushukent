@@ -34,7 +34,7 @@
         var href = link.getAttribute("href");
         if (href.indexOf("https://play.google.com/store/apps/details?") === 0) {
           link.setAttribute("href", href + "&referrer=" + encodeURIComponent(referrer));
-        } else if (href === "/feed" || href === "/map") {
+        } else if (href === "/feed" || href === "/map" || href === "/forum") {
           link.setAttribute("href", href + "?src=" + attribution.utm_source);
         }
       });

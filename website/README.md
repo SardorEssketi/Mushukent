@@ -31,7 +31,8 @@ hashed files under `landing-assets/`. A build recreates only that ignored direct
 copy its contents into `frontend/build/web`.
 
 The HTML includes all content and metadata before JavaScript. The small script
-toggles the menu and theme, stores the chosen theme in local storage, and swaps the
+toggles the menu and theme, stores the chosen theme in local storage, carries a
+campaign `?src=` on to Google Play and to the `/feed`, `/map` and `/forum` links, and swaps the
 demo posts of the statuses section for real ones (see "Live posts" below).
 Language selection is represented by a stable URL, so bookmarks and copied
 links retain the chosen language without JavaScript. The homepage does not
@@ -70,13 +71,18 @@ All copy lives in `CONTENT` in `build.py`, once per language with the same keys.
 | 2 | Hero | Eyebrow with a paw sticker, the only `h1` («Соседи помогают кошкам.»), the lead, two actions, and on desktop a QR code for Google Play. Beside it the notice board: the feed capture in a phone, the mascot peeking over it, three pinned demo posts (Lost straight on a tack; Needs help and Looking for a home tilted, drifting) | Google Play, `/feed` |
 | 3 | «Кому нужна помощь прямо сейчас» (`#statuses`, oat band) | Three tiles, each a badge with its word, one line of what it means, and a demo post. The lost post is the large one: photo, where it was last seen, one full-width ink button | `/map`, `/feed` |
 | 4 | «Как это работает» (`#how`) | Three steps, each shown: a fragment of the map capture, a comment exchange, two notifications | |
-| 5 | Closing band (`#get`) | Dark band «Кто живёт в вашем дворе?» with «Открыть карту», and the cat-head download card: the QR code (desktop), the nearby lost-pet alerts, the Google Play button | `/map`, Google Play |
-| 6 | Footer | Legal links, account deletion, contact, languages | |
+| 5 | «Спросите соседей» (`#forum`, oat band) | One white-matted card: a heart sticker and the heading, one sentence about the forum, «Открыть форум»; beside it an example topic drawn in HTML: the forum's four sections (the app's own names from `forum_strings.dart`, the topic's one selected), the topic title the app's form suggests, one reply | `/forum` |
+| 6 | Closing band (`#get`) | Dark band «Кто живёт в вашем дворе?» with «Открыть карту», and the cat-head download card: the QR code (desktop), the nearby lost-pet alerts, the Google Play button | `/map`, Google Play |
+| 7 | Footer | Legal links, account deletion, contact, languages | |
 
 Cut in the warmth pass, to keep the page focused: the map section (it repeated the hero and
-now step 1), community (feed, forum, leaderboard) and mission. The map and the forum stay in
-the header, the menu and the footer; the leaderboard link is no longer on the homepage. The
-tests that checked them now check that they are gone.
+now step 1), community (feed, forum, leaderboard) and mission. The map stays in the header, the
+menu and the footer; the leaderboard link is no longer on the homepage. The tests that checked
+them now check that they are gone. The forum came back on 2026-12-16 (owner request) as the
+short card of section 5, not the old community section: no capture, no counts, no new script.
+Its copy is tested against the app's forum strings, so a renamed forum section fails the build
+tests. The leaderboard capture was considered for it and left out: it is the leaderboard, not
+the forum, half of it is empty screen, and it shows post counts.
 
 Rules the tests enforce (`test_site.py`, `test_showcase.py`, `tool/check_browser.py`):
 

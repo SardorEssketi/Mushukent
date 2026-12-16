@@ -57,10 +57,10 @@ class SiteBuildTest(unittest.TestCase):
                 parsed.feed(document)
                 self.assertEqual(parsed.all("html")[0]["lang"], lang)
                 self.assertEqual(len(parsed.all("h1")), 1)
-                self.assertEqual(len(parsed.all("h2")), 3)
+                self.assertEqual(len(parsed.all("h2")), 4)
                 text = " ".join(parsed.text)
                 self.assertIn("".join(content["hero"]), "".join(parsed.text))
-                for key in ("intro", "statuses_title", "how_title", "closing_title", "card_body"):
+                for key in ("intro", "statuses_title", "how_title", "forum_title", "forum_body", "closing_title", "card_body"):
                     self.assertIn(content[key], text)
                 self.assertNotIn("flutter_bootstrap.js", document)
                 self.assertNotIn('class="about-rule"', document)
@@ -111,7 +111,7 @@ class SiteBuildTest(unittest.TestCase):
                 self.assertIn('href="/delete-account"', document)
 
     def test_page_structure_follows_the_neighbours_direction(self) -> None:
-        order = ['class="hero"', 'class="board"', 'id="statuses"', 'id="how"', 'id="get"', 'class="site-footer"']
+        order = ['class="hero"', 'class="board"', 'id="statuses"', 'id="how"', 'id="forum"', 'id="get"', 'class="site-footer"']
         for lang, content in CONTENT.items():
             with self.subTest(lang=lang):
                 page = OUT / ("index.html" if lang == "ru" else f"{lang}/index.html")
@@ -122,8 +122,9 @@ class SiteBuildTest(unittest.TestCase):
                 positions = [document.index(marker) for marker in order]
                 self.assertEqual(positions, sorted(positions))
                 # Cut to keep the page focused (warmth pass): the map section repeated the hero
-                # and "How it works"; community and mission were long equal-weight sections. The
-                # map and the forum stay one tap away in the header, the footer and the closing band.
+                # and "How it works"; community (feed, forum, leaderboard) and mission were long
+                # equal-weight sections. The map stays one tap away in the header, the footer and
+                # the closing band; the forum came back as one short card (#forum, 2026-12-16).
                 for removed in ('id="about"', 'id="features"', 'class="feature"', 'id="showcase"',
                                 'id="map"', 'id="community"', 'id="mission"', 'class="legend"',
                                 'class="hero-chips"', 'class="section-kicker"', 'class="mission-symbol"'):
@@ -134,16 +135,18 @@ class SiteBuildTest(unittest.TestCase):
                 self.assertEqual(levels.count("h1"), 1)
                 self.assertEqual(levels[1], "h2")
                 self.assertNotIn("h4", levels)
-                for title in ("statuses_title", "how_title", "closing_title", "card_title"):
+                for title in ("statuses_title", "how_title", "forum_title", "closing_title", "card_title"):
                     self.assertIn(content[title], text)
                 # Every in-page anchor points at a section that exists; the header and the menu
-                # also lead into the app's map and forum.
+                # also lead into the app's map and forum, and the forum card has its own button.
                 ids = {a["id"] for _, a in parsed.tags if "id" in a}
                 anchors = [a["href"][1:] for a in parsed.all("a") if a.get("href", "").startswith("#")]
                 self.assertEqual(anchors, ["main", "how", "how"])
                 self.assertLessEqual(set(anchors), ids)
                 self.assertEqual([href for href, _ in content["nav"]], ["#how", "/map", "/forum"])
                 self.assertEqual(document.count('<a href="/forum">'), 2)
+                self.assertEqual(document.count('<a class="button button-primary" href="/forum">'), 1)
+                self.assertEqual(document.count('href="/forum"'), 3)
                 # Skip link first, and the language switch in the header, the menu and the footer.
                 self.assertEqual(parsed.all("a")[0]["class"], "skip-link")
                 self.assertEqual(document.count('aria-current="page"'), 3)
@@ -164,6 +167,39 @@ class SiteBuildTest(unittest.TestCase):
                         self.assertIn(value, text)
                 self.assertNotIn("demo-note", document)
                 self.assertNotIn("board-note", document)
+
+    def test_forum_card_uses_the_app_forum_wording(self) -> None:
+        # The forum card (#forum) names the forum's real sections and the topic title its form
+        # suggests, in the app's own words (frontend/lib/features/forum/presentation/forum_strings.dart).
+        strings = (ROOT.parent / "frontend/lib/features/forum/presentation/forum_strings.dart").read_text(encoding="utf-8")
+        blocks = dict(re.findall(r"'(en|ru|uz)': \{(.*?)\n    \}", strings, re.S))
+        self.assertEqual(set(blocks), set(CONTENT))
+        script = next((OUT / "landing-assets").glob("site.*.js")).read_text(encoding="utf-8")
+        self.assertIn('href === "/forum"', script)  # ?src= attribution carries on to the forum
+        for lang, content in CONTENT.items():
+            with self.subTest(lang=lang):
+                app = {key: " ".join(value.split()) for key, value in
+                       re.findall(r"'(\w+)':\s*'((?:[^'\\]|\\.)*)'", blocks[lang])}
+                categories = [app[f"category_{key}"] for key in ("health", "food_care", "behavior", "street_cats")]
+                self.assertEqual(list(content["forum_sections"]), categories)
+                self.assertTrue(app["topic_title_hint"].endswith(content["forum_topic"][1:]), app["topic_title_hint"])
+                self.assertEqual(content["forum_replies"], app["replies"])
+                document = (OUT / ("index.html" if lang == "ru" else f"{lang}/index.html")).read_text(encoding="utf-8")
+                section = re.search(r'<section id="forum" class="forum band" aria-labelledby="forum-title">(.*?)</section>',
+                                    document, re.S).group(1)
+                self.assertIn(f'<h2 id="forum-title">{content["forum_title"]}</h2>', section)
+                self.assertIn(f'<p>{content["forum_body"]}</p>', section)
+                self.assertRegex(section, rf'<a class="button button-primary" href="/forum"><svg [^>]*>.*?</svg>'
+                                          rf'{re.escape(content["forum_action"])}</a>')
+                for name in content["forum_sections"]:
+                    self.assertIn(f"<li>{name}</li>", section)
+                author, reply = content["forum_reply"]
+                self.assertIn(f'<p class="bubble"><b>{author}</b>{reply}</p>', section)
+                # Light: one sticker in the heading, no capture, no photo, no badge, no count.
+                self.assertEqual(section.count('class="sticker '), 1)
+                for absent in ("<picture", "<img", "badge", "<h3"):
+                    self.assertNotIn(absent, section)
+                self.assertNotRegex(re.sub(r"<[^>]+>", " ", section), r"\d")
 
     def test_statuses_always_come_with_a_word(self) -> None:
         kinds = ["lost", "help", "home"]

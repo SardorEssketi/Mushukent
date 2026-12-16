@@ -72,6 +72,13 @@ CONTENT = {
             ("comment", "Malika commented on your post", "“Can I come and see Peach on Saturday?”", "Mon, Dec 14, 5:17 PM"),
             ("lost", "Lost pet nearby", "", "Mon, Dec 14, 6:02 PM"),
         ],
+        "forum_title": "Ask the neighbors",
+        "forum_body": "On the forum, cat people ask questions and share what helped: which vet to see, what to feed, how to help a street cat.",
+        "forum_action": "Open the forum",
+        "forum_sections": ("Health and vets", "Food and care", "Behaviour and training", "Street cats"),
+        "forum_topic": "How often should a cat see a vet?",
+        "forum_replies": "Replies",
+        "forum_reply": ("Jasur", "We go once a year for vaccines. I can recommend a clinic nearby."),
         "closing_title": "Who lives in your courtyard?",
         "closing_body": "Open the map in your browser. You don't need to install anything to start.",
         "map_action": "Open the map",
@@ -79,7 +86,7 @@ CONTENT = {
         "card_body": "Turn on lost pets nearby alerts, and the app tells you when a pet goes missing within 500 m of you.",
         "screens": {
             "feed": "Mushukistan feed with a cat post, its actions and the filter chips; demo data",
-            "map_detail": "Part of the Mushukistan map: photo pins of cats, some with a red or amber status ring; demo data",
+            "map_detail": "Part of the Mushukistan map: photo pins with cat ears, some with a red or amber status ring; demo data",
         },
         "footer_tag": "A community for cats and the people who care for them.", "country": "Uzbekistan", "home": "Home", "app": "Application", "privacy": "Privacy policy", "terms": "Terms of service", "deletion": "Account deletion", "contact": "Contact", "language": "Language",
     },
@@ -128,6 +135,13 @@ CONTENT = {
             ("comment", "Малика: комментарий к вашей публикации", "«Можно приехать посмотреть Персика в субботу?»", "пн, 14 дек. 17:17"),
             ("lost", "Рядом пропал питомец", "", "пн, 14 дек. 18:02"),
         ],
+        "forum_title": "Спросите соседей",
+        "forum_body": "На форуме кошатники спрашивают и делятся опытом: к какому ветеринару пойти, чем кормить, как помочь уличной кошке.",
+        "forum_action": "Открыть форум",
+        "forum_sections": ("Здоровье и ветеринары", "Питание и уход", "Поведение и воспитание", "Уличные кошки"),
+        "forum_topic": "Как часто водить кошку к ветеринару?",
+        "forum_replies": "Ответы",
+        "forum_reply": ("Жасур", "Мы ходим раз в год, на прививки. Могу подсказать клинику рядом."),
         "closing_title": "Кто живёт в вашем дворе?",
         "closing_body": "Откройте карту в браузере. Чтобы начать, ничего устанавливать не нужно.",
         "map_action": "Открыть карту",
@@ -135,7 +149,7 @@ CONTENT = {
         "card_body": "Включите оповещения о пропавших питомцах рядом — приложение сообщит, если в 500 м от вас потеряется питомец.",
         "screens": {
             "feed": "Лента Mushukistan с постом о кошке, действиями и фильтрами; демонстрационные данные",
-            "map_detail": "Фрагмент карты Mushukistan: фото-метки кошек, часть с красным или жёлтым кольцом статуса; демонстрационные данные",
+            "map_detail": "Фрагмент карты Mushukistan: фото-метки с кошачьими ушками, часть с красным или жёлтым кольцом статуса; демонстрационные данные",
         },
         "footer_tag": "Сообщество для кошек и людей, которым они небезразличны.", "country": "Узбекистан", "home": "Главная", "app": "Приложение", "privacy": "Политика конфиденциальности", "terms": "Условия использования", "deletion": "Удаление аккаунта", "contact": "Связаться", "language": "Язык",
     },
@@ -184,6 +198,13 @@ CONTENT = {
             ("comment", "Malika postingizga izoh yozdi", "«Shanba kuni Shaftolini koʻrgani borsam boʻladimi?»", "Du, 14-dek. 17:17"),
             ("lost", "Yaqinda jonivor yoʻqoldi", "", "Du, 14-dek. 18:02"),
         ],
+        "forum_title": "Qoʻshnilardan soʻrang",
+        "forum_body": "Forumda mushuksevarlar savol beradi va tajriba ulashadi: qaysi veterinarga borish, nima bilan boqish, koʻcha mushukiga qanday yordam berish.",
+        "forum_action": "Forumni ochish",
+        "forum_sections": ("Salomatlik va veterinarlar", "Ovqatlanish va parvarish", "Xulq-atvor va tarbiya", "Koʻcha mushuklari"),
+        "forum_topic": "Mushukni veterinarga qanchalik tez-tez olib borish kerak?",
+        "forum_replies": "Javoblar",
+        "forum_reply": ("Jasur", "Biz yiliga bir marta emlashga boramiz. Yaqindagi klinikani aytib bera olaman."),
         "closing_title": "Hovlingizda kim yashaydi?",
         "closing_body": "Xaritani brauzerda oching. Boshlash uchun hech narsa oʻrnatish shart emas.",
         "map_action": "Xaritani ochish",
@@ -191,7 +212,7 @@ CONTENT = {
         "card_body": "Yaqindagi yoʻqolgan jonivorlar haqidagi bildirishnomalarni yoqing: sizdan 500 m ichida jonivor yoʻqolsa, ilova xabar beradi.",
         "screens": {
             "feed": "Mushukistan tasmasida mushuk posti, amallar va filtrlar; namunaviy maʼlumotlar",
-            "map_detail": "Mushukistan xaritasining bir qismi: mushuklarning suratli belgilari, baʼzilarida qizil yoki sariq holat halqasi; namunaviy maʼlumotlar",
+            "map_detail": "Mushukistan xaritasining bir qismi: mushuk quloqchalari bor suratli belgilar, baʼzilarida qizil yoki sariq holat halqasi; namunaviy maʼlumotlar",
         },
         "footer_tag": "Mushuklar va ularga befarq boʻlmagan insonlar hamjamiyati.", "country": "Oʻzbekiston", "home": "Bosh sahifa", "app": "Ilova", "privacy": "Maxfiylik siyosati", "terms": "Foydalanish shartlari", "deletion": "Hisobni oʻchirish", "contact": "Bogʻlanish", "language": "Til",
     },
@@ -416,6 +437,20 @@ def steps(c: dict, assets: dict, lang: str) -> str:
         for i, (vignette, (title, body)) in enumerate(zip(vignettes, c["steps"]), 1))
 
 
+def forum(c: dict) -> str:
+    """The forum card: what neighbours talk about there, one button into the app's forum, and an
+    example topic drawn in HTML: the forum's own section names (`forum_strings.dart`), the topic
+    title its form suggests, one reply. No counts, no real posts."""
+    author, reply = c["forum_reply"]
+    sections = "".join(f"<li>{e(name)}</li>" for name in c["forum_sections"])
+    return (f'<div class="forum-card"><div class="forum-copy"><div class="section-head">{sticker("heart", "head")}'
+            f'<h2 id="forum-title">{e(c["forum_title"])}</h2></div><p>{e(c["forum_body"])}</p>'
+            f'<a class="button button-primary" href="/forum">{icon("comment")}{e(c["forum_action"])}</a></div>'
+            f'<div class="forum-topic"><ul class="forum-sections">{sections}</ul>'
+            f'<p class="topic-title">{e(c["forum_topic"])}</p><p class="topic-replies">{e(c["forum_replies"])}</p>'
+            f'<p class="bubble"><b>{e(author)}</b>{e(reply)}</p></div></div>')
+
+
 def page(lang: str, c: dict, assets: dict) -> str:
     path = PATHS[lang]
     hreflang = "\n".join(f'<link rel="alternate" hreflang="{code}" href="{BASE}{url}">' for code, url in [("ru", "/"), ("en", "/en/"), ("uz", "/uz/"), ("x-default", "/")])
@@ -455,6 +490,7 @@ def page(lang: str, c: dict, assets: dict) -> str:
   <main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy"><p class="eyebrow">{sticker("paw", "eyebrow")}{e(c['eyebrow'])}</p><h1>{e(before)}<em>{e(highlight)}</em>{e(after)}</h1><p class="hero-intro">{e(c['intro'])}</p><div class="hero-actions">{app_choices(c)}</div><div class="hero-qr"><span class="qr-plate">{qr}</span><p><b>{e(c['qr_title'])}</b>{e(c['qr_body'])}</p></div></div>{board(c, assets, lang)}</div></section>
   <section id="statuses" class="statuses band" aria-labelledby="statuses-title"><div class="container"><div class="section-head">{sticker("pin", "head")}<h2 id="statuses-title">{e(c['statuses_title'])}</h2></div><p class="section-sub">{e(c['statuses_sub'])}</p><ul class="status-grid" data-live-open="{e(c['live_open'])}" data-live-unnamed="{e(c['unnamed'])}" data-live-districts="{assets['districts']}">{statuses(c, assets)}</ul></div></section>
   <section id="how" class="how section" aria-labelledby="how-title"><div class="container"><div class="section-head">{sticker("bubble", "head")}<h2 id="how-title">{e(c['how_title'])}</h2></div><p class="section-sub">{e(c['how_sub'])}</p><ol class="steps">{steps(c, assets, lang)}</ol></div></section>
+  <section id="forum" class="forum band" aria-labelledby="forum-title"><div class="container">{forum(c)}</div></section>
   <section id="get" class="final-cta" aria-labelledby="closing-title"><div class="container cta-grid"><div class="cta-copy"><h2 id="closing-title">{e(c['closing_title'])}</h2><p>{e(c['closing_body'])}</p><a class="button button-light" href="/map">{icon("map")}{e(c['map_action'])}</a></div><div class="get-card"><svg class="get-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="{CAT_HEAD}"/></svg><h3>{e(c['card_title'])}</h3><div class="get-row"><span class="qr-plate">{qr}</span><p>{e(c['card_body'])}</p></div><a class="button button-ink" href="{PLAY_URL}">{icon("download")}{e(c['play'])}</a></div></div></section></main>
   <footer class="site-footer"><div class="container footer-top"><div><a class="brand" href="{path}"><span>Mushukistan<span class="brand-dot" aria-hidden="true">.</span></span></a><p>{e(c['footer_tag'])}</p><div class="footer-languages" role="group" aria-label="{e(c['language'])}">{links}</div></div><nav aria-label="{e(c['navigation'])}"><a href="{path}">{e(c['home'])}</a><a href="/feed">{e(c['app'])}</a><a href="/map">{e(c['map'])}</a><a href="/privacy">{e(c['privacy'])}</a><a href="/legal/terms">{e(c['terms'])}</a><a href="/delete-account">{e(c['deletion'])}</a><a href="mailto:sardor.datascience@gmail.com">{e(c['contact'])}</a></nav></div><div class="container footer-bottom"><span>© Mushukistan</span><span>{e(c['country'])}</span></div></footer>
 </body></html>'''

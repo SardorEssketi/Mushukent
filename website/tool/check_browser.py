@@ -103,7 +103,7 @@ def main():
               const l=c=>c.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
               // The download card's colour is drawn by its cat-head SVG, so its text is measured on the accent fill.
               const onShape={'.get-card h3':'rgb(255, 106, 61)','.get-row p':'rgb(255, 106, 61)'};
-              return ['.eyebrow','.hero-intro','.hero-qr p','.hero-qr b','.button-primary','.button-outline','.pc-name','.pc-body','.pc-place','.badge-lost','.badge-help','.badge-home','.section-sub','.status-what span','.post h3','.post-body>p','.post-seen span','.post-seen b','.status-help .pill-link','.bubble','.bubble-me','.note-text b','.note-text span','.note-text small','.step>p','.step-number','.final-cta h2','.cta-copy p','.button-light','.get-card h3','.get-row p','.button-ink','.footer-top p','.footer-top nav a','.footer-bottom','.language a[aria-current=page]'].map(selector=>{
+              return ['.eyebrow','.hero-intro','.hero-qr p','.hero-qr b','.button-primary','.button-outline','.pc-name','.pc-body','.pc-place','.badge-lost','.badge-help','.badge-home','.section-sub','.status-what span','.post h3','.post-body>p','.post-seen span','.post-seen b','.status-help .pill-link','.bubble','.bubble-me','.note-text b','.note-text span','.note-text small','.step>p','.step-number','.forum-copy p','.forum-sections li+li','.forum-sections li:first-child','.topic-title','.topic-replies','.forum-topic .bubble','.final-cta h2','.cta-copy p','.button-light','.get-card h3','.get-row p','.button-ink','.footer-top p','.footer-top nav a','.footer-bottom','.language a[aria-current=page]'].map(selector=>{
                 const node=document.querySelector(selector);let parent=onShape[selector]?null:node,bg=onShape[selector];
                 while(parent){bg=getComputedStyle(parent).backgroundColor;if(bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent')break;parent=parent.parentElement;}
                 const a=l(rgb(getComputedStyle(node).color)),b=l(rgb(bg));
@@ -167,7 +167,7 @@ def main():
                     assert not near, near
                     assert evaluate('Array.from(document.querySelectorAll("section")).every(s=>s.querySelectorAll(".sticker").length<=3)')
                     if width in (1440, 390):
-                        for section in ("statuses", "how", "get"):
+                        for section in ("statuses", "how", "forum", "get"):
                             screenshot(f"{lang}-{width}-{section}-light", "#" + section)
                     cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
                     assert evaluate('Array.from(document.querySelectorAll("*")).every(n=>getComputedStyle(n).animationName==="none")')
@@ -184,7 +184,7 @@ def main():
                 if width in (1440, 390):
                     screenshot(f"{lang}-{width}-hero-dark")
                     if not args.capture_only:
-                        for section in ("statuses", "how", "get"):
+                        for section in ("statuses", "how", "forum", "get"):
                             screenshot(f"{lang}-{width}-{section}-dark", "#" + section)
                 report["checks"].append({"language": lang, "viewport": [width, height], "themes": ["light", "dark"], **metric})
             print(f"Checked {lang}: hero, themes and {'baseline captures' if args.capture_only else 'sections'}.", flush=True)
