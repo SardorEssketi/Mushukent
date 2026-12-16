@@ -33,4 +33,4 @@ jobs:
         run: bash scripts/release/tests/rehearsal.sh "$BASE" "${TARGET:-HEAD}"
       - name: Release logs
         if: always()
-        run: sudo -E sh -c 'cat "$RUNNER_TEMP"/rehearsal/logs/*.log 2>/dev/null | tail -n 400' || true
+        run: sudo env "RUNNER_TEMP=$RUNNER_TEMP" sh -c 'cat "$RUNNER_TEMP"/rehearsal/logs/*.log 2>/dev/null | tail -n 400' || true
