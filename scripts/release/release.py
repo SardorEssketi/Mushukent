@@ -149,13 +149,17 @@ def env_names(text: str) -> list[str]:
     return sorted({m.group(1) for m in re.finditer(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=", text, re.M)})
 
 
+# Set per release by the overlay, never in shared/.env (bootstrap drops it from the copy).
+OVERLAY_ENV = frozenset({"APP_RELEASE"})
+
+
 def required_env(sha: str) -> list[str]:
     try:
         text = git_show(sha, "scripts/release/env-optional.txt")
     except subprocess.CalledProcessError:   # commits from before the release command
         text = (HERE / "env-optional.txt").read_text(encoding="utf-8")
     optional = {l.strip() for l in text.splitlines() if l.strip() and not l.startswith("#")}
-    return [n for n in env_names(git_show(sha, ".env.example")) if n not in optional]
+    return [n for n in env_names(git_show(sha, ".env.example")) if n not in optional and n not in OVERLAY_ENV]
 
 
 # --------------------------------------------------------------------------- remote

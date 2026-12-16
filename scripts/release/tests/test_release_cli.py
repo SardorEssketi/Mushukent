@@ -44,6 +44,13 @@ class PlanTests(unittest.TestCase):
         text = "# COMMENTED=1\nAPP_ENV=production\nexport R2_BUCKET=x\nJWT_SECRET_KEY=secret=with=equals\n"
         self.assertEqual(release.env_names(text), ["APP_ENV", "JWT_SECRET_KEY", "R2_BUCKET"])
 
+    def test_required_env_leaves_out_optional_and_overlay_names(self):
+        files = {".env.example": "APP_ENV=production\nAPP_RELEASE=dev\nFORUM_CHAT_URL=\nJWT_SECRET_KEY=x\n",
+                 "scripts/release/env-optional.txt": "# comment\nFORUM_CHAT_URL\n"}
+        with mock.patch.object(release, "git_show", lambda sha, path: files[path]):
+            # APP_RELEASE comes from the overlay: shared/.env never has it after the bootstrap
+            self.assertEqual(release.required_env("b" * 40), ["APP_ENV", "JWT_SECRET_KEY"])
+
     def test_plan_id_changes_with_any_field(self):
         plan = release.base_plan("b" * 40, ["backend", "web"], "batch2", ["APP_ENV"], "20261208_0040")
         a = release.plan_id(plan)
