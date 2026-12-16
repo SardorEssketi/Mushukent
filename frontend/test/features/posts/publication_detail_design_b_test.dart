@@ -244,6 +244,49 @@ void main() {
     });
   }
 
+  // The test font draws every glyph as wide as it is tall, so the widths
+  // below are counted in characters of the 15 px body text.
+  Future<(Rect, Rect)> factRow(WidgetTester tester, double width,
+      {required String label}) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: width,
+            child: PublicationFactRow(
+                label: label, value: 'View on map', onTap: () {}),
+          ),
+        ),
+      ),
+    ));
+    return (
+      tester.getRect(find.text(label)),
+      tester.getRect(find.text('View on map')),
+    );
+  }
+
+  testWidgets('fact row: label and value share a line when both fit',
+      (tester) async {
+    final (label, value) = await factRow(tester, 358, label: 'Last seen');
+    expect(label.center.dy, moreOrLessEquals(value.center.dy));
+    expect(label.height, value.height); // one line each
+    expect(value.right, greaterThan(label.right));
+  });
+
+  testWidgets(
+      'fact row: a long label keeps one line and the value moves under it',
+      (tester) async {
+    // 16 + 11 characters do not fit beside each other in 358 px; the label
+    // alone does, so it must not wrap into a half-width column.
+    final (label, value) =
+        await factRow(tester, 358, label: 'Where last seen?');
+    expect(label.height, value.height);
+    expect(value.top, greaterThanOrEqualTo(label.bottom));
+    expect(value.left, moreOrLessEquals(label.left));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('owner: the bottom bar offers the resolution, not contacts',
       (tester) async {
     await _mount(

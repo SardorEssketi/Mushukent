@@ -715,9 +715,10 @@ class PublicationCallout extends StatelessWidget {
 }
 
 /// One line of the hairline fact list: muted label, semibold value, a chevron
-/// when it opens something. Looks like the shared `DetailRow`, but the label
-/// may wrap, so a long translated label never squeezes the value, and a row
-/// without a value is a plain link.
+/// when it opens something. Looks like the shared `DetailRow`, but when the
+/// label and the value do not fit on one line the value moves under the
+/// label, so neither is squeezed into a narrow wrapping column. A row without
+/// a value is a plain link.
 class PublicationFactRow extends StatelessWidget {
   const PublicationFactRow({
     super.key,
@@ -748,26 +749,33 @@ class PublicationFactRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              label,
-              style: value == null
-                  ? theme.textTheme.bodyMedium
-                      ?.copyWith(fontWeight: FontWeight.w600)
-                  : theme.textTheme.bodyMedium
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
+            child: value == null
+                ? Text(
+                    label,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  )
+                // Label left and value right on one line when both fit,
+                // otherwise the value on its own line under the label.
+                : Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.lg,
+                    runSpacing: 2,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      Text(
+                        value!,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
           ),
-          if (value != null) ...[
-            const SizedBox(width: AppSpacing.lg),
-            Flexible(
-              child: Text(
-                value!,
-                textAlign: TextAlign.end,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
           if (onTap != null)
             Padding(
               padding: const EdgeInsets.only(left: 4),
