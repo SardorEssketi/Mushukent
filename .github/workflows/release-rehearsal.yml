@@ -13,6 +13,11 @@ on:
         description: 'Commit to release (default: the head of the selected branch)'
         required: false
         default: ''
+      allow_non_additive:
+        description: 'Plan with --allow-non-additive, as the owner approves it for this target'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -30,6 +35,7 @@ jobs:
         env:
           BASE: ${{ inputs.base }}
           TARGET: ${{ inputs.target }}
+          ALLOW_NON_ADDITIVE: ${{ inputs.allow_non_additive }}
         run: bash scripts/release/tests/rehearsal.sh "$BASE" "${TARGET:-HEAD}"
       - name: Release logs
         if: always()
