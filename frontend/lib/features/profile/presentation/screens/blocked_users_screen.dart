@@ -61,7 +61,8 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
           if (users.isEmpty) {
             return AppEmptyState(
               icon: Icons.block_outlined,
-              title: strings.blockedUsersEmpty,
+              title: strings.emptyListTitle,
+              message: strings.blockedUsersEmpty,
             );
           }
           return RefreshIndicator(

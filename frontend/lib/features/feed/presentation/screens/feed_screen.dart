@@ -657,9 +657,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                         // header keeps the screen's stickers.
                         playful: mode != 'lost_pets' && mode != 'needs_help',
                         stickers: false,
-                        title: strings.feedEmptyMessage(mode),
-                        message:
-                            mode == 'recent' ? strings.emptyFeedMessage : null,
+                        title: strings.feedEmptyTitle(mode),
+                        message: strings.feedEmptyMessage(mode),
                       ),
                     )
                   else

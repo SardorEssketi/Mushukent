@@ -63,6 +63,10 @@ void main() {
     // The title is Nunito.
     final title = tester.widget<Text>(find.text('Пока нет уведомлений'));
     expect(title.style?.fontFamily, AppTheme.displayFamily);
+    // The message is the muted Onest body, not a second title.
+    final message = tester.widget<Text>(find.text('Здесь появятся ответы.'));
+    expect(message.style?.fontFamily, AppTheme.fontFamily);
+    expect(message.style?.color, AppTheme.light.colorScheme.onSurfaceVariant);
     expect(tester.takeException(), isNull);
   });
 

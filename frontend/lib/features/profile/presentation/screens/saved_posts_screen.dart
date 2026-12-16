@@ -114,6 +114,7 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
                     child: AppEmptyState(
                       key: const ValueKey('saved-posts-empty'),
                       title: strings.noSavedPostsYet,
+                      message: strings.savedPostsHint,
                     ),
                   ),
                 ],

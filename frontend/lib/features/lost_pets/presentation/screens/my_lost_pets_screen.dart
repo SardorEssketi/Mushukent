@@ -112,7 +112,8 @@ class _MyLostPetsScreenState extends ConsumerState<MyLostPetsScreen> {
                     // Lost-pet list: no mascot.
                     icon: Icons.search_outlined,
                     playful: false,
-                    title: strings.noLostPetsYet,
+                    title: strings.emptyListTitle,
+                    message: strings.noLostPetsYet,
                   ),
                 ),
               ],

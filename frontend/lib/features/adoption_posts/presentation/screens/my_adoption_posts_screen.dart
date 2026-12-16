@@ -102,7 +102,8 @@ class _MyAdoptionPostsScreenState extends ConsumerState<MyAdoptionPostsScreen> {
                   hasScrollBody: false,
                   child: AppEmptyState(
                     key: const ValueKey('my-activity-empty'),
-                    title: strings.noAdoptionPostsYet,
+                    title: strings.emptyListTitle,
+                    message: strings.noAdoptionPostsYet,
                   ),
                 ),
               ],

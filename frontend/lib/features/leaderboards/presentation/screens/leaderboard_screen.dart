@@ -80,6 +80,7 @@ class LeaderboardScreen extends ConsumerWidget {
                 data: (entries) {
                   if (entries.isEmpty) {
                     return _EmptyLeaderboard(
+                      title: strings.emptyListTitle,
                       message: strings.noLeaderboardData,
                     );
                   }
@@ -455,15 +456,17 @@ class _RankBadge extends StatelessWidget {
 }
 
 class _EmptyLeaderboard extends StatelessWidget {
-  const _EmptyLeaderboard({required this.message});
+  const _EmptyLeaderboard({required this.title, required this.message});
 
+  final String title;
   final String message;
 
   @override
   Widget build(BuildContext context) {
     return AppEmptyState(
       icon: Icons.leaderboard_outlined,
-      title: message,
+      title: title,
+      message: message,
     );
   }
 }

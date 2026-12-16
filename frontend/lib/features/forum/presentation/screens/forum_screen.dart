@@ -226,6 +226,11 @@ class ForumScreen extends ConsumerWidget {
   }) {
     if (list.items.isEmpty) {
       final unanswered = ref.read(forumUnansweredFilterProvider);
+      final emptyKey = unanswered
+          ? 'unanswered_empty'
+          : category == null
+              ? 'empty_all'
+              : 'empty_category';
       // Never a bare empty list: invite the first question.
       return [
         SliverFillRemaining(
@@ -237,11 +242,8 @@ class ForumScreen extends ConsumerWidget {
                   icon: unanswered
                       ? Icons.check_circle_outline
                       : Icons.forum_outlined,
-                  title: strings.get(unanswered
-                      ? 'unanswered_empty'
-                      : category == null
-                          ? 'empty_all'
-                          : 'empty_category'),
+                  title: strings.get('${emptyKey}_title'),
+                  message: strings.get(emptyKey),
                   action: FilledButton.icon(
                     onPressed: () => _createTopic(context, ref),
                     icon: const Icon(Icons.add_rounded),

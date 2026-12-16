@@ -281,14 +281,14 @@ void main() {
         final (container, router) =
             await _mount(tester, backend.client, width: width);
         await _select(tester, 'Adoption');
-        expect(find.text('No rehoming posts yet.'), findsOneWidget);
+        expect(find.text('No rehoming posts right now.'), findsOneWidget);
         for (var visit = 0; visit < 2; visit++) {
           router.go('/auth-required');
           await tester.pumpAndSettle();
           await tester.tap(find.text('Continue browsing'));
           await tester.pumpAndSettle();
           expect(container.read(feedModeProvider), 'adoption');
-          expect(find.text('No rehoming posts yet.'), findsOneWidget);
+          expect(find.text('No rehoming posts right now.'), findsOneWidget);
           final chip = _pill(tester, 'Adoption');
           expect(chip.left, greaterThanOrEqualTo(0), reason: 'visit $visit');
           expect(chip.right, lessThanOrEqualTo(width), reason: 'visit $visit');

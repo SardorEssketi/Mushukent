@@ -293,7 +293,8 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
             if (page.items.isEmpty) {
               // The header board already has the screen's stickers.
               return AppEmptyState(
-                title: selected.emptyMessage(strings),
+                title: strings.emptyListTitle,
+                message: selected.emptyMessage(strings),
                 icon: selected.icon,
                 playful: selected.playful,
                 stickers: false,

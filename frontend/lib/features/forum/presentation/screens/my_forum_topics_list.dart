@@ -33,6 +33,7 @@ class MyForumTopicsList extends ConsumerWidget {
                 child: AppEmptyState(
                   icon: Icons.forum_outlined,
                   title: strings.get('my_topics_empty'),
+                  message: strings.get('my_topics_empty_hint'),
                   action: FilledButton.icon(
                     onPressed: () => context.push('/forum/new'),
                     icon: const Icon(Icons.add_rounded),
