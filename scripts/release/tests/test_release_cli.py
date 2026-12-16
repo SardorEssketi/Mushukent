@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import json
+import shlex
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -107,6 +110,44 @@ class RecordTests(unittest.TestCase):
         log = ["x", "RECORD-BEGIN", json.dumps({"result": "RELEASED x"}), "RECORD-END", "RESULT: RELEASED x"]
         self.assertEqual(release.extract_record(log)["result"], "RELEASED x")
         self.assertIsNone(release.extract_record(["RESULT: x"]))
+
+
+class RemoteCommandTests(unittest.TestCase):
+    """The server's shell parses what ssh sends: every argument must arrive unchanged (2026-12-16 rollback:
+    an unquoted `s/\r$//` arrived as `s/r$//` and cut the final "r" of `notification-worker`)."""
+
+    WORDS = ["s/\\r$//", "notification-worker", "a b", "it's", "$HOME", "&&", "x;y", "*", ""]
+
+    def test_round_trip_through_shell_parsing(self):
+        self.assertEqual(shlex.split(release.remote_command(*self.WORDS)), self.WORDS)
+
+    @unittest.skipUnless(shutil.which("sh"), "needs a POSIX sh")
+    def test_round_trip_through_a_real_shell(self):
+        out = subprocess.run(["sh", "-c", release.remote_command("printf", "%s\\n", *self.WORDS[:-1])],
+                             capture_output=True, check=True).stdout.decode()
+        self.assertEqual(out.split("\n")[:-1], self.WORDS[:-1])
+
+    def test_root_ssh_sends_one_quoted_command(self):
+        settings = {"MUSHUKISTAN_SSH_TARGET": "root@example.invalid", "MUSHUKISTAN_ROOT_KEY": "k"}
+        argv = release.root_ssh(settings, "sed", "-i", "s/\\r$//", "f")
+        self.assertEqual(argv[-2], "root@example.invalid")
+        self.assertEqual(shlex.split(argv[-1]), ["sed", "-i", "s/\\r$//", "f"])
+
+    def test_run_command_is_plain_arguments(self):
+        argv = release.remote_run_argv("/in/r", "p.plan.json", "ab" * 32, "r.tar.gz", "img.tar.gz")
+        self.assertEqual(argv[:3], ["bash", "/in/r/release.sh", "run"])
+        self.assertNotIn("&&", argv)
+        self.assertNotIn("sed", argv)
+        self.assertEqual(argv[-2:], ["--image", "/in/r/img.tar.gz"])
+        self.assertNotIn("--image", release.remote_run_argv("/in/r", "p", "ab" * 32, "r.tar.gz", None))
+
+    def test_uploaded_release_sh_has_lf_line_ends(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"; src.mkdir()
+            (src / "release.sh").write_bytes(b"a notification-worker\r\nb\r\n")
+            out = release.lf_copy(src / "release.sh", Path(tmp))
+            self.assertEqual(out.name, "release.sh")
+            self.assertEqual(out.read_bytes(), b"a notification-worker\nb\n")
 
 
 if __name__ == "__main__":

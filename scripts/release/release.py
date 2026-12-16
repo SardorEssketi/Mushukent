@@ -30,7 +30,9 @@ import json
 import os
 import re
 import secrets
+import shlex
 import subprocess
+import tempfile
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -176,7 +178,30 @@ def root_ssh(settings: dict, *remote: str) -> list[str]:
     target = rw.setting(settings, "MUSHUKISTAN_SSH_TARGET")
     key = rw.setting(settings, "MUSHUKISTAN_ROOT_KEY")
     return ["ssh", "-i", key, "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=20",
-            "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=6", target, *remote]
+            "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=6", target, remote_command(*remote)]
+
+
+def remote_command(*argv: str) -> str:
+    """ssh joins its arguments with spaces and the server's shell parses them again, so every word is
+    quoted here: the server then runs exactly these arguments. Unquoted, `sed -i s/\\r$//` reached the
+    server as `s/r$//` and cut a final "r" from every line of release.sh (the 2026-12-16 rollback)."""
+    return " ".join(shlex.quote(a) for a in argv)
+
+
+def lf_copy(src: Path, dest_dir: Path) -> Path:
+    """The file with LF line ends, under its own name in dest_dir (what is uploaded to the server)."""
+    out = dest_dir / src.name
+    out.write_bytes(src.read_bytes().replace(b"\r\n", b"\n"))
+    return out
+
+
+def remote_run_argv(inc: str, plan_name: str, pid: str, artifact: str, image: str | None) -> list[str]:
+    """The server command that starts the uploaded release.sh (it detaches the release itself)."""
+    argv = ["bash", f"{inc}/release.sh", "run", "--plan", f"{inc}/{plan_name}", "--plan-id", pid,
+            "--artifact", f"{inc}/{artifact}"]
+    if image:
+        argv += ["--image", f"{inc}/{image}"]
+    return argv
 
 
 def stream(argv: list[str], *, stdin_bytes: bytes | None = None, log: list[str] | None = None) -> int:
@@ -456,17 +481,17 @@ def cmd_run(args, settings) -> int:
     if via == "root":
         inc = f"{REL_ROOT}/incoming/{plan['release']}"
         print(f"### upload to {inc} (plan, release.sh, {len(arts)} artifact(s))")
-        if stream(root_ssh(settings, f"install -d -m 700 {REL_ROOT}/incoming {inc}")) != 0:
+        if stream(root_ssh(settings, "install", "-d", "-m", "700", f"{REL_ROOT}/incoming", inc)) != 0:
             raise CliError("could not create the upload directory")
         target = rw.setting(settings, "MUSHUKISTAN_SSH_TARGET")
-        files = [str(path), str(RELEASE_SH)] + [str(p) for _, p, _ in arts]
-        scp = ["scp", "-i", rw.setting(settings, "MUSHUKISTAN_ROOT_KEY"), "-o", "IdentitiesOnly=yes", *files, f"{target}:{inc}/"]
-        if subprocess.run(scp).returncode != 0:
-            raise CliError("upload failed; nothing was changed on the server (re-run run)")
-        cmd = ["sed", "-i", "s/\\r$//", f"{inc}/release.sh", "&&", "bash", f"{inc}/release.sh", "run",
-               "--plan", f"{inc}/{path.name}", "--plan-id", pid, "--artifact", f"{inc}/{Path(meta['artifact']).name}"]
-        if plan["image_sha256"]:
-            cmd += ["--image", f"{inc}/{Path(meta['image']).name}"]
+        with tempfile.TemporaryDirectory() as tmp:
+            files = [str(path), str(lf_copy(RELEASE_SH, Path(tmp)))] + [str(p) for _, p, _ in arts]
+            scp = ["scp", "-i", rw.setting(settings, "MUSHUKISTAN_ROOT_KEY"), "-o", "IdentitiesOnly=yes", *files,
+                   f"{target}:{inc}/"]
+            if subprocess.run(scp).returncode != 0:
+                raise CliError("upload failed; nothing was changed on the server (re-run run)")
+        cmd = remote_run_argv(inc, path.name, pid, Path(meta["artifact"]).name,
+                              Path(meta["image"]).name if plan["image_sha256"] else None)
         print("### run (the server detaches the release; a dropped connection does not stop it)")
         rc = stream(root_ssh(settings, *cmd), log=log)
     else:
