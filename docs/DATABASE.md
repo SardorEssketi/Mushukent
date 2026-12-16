@@ -28,7 +28,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 Naming conventions
 ------------------
-- Tables: plural, snake_case (users, cats, posts, post_history, comments, likes, reports, leaderboard_cache, places, place_category_links, lost_pets, lost_pet_photos, adoption_posts, adoption_post_photos, user_blocks).
+- Tables: plural, snake_case (users, cats, posts, post_history, comments, likes, reports, leaderboard_cache, places, place_category_links, lost_pets, lost_pet_photos, adoption_posts, adoption_post_photos, user_blocks, friend_requests, friendships).
 - Columns: snake_case.
 - Primary keys: id (UUID) using gen_random_uuid() as default value.
 - Timestamps: created_at (TIMESTAMP WITH TIME ZONE), updated_at, deleted_at (nullable).
@@ -52,6 +52,7 @@ High-level ER summary
 - users 1 --- * lost_pets
 - users 1 --- * adoption_posts
 - users * --- * users through user_blocks
+- users * --- * users through friend_requests (sender -> recipient) and friendships (one row per pair)
 
 Table definitions (recommended DDL)
 ----------------------------------
@@ -231,6 +232,34 @@ CREATE TABLE user_blocks (
 );
 CREATE INDEX idx_user_blocks_blocker_id ON user_blocks (blocker_id);
 CREATE INDEX idx_user_blocks_blocked_id ON user_blocks (blocked_id);
+
+-- Friends (migration 20261216_0043, docs/FRIENDS.md)
+CREATE TABLE friend_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    recipient_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'accepted', 'declined', 'cancelled')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    responded_at TIMESTAMPTZ,
+    CHECK (sender_id <> recipient_id)
+);
+-- At most one pending request per direction.
+CREATE UNIQUE INDEX uq_friend_requests_pending_pair ON friend_requests (sender_id, recipient_id)
+    WHERE status = 'pending';
+CREATE INDEX idx_friend_requests_recipient_pending ON friend_requests (recipient_id, created_at DESC)
+    WHERE status = 'pending';
+-- Rate limits count a sender's recent requests of any status.
+CREATE INDEX idx_friend_requests_sender_created ON friend_requests (sender_id, created_at DESC);
+
+CREATE TABLE friendships (
+    user_low_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_high_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_low_id, user_high_id),
+    CHECK (user_low_id < user_high_id)  -- one row per pair, smaller id first
+);
+CREATE INDEX idx_friendships_user_high_id ON friendships (user_high_id);
 
 -- Reports (content moderation)
 CREATE TYPE report_target_type AS ENUM ('post','comment','user','cat','lost_pet','adoption_post','forum_topic');
@@ -777,11 +806,32 @@ CREATE INDEX idx_lost_pet_likes_user_id ON lost_pet_likes (user_id);
   the new tables and columns, so a backend rollback needs no downgrade. The downgrade (local and
   test databases only) drops the four tables and the four columns, losing these likes.
 
+Friends (migration `20261216_0043`, docs/FRIENDS.md)
+---------------------------------------------------
+- `friend_requests` and `friendships` as in the DDL above. A friendship is stored once per pair
+  with the smaller UUID in `user_low_id` (`friendships_ordered_pair` CHECK), so "are A and B
+  friends" is one primary-key lookup and a duplicate pair cannot exist. Requests keep their final
+  status (`accepted`, `declined`, `cancelled`) with `responded_at`; only `pending` rows are unique
+  per direction.
+- `notifications.kind` also allows `friend_request`, `friend_accepted` and `friend_post`;
+  `notifications.target_kind` also allows `user` (friend request notices point at the other
+  person). `notification_preferences.friend_posts_enabled BOOLEAN NOT NULL DEFAULT true`.
+- Blocking deletes the pair's friendship and cancels its pending requests in the block
+  transaction. Account deletion deletes the account's friendships and friend requests in both
+  directions, and the friend notices it sent or that point at it.
+- Retention: friend requests that are no longer pending stay until either account is deleted.
+  Only the last 7 days are needed for the rate limits; no cleanup job exists yet.
+- Downgrade (local and test databases only, never production) deletes friend notifications and
+  their push jobs, restores the previous notification checks and drops the column and both
+  tables. Covered by `backend/tests/test_friends_migration.py`.
+
 Document history
 ----------------
 - 2026-07-23: Initial draft (MVP-focused) by engineering.
 - 2026-12-16: Likes on lost-pet posts, adoption posts, Forum topics and comments (migration
   `20261216_0042`): four like tables and `like_count` columns.
+- 2026-12-16: Friends: `friend_requests`, `friendships`, friend notification kinds and the
+  `friend_posts_enabled` preference (migration `20261216_0043`).
 
 
 

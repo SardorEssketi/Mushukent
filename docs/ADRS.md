@@ -599,6 +599,37 @@ such table, `reports`, is not counted); migrating `likes` into it (risk to the h
 and the popular feed for no user benefit). Likes on the new targets do not count towards the
 profile's "likes received" or the Leaderboard, which stay cat-post metrics.
 
+## ADR-0032: Friends with requests, a private list and a public count
+
+Date: 2026-12-16. Status: accepted (owner decisions: the list is visible only to its owner; the
+count is visible to everyone).
+
+Users asked to follow the people they know. Following would add one-sided audiences to a
+neighbourhood app; a mutual friendship with consent fits better.
+
+Decisions:
+
+- Two tables (migration `20261216_0043`): `friend_requests` keeps each request and its final
+  status; `friendships` keeps one row per pair, smaller UUID first, so a pair cannot be duplicated
+  and a lookup is a primary-key read. No counter column: the public count is computed and leaves
+  out deleted and suspended accounts.
+- Endpoints under `/users`: send, withdraw, accept, decline, remove, the own friends list and the
+  own request lists. No endpoint exposes another user's friends.
+- Anti-spam limits per sender (hour, day, and per recipient per week, configurable), enforced under
+  a per-sender advisory lock. All changes of one pair, a block included, take one pair lock.
+- A block ends the friendship and cancels pending requests; account deletion removes everything
+  friend-related; suspension only hides.
+- Notifications reuse the existing pipeline: `friend_request`, `friend_accepted` and a bulk
+  `friend_post` fan-out in the publication transaction, controlled by the new
+  `friend_posts_enabled` preference; target kind `user` for profile notices.
+- The Feed gets a `friends` filter in the existing mixed keyset query.
+
+Rejected: one-way following (audiences without consent); storing a friend count on `users` (one
+more counter to keep correct under blocks, deletion and suspension); a public friends list (owner
+decision).
+
+Details: `docs/FRIENDS.md`.
+
 ## ADR-0034: Link previews: nginx sends preview crawlers to a backend Open Graph page
 
 - Status: Accepted (owner approved a separate PR after Share, 2026-12-16)

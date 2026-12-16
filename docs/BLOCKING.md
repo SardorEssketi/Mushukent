@@ -23,10 +23,18 @@ Directionality: *who* blocked is stored (`blocker_id` -> `blocked_id`) so only t
 - **Own content**: editing and deleting your own posts is unchanged. Retracting a like (`DELETE /posts/{id}/likes`, and the same on lost-pet posts, adoption posts, Forum topics and comments) stays allowed so old likes can be removed.
 - **Moderation** is unaffected: moderator routes do not apply block filters.
 - **Reports** against a user's content use their own read path and are not filtered.
-- **Existing data is kept.** Blocking never deletes likes, comments or notifications, so unblocking restores everything. `like_count` is global and still includes a blocked user's likes, on every target (cat posts, lost-pet and adoption posts, Forum topics, comments). `comment_count` in API responses is viewer-specific and matches the comment list (see "Comment counts" below).
+- **Existing data is kept.** Blocking never deletes likes, comments or notifications, so unblocking restores everything (friendships are the exception, see below). `like_count` is global and still includes a blocked user's likes, on every target (cat posts, lost-pet and adoption posts, Forum topics, comments). `comment_count` in API responses is viewer-specific and matches the comment list (see "Comment counts" below).
 - **Aggregates not tied to a viewer** (leaderboards, `GET /places`, cat records in non-map list views) are not filtered. Map pins and cat observation histories are filtered because they expose individual observations.
 - **Replies to a hidden comment** from third parties stay visible (they are the third party's content); the client already renders a reply with a missing parent as a top-level comment.
 - Account deletion still removes block rows in both directions (unchanged).
+
+### Friends (docs/FRIENDS.md)
+
+- **A block ends the friendship.** In the same transaction as the new `user_blocks` row, the pair's `friendships` row is deleted and every pending `friend_requests` row between them, in either direction, becomes `cancelled`. Unblocking does not restore the friendship; either user has to send a new request.
+- While a block exists, sending or accepting a request answers 404 `USER_NOT_FOUND`, as if the account did not exist; withdrawing and removing find nothing to change (204) and declining finds no request (404 `FRIEND_REQUEST_NOT_FOUND`). The other user is not told.
+- The pair is left out of both users' friend and request lists and of the Friends feed. `friend_count` on public profiles is not viewer-specific and is not affected by blocks (a block removes the friendship anyway).
+- Friend notifications (`friend_request`, `friend_accepted`, `friend_post`) are not created between blocked users; existing ones are hidden like other notifications, and queued pushes are dropped by the worker.
+- Block and friend changes of one pair take the same transaction-scoped advisory lock (`friend_pair:<low>:<high>`), so a block and a concurrent accept cannot leave a friendship next to a block.
 
 ### Where the rule lives
 
@@ -48,13 +56,15 @@ On a disposable PostGIS database with 200,000 posts, 600,000 comments and a view
 | DELETE | `/users/{id}/block` | Idempotent (204 even when no block exists). Only removes the caller's own block |
 | GET | `/users/me/blocks` | Caller's blocks, newest first: `id`, `name`, `avatar_url`, `blocked_at` |
 | GET | `/users/{id}` | Adds `is_blocked_by_viewer` (false for anonymous viewers) |
+| POST | `/users/{id}/block` | Also deletes the pair's friendship and cancels pending friend requests both ways |
 
 ## Client
 
 - Profile overflow menu offers Block or Unblock depending on `is_blocked_by_viewer`; both show a snackbar and failures show "Could not update the block".
 - The profile of a user the viewer blocked replaces the recent-posts list with a notice («Вы заблокировали этого пользователя. Его публикации и комментарии от вас скрыты.») and an Unblock button; the counters do not open the hidden lists.
 - Settings > Blocked users lists blocked accounts with an Unblock button.
-- After any change the client bumps `postMutationRevisionProvider` (feed, map, post, profile and activity providers reload) and refreshes the unread-notification badge.
+- After any change the client bumps `postMutationRevisionProvider` (feed, map, post, profile and activity providers reload), reloads the friend lists and counts, and refreshes the unread-notification badge.
+- The friend button is hidden on the profile of a user the viewer blocked.
 - Public reads that the server filters are sent with the viewer's token (previously several were explicitly anonymous).
 
 ## Comment counts
