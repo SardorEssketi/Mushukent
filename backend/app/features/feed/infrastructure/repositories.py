@@ -15,6 +15,7 @@ from app.features.posts.domain.models import PostRecord
 from app.features.posts.infrastructure.repositories import SqlAlchemyPostRepository
 from app.infrastructure.db.models import schema
 from app.infrastructure.repositories.blocking import exclude_blocked
+from app.infrastructure.repositories.friendships import friends_with
 
 
 class SqlAlchemyFeedRepository(SqlAlchemyPostRepository):
@@ -30,8 +31,11 @@ class SqlAlchemyFeedRepository(SqlAlchemyPostRepository):
         longitude: float | None = None,
         radius_meters: int | None = None,
     ) -> FeedKeyPage:
-        if filter_by not in {"recent", "nearby"}:
-            raise ValueError("Mixed feed supports only recent and nearby filters.")
+        if filter_by not in {"recent", "nearby", "friends"}:
+            raise ValueError("Mixed feed supports only recent, nearby and friends filters.")
+        friends_only = filter_by == "friends"
+        if friends_only and viewer_user_id is None:
+            raise ValueError("The friends feed needs a signed-in viewer.")
         if filter_by == "nearby":
             if latitude is None or longitude is None or radius_meters is None:
                 raise ValueError("Nearby feed requires latitude, longitude and radius_meters.")
@@ -45,11 +49,12 @@ class SqlAlchemyFeedRepository(SqlAlchemyPostRepository):
                 radius_meters=radius_meters,
             )
 
-        # `recent` (load audit FIX-5): order is (created_at DESC, type_rank DESC, id DESC). Every
-        # branch has a constant type_rank, so within a branch that order is (created_at DESC,
-        # id DESC). Each branch applies the cursor and takes its own first (limit + 1) rows in
-        # that order (an index scan on the partial created_at index); the merge below then sorts
-        # at most 3 x (limit + 1) rows instead of every post, lost pet and adoption post.
+        # `recent` and `friends` (load audit FIX-5): order is (created_at DESC, type_rank DESC,
+        # id DESC). Every branch has a constant type_rank, so within a branch that order is
+        # (created_at DESC, id DESC). Each branch applies the cursor and takes its own first
+        # (limit + 1) rows in that order (an index scan on the partial created_at index); the
+        # merge below then sorts at most 3 x (limit + 1) rows instead of every post, lost pet and
+        # adoption post.
         def bounded(base, created_at, item_id, item_type: FeedItemType):
             rank = FEED_ITEM_TYPE_RANK[item_type]
             statement = base.add_columns(
@@ -83,7 +88,8 @@ class SqlAlchemyFeedRepository(SqlAlchemyPostRepository):
             .join(schema.Cat, schema.Post.cat_id == schema.Cat.id)
             .where(schema.Post.deleted_at.is_(None))
         )
-        if not viewer_is_moderator:
+        # The friends feed shows friends' public posts only, to moderators too.
+        if friends_only or not viewer_is_moderator:
             post_base = self._apply_feed_visibility(post_base, viewer_user_id=viewer_user_id)
         post_base = exclude_blocked(post_base, viewer_user_id, schema.Post.user_id)
 
@@ -108,6 +114,17 @@ class SqlAlchemyFeedRepository(SqlAlchemyPostRepository):
             )
         )
         adoption_base = exclude_blocked(adoption_base, viewer_user_id, schema.AdoptionPost.user_id)
+
+        if friends_only:
+            # Friends of the viewer only (docs/FRIENDS.md), next to the block filter so the
+            # keyset pagination below stays exact. The viewer is never their own friend.
+            post_base = post_base.where(friends_with(viewer_user_id, schema.Post.user_id))
+            lost_pet_base = lost_pet_base.where(
+                friends_with(viewer_user_id, schema.LostPet.user_id)
+            )
+            adoption_base = adoption_base.where(
+                friends_with(viewer_user_id, schema.AdoptionPost.user_id)
+            )
 
         mixed_feed = union_all(
             bounded(post_base, schema.Post.created_at, schema.Post.id, FeedItemType.OBSERVATION),
