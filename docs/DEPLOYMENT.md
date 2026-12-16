@@ -156,10 +156,11 @@ Private details (host, sizing, backups, container IDs) are in `docs/private/PROD
   `docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.notifications.yml` and the
   per-release overlay `docker-compose.notification-release.yml` (rendered from
   `infrastructure/docker-compose.notification-release.example.yml`; no auto-migration on start).
-- As of 2026-12-11: backend `20261206-9923542-batch1-az01-backend` (image `9923542`), web
-  `20261208-9923542-batch1-az01-web`, Alembic `20261202_0038`. The next release (`main`, with
-  0039 and 0040) is the first under this process, so it also bootstraps `shared/.env`,
-  `current` and `previous` (option C, run by the owner).
+- As of 2026-12-16: backend and web `20261216-0e3c545-warmth` (image `0e3c545`), Alembic
+  `20261211_0041`, released with `release.ps1` (option C, run by the owner). `shared/.env`,
+  `current` and `previous` exist (bootstrapped on 2026-12-16). Rollback target: backend
+  `20261206-9923542-batch1-az01-backend`, web `20261208-9923542-batch1-az01-web` (code only; the
+  database stays at 0041). The staged `20261216-659f600-warmth` (rolled back) is never reused.
 - Hosting provider: unverified until the owner confirms it.
 
 ### Before the first release under this process (one time)
@@ -185,6 +186,7 @@ process (owner decision, 2026-12-11).
 | `another release is running` | the lock `/opt/mushukistan-releases/.release.lock` is held; check `status` and the latest log |
 | connection dropped during `run` | the release continues on the server; `.\scripts\release.ps1 status`, then `record <plan id>` |
 | `ROLLBACK FAILED` | stop; the release log and `ROLLBACK.md` have the commands; tell the owner |
+| a word arrives cut or changed on the server (e.g. `no such service: notification-worke`, 2026-12-16) | something went over ssh unquoted: ssh joins arguments and the server's shell parses them again. `release.py` quotes every remote argument (`root_ssh`); keep it that way. The rehearsal does not cover that step |
 | anything else | `docs/DEPLOYMENT_MANUAL.md`, Troubleshooting |
 
 ### Android
