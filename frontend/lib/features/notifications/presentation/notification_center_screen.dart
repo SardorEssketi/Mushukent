@@ -20,6 +20,8 @@ String? notificationTargetPath(String kind, String id) {
     'lost_pet' => '/lost-pets/$id',
     'adoption_post' => '/adoption-posts/$id',
     'forum_topic' => '/forum/topics/$id',
+    // A friend request or an accepted one opens that person's profile.
+    'user' => '/users/$id',
     _ => null,
   };
 }
@@ -195,6 +197,8 @@ class _NotificationCenterScreenState
           await content.getAdoptionPost(entry.targetId);
         case 'forum_topic':
           await content.getForumTopic(entry.targetId);
+        case 'user':
+          await content.getPublicProfile(entry.targetId);
       }
       if (mounted) context.push(destination);
     } catch (_) {
@@ -285,6 +289,9 @@ class _NotificationCenterScreenState
                       switch (entry.kind) {
                         'nearby_lost_pet' => Icons.pets_outlined,
                         'publication_removed' => Icons.remove_circle_outline,
+                        'friend_request' => Icons.person_add_alt_1_outlined,
+                        'friend_accepted' => Icons.how_to_reg_outlined,
+                        'friend_post' => Icons.people_outline,
                         _ => Icons.chat_bubble_outline,
                       },
                       size: 20,

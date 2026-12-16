@@ -90,6 +90,7 @@ Future<_Harness> _mount(
     'push_followups': true,
     'nearby_enabled': false,
     'inactivity_enabled': true,
+    'friend_posts_enabled': true,
     'push_available': pushAvailable,
     'alert_location': null,
     ...stored,
@@ -108,6 +109,7 @@ Future<_Harness> _mount(
         'push_replies',
         'push_followups',
         'inactivity_enabled',
+        'friend_posts_enabled',
       ]) {
         if (body.containsKey(field)) server[field] = body[field];
       }
@@ -154,6 +156,7 @@ const _categories = {
   'push_replies': 'Replies to my comments',
   'push_followups': 'Reminders about my listings',
   'inactivity_enabled': 'Remind me if I haven’t visited for a while',
+  'friend_posts_enabled': 'Friends’ posts',
 };
 
 void main() {
@@ -206,13 +209,16 @@ void main() {
     expect(find.textContaining('Save'), findsNothing);
   });
 
-  testWidgets('five switches with the stored values', (tester) async {
+  testWidgets('six switches with the stored values', (tester) async {
     await _mount(tester, stored: {'push_replies': false});
     for (final entry in _categories.entries) {
       expect(find.text(entry.value), findsOneWidget);
     }
     expect(find.text('Lost pets nearby'), findsOneWidget);
     expect(find.text('Lost pets and rehoming'), findsOneWidget);
+    expect(find.text('New posts and listings from your friends'),
+        findsOneWidget);
+    expect(_value(tester, 'friend_posts_enabled'), isTrue);
     expect(_value(tester, 'push_comments'), isTrue);
     expect(_value(tester, 'push_replies'), isFalse);
     expect(_value(tester, 'nearby_enabled'), isFalse);
