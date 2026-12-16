@@ -8,6 +8,7 @@ from app.api.v1.routes.comments import router as comments_router
 from app.api.v1.routes.feed import router as feed_router
 from app.api.v1.routes.feedback import router as feedback_router
 from app.api.v1.routes.forum import router as forum_router
+from app.api.v1.routes.friends import router as friends_router
 from app.api.v1.routes.health import router as health_router
 from app.api.v1.routes.leaderboards import router as leaderboards_router
 from app.api.v1.routes.likes import router as likes_router
@@ -26,6 +27,7 @@ api_v1_router = APIRouter()
 api_v1_router.include_router(health_router, tags=["health"])
 api_v1_router.include_router(auth_router, tags=["auth"])
 api_v1_router.include_router(users_router, tags=["users"])
+api_v1_router.include_router(friends_router, tags=["friends"])
 api_v1_router.include_router(cats_router, tags=["cats"])
 api_v1_router.include_router(posts_router, tags=["posts"])
 api_v1_router.include_router(publication_operations_router, tags=["publications"])

@@ -43,6 +43,15 @@ from app.features.users.domain.repositories import UserProfileRepository
 from app.infrastructure.analytics_deletion import enqueue_analytics_deletion
 from app.infrastructure.db.models import schema
 from app.infrastructure.db.session import DatabaseSessionManager
+from app.infrastructure.repositories.friendships import (
+    delete_all_for_user as delete_friendships_for_user,
+)
+from app.infrastructure.repositories.friendships import (
+    friend_count,
+    friendship_status,
+    lock_pair,
+    sever,
+)
 from app.infrastructure.storage.deletion_jobs import enqueue_media_deletions
 from app.infrastructure.storage.service import MediaStorageService, UploadPurpose
 
@@ -117,6 +126,12 @@ class UsersService:
                     )
                 )
                 is not None,
+                friend_count=friend_count(session, user.id),
+                friendship_status=(
+                    friendship_status(session, viewer.id, user.id)
+                    if viewer is not None and viewer.id != user.id
+                    else None
+                ),
             )
 
     def update_me(self, user: AuthUser, payload: UserUpdate) -> UserProfile:
@@ -169,7 +184,9 @@ class UsersService:
 
             now = datetime.now(UTC)
             media_urls.append(current.avatar_url)
-            user_model = session.get(schema.User, user.id)
+            # Locked first: a friend request or acceptance involving this account holds a share
+            # lock on it, so it either finishes before this deletion or sees the account gone.
+            user_model = session.get(schema.User, user.id, with_for_update=True)
             if user_model is None:
                 raise api_error(401, "UNAUTHORIZED", "Missing or invalid Authorization header.")
 
@@ -353,6 +370,25 @@ class UsersService:
             session.execute(
                 delete(schema.PasswordResetToken).where(
                     schema.PasswordResetToken.user_id == user.id
+                )
+            )
+            # Friends (docs/FRIENDS.md): friendships and requests both ways, and the friend
+            # notices this account caused or that point at its profile.
+            delete_friendships_for_user(session, user.id)
+            session.execute(
+                delete(schema.Notification).where(
+                    or_(
+                        and_(
+                            schema.Notification.actor_id == user.id,
+                            schema.Notification.kind.in_(
+                                ("friend_request", "friend_accepted", "friend_post")
+                            ),
+                        ),
+                        and_(
+                            schema.Notification.target_kind == "user",
+                            schema.Notification.target_id == user.id,
+                        ),
+                    )
                 )
             )
             session.execute(
@@ -609,9 +645,13 @@ class UsersService:
         if user.id == blocked_user_id:
             raise api_error(422, "VALIDATION_ERROR", "You cannot block your own account.")
         with self.db_session_manager.session_scope() as session:
+            # The pair lock orders the block with a friend request or acceptance of the same
+            # two people, so no friendship or request can appear after the block (FRIENDS.md).
+            lock_pair(session, user.id, blocked_user_id)
             blocked = session.get(schema.User, blocked_user_id)
             if blocked is None or not blocked.is_active:
                 raise api_error(404, "USER_NOT_FOUND", "User not found.")
+            sever(session, user.id, blocked_user_id, datetime.now(UTC))
             # Idempotent and race-safe: the unique (blocker_id, blocked_id) constraint makes
             # concurrent duplicate requests collapse into one row instead of raising.
             session.execute(
@@ -851,6 +891,7 @@ class UsersService:
             comment_count=repository.count_comments(
                 user.id, include_private=True, viewer_user_id=user.id
             ),
+            friend_count=friend_count(repository.session, user.id),
             is_moderator=user.is_moderator,
             legal_acceptance_required=legal_acceptance_required(user),
             current_terms_version=CURRENT_TERMS_VERSION,
