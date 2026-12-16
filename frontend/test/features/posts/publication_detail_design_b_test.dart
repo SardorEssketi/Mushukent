@@ -167,7 +167,7 @@ void main() {
     expect(
         find.descendant(
             of: bar,
-            matching: find.widgetWithText(FilledButton, 'Contact Owner')),
+            matching: find.widgetWithText(FilledButton, 'Contact owner')),
         findsOneWidget);
     expect(
         find.descendant(
@@ -213,7 +213,7 @@ void main() {
     final bar = find.byType(PublicationBottomBar);
     expect(find.descendant(of: bar, matching: find.text('Mark as rehomed')),
         findsOneWidget);
-    expect(find.text('Contact Owner'), findsNothing);
+    expect(find.text('Contact owner'), findsNothing);
   });
 
   testWidgets('wide screens keep the app bar and the adaptive layout',

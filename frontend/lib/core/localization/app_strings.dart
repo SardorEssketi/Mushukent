@@ -1967,7 +1967,7 @@ class AppStrings {
     return switch (this) {
       _UzbekStrings() => 'Yoʻqolgan jonivor qoralamasi',
       _RussianStrings() => 'Черновик: потерянный питомец',
-      _ => 'Lost Pet draft',
+      _ => 'Lost pet draft',
     };
   }
 
@@ -3983,7 +3983,7 @@ class AppStrings {
     return switch (this) {
       _UzbekStrings() => 'Egasi bilan bogʻlanish',
       _RussianStrings() => 'Связаться с владельцем',
-      _ => 'Contact Owner',
+      _ => 'Contact owner',
     };
   }
 
