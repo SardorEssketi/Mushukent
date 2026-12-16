@@ -126,6 +126,12 @@ out="$(dry_run)"; rc=$?
 expect "dry-run: a missing .env name fails and is listed by name" '[ $rc -ne 0 ] && grep -q "FAIL  .env names.*NEW_REQUIRED_KEY" <<<"$out"' "$out"
 
 setup both
+rm -rf "$W/backups"   # a server that never had a release under this process
+out="$(dry_run)"; rc=$?
+expect "dry-run: a missing backup directory still ends with a result" '[ $rc -eq 0 ] && grep -q "PASS  backup space" <<<"$out" && grep -q "RESULT: DRY RUN OK" <<<"$out"' "$out"
+expect "dry-run: does not create the backup directory" '[ ! -e "$W/backups" ]'
+
+setup both
 sed -i 's/start_interval: 2s/start_interval: 5s/' "$B/docker-compose.notification-release.yml"
 out="$(dry_run)"
 expect "dry-run: an overlay that differs from the template fails" 'grep -q "FAIL  overlay template" <<<"$out"' "$out"

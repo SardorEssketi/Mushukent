@@ -239,7 +239,10 @@ cmd_dry_run() {
     $DOCKER image inspect "$tag" > /dev/null 2>&1 && say "INFO  image $tag is already loaded" || say "INFO  image $tag will be loaded from the uploaded tarball"
   fi
   local bsize; bsize="$(db_sql 'select pg_database_size(current_database())' || echo 0)"
-  local bfree; bfree="$(df -Pk "$BACKUP_DIR" 2>/dev/null | awk 'NR==2{print $4}')"
+  # run creates $BACKUP_DIR; the read-only dry run measures its nearest existing parent instead
+  # (df on a missing directory fails, and with pipefail that ended the dry run without a result)
+  local bdir="$BACKUP_DIR"; while [ ! -d "$bdir" ] && [ "$bdir" != / ]; do bdir="$(dirname "$bdir")"; done
+  local bfree; bfree="$(df -Pk "$bdir" 2>/dev/null | awk 'NR==2{print $4}')" || bfree=""
   [ "${bfree:-0}" -ge $(( ${bsize:-0} * 3 / 1024 + 1 )) ] && pass "backup space" "database $(( ${bsize:-0} / 1048576 )) MB, ${bfree:-?} KB free" \
     || fail "backup space" "need 3x database size in $BACKUP_DIR"
   step "what run would do (nothing of this happened)"
