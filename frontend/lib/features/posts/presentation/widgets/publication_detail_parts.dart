@@ -229,24 +229,36 @@ class _PublicationGalleryState extends State<PublicationGallery> {
                   behavior: ScrollConfiguration.of(context).copyWith(
                     dragDevices: feedMediaDragDevices,
                   ),
-                  child: PageView.builder(
-                    controller: _controller,
-                    itemCount: count,
-                    onPageChanged: (value) => setState(() => _index = value),
-                    itemBuilder: (context, index) => GalleryScrollToPage(
-                      child: AppRemoteImage(
-                        widget.photoUrls[index],
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Center(
-                          child: Icon(
-                            Icons.image_not_supported_outlined,
-                            size: 48,
-                            color: colors.onSurfaceVariant,
+                  child: LayoutBuilder(builder: (context, constraints) {
+                    // Whole photo over a blurred copy of itself, as in the
+                    // Feed: never cropped. Both share one decode for [box].
+                    final box = constraints.biggest;
+                    return PageView.builder(
+                      controller: _controller,
+                      itemCount: count,
+                      onPageChanged: (value) => setState(() => _index = value),
+                      itemBuilder: (context, index) => GalleryScrollToPage(
+                        child: Stack(fit: StackFit.expand, children: [
+                          FeedPhotoBackdrop(
+                              url: widget.photoUrls[index], box: box),
+                          AppRemoteImage(
+                            widget.photoUrls[index],
+                            fit: BoxFit.contain,
+                            width: box.width,
+                            height: box.height,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Center(
+                              child: Icon(
+                                Icons.image_not_supported_outlined,
+                                size: 48,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
                           ),
-                        ),
+                        ]),
                       ),
-                    ),
-                  ),
+                    );
+                  }),
                 ),
                 if (count > 1) ...[
                   Positioned(

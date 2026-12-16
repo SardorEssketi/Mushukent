@@ -1,4 +1,6 @@
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -539,7 +541,38 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('frame is fixed, cropped to fill, and responsive',
+    test('backdrop renders once into a small bitmap at device resolution',
+        () async {
+      // A half-red, half-blue portrait source.
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.drawRect(const Rect.fromLTWH(0, 0, 30, 80),
+          Paint()..color = const Color(0xFFFF0000));
+      canvas.drawRect(const Rect.fromLTWH(30, 0, 30, 80),
+          Paint()..color = const Color(0xFF0000FF));
+      final source = await recorder.endRecording().toImage(60, 80);
+
+      for (final (frame, ratio) in [
+        (const Size(366, 366), 2.625),
+        (const Size(728, 420), 1.0),
+      ]) {
+        final image = await renderFeedBackdrop(source, frame, ratio);
+        expect(
+            image.width, (frame.width / feedBackdropDownscale * ratio).ceil());
+        expect(image.height,
+            (frame.height / feedBackdropDownscale * ratio).ceil());
+        // The blur blends the two halves at the seam instead of a hard edge.
+        final bytes = (await image.toByteData())!;
+        final mid = image.height ~/ 2;
+        final seam = (mid * image.width + image.width ~/ 2) * 4;
+        expect(bytes.getUint8(seam), inExclusiveRange(10, 245)); // red
+        expect(bytes.getUint8(seam + 2), inExclusiveRange(10, 245)); // blue
+        image.dispose();
+      }
+      source.dispose();
+    });
+
+    testWidgets('frame is fixed, photos whole, and responsive',
         (tester) async {
       for (final width in [320.0, 360.0, 390.0, 430.0, 800.0, 1280.0]) {
         await pumpMedia(tester, width);
@@ -551,9 +584,11 @@ void main() {
             (width < 720 ? cardWidth : cardWidth * 0.6).clamp(0, 420);
         expect(frame.height, moreOrLessEquals(expected.toDouble()),
             reason: '$width');
-        // Photos fill the frame (design B): no letterbox.
+        // Photos are never cropped (a portrait cat lost its head and ears
+        // when they were): contained over a blurred copy of themselves.
         final image = tester.widget<Image>(find.byType(Image).first);
-        expect(image.fit, BoxFit.cover);
+        expect(image.fit, BoxFit.contain);
+        expect(find.byType(FeedPhotoBackdrop), findsWidgets);
         expect(tester.takeException(), isNull);
       }
     });
