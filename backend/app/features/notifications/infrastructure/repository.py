@@ -10,7 +10,7 @@ from uuid import UUID
 from cryptography.fernet import Fernet
 from geoalchemy2 import Geography
 from geoalchemy2.elements import WKTElement
-from sqlalchemy import and_, cast, exists, func, or_, select, update
+from sqlalchemy import Text, and_, cast, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
@@ -20,6 +20,7 @@ from app.infrastructure.repositories.blocking import (
     exclude_blocked,
     users_are_blocked,
 )
+from app.infrastructure.repositories.friendships import other_side
 
 NEARBY_RADIUS_METERS = 500
 ACTIVITY_WRITE_INTERVAL = timedelta(minutes=15)
@@ -29,8 +30,14 @@ INACTIVITY_THRESHOLD = timedelta(days=7) + ACTIVITY_WRITE_INTERVAL
 # Category choices of a new preferences row. Users change them on the Android notification
 # settings page; nearby alerts stay off until the user consents (docs/PRD.md).
 DEFAULT_CATEGORIES = dict(
-    push_comments=True, push_replies=True, push_followups=True, inactivity_enabled=True
+    push_comments=True,
+    push_replies=True,
+    push_followups=True,
+    inactivity_enabled=True,
+    friend_posts_enabled=True,
 )
+# Notification kinds of the friends feature (docs/FRIENDS.md).
+FRIEND_KINDS = ("friend_request", "friend_accepted", "friend_post")
 
 
 class NotificationRepository:
@@ -247,6 +254,89 @@ class NotificationRepository:
                 .on_conflict_do_nothing(constraint="uq_notification_push_event_device")
             )
         return len(rows)
+
+    def create_friend_post_events(
+        self, *, author_id: UUID, target_kind: str, target_id: UUID
+    ) -> int:
+        """Tell the author's friends about a new public publication (docs/FRIENDS.md).
+
+        One ``INSERT ... SELECT`` over the author's friendships: active friends without a block
+        either way who have not switched friend posts off (no preferences row means the default,
+        on). The toggle covers the in-app notice and the push alike. The event key makes a repeat
+        (a post made public again) a no-op. Returns the number of notices created.
+        """
+        friendship = schema.Friendship
+        friend = aliased(schema.User)
+        preference = aliased(schema.NotificationPreference)
+        friend_id = other_side(author_id)
+        recipients = (
+            select(
+                friend.id,
+                literal(author_id),
+                literal("friend_post"),
+                literal(target_kind),
+                literal(target_id),
+                literal("friend_post:")
+                + cast(friend.id, Text)
+                + literal(f":{target_kind}:{target_id}"),
+            )
+            .select_from(friendship)
+            .join(friend, friend.id == friend_id)
+            .outerjoin(preference, preference.user_id == friend.id)
+            .where(
+                or_(friendship.user_low_id == author_id, friendship.user_high_id == author_id),
+                friend.is_active.is_(True),
+                or_(preference.user_id.is_(None), preference.friend_posts_enabled.is_(True)),
+                ~blocked_between(author_id, friend.id),
+            )
+        )
+        rows = self.session.execute(
+            insert(schema.Notification)
+            .from_select(
+                ["recipient_id", "actor_id", "kind", "target_kind", "target_id", "event_key"],
+                recipients,
+            )
+            .on_conflict_do_nothing(index_elements=["event_key"])
+            .returning(
+                schema.Notification.id,
+                schema.Notification.recipient_id,
+                schema.Notification.event_key,
+            )
+        ).all()
+        if not rows:
+            return 0
+        self._enqueue_bulk(rows, kind="friend_post", target_kind=target_kind, target_id=target_id)
+        return len(rows)
+
+    def _enqueue_bulk(self, rows, *, kind: str, target_kind: str, target_id: UUID) -> None:
+        """Push jobs for freshly created notices (``id``, ``recipient_id``, ``event_key``), one
+        statement for all recipients' devices."""
+        by_recipient: dict[UUID, list[UUID]] = {}
+        for device_id, user_id in self.session.execute(
+            select(schema.NotificationDevice.id, schema.NotificationDevice.user_id).where(
+                schema.NotificationDevice.user_id.in_([row.recipient_id for row in rows])
+            )
+        ):
+            by_recipient.setdefault(user_id, []).append(device_id)
+        jobs = [
+            {
+                "recipient_id": row.recipient_id,
+                "device_id": device_id,
+                "notification_id": row.id,
+                "event_key": row.event_key,
+                "kind": kind,
+                "target_kind": target_kind,
+                "target_id": target_id,
+            }
+            for row in rows
+            for device_id in by_recipient.get(row.recipient_id, [])
+        ]
+        if jobs:
+            self.session.execute(
+                insert(schema.NotificationPushJob)
+                .values(jobs)
+                .on_conflict_do_nothing(constraint="uq_notification_push_event_device")
+            )
 
     @staticmethod
     def _visible(statement, user_id: UUID):

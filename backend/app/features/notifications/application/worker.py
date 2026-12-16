@@ -18,6 +18,7 @@ from app.core.config import Settings, get_settings
 from app.core.ops_metrics import TelegramOpsNotifier
 from app.features.notifications.infrastructure.fcm import FcmSender, PushResult
 from app.features.notifications.infrastructure.repository import (
+    FRIEND_KINDS,
     INACTIVITY_THRESHOLD,
     NEARBY_RADIUS_METERS,
     NotificationRepository,
@@ -29,6 +30,7 @@ from app.infrastructure.analytics_deletion import (
 from app.infrastructure.db.models import schema
 from app.infrastructure.db.session import DatabaseSessionManager
 from app.infrastructure.repositories.blocking import users_are_blocked
+from app.infrastructure.repositories.friendships import are_friends
 from app.infrastructure.storage.deletion_jobs import R2_CLIENT_CONFIG, MediaDeletionProcessor
 from app.infrastructure.storage.media_trash import build_cache_purger, build_media_trash
 from app.infrastructure.storage.r2 import build_object_storage
@@ -57,6 +59,17 @@ PUSH_COPY = {
             "Publication removed",
             "A moderator removed one of your publications.",
         ),
+        "friend_request": ("New friend request", "Someone wants to add you as a friend."),
+        "friend_accepted": ("Friend request accepted", "You have a new friend on Mushukistan."),
+        "friend_post": ("New post from a friend", "A friend shared a new cat post."),
+        "friend_lost_pet": (
+            "A friend's pet is missing",
+            "A friend posted a lost pet listing. Maybe you can help.",
+        ),
+        "friend_adoption": (
+            "A friend is looking for a home for a pet",
+            "A friend posted a rehoming listing.",
+        ),
     },
     "ru": {
         "comment": ("Новый комментарий", "Кто-то прокомментировал вашу публикацию."),
@@ -76,6 +89,17 @@ PUSH_COPY = {
         "publication_removed": (
             "Публикация удалена",
             "Модератор удалил одну из ваших публикаций.",
+        ),
+        "friend_request": ("Новая заявка в друзья", "Вас хотят добавить в друзья."),
+        "friend_accepted": ("Заявка принята", "У вас новый друг в Mushukistan."),
+        "friend_post": ("Новый пост друга", "Друг поделился постом о кошке."),
+        "friend_lost_pet": (
+            "У друга пропал питомец",
+            "Друг опубликовал объявление о пропаже. Возможно, вы сможете помочь.",
+        ),
+        "friend_adoption": (
+            "Друг ищет дом питомцу",
+            "Друг опубликовал объявление о пристройстве.",
         ),
     },
     "uz": {
@@ -100,6 +124,17 @@ PUSH_COPY = {
             "Post olib tashlandi",
             "Moderator postlaringizdan birini olib tashladi.",
         ),
+        "friend_request": ("Yangi doʻstlik soʻrovi", "Kimdir sizni doʻstlarga qoʻshmoqchi."),
+        "friend_accepted": ("Soʻrov qabul qilindi", "Mushukistanda yangi doʻstingiz bor."),
+        "friend_post": ("Doʻstingizdan yangi post", "Doʻstingiz mushuk haqida post joylashtirdi."),
+        "friend_lost_pet": (
+            "Doʻstingizning jonivori yoʻqoldi",
+            "Doʻstingiz yoʻqolgan jonivor haqida eʼlon joylashtirdi. Balki yordam bera olasiz.",
+        ),
+        "friend_adoption": (
+            "Doʻstingiz jonivoriga uy izlamoqda",
+            "Doʻstingiz jonivorga yangi uy izlash haqida eʼlon joylashtirdi.",
+        ),
     },
 }
 
@@ -121,10 +156,20 @@ def forum_topic_body(language: str, title: str) -> str:
     return FORUM_TOPIC_BODY.get(language, FORUM_TOPIC_BODY["en"]).format(title=title)
 
 
+# A friend's publication is worded by its type (docs/FRIENDS.md).
+FRIEND_POST_COPY = {
+    "post": "friend_post",
+    "lost_pet": "friend_lost_pet",
+    "adoption_post": "friend_adoption",
+}
+
+
 def push_copy_key(kind: str, target_kind: str | None) -> str:
     """Forum comments and replies have their own wording (ADR-0026); the kind stays the same."""
     if target_kind == "forum_topic" and kind in ("comment", "reply"):
         return f"forum_{kind}"
+    if kind == "friend_post":
+        return FRIEND_POST_COPY.get(target_kind or "", "friend_post")
     return kind
 
 
@@ -414,6 +459,12 @@ class NotificationWorker:
                     .where(schema.NotificationPreference.user_id == job.recipient_id)
                 )
             )
+        if job.kind in FRIEND_KINDS:
+            return self._friend_eligible(session, job, pref)
+        # Explicit: a kind this worker does not know is never sent (it would otherwise be
+        # treated as a follow-up below).
+        if job.kind not in ("lost_pet_followup", "adoption_followup"):
+            return False
         followup_model, post_model, post_id_name = (
             (schema.LostPetFollowUp, schema.LostPet, "lost_pet_id")
             if job.kind == "lost_pet_followup"
@@ -430,6 +481,61 @@ class NotificationWorker:
             and post
             and not post.deleted_at
             and not post.is_resolved
+        )
+
+    @staticmethod
+    def _friend_eligible(session, job: schema.NotificationPushJob, pref) -> bool:
+        """Friend notices (docs/FRIENDS.md), re-checked at delivery: the notice still exists, the
+        friend is active (not suspended or deleted), no block either way, and the request is still
+        pending / the friendship still exists. A friend post also needs the recipient's switch on
+        and the publication still public."""
+        notification = (
+            session.get(schema.Notification, job.notification_id)
+            if job.notification_id is not None
+            else None
+        )
+        if notification is None or notification.actor_id is None:
+            return False
+        actor = session.get(schema.User, notification.actor_id)
+        if actor is None or not actor.is_active or actor.suspended_at is not None:
+            return False
+        if users_are_blocked(session, actor.id, job.recipient_id):
+            return False
+        if job.kind == "friend_request":
+            return (
+                session.scalar(
+                    select(schema.FriendRequest.id).where(
+                        schema.FriendRequest.sender_id == actor.id,
+                        schema.FriendRequest.recipient_id == job.recipient_id,
+                        schema.FriendRequest.status == "pending",
+                    )
+                )
+                is not None
+            )
+        if not are_friends(session, actor.id, job.recipient_id):
+            return False
+        if job.kind == "friend_accepted":
+            return True
+        if pref is not None and not pref.friend_posts_enabled:
+            return False
+        if job.target_kind == "post":
+            post = session.get(schema.Post, job.target_id)
+            cat = session.get(schema.Cat, post.cat_id) if post is not None else None
+            return bool(
+                post
+                and post.deleted_at is None
+                and post.is_public
+                and cat
+                and cat.deleted_at is None
+                and cat.is_active
+                and cat.merged_into is None
+            )
+        target_model = {"lost_pet": schema.LostPet, "adoption_post": schema.AdoptionPost}.get(
+            job.target_kind or ""
+        )
+        target = session.get(target_model, job.target_id) if target_model else None
+        return bool(
+            target and target.deleted_at is None and target.is_public and not target.is_resolved
         )
 
     def deliver(self, now: datetime) -> int:

@@ -160,6 +160,11 @@ class AdoptionPostsService:
                         photos=photo_drafts,
                     )
                 )
+                if self.notification_repository_factory is not None:
+                    # The owner's friends (docs/FRIENDS.md), same transaction as the listing.
+                    self.notification_repository_factory(session).create_friend_post_events(
+                        author_id=user.id, target_kind="adoption_post", target_id=created.id
+                    )
                 if publication_context:
                     publication_context.complete(session)
                 return to_adoption_post_response(created)
