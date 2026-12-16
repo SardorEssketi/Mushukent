@@ -18,7 +18,8 @@
 #   bash scripts/release/tests/rehearsal.sh BASE_SHA TARGET_SHA
 set -euo pipefail
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "rehearsal.sh runs only on a GitHub Actions runner" >&2; exit 2; }
-[ "$(id -u)" = 0 ] || exec sudo -E env "PATH=$PATH" bash "$0" "$@"
+# sudo-rs on current runner images ignores -E: pass the variables this script reads by name.
+[ "$(id -u)" = 0 ] || exec sudo env "PATH=$PATH" "GITHUB_ACTIONS=$GITHUB_ACTIONS" "RUNNER_TEMP=${RUNNER_TEMP:-/tmp}" "ALLOW_NON_ADDITIVE=${ALLOW_NON_ADDITIVE:-false}" bash "$0" "$@"
 git config --global --add safe.directory "$(pwd)"   # root works in the runner user's checkout
 
 BASE="$(git rev-parse --verify "${1:?BASE_SHA}^{commit}")"
@@ -128,7 +129,7 @@ echo "base Alembic revision: $BASE_HEAD"
 # ---------------------------------------------------------------- plans, made with release.py's own code
 make_plan() {  # make_plan ARTIFACT SCOPE JS_SHA OUT -> prints the plan id; the final dry run must pass
   python3 - "$TARGET" "$1" "$2" "$3" "$4" "$IMG" <<'PY'
-import base64, hashlib, subprocess, sys
+import base64, hashlib, os, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, "scripts/release")
 import release as r
@@ -136,6 +137,8 @@ sha, art, scope, js, out, img = sys.argv[1:]
 h = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
 chain = r.alembic_chain(sha)
 plan = r.base_plan(sha, scope.split(","), "x", r.required_env(sha), r.head_of(chain))
+# the owner's `plan --allow-non-additive` (release.sh refuses non-additive SQL without it)
+plan["non_additive"] = os.environ.get("ALLOW_NON_ADDITIVE") == "true"
 plan.update(release=Path(art).name[:-len(".tar.gz")], artifact_sha256=h(art), main_dart_js_sha256=js,
             image_sha256=h(img) if "backend" in plan["scope"] else "")
 tpl = base64.b64encode(r.TEMPLATE.read_bytes()).decode()

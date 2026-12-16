@@ -126,6 +126,12 @@ out="$(dry_run)"; rc=$?
 expect "dry-run: a missing .env name fails and is listed by name" '[ $rc -ne 0 ] && grep -q "FAIL  .env names.*NEW_REQUIRED_KEY" <<<"$out"' "$out"
 
 setup both
+rm -rf "$W/backups"   # a server that never had a release under this process
+out="$(dry_run)"; rc=$?
+expect "dry-run: a missing backup directory still ends with a result" '[ $rc -eq 0 ] && grep -q "PASS  backup space" <<<"$out" && grep -q "RESULT: DRY RUN OK" <<<"$out"' "$out"
+expect "dry-run: does not create the backup directory" '[ ! -e "$W/backups" ]'
+
+setup both
 sed -i 's/start_interval: 2s/start_interval: 5s/' "$B/docker-compose.notification-release.yml"
 out="$(dry_run)"
 expect "dry-run: an overlay that differs from the template fails" 'grep -q "FAIL  overlay template" <<<"$out"' "$out"
@@ -195,6 +201,8 @@ setup both
 out="$(RELEASE_FOREGROUND= bash "$RS" run --plan "$PLAN" --plan-id "$PID" --artifact "$ART" --image "$IMG" 2>&1)"; rc=$?
 expect "run: detached mode follows the log and returns the result" \
   '[ $rc -eq 0 ] && grep -q "closing this session does not stop it" <<<"$out" && grep -q "RESULT: RELEASED" "$W/logs/$REL.log"' "$out"
+expect "run: detached mode shows the progress and the RESULT line, also on the first release (no log yet)" \
+  'grep -q "^== release $REL" <<<"$out" && grep -q "^RESULT: RELEASED" <<<"$out"' "$out"
 
 # ------------------------------------------------------------------ run: failures before the switch
 setup both
