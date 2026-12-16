@@ -796,6 +796,65 @@ class UserBlock(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
 
 
+class FriendRequest(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """A friend request (docs/FRIENDS.md). Answered and cancelled rows are kept, so cancelling and
+    sending again still counts against the sender's request limits."""
+
+    __tablename__ = "friend_requests"
+
+    sender_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    recipient_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'pending'"))
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'accepted', 'declined', 'cancelled')",
+            name="friend_requests_status_valid",
+        ),
+        CheckConstraint("sender_id <> recipient_id", name="friend_requests_not_self"),
+        Index(
+            "uq_friend_requests_pending_pair",
+            "sender_id",
+            "recipient_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+        Index(
+            "idx_friend_requests_recipient_pending",
+            "recipient_id",
+            text("created_at DESC"),
+            postgresql_where=text("status = 'pending'"),
+        ),
+        Index("idx_friend_requests_sender_created", "sender_id", text("created_at DESC")),
+    )
+
+
+class Friendship(Base):
+    """One row per pair of friends, stored once with the smaller user id first."""
+
+    __tablename__ = "friendships"
+
+    user_low_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_high_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+    __table_args__ = (
+        CheckConstraint("user_low_id < user_high_id", name="friendships_ordered_pair"),
+        Index("idx_friendships_user_high_id", "user_high_id"),
+    )
+
+
 class Report(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "reports"
 
@@ -1337,6 +1396,10 @@ class NotificationPreference(Base):
     inactivity_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true")
     )
+    # In-app and push notices about friends' new publications (migration 0043).
+    friend_posts_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true")
+    )
     alert_location: Mapped[object | None] = mapped_column(
         Geometry(geometry_type="POINT", srid=4326, spatial_index=False), nullable=True
     )
@@ -1378,7 +1441,8 @@ class Notification(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
 
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('comment', 'reply', 'nearby_lost_pet', 'publication_removed')",
+            "kind IN ('comment', 'reply', 'nearby_lost_pet', 'publication_removed', "
+            "'friend_request', 'friend_accepted', 'friend_post')",
             name="notifications_kind_valid",
         ),
         CheckConstraint(
@@ -1387,7 +1451,7 @@ class Notification(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
             name="notifications_removal_reason_valid",
         ),
         CheckConstraint(
-            "target_kind IN ('post', 'lost_pet', 'adoption_post', 'forum_topic')",
+            "target_kind IN ('post', 'lost_pet', 'adoption_post', 'forum_topic', 'user')",
             name="notifications_target_kind_valid",
         ),
         Index(

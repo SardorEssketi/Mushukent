@@ -33,6 +33,8 @@ def test_metadata_discovers_application_tables() -> None:
         "post_views",
         "reports",
         "user_blocks",
+        "friend_requests",
+        "friendships",
         "leaderboard_cache",
         "places",
         "place_category_links",
@@ -219,6 +221,27 @@ def test_constraints_and_indexes_match_mvp_rules() -> None:
         "idx_adoption_posts_active_created_at",
         "idx_adoption_posts_user_id",
     } <= adoption_post_indexes
+
+    friend_request_constraints = {
+        constraint.name for constraint in schema.FriendRequest.__table__.constraints
+    }
+    assert {
+        "ck_friend_requests_friend_requests_status_valid",
+        "ck_friend_requests_friend_requests_not_self",
+    } <= friend_request_constraints
+    pending_request = next(
+        index
+        for index in schema.FriendRequest.__table__.indexes
+        if index.name == "uq_friend_requests_pending_pair"
+    )
+    assert pending_request.unique is True
+    assert str(pending_request.dialect_options["postgresql"]["where"]) == "status = 'pending'"
+    friendship = schema.Friendship.__table__
+    assert [column.name for column in friendship.primary_key.columns] == [
+        "user_low_id",
+        "user_high_id",
+    ]
+    assert "ck_friendships_friendships_ordered_pair" in {c.name for c in friendship.constraints}
 
     pending_index = next(
         index for index in follow_ups.indexes if index.name == "uq_lost_pet_follow_ups_pending"
