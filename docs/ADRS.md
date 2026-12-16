@@ -519,7 +519,7 @@ already carries, which is a full photo and not a thumbnail.
 
 ## ADR-0031: Warmth pass «Соседи»: Nunito for titles, stickers, the mascot and serious mode
 
-- Status: Proposed (drafted with the implementation; waits for the owner's confirmation)
+- Status: Accepted (owner confirmed on 2026-12-16)
 - Date: 2026-12-15
 
 The owner found direction B (ADR-0030) clear but too formal for an app about cats, and on
@@ -549,6 +549,10 @@ Decisions:
   mascot widgets refuse to render inside it (a widget test guards this).
 - **The cat-head shape** (a rounded square with two ears) is used only for the central Add button
   and, as ears, for the map's photo pins and clusters. Avatars stay round.
+- **The homepage** follows the same direction. Its statuses section shows the newest real lost,
+  needs-help and adoption posts from the public API, with the built demo cards as the fallback
+  (owner decision, 2026-12-16: no manual selection; moderation and the contact filter apply). It
+  has no visible demo-data notes and keeps a short forum section.
 - **No new packages and no architecture change.** Tokens and rules are in
   `docs/design/DESIGN_SYSTEM.md`.
 
