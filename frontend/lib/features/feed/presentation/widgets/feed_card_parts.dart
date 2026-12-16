@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -381,9 +382,13 @@ class _FeedMediaState extends State<FeedMedia> {
     return LayoutBuilder(builder: (context, constraints) {
       // The API has no photo dimensions, so the frame is fixed (no layout
       // shift when images arrive): square on phones, height-capped on wider
-      // layouts. Photos are cropped to fill it.
+      // layouts. Photos stay contained, never cropped (a portrait cat lost its
+      // head and ears in the 0e3c545 release); a blurred copy of the same photo
+      // fills the remaining space.
       final height = math.min(
           constraints.maxWidth * (fullBleed ? 1.0 : 0.6), feedMediaMaxHeight);
+      // The photo and its backdrop share one decode at this size (APP-04).
+      final box = Size(constraints.maxWidth, height);
       final media = SizedBox(
         key: const ValueKey('feed-media'),
         height: height,
@@ -403,18 +408,19 @@ class _FeedMediaState extends State<FeedMedia> {
               itemBuilder: (context, index) => GalleryScrollToPage(
                 child: ColoredBox(
                   color: colors.surfaceContainer,
-                  // Decoded for the frame (APP-04): a cropped photo is kept
-                  // large enough to cover it, see [remoteImageDecodeSize].
-                  child: AppRemoteImage(
-                    photos[index],
-                    fit: BoxFit.cover,
-                    width: constraints.maxWidth,
-                    height: height,
-                    errorBuilder: (_, __, ___) => Center(
-                      child: Icon(Icons.image_not_supported_outlined,
-                          size: 36, color: colors.onSurfaceVariant),
+                  child: Stack(fit: StackFit.expand, children: [
+                    FeedPhotoBackdrop(url: photos[index], box: box),
+                    AppRemoteImage(
+                      photos[index],
+                      fit: BoxFit.contain,
+                      width: box.width,
+                      height: box.height,
+                      errorBuilder: (_, __, ___) => Center(
+                        child: Icon(Icons.image_not_supported_outlined,
+                            size: 36, color: colors.onSurfaceVariant),
+                      ),
                     ),
-                  ),
+                  ]),
                 ),
               ),
             ),
@@ -485,6 +491,192 @@ class _FeedMediaState extends State<FeedMedia> {
 
 /// Tallest photo frame of a feed post.
 const feedMediaMaxHeight = 420.0;
+
+/// Soft, blurred fill behind a contained photo so letterbox space reads as
+/// part of the picture instead of an empty band. Used by the Feed cards and the
+/// publication page, so a photo is always shown whole, never cropped.
+///
+/// It listens to the same image provider the foreground [AppRemoteImage] uses
+/// (see [appRemoteImageProvider]), so the bytes and decoded frame come from the
+/// shared image cache (no extra request or decode). The blurred fill is rendered once per photo and frame
+/// size into a tiny bitmap (see [renderFeedBackdrop]) and then drawn as a
+/// plain scaled image: a live blur layer would cost two offscreen passes per
+/// visible photo on every frame. Failed loads simply leave the neutral frame.
+class FeedPhotoBackdrop extends StatefulWidget {
+  const FeedPhotoBackdrop({super.key, required this.url, required this.box});
+
+  final String url;
+
+  /// The photo's frame, which sets the decode size shared with the photo.
+  final Size box;
+
+  @override
+  State<FeedPhotoBackdrop> createState() => _FeedPhotoBackdropState();
+}
+
+class _FeedPhotoBackdropState extends State<FeedPhotoBackdrop> {
+  ImageStream? _stream;
+  ImageInfo? _info;
+  ui.Image? _blurred;
+  Size? _blurredSize;
+  double? _blurredRatio;
+  int _renderGeneration = 0;
+  late final ImageStreamListener _listener = ImageStreamListener(
+    (info, _) {
+      if (!mounted) {
+        info.dispose();
+        return;
+      }
+      setState(() {
+        _info?.dispose();
+        _info = info;
+        _clearBlurred();
+      });
+    },
+    onError: (_, __) {},
+  );
+
+  void _clearBlurred() {
+    _renderGeneration++;
+    _blurred?.dispose();
+    _blurred = null;
+    _blurredSize = null;
+    _blurredRatio = null;
+  }
+
+  /// Renders the fill for [size] once; rebuilds draw the cached bitmap.
+  void _ensureBlurred(Size size, double pixelRatio) {
+    final info = _info;
+    if (info == null ||
+        size.isEmpty ||
+        (_blurredSize == size && _blurredRatio == pixelRatio)) {
+      return;
+    }
+    _blurredSize = size;
+    _blurredRatio = pixelRatio;
+    final generation = ++_renderGeneration;
+    renderFeedBackdrop(info.image, size, pixelRatio).then((image) {
+      if (!mounted || generation != _renderGeneration) {
+        image.dispose();
+        return;
+      }
+      setState(() {
+        _blurred?.dispose();
+        _blurred = image;
+      });
+    }, onError: (Object _) {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant FeedPhotoBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url || oldWidget.box != widget.box) {
+      _info?.dispose();
+      _info = null;
+      _clearBlurred();
+      _resolve();
+    }
+  }
+
+  void _resolve() {
+    final stream = appRemoteImageProvider(
+      widget.url,
+      logicalSize: widget.box,
+      fit: BoxFit.contain,
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+    ).resolve(createLocalImageConfiguration(context));
+    if (stream.key == _stream?.key) return;
+    _stream?.removeListener(_listener);
+    _stream = stream..addListener(_listener);
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    _info?.dispose();
+    _clearBlurred();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_info == null) return const SizedBox.shrink();
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final scrim = dark
+        ? Colors.black.withValues(alpha: 0.4)
+        : Theme.of(context).colorScheme.surface.withValues(alpha: 0.35);
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: ClipRect(
+          child: LayoutBuilder(builder: (context, constraints) {
+            _ensureBlurred(constraints.biggest, pixelRatio);
+            final blurred = _blurred;
+            if (blurred == null) return const SizedBox.shrink();
+            return Stack(fit: StackFit.expand, children: [
+              // Overscaled so the blur's soft edge falls outside the clip.
+              OverflowBox(
+                maxWidth: constraints.maxWidth * feedBackdropOverscale,
+                maxHeight: constraints.maxHeight * feedBackdropOverscale,
+                child: RawImage(
+                  image: blurred,
+                  fit: BoxFit.fill,
+                  filterQuality: FilterQuality.low,
+                ),
+              ),
+              ColoredBox(color: scrim),
+            ]);
+          }),
+        ),
+      ),
+    );
+  }
+}
+
+/// The backdrop is drawn at 1/8 of the frame, blurred there, and enlarged
+/// with bilinear filtering; [feedBackdropOverscale] pushes its soft edge
+/// outside the clip.
+const feedBackdropDownscale = 8.0;
+const feedBackdropOverscale = 1.3;
+const feedBackdropSigma = 4.0;
+
+/// Renders the blurred fill for a frame of [frameSize] (logical pixels) once:
+/// [source] is cover-fitted into a 1/[feedBackdropDownscale] surface and
+/// blurred with [feedBackdropSigma] logical pixels, at device resolution.
+@visibleForTesting
+Future<ui.Image> renderFeedBackdrop(
+  ui.Image source,
+  Size frameSize,
+  double pixelRatio,
+) {
+  final small = frameSize / feedBackdropDownscale * pixelRatio;
+  final width = math.max(1, small.width.ceil());
+  final height = math.max(1, small.height.ceil());
+  final rect = Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble());
+  final sigma = feedBackdropSigma * pixelRatio;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder, rect);
+  canvas.saveLayer(
+    rect,
+    Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+  );
+  paintImage(
+    canvas: canvas,
+    rect: rect,
+    image: source,
+    fit: BoxFit.cover,
+    filterQuality: FilterQuality.medium,
+  );
+  canvas.restore();
+  final picture = recorder.endRecording();
+  return picture.toImage(width, height).whenComplete(picture.dispose);
+}
 
 class _GalleryArrow extends StatelessWidget {
   const _GalleryArrow({

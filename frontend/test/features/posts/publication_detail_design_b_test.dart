@@ -13,6 +13,7 @@ import 'package:mushukistan_frontend/features/adoption_posts/presentation/screen
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_models.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
+import 'package:mushukistan_frontend/features/feed/presentation/widgets/feed_card_parts.dart';
 import 'package:mushukistan_frontend/features/lost_pets/presentation/screens/lost_pet_detail_screen.dart';
 import 'package:mushukistan_frontend/features/posts/presentation/screens/post_detail_screen.dart';
 import 'package:mushukistan_frontend/features/posts/presentation/widgets/publication_detail_parts.dart';
@@ -178,6 +179,17 @@ void main() {
     // The photo is full width, from the top.
     expect(tester.getRect(find.byType(PublicationGallery)),
         const Rect.fromLTWH(0, 0, 360, 360));
+    // The whole photo, never cropped, over a blurred copy of itself.
+    final photo = tester.widget<Image>(find
+        .descendant(
+            of: find.byType(PublicationGallery), matching: find.byType(Image))
+        .first);
+    expect(photo.fit, BoxFit.contain);
+    expect(
+        find.descendant(
+            of: find.byType(PublicationGallery),
+            matching: find.byType(FeedPhotoBackdrop)),
+        findsOneWidget);
   });
 
   for (final entry in screens.entries.take(2)) {
