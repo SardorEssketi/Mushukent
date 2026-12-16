@@ -11,7 +11,7 @@ Before this change a block was stored in `user_blocks` and nothing else read it,
 A block between two users is **symmetric in effect**. If a row exists in `user_blocks` in either direction, then for those two users:
 
 1. **Content is invisible both ways.** Neither user sees the other's observations, lost-pet posts, adoption posts, Forum topics or comments (including Forum replies) in the feed, map, lists, the Forum, cat pages, comment threads, user activity lists or notifications.
-2. **Interaction is rejected as "not found".** Commenting, replying, liking and "Contact owner" against the other user's content return the same 404 as a missing item (`POST_NOT_FOUND`, `LOST_PET_NOT_FOUND`, `ADOPTION_POST_NOT_FOUND`, `FORUM_TOPIC_NOT_FOUND`, `COMMENT_NOT_FOUND`, `LOST_PET_NOT_ACTIVE`, `ADOPTION_POST_NOT_ACTIVE`). A blocked user is not told that they are blocked.
+2. **Interaction is rejected as "not found".** Commenting, replying, liking (cat posts, lost-pet and adoption posts, Forum topics, comments and Forum replies) and "Contact owner" against the other user's content return the same 404 as a missing item (`POST_NOT_FOUND`, `LOST_PET_NOT_FOUND`, `ADOPTION_POST_NOT_FOUND`, `FORUM_TOPIC_NOT_FOUND`, `COMMENT_NOT_FOUND`, `LOST_PET_NOT_ACTIVE`, `ADOPTION_POST_NOT_ACTIVE`). A blocked user is not told that they are blocked.
 3. **No notifications.** A comment/reply notification, its push job and nearby-lost-pet alerts are not created between blocked users. Notifications that already exist are hidden (and not counted as unread) while the block exists. A push that was queued before the block is cancelled by the worker at delivery time.
 
 Directionality: *who* blocked is stored (`blocker_id` -> `blocked_id`) so only the blocker can remove the block and sees it in their blocked list. Visibility and interaction rules do not depend on the direction. If both users block each other, both rows must be removed before content is visible again.
@@ -20,10 +20,10 @@ Directionality: *who* blocked is stored (`blocker_id` -> `blocked_id`) so only t
 
 - **Anonymous visitors and third parties** see everyone's content. Blocking one person never changes what other users see.
 - **Public profiles** stay reachable (`GET /users/{id}`), because the blocker needs a place to unblock, and the profile now says whether the viewer has blocked that user (`is_blocked_by_viewer`). Their post and comment *lists* are empty for the blocked pair.
-- **Own content**: editing and deleting your own posts is unchanged. Retracting a like (`DELETE /posts/{id}/likes`) stays allowed so old likes can be removed.
+- **Own content**: editing and deleting your own posts is unchanged. Retracting a like (`DELETE /posts/{id}/likes`, and the same on lost-pet posts, adoption posts, Forum topics and comments) stays allowed so old likes can be removed.
 - **Moderation** is unaffected: moderator routes do not apply block filters.
 - **Reports** against a user's content use their own read path and are not filtered.
-- **Existing data is kept.** Blocking never deletes likes, comments or notifications, so unblocking restores everything. `like_count` is global and still includes a blocked user's likes. `comment_count` in API responses is viewer-specific and matches the comment list (see "Comment counts" below).
+- **Existing data is kept.** Blocking never deletes likes, comments or notifications, so unblocking restores everything. `like_count` is global and still includes a blocked user's likes, on every target (cat posts, lost-pet and adoption posts, Forum topics, comments). `comment_count` in API responses is viewer-specific and matches the comment list (see "Comment counts" below).
 - **Aggregates not tied to a viewer** (leaderboards, `GET /places`, cat records in non-map list views) are not filtered. Map pins and cat observation histories are filtered because they expose individual observations.
 - **Replies to a hidden comment** from third parties stay visible (they are the third party's content); the client already renders a reply with a missing parent as a top-level comment.
 - Account deletion still removes block rows in both directions (unchanged).
@@ -84,5 +84,8 @@ response reads them. Historic drift in them is therefore not visible to users; s
 - A Forum reply by a user hidden from the viewer by a block still moves the topic up the list for everyone (`last_activity_at` is global, ADR-0026); the reply itself stays hidden.
 
 - `like_count` includes likes from blocked users (see above).
+- Liking a comment also requires its publication to be visible to the viewer: a comment of a
+  third party under the post of a blocked or suspended author answers `COMMENT_NOT_FOUND` (that
+  post and its comments are hidden from the viewer anyway).
 - Android behaviour was not exercised; the code is shared with Flutter Web.
 - A comment or like written in the instant before a block commits is stored but hidden; it is not deleted.

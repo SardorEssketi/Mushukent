@@ -474,13 +474,19 @@ Important constraints, indexes and rationale
   policy. This is independent of cat-status metadata.
 - Observation posts do not have tags or tag relations.
 - New observations create a cat record automatically. The client may provide its optional name; if omitted the record remains unnamed (`unknown` for display). The client does not perform nearby-cat matching or existing-cat selection.
-- Unique constraint (post_id, user_id) in likes enforces single-like policy.
+- Unique constraint (post_id, user_id) in likes enforces single-like policy. The like tables of the
+  other targets (`lost_pet_likes`, `adoption_post_likes`, `forum_topic_likes`, `comment_likes`,
+  migration `20261216_0042`) do the same with (target id, user_id).
 - Soft-delete: queries should include WHERE deleted_at IS NULL where appropriate; consider adding partial indexes to speed up active-only queries. Example:
 CREATE INDEX idx_posts_active_created_at ON posts (created_at DESC) WHERE deleted_at IS NULL;
 
 Denormalized counters
 ---------------------
 - posts.like_count and posts.comment_count and cats.total_observations/total_likes/total_contributors are denormalized for performance on feeds and cat pages.
+- lost_pets.like_count, adoption_posts.like_count, forum_topics.like_count and comments.like_count
+  (migration `20261216_0042`) are maintained like posts.like_count: +1 in the transaction that
+  inserts a like row, -1 (never below 0) in the one that deletes it, and lowered on account
+  deletion. They are global (likes of users the viewer blocked included, docs/BLOCKING.md).
 - posts.view_count, lost_pets.view_count and adoption_posts.view_count count distinct viewers; each is incremented only when a new post_views row is inserted (ADR-0024).
 - Update counters transactionally at the time of insert/delete where possible. If race conditions occur under heavy load, reconcile counters periodically with a background job (post-MVP), or use database triggers.
 
@@ -579,7 +585,7 @@ Security & privacy considerations (DB-related)
 - Passwords: store only hashed password (bcrypt/argon2) in password_hash; never store plaintext. Normalized login email is unique and password login requires `email_verified=true`.
 - Auth methods share one `users` row: `password_hash` and `google_subject` are independently nullable; `google_subject` is the stable unique provider key. Refresh sessions remain separate hashed-token rows. Account deletion keeps the Google subject on the inactive anonymized row as a tombstone while clearing login email/password.
 - Sensitive PII: limit what is stored — do not store device identifiers in plain DB without hashing. Be careful with location retention policies for privacy-sensitive content.
-- Data deletion: account deletion anonymizes the account, disables login, deletes likes, hides/anonymizes owned posts/comments/lost-pet and rehoming posts, removes copied contact phone numbers, removes unanswerable pending Lost Pet and Rehoming follow-ups, preserves completed follow-ups without the deleted owner link, clears deleted-user contact-event links and report actor links where possible, and records the account's media keys in `media_deletion_jobs` for the worker to delete from R2 with retries (ADR-0025).
+- Data deletion: account deletion anonymizes the account, disables login, deletes likes (on cat posts, lost-pet and adoption posts, Forum topics and comments, lowering each stored `like_count`), hides/anonymizes owned posts/comments/lost-pet and rehoming posts, removes copied contact phone numbers, removes unanswerable pending Lost Pet and Rehoming follow-ups, preserves completed follow-ups without the deleted owner link, clears deleted-user contact-event links and report actor links where possible, and records the account's media keys in `media_deletion_jobs` for the worker to delete from R2 with retries (ADR-0025).
 - Audit logs: keep moderator actions and important security events in write-once logs or a separate audit table. Don't store secrets in DB.
 
 Data retention policy
@@ -725,9 +731,57 @@ CREATE INDEX idx_forum_topic_photos_topic_id_position ON forum_topic_photos (top
   unpinned, soft-deleted), marks their photo URLs deleted and queues the objects in
   `media_deletion_jobs`.
 
+Likes on lost-pet posts, adoption posts, Forum topics and comments (migration `20261216_0042`)
+----------------------------------------------------------------------------------------------
+```sql
+ALTER TABLE lost_pets      ADD COLUMN like_count INTEGER NOT NULL DEFAULT 0 CHECK (like_count >= 0);
+ALTER TABLE adoption_posts ADD COLUMN like_count INTEGER NOT NULL DEFAULT 0 CHECK (like_count >= 0);
+ALTER TABLE forum_topics   ADD COLUMN like_count INTEGER NOT NULL DEFAULT 0 CHECK (like_count >= 0);
+ALTER TABLE comments       ADD COLUMN like_count INTEGER NOT NULL DEFAULT 0 CHECK (like_count >= 0);
+
+-- One table per target, shaped exactly like `likes` (shown for lost pets; the others are
+-- adoption_post_likes(adoption_post_id -> adoption_posts), forum_topic_likes(forum_topic_id ->
+-- forum_topics) and comment_likes(comment_id -> comments)).
+CREATE TABLE lost_pet_likes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lost_pet_id UUID NOT NULL REFERENCES lost_pets(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_lost_pet_likes_lost_pet_id_user_id UNIQUE (lost_pet_id, user_id)
+);
+CREATE INDEX idx_lost_pet_likes_lost_pet_id ON lost_pet_likes (lost_pet_id);
+CREATE INDEX idx_lost_pet_likes_user_id ON lost_pet_likes (user_id);
+```
+
+- Why one table per target and not one `target_type`/`target_id` table: every like row keeps a
+  real foreign key with `ON DELETE CASCADE`, like the rest of the schema (the only polymorphic
+  table, `reports`, has no foreign keys and is not counted); the existing `likes` table, the hot
+  cat-post like path and the popular-feed index (`posts.like_count`) are not touched and no data
+  moves; and each table stays as small and simple as `likes`. Forum replies are comments, so
+  `comment_likes` covers comments on every publication and Forum replies alike.
+- `is_liked_by_me` in API responses is read from these tables for the signed-in viewer (an
+  `EXISTS` in the topic and comment queries, one query per page of lost-pet or adoption posts);
+  `like_count` is the stored counter.
+- Writes: a like locks the target row (`FOR UPDATE`), inserts with `ON CONFLICT DO NOTHING` and
+  adds 1 to `like_count` only when a row was inserted; an unlike deletes the row and subtracts 1
+  only when one was deleted. Lock order: a comment like locks only the comment row; comment
+  deletion locks the publication row, then the comment; account deletion locks publications,
+  then comments (its own and the ones it liked), each table sorted by id, so concurrent writes
+  wait instead of deadlocking.
+- Retention: a like lasts until it is retracted, its target is hard-deleted (cascade) or the
+  account is deleted. Account deletion deletes the account's rows in all four tables and lowers
+  each target's `like_count` by the number removed. Soft-deleting a target keeps its likes (they
+  are no longer shown); likes other people gave a deleted account's comments are kept. A
+  suspension writes nothing: the suspended account's likes keep counting, as on cat posts.
+- Additive: the columns default to 0 without rewriting the tables; the previous release ignores
+  the new tables and columns, so a backend rollback needs no downgrade. The downgrade (local and
+  test databases only) drops the four tables and the four columns, losing these likes.
+
 Document history
 ----------------
 - 2026-07-23: Initial draft (MVP-focused) by engineering.
+- 2026-12-16: Likes on lost-pet posts, adoption posts, Forum topics and comments (migration
+  `20261216_0042`): four like tables and `like_count` columns.
 
 
 

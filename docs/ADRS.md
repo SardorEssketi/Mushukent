@@ -563,3 +563,34 @@ script whenever the icon file changes.
 
 Consequences: one more font file in the app (about 280 KB) and on the homepage; map pins paint
 ears and are cached once per photo, status and size.
+
+## ADR-0032: Likes on every publication type and on comments, one like table per target
+
+Date: 2026-12-16. Status: accepted (owner decision). Supersedes the "no likes on topics" part of
+ADR-0026's rejected list.
+
+Lost-pet posts, adoption posts, Forum topics and comments (Forum replies included) get the cat-post
+like: a heart with a count, the same API contract (`POST`/`DELETE .../likes`, 409
+`ALREADY_LIKED`, idempotent unlike) and the same rules (blocks and suspensions as in
+`docs/BLOCKING.md`, a global `like_count`, no notification).
+
+Decisions:
+
+- **One like table per target** (`lost_pet_likes`, `adoption_post_likes`, `forum_topic_likes`,
+  `comment_likes`), each shaped exactly like `likes`, and a stored `like_count` on each target
+  maintained in the like's transaction. Every row keeps a real foreign key with `ON DELETE
+  CASCADE`, like the rest of the schema; the existing `likes` table, the cat-post like path and the
+  popular-feed index are untouched and no data moves. `comment_likes` covers Forum replies, which
+  are comments (ADR-0026).
+- **One service, per-target configuration**: `LikesService.like_target`/`unlike_target` and a
+  repository map (like model, target model). Visibility is each target's read path; cat posts keep
+  their own unchanged methods.
+- **Analytics**: `post_liked` gains `like_target`; `comment_liked {comment_target}` is new.
+- **Client**: one like behaviour (`LikeToggle`: optimistic, rollback with a message, "already
+  liked" is success, guests go through the sign-in gate and the like is replayed after it) and one
+  shared state per item, so a card, its page and its list agree.
+
+Rejected: one polymorphic `target_type`/`target_id` table (no foreign keys or cascades, the only
+such table, `reports`, is not counted); migrating `likes` into it (risk to the hottest write path
+and the popular feed for no user benefit). Likes on the new targets do not count towards the
+profile's "likes received" or the Leaderboard, which stay cat-post metrics.
