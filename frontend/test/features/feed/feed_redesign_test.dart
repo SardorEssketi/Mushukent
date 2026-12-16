@@ -189,7 +189,7 @@ void main() {
     await _pumpFeed(tester, client);
     expect(client.calls.last.queryParameters?['filter'], 'recent');
     expect(find.text('Today'), findsNothing);
-    expect(find.text('No posts yet.'), findsOneWidget);
+    expect(find.text('Nothing here yet'), findsOneWidget);
 
     await tester.tap(find.text('Popular'));
     await tester.pumpAndSettle();

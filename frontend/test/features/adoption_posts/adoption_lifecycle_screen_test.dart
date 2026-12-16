@@ -70,7 +70,7 @@ void main() {
     // The status badge shows its word in capitals.
     expect(find.text('REHOMED'), findsOneWidget);
     expect(find.textContaining('hidden from others'), findsOneWidget);
-    expect(find.text('Contact Owner'), findsNothing);
+    expect(find.text('Contact owner'), findsNothing);
     expect(find.text('Mark as rehomed'), findsNothing);
     expect(find.text('Reopen rehoming post'), findsNothing);
   });
@@ -181,7 +181,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edit rehoming post'), findsOneWidget);
     expect(find.text('Delete rehoming post'), findsOneWidget);
-    expect(find.text('Contact Owner'), findsNothing);
+    expect(find.text('Contact owner'), findsNothing);
   });
 
   testWidgets('another user cannot see owner controls', (tester) async {
@@ -302,10 +302,10 @@ void main() {
           home: AdoptionPostDetailScreen(adoptionPostId: 'adoption-1')),
     ));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Contact Owner'), 200,
+    await tester.scrollUntilVisible(find.text('Contact owner'), 200,
         scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Contact Owner'));
-    await tester.tap(find.text('Contact Owner'));
+    await tester.tap(find.text('Contact owner'));
+    await tester.tap(find.text('Contact owner'));
     await tester.pump();
     expect(
         apiClient.calls
@@ -341,9 +341,9 @@ void main() {
       child: MaterialApp.router(routerConfig: router),
     ));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Contact Owner'), 200,
+    await tester.scrollUntilVisible(find.text('Contact owner'), 200,
         scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Contact Owner'));
+    await tester.tap(find.text('Contact owner'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in required'), findsOneWidget);
     expect(

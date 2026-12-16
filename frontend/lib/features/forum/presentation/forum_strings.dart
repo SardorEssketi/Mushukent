@@ -29,21 +29,25 @@ class ForumStrings {
           'Could not open Telegram. Check that it is installed and try again.',
       'all': 'All',
       'unanswered': 'Unanswered',
-      'unanswered_empty': 'Every question has an answer. Thank you!',
+      'unanswered_empty_title': 'Every question has an answer',
+      'unanswered_empty': 'Thank you for helping!',
       'category_health': 'Health and vets',
       'category_food_care': 'Food and care',
       'category_behavior': 'Behaviour and training',
       'category_street_cats': 'Street cats',
       'category_about_app': 'About Mushukistan',
       'create': 'New topic',
-      'empty_all': 'It’s quiet here. Ask the first question about your cat.',
-      'empty_category': 'No topics here yet. Start the first one.',
+      'empty_all_title': 'It’s quiet here',
+      'empty_all': 'Ask the first question about your cat.',
+      'empty_category_title': 'No topics yet',
+      'empty_category': 'Start the first topic in this category.',
       'load_failed':
           'Could not load topics. Check your connection and try again.',
       'retry': 'Try again',
       'load_more': 'Load more',
       'my_topics': 'My topics',
       'my_topics_empty': 'You haven’t started any topics yet.',
+      'my_topics_empty_hint': 'Ask about your cat, and the topic will appear here.',
       'pinned': 'Pinned',
       'no_replies': 'No replies yet',
       'deleted_author': 'Deleted account',
@@ -104,21 +108,25 @@ class ForumStrings {
           'Не удалось открыть Telegram. Проверьте, что он установлен, и попробуйте ещё раз.',
       'all': 'Все',
       'unanswered': 'Без ответов',
-      'unanswered_empty': 'Все вопросы получили ответы. Спасибо!',
+      'unanswered_empty_title': 'Все вопросы получили ответы',
+      'unanswered_empty': 'Спасибо, что помогаете!',
       'category_health': 'Здоровье и ветеринары',
       'category_food_care': 'Питание и уход',
       'category_behavior': 'Поведение и воспитание',
       'category_street_cats': 'Уличные кошки',
       'category_about_app': 'О Мушукистане',
       'create': 'Создать тему',
-      'empty_all': 'Здесь пока тихо. Задайте первый вопрос о своей кошке.',
-      'empty_category': 'В этом разделе пока нет тем. Начните первую.',
+      'empty_all_title': 'Здесь пока тихо',
+      'empty_all': 'Задайте первый вопрос о своей кошке.',
+      'empty_category_title': 'Тем пока нет',
+      'empty_category': 'Начните первую тему в этом разделе.',
       'load_failed':
           'Не удалось загрузить темы. Проверьте интернет и попробуйте ещё раз.',
       'retry': 'Повторить',
       'load_more': 'Загрузить ещё',
       'my_topics': 'Мои темы',
       'my_topics_empty': 'Вы ещё не создавали тем.',
+      'my_topics_empty_hint': 'Спросите о своей кошке, и тема появится здесь.',
       'pinned': 'Закреплено',
       'no_replies': 'Пока без ответов',
       'deleted_author': 'Удалённый аккаунт',
@@ -179,23 +187,26 @@ class ForumStrings {
           'Telegramni ochib boʻlmadi. U oʻrnatilganini tekshirib, qayta urinib koʻring.',
       'all': 'Hammasi',
       'unanswered': 'Javobsiz',
-      'unanswered_empty': 'Barcha savollarga javob berilgan. Rahmat!',
+      'unanswered_empty_title': 'Barcha savollarga javob berilgan',
+      'unanswered_empty': 'Yordamingiz uchun rahmat!',
       'category_health': 'Salomatlik va veterinarlar',
       'category_food_care': 'Ovqatlanish va parvarish',
       'category_behavior': 'Xulq-atvor va tarbiya',
       'category_street_cats': 'Koʻcha mushuklari',
       'category_about_app': 'Mushukiston haqida',
       'create': 'Mavzu yaratish',
-      'empty_all':
-          'Bu yer hozircha jim. Mushukingiz haqida birinchi savolni bering.',
-      'empty_category':
-          'Bu boʻlimda hozircha mavzu yoʻq. Birinchisini boshlang.',
+      'empty_all_title': 'Bu yer hozircha jim',
+      'empty_all': 'Mushukingiz haqida birinchi savolni bering.',
+      'empty_category_title': 'Hozircha mavzu yoʻq',
+      'empty_category': 'Bu boʻlimda birinchi mavzuni boshlang.',
       'load_failed':
           'Mavzularni yuklab boʻlmadi. Internetni tekshirib, qayta urinib koʻring.',
       'retry': 'Qayta urinish',
       'load_more': 'Yana yuklash',
       'my_topics': 'Mening mavzularim',
       'my_topics_empty': 'Siz hali mavzu ochmagansiz.',
+      'my_topics_empty_hint':
+          'Mushukingiz haqida soʻrang, mavzu shu yerda paydo boʻladi.',
       'pinned': 'Mahkamlangan',
       'no_replies': 'Hozircha javob yoʻq',
       'deleted_author': 'Oʻchirilgan hisob',
@@ -249,7 +260,8 @@ class ForumStrings {
 
   String category(String key) => get('category_$key');
 
-  /// "3 replies" with the plural rules of each language.
+  /// "3 replies" with the plural rules of each language; the space is
+  /// non-breaking so the count never wraps away from its word.
   String replyCount(int count) {
     switch (language) {
       case 'ru':
@@ -260,11 +272,11 @@ class ForumStrings {
             : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
                 ? 'ответа'
                 : 'ответов';
-        return '$count $word';
+        return '$count\u00A0$word';
       case 'uz':
-        return '$count ta javob';
+        return '$count\u00A0ta\u00A0javob';
       default:
-        return count == 1 ? '1 reply' : '$count replies';
+        return count == 1 ? '1\u00A0reply' : '$count\u00A0replies';
     }
   }
 
@@ -289,39 +301,40 @@ class ForumStrings {
   }
 
   /// Short relative time for list items: "just now", "5 min", "3 h", "2 d",
-  /// then the date.
+  /// then the date. Non-breaking spaces (U+00A0) keep the number, unit and
+  /// "ago" on one line when the meta line wraps.
   String relativeTime(DateTime time, DateTime now) {
     final difference = now.difference(time);
     final local = time.toLocal();
     if (difference.inMinutes < 1) {
       return switch (language) {
-        'ru' => 'только что',
+        'ru' => 'только\u00A0что',
         'uz' => 'hozirgina',
-        _ => 'just now',
+        _ => 'just\u00A0now',
       };
     }
     if (difference.inHours < 1) {
       final minutes = difference.inMinutes;
       return switch (language) {
-        'ru' => '$minutes мин назад',
-        'uz' => '$minutes daqiqa oldin',
-        _ => '$minutes min ago',
+        'ru' => '$minutes\u00A0мин\u00A0назад',
+        'uz' => '$minutes\u00A0daqiqa\u00A0oldin',
+        _ => '$minutes\u00A0min\u00A0ago',
       };
     }
     if (difference.inDays < 1) {
       final hours = difference.inHours;
       return switch (language) {
-        'ru' => '$hours ч назад',
-        'uz' => '$hours soat oldin',
-        _ => '$hours h ago',
+        'ru' => '$hours\u00A0ч\u00A0назад',
+        'uz' => '$hours\u00A0soat\u00A0oldin',
+        _ => '$hours\u00A0h\u00A0ago',
       };
     }
     if (difference.inDays < 7) {
       final days = difference.inDays;
       return switch (language) {
-        'ru' => '$days д назад',
-        'uz' => '$days kun oldin',
-        _ => '$days d ago',
+        'ru' => '$days\u00A0д\u00A0назад',
+        'uz' => '$days\u00A0kun\u00A0oldin',
+        _ => '$days\u00A0d\u00A0ago',
       };
     }
     final day = local.day.toString().padLeft(2, '0');

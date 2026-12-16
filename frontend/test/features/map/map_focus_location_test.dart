@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/features/map/application/map_viewport.dart';
@@ -49,6 +50,17 @@ Future<void> _pumpMap(WidgetTester tester, Widget map,
 
 MapCamera _camera(WidgetTester tester) => MapCamera.of(
     tester.element(find.byKey(const ValueKey('fixed-marker-layer'))));
+
+/// The point stands in the middle of the map under the layer pills (no status
+/// bar in tests: a 12 px margin and the 48 px row), not under the pills.
+void _expectBelowPills(WidgetTester tester, double lat, double lon,
+    {double epsilon = 0.5}) {
+  final camera = _camera(tester);
+  final offset = camera.latLngToScreenOffset(LatLng(lat, lon));
+  final size = camera.nonRotatedSize;
+  expect(offset.dx, moreOrLessEquals(size.width / 2, epsilon: epsilon));
+  expect(offset.dy, moreOrLessEquals(size.height / 2 + 30, epsilon: epsilon));
+}
 
 void main() {
   group('mapSupportedLocation', () {
@@ -103,8 +115,7 @@ void main() {
         client: _client(lostPets: _lostPetsPage(41.3, 69.25)),
       );
       expect(find.byKey(_lostRing), findsOneWidget);
-      expect(_camera(tester).center.latitude, moreOrLessEquals(41.3));
-      expect(_camera(tester).center.longitude, moreOrLessEquals(69.25));
+      _expectBelowPills(tester, 41.3, 69.25);
       expect(_camera(tester).zoom, 16);
     });
 
@@ -124,10 +135,8 @@ void main() {
       // The default city view, not a street-level view at the boundary.
       final camera = _camera(tester);
       expect(camera.zoom, 13.6);
-      expect(camera.center.latitude,
-          moreOrLessEquals(LocationService.fallbackLocation.latitude));
-      expect(camera.center.longitude,
-          moreOrLessEquals(LocationService.fallbackLocation.longitude));
+      _expectBelowPills(tester, LocationService.fallbackLocation.latitude,
+          LocationService.fallbackLocation.longitude);
     });
 
     testWidgets('non-finite coordinates are ignored', (tester) async {
@@ -163,8 +172,7 @@ void main() {
         ),
         client: client,
       );
-      expect(_camera(tester).center.latitude, moreOrLessEquals(41.30));
-      expect(_camera(tester).center.longitude, moreOrLessEquals(69.25));
+      _expectBelowPills(tester, 41.30, 69.25);
       expect(find.byKey(_lostRing), findsNothing);
 
       // A supported one moves it.
@@ -176,10 +184,7 @@ void main() {
         ),
         client: client,
       );
-      expect(_camera(tester).center.latitude,
-          moreOrLessEquals(41.35, epsilon: 1e-4));
-      expect(_camera(tester).center.longitude,
-          moreOrLessEquals(69.33, epsilon: 1e-4));
+      _expectBelowPills(tester, 41.35, 69.33, epsilon: 2);
       expect(find.byKey(_helpRing), findsOneWidget);
     });
   });

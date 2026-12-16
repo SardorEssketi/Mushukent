@@ -24,12 +24,14 @@ import '../../application/map_places_cache.dart';
 import '../../application/map_tiles.dart';
 import '../../application/map_viewport.dart';
 import '../../../../core/widgets/busy_retry_action.dart';
+import '../../../../core/widgets/edge_fade.dart';
 import '../widgets/map_clustered_marker_layer.dart';
 import '../widgets/map_floating_controls.dart';
 import '../widgets/map_marker_visual.dart';
 import '../widgets/map_post_preview.dart';
 import '../widgets/map_sheet_height_reporter.dart';
 import '../widgets/place_category_display.dart';
+import '../widgets/themed_map_tiles.dart';
 
 /// This stays null until the user explicitly asks to use device location.
 /// Tashkent remains a map viewport and query fallback, never a user location.
@@ -76,6 +78,15 @@ const _selectedPlaceDotRadius = 14.0;
 
 /// Height of a bottom sheet's drag handle (Material 3).
 const _sheetDragHandleHeight = 48.0;
+
+/// The camera centre that shows [point] in the middle of the part of the map
+/// below [topOverlay] (the floating layer pills) at [zoom].
+@visibleForTesting
+LatLng cameraCenterBelowOverlay(LatLng point, double zoom, double topOverlay) {
+  const crs = Epsg3857();
+  final pixel = crs.latLngToOffset(point, zoom);
+  return crs.offsetToLatLng(pixel - Offset(0, topOverlay / 2), zoom);
+}
 
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({
@@ -179,7 +190,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
         _mapReady &&
         (focus.latitude != previous?.latitude ||
             focus.longitude != previous?.longitude)) {
-      _centerOnLocation(
+      _centerBelowPills(
         _clampToTashkent(LatLng(focus.latitude, focus.longitude)),
         16,
       );
@@ -370,8 +381,20 @@ class _MapScreenState extends ConsumerState<MapScreen>
     final targetCenter = _clampToTashkent(
       LatLng(location.latitude, location.longitude),
     );
-    _centerOnLocation(targetCenter, 15.5);
+    _centerBelowPills(targetCenter, 15.5);
   }
+
+  /// Height of the chrome floating over the top of the map: the status bar,
+  /// the margin and the row of layer pills.
+  double _topOverlayHeight(BuildContext context) =>
+      MediaQuery.paddingOf(context).top + AppSpacing.md + _layerPillsHeight;
+
+  /// Moves the map so that [point] stands in the middle of the free part of
+  /// the map, under the layer pills, rather than in the middle of the screen.
+  void _centerBelowPills(LatLng point, double zoom) => _centerOnLocation(
+        cameraCenterBelowOverlay(point, zoom, _topOverlayHeight(context)),
+        zoom,
+      );
 
   void _setLayers(Set<_MapLayer> layers) {
     final previous = ref.read(_mapLayersProvider);
@@ -497,7 +520,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
       if (_isInsideTashkent(known)) {
         _centerOnUser(known);
       } else {
-        _centerOnLocation(
+        _centerBelowPills(
           LatLng(LocationService.fallbackLocation.latitude,
               LocationService.fallbackLocation.longitude),
           13.6,
@@ -530,7 +553,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
     if (_isInsideTashkent(location)) {
       _centerOnUser(location);
     } else {
-      _centerOnLocation(
+      _centerBelowPills(
         LatLng(
           LocationService.fallbackLocation.latitude,
           LocationService.fallbackLocation.longitude,
@@ -581,7 +604,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
     if (!_mapReady || camera == null) {
       return;
     }
-    _centerOnLocation(point, math.min(camera.zoom + 2, 16));
+    _centerBelowPills(point, math.min(camera.zoom + 2, 16));
   }
 
   /// Selects the marker at [point] and opens its preview. [openSheet] reports the preview's
@@ -745,6 +768,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                   LocationService.fallbackLocation.longitude,
                 ),
     );
+    final initialZoom = focusLocation == null ? 13.6 : 16.0;
     final fixedMarkers = <Marker>[
       if (mapLocation != null)
         Marker(
@@ -922,8 +946,14 @@ class _MapScreenState extends ConsumerState<MapScreen>
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              initialCenter: center,
-              initialZoom: focusLocation == null ? 13.6 : 16,
+              // The focus (or the city) opens in the middle of the free part
+              // of the map, so nothing it shows starts under the pills.
+              initialCenter: cameraCenterBelowOverlay(
+                center,
+                initialZoom,
+                _topOverlayHeight(context),
+              ),
+              initialZoom: initialZoom,
               cameraConstraint:
                   CameraConstraint.contain(bounds: tashkentMapBounds),
               minZoom: 12.5,
@@ -935,7 +965,8 @@ class _MapScreenState extends ConsumerState<MapScreen>
               onPositionChanged: _onCameraChanged,
             ),
             children: [
-              _tileLayer,
+              // Dimmed in the dark theme; the pins above are not filtered.
+              ThemedMapTiles(tiles: _tileLayer),
               MarkerLayer(
                 key: const ValueKey('fixed-marker-layer'),
                 markers: fixedMarkers,
@@ -991,24 +1022,13 @@ class _MapScreenState extends ConsumerState<MapScreen>
               child: Row(
                 children: [
                   Expanded(
-                    // The row fades out before the round button, so a pill cut by the
-                    // edge reads as "scroll for more"; the last pill scrolls clear of
-                    // the fade. Taps are not affected.
-                    child: ShaderMask(
+                    // The row fades out before the round button while there are
+                    // more pills, so a pill cut by the edge reads as "scroll for
+                    // more"; the last pill scrolls clear of the fade. Taps are not
+                    // affected.
+                    child: EdgeFade(
                       key: const ValueKey('map-layer-pills-fade'),
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (rect) => LinearGradient(
-                        colors: const [
-                          Colors.black,
-                          Colors.black,
-                          Colors.transparent
-                        ],
-                        stops: [
-                          0,
-                          (1 - _layerPillsFade / rect.width).clamp(0.0, 1.0),
-                          1,
-                        ],
-                      ).createShader(rect),
+                      width: _layerPillsFade,
                       child: SingleChildScrollView(
                       key: const ValueKey('map-layer-pills'),
                       scrollDirection: Axis.horizontal,
@@ -1055,7 +1075,8 @@ class _MapScreenState extends ConsumerState<MapScreen>
                     ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  // A clear gap: the fading pill never meets the round button.
+                  const SizedBox(width: AppSpacing.md),
                   ValueListenableBuilder<bool>(
                     valueListenable: _refreshingMap,
                     builder: (context, refreshing, _) => MapLayersControl(

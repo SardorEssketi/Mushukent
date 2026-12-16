@@ -212,7 +212,7 @@ void main() {
   testWidgets('the contact button is a full-width ink button, 56 high',
       (tester) async {
     await _mount(tester, const LostPetDetailScreen(lostPetId: 'pet-1'));
-    final button = find.widgetWithText(FilledButton, 'Contact Owner');
+    final button = find.widgetWithText(FilledButton, 'Contact owner');
     expect(button, findsOneWidget);
     final rect = tester.getRect(button);
     expect(rect.height, greaterThanOrEqualTo(56));

@@ -412,12 +412,33 @@ class AppStrings {
         _ => 'Saved',
       };
 
+  /// The title of the empty Saved posts list; [savedPostsHint] goes under it.
   String get noSavedPostsYet => switch (this) {
-        _UzbekStrings() =>
-          'Hali saqlangan postlar yoʻq. Postdagi ⋮ menyusidan «Saqlash»ni tanlang.',
-        _RussianStrings() =>
-          'Пока нет сохранённых постов. Выберите «Сохранить» в меню ⋮ у поста.',
-        _ => 'No saved posts yet. Choose Save in a post’s ⋮ menu.',
+        _UzbekStrings() => 'Hali saqlangan postlar yoʻq',
+        _RussianStrings() => 'Пока нет сохранённых постов',
+        _ => 'No saved posts yet',
+      };
+
+  String get savedPostsHint => switch (this) {
+        _UzbekStrings() => 'Postdagi ⋮ menyusidan «Saqlash»ni tanlang.',
+        _RussianStrings() => 'Выберите «Сохранить» в меню ⋮ у поста.',
+        _ => 'Choose Save in a post’s ⋮ menu.',
+      };
+
+  /// The short Nunito title of an empty list; the sentence that says what is
+  /// missing goes under it as the muted message.
+  String get emptyListTitle => switch (this) {
+        _UzbekStrings() => 'Hozircha boʻsh',
+        _RussianStrings() => 'Пока пусто',
+        _ => 'Nothing here yet',
+      };
+
+  /// The empty title of the lost-pet and help lists of the feed: nobody is
+  /// missing or in trouble right now.
+  String get emptyCalmTitle => switch (this) {
+        _UzbekStrings() => 'Hammasi tinch',
+        _RussianStrings() => 'Всё спокойно',
+        _ => 'All quiet',
       };
 
   String get postPublished => switch (this) {
@@ -856,9 +877,23 @@ class AppStrings {
     };
   }
 
+  String feedEmptyTitle(String mode) => switch (mode) {
+        'lost_pets' || 'needs_help' => emptyCalmTitle,
+        _ => emptyListTitle,
+      };
+
+  /// The muted message under [feedEmptyTitle].
   String feedEmptyMessage(String mode) => switch (mode) {
-        'lost_pets' => noLostPetsYet,
-        'adoption' => noAdoptionPostsYet,
+        'lost_pets' => switch (this) {
+            _UzbekStrings() => 'Hozir yoʻqolgan hayvonlar haqida eʼlon yoʻq.',
+            _RussianStrings() => 'Сейчас нет объявлений о пропаже.',
+            _ => 'No lost-pet alerts right now.',
+          },
+        'adoption' => switch (this) {
+            _UzbekStrings() => 'Hozir yangi uy topish eʼlonlari yoʻq.',
+            _RussianStrings() => 'Сейчас нет объявлений о пристройстве.',
+            _ => 'No rehoming posts right now.',
+          },
         'needs_help' => switch (this) {
             _UzbekStrings() => 'Hozir yordam soʻralgan postlar yoʻq.',
             _RussianStrings() => 'Сейчас нет постов с просьбой о помощи.',
@@ -869,7 +904,7 @@ class AppStrings {
             _RussianStrings() => 'За этот период популярных постов нет.',
             _ => 'No popular posts for this period.',
           },
-        _ => noObservationsYet,
+        _ => emptyFeedMessage,
       };
 
   String get previousPhoto => switch (this) {
@@ -889,7 +924,7 @@ class AppStrings {
       _UzbekStrings() =>
         'Hamjamiyatni boshlash uchun mushuk posti, yoʻqolgan jonivor eʼloni yoki yangi uy topish postini ulashing.',
       _RussianStrings() =>
-        'Здесь пока пусто. Поделитесь фоткой кошки, расскажите о пропавшем питомце или о том, кому нужен дом.',
+        'Поделитесь фоткой кошки, расскажите о пропавшем питомце или о том, кому нужен дом.',
       _ =>
         'Share a cat post, lost-pet alert, or rehoming post to get the community started.',
     };
@@ -1932,7 +1967,7 @@ class AppStrings {
     return switch (this) {
       _UzbekStrings() => 'Yoʻqolgan jonivor qoralamasi',
       _RussianStrings() => 'Черновик: потерянный питомец',
-      _ => 'Lost Pet draft',
+      _ => 'Lost pet draft',
     };
   }
 
@@ -3948,7 +3983,7 @@ class AppStrings {
     return switch (this) {
       _UzbekStrings() => 'Egasi bilan bogʻlanish',
       _RussianStrings() => 'Связаться с владельцем',
-      _ => 'Contact Owner',
+      _ => 'Contact owner',
     };
   }
 

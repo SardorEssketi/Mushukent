@@ -163,7 +163,8 @@ class _UserPostsScreenState extends ConsumerState<UserPostsScreen> {
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: AppEmptyState(
-                    title: _emptyMessage(strings),
+                    title: strings.emptyListTitle,
+                    message: _emptyMessage(strings),
                     // Help requests: no mascot.
                     icon: Icons.volunteer_activism_outlined,
                     playful: widget.kind != 'needs_help',

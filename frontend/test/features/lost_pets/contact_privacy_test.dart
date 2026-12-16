@@ -82,11 +82,11 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Contact Owner'), findsOneWidget);
+    expect(find.text('Contact owner'), findsOneWidget);
     expect(find.textContaining('+998'), findsNothing);
-    await tester.ensureVisible(find.text('Contact Owner'));
+    await tester.ensureVisible(find.text('Contact owner'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Contact Owner'));
+    await tester.tap(find.text('Contact owner'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in required'), findsOneWidget);
     expect(client.calls.where((c) => c.path.endsWith('/contact')), isEmpty,
@@ -108,7 +108,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Contact Owner'), findsOneWidget);
+    expect(find.text('Contact owner'), findsOneWidget);
     expect(find.text('+998 90 123 45 67'), findsOneWidget);
   });
 
@@ -136,13 +136,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // Nothing private is on screen, or in the response, before the explicit request.
-    expect(find.text('Contact Owner'), findsOneWidget);
+    expect(find.text('Contact owner'), findsOneWidget);
     expect(find.textContaining('+998'), findsNothing);
     expect(find.textContaining('owner_handle'), findsNothing);
 
-    await tester.ensureVisible(find.text('Contact Owner'));
+    await tester.ensureVisible(find.text('Contact owner'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Contact Owner'));
+    await tester.tap(find.text('Contact owner'));
     await tester.pumpAndSettle();
 
     final paths = client.calls
@@ -194,9 +194,9 @@ void main() {
       child: const MaterialApp(home: LostPetDetailScreen(lostPetId: 'pet-1')),
     ));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Contact Owner'));
+    await tester.ensureVisible(find.text('Contact owner'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Contact Owner'));
+    await tester.tap(find.text('Contact owner'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('maximum number of owner contacts'),
@@ -225,6 +225,6 @@ void main() {
       child: const MaterialApp(home: LostPetDetailScreen(lostPetId: 'pet-1')),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Contact Owner'), findsNothing);
+    expect(find.text('Contact owner'), findsNothing);
   });
 }
