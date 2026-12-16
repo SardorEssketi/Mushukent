@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/lifecycle/app_resume.dart';
 import '../../../core/network/mushukistan_api.dart';
 import '../../../core/theme/app_design_tokens.dart';
-import '../../../core/widgets/app_surface.dart';
+import '../../../core/widgets/app_empty_state.dart';
 import '../data/notification_api.dart';
 import 'notification_strings.dart';
 import '../../../core/navigation/detail_page_scope.dart';
@@ -352,7 +352,7 @@ class _NotificationCenterScreenState
             if (_loaded && _items.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 48),
-                child: AppStatePanel(
+                child: AppEmptyState(
                   icon: Icons.notifications_none_rounded,
                   title: copy.get('empty'),
                   message: copy.get('empty_hint'),

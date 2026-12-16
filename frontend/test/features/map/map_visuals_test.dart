@@ -11,7 +11,7 @@ void main() {
   });
 
   testWidgets(
-      'publications are photo pins and places are dots inside a 52 pixel '
+      'publications are ear pins and places are dots inside a 52 pixel wide '
       'target', (tester) async {
     const places = {
       MapMarkerVisualKind.veterinary,
@@ -22,10 +22,14 @@ void main() {
     for (final kind in MapMarkerVisualKind.values) {
       for (final selected in [false, true]) {
         var taps = 0;
+        final place = places.contains(kind);
+        // A publication box is taller: the ears rise into it.
+        final box = Size(
+            52, place ? 52 : MapMarkerVisual.publicationBoxHeight);
         await tester.pumpWidget(MaterialApp(
           home: Center(
-            child: SizedBox.square(
-              dimension: 52,
+            child: SizedBox.fromSize(
+              size: box,
               child: MapMarkerVisual(
                 kind: kind,
                 label: kind.name,
@@ -36,7 +40,6 @@ void main() {
           ),
         ));
         final graphic = find.byKey(const ValueKey('map-marker-graphic'));
-        final place = places.contains(kind);
         expect(find.byType(place ? PlaceDot : PhotoPin), findsOneWidget);
         expect(
           tester.getSize(graphic).width,
@@ -46,9 +49,8 @@ void main() {
         // once selected.
         expect(find.byIcon(mapVisualIcon(kind)),
             place && !selected ? findsNothing : findsOneWidget);
-        // The whole 52 pixel box is the tap target, whatever the graphic.
-        expect(tester.getSize(find.byType(MapMarkerVisual)),
-            const Size.square(52));
+        // The whole box is the tap target, whatever the graphic.
+        expect(tester.getSize(find.byType(MapMarkerVisual)), box);
         await tester.tapAt(
             tester.getTopLeft(find.byType(MapMarkerVisual)) +
                 const Offset(3, 3));
@@ -78,7 +80,7 @@ void main() {
     final pin = tester.getRect(find.byType(PhotoPin));
     expect(pin.bottomCenter.dx, closeTo(box.center.dx, 0.01));
     expect(pin.bottom, closeTo(box.center.dy, 0.01));
-    expect(pin.height, PhotoPin.selectedSize + PhotoPin.stemHeight);
+    expect(pin.height, closeTo(PhotoPin.selectedReach, 0.01));
   });
 
   testWidgets('cluster shows its count; the category is in its name',
@@ -88,7 +90,7 @@ void main() {
         home: Center(
           child: SizedBox(
             width: 64,
-            height: 52,
+            height: MapMarkerVisual.publicationBoxHeight,
             child: MapClusterVisual(
               kind: kind,
               label: 'Vets',
@@ -103,7 +105,7 @@ void main() {
       expect(find.descendant(of: graphic, matching: find.text('12')),
           findsOneWidget);
       expect(find.byTooltip('Vets: 12'), findsOneWidget);
-      // Publications cluster into the black pin; places stay a quiet dot.
+      // Publications cluster into the ink ear pin; places stay a quiet dot.
       final publication = kind.index < 3;
       expect(find.byType(ClusterPin),
           publication ? findsOneWidget : findsNothing);

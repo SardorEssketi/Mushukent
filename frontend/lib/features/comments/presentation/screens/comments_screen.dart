@@ -13,6 +13,7 @@ import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../notifications/application/notification_push.dart';
@@ -901,13 +902,13 @@ class _CommentsContentState extends State<_CommentsContent> {
             ],
             const SizedBox(height: AppSpacing.sm),
             if (visibleComments.isEmpty && !thread.hasMore)
+              // Inline under a post (also a lost or help post): the small
+              // note, never the mascot.
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                child: Text(
-                  widget.emptyText ?? widget.strings.noCommentsYet,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+                child: AppEmptyState(
+                  compact: true,
+                  title: widget.emptyText ?? widget.strings.noCommentsYet,
                 ),
               )
             else

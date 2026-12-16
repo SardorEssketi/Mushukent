@@ -13,8 +13,10 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/edge_fade.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../application/forum_providers.dart';
 import '../forum_strings.dart';
@@ -225,6 +227,11 @@ class ForumScreen extends ConsumerWidget {
   }) {
     if (list.items.isEmpty) {
       final unanswered = ref.read(forumUnansweredFilterProvider);
+      final emptyKey = unanswered
+          ? 'unanswered_empty'
+          : category == null
+              ? 'empty_all'
+              : 'empty_category';
       // Never a bare empty list: invite the first question.
       return [
         SliverFillRemaining(
@@ -232,15 +239,12 @@ class ForumScreen extends ConsumerWidget {
           child: Column(
             children: [
               Expanded(
-                child: AppStatePanel(
+                child: AppEmptyState(
                   icon: unanswered
                       ? Icons.check_circle_outline
                       : Icons.forum_outlined,
-                  title: strings.get(unanswered
-                      ? 'unanswered_empty'
-                      : category == null
-                          ? 'empty_all'
-                          : 'empty_category'),
+                  title: strings.get('${emptyKey}_title'),
+                  message: strings.get(emptyKey),
                   action: FilledButton.icon(
                     onPressed: () => _createTopic(context, ref),
                     icon: const Icon(Icons.add_rounded),
@@ -400,32 +404,35 @@ class _CategoryFilter extends ConsumerWidget {
     final unanswered = ref.watch(forumUnansweredFilterProvider);
     return SizedBox(
       height: 48,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
-        // "All", then the "Unanswered" toggle (UX-07), then the categories.
-        itemCount: options.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
-        itemBuilder: (context, position) {
-          if (position == 1) {
-            return FilterChip(
-              key: const ValueKey('forum-unanswered'),
-              label: Text(strings.get('unanswered')),
-              selected: unanswered,
-              onSelected: (value) => ref
-                  .read(forumUnansweredFilterProvider.notifier)
-                  .state = value,
+      // Fades at an edge with more categories instead of a hard cut.
+      child: EdgeFade(
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
+          // "All", then the "Unanswered" toggle (UX-07), then the categories.
+          itemCount: options.length + 1,
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          itemBuilder: (context, position) {
+            if (position == 1) {
+              return FilterChip(
+                key: const ValueKey('forum-unanswered'),
+                label: Text(strings.get('unanswered')),
+                selected: unanswered,
+                onSelected: (value) => ref
+                    .read(forumUnansweredFilterProvider.notifier)
+                    .state = value,
+              );
+            }
+            final key = options[position == 0 ? 0 : position - 1];
+            return ChoiceChip(
+              label:
+                  Text(key == null ? strings.get('all') : strings.category(key)),
+              selected: selected == key,
+              onSelected: (_) =>
+                  ref.read(forumCategoryFilterProvider.notifier).state = key,
             );
-          }
-          final key = options[position == 0 ? 0 : position - 1];
-          return ChoiceChip(
-            label:
-                Text(key == null ? strings.get('all') : strings.category(key)),
-            selected: selected == key,
-            onSelected: (_) =>
-                ref.read(forumCategoryFilterProvider.notifier).state = key,
-          );
-        },
+          },
+        ),
       ),
     );
   }

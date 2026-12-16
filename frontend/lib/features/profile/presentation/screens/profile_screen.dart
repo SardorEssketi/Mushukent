@@ -72,12 +72,24 @@ class ProfileScreen extends ConsumerWidget {
             fit: BoxFit.scaleDown,
             child: Text(text, semanticsLabel: fullName, maxLines: 1),
           );
+      // White pills with a hairline on the oat board.
+      final colors = Theme.of(context).colorScheme;
+      final buttonStyle = FilledButton.styleFrom(
+        backgroundColor: AppColors.of(context).mat,
+        foregroundColor: colors.onSurface,
+        side: BorderSide(color: colors.outlineVariant),
+        minimumSize: const Size(0, AppSizes.touch),
+        textStyle: Theme.of(context)
+            .textTheme
+            .labelLarge
+            ?.copyWith(fontSize: 15, fontWeight: FontWeight.w800),
+      ).merge(AppButtonStyles.small(context));
       final buttons = Row(
         children: [
           Expanded(
             child: FilledButton.tonal(
               key: const ValueKey('profile-edit-button'),
-              style: AppButtonStyles.small(context),
+              style: buttonStyle,
               onPressed: () => context.push('/profile/edit'),
               child: buttonLabel(strings.profileEditShort, strings.editProfile),
             ),
@@ -88,7 +100,7 @@ class ProfileScreen extends ConsumerWidget {
           Expanded(
             child: FilledButton.tonal(
               key: const ValueKey('profile-saved-posts-card'),
-              style: AppButtonStyles.small(context),
+              style: buttonStyle,
               onPressed: () => context.push('/profile/saved-posts'),
               child: buttonLabel(strings.profileSavedShort, strings.savedPosts),
             ),
@@ -142,13 +154,29 @@ class ProfileScreen extends ConsumerWidget {
         ],
       );
       const side = EdgeInsets.symmetric(horizontal: AppSpacing.screen);
+      // The oat board with the summary, the two buttons and the screen's
+      // stickers (chrome only).
+      final header = Padding(
+        padding: side,
+        child: ProfileHeaderBoard(
+          stickers: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [summary, const SizedBox(height: AppSpacing.lg), buttons],
+          ),
+        ),
+      );
+      final menu = Padding(padding: side, child: links);
       return AppContentWidth(
         maxWidth: AppWidths.wide,
         child: LayoutBuilder(builder: (context, constraints) {
           final wide = constraints.maxWidth >= AppWidths.readable;
           if (wide) {
             return ListView(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              padding: const EdgeInsets.only(
+                top: _stickerRoom,
+                bottom: AppSpacing.sm,
+              ),
               children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
@@ -156,12 +184,9 @@ class ProfileScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Padding(padding: side, child: summary),
-                        const SizedBox(height: 14),
-                        Padding(padding: side, child: buttons),
-                        const SizedBox(height: AppSpacing.xl),
-                        links,
-                        const Divider(height: 1),
+                        header,
+                        const SizedBox(height: AppSpacing.lg),
+                        menu,
                       ],
                     ),
                   ),
@@ -176,20 +201,17 @@ class ProfileScreen extends ConsumerWidget {
           }
           return ListView(
             padding: const EdgeInsets.only(
-              top: AppSpacing.sm,
+              top: _stickerRoom,
               bottom: AppSpacing.xl,
             ),
             children: [
-              Padding(padding: side, child: summary),
-              const SizedBox(height: 14),
-              Padding(padding: side, child: buttons),
-              const SizedBox(height: 18),
+              header,
+              const SizedBox(height: AppSpacing.md),
               if (publications != null) ...[
                 publications,
                 const SizedBox(height: AppSpacing.lg),
               ],
-              links,
-              const Divider(height: 1),
+              menu,
             ],
           );
         }),
@@ -200,9 +222,16 @@ class ProfileScreen extends ConsumerWidget {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         titleSpacing: AppSpacing.screen,
-        // The display name is shown once, under the avatar; the bar names the
-        // screen (also the page heading for assistive technology).
-        title: Text(strings.profile, maxLines: 1),
+        // The display name is shown once, next to the avatar; the bar names
+        // the screen (also the page heading for assistive technology).
+        title: Text(
+          strings.profile,
+          maxLines: 1,
+          style: Theme.of(context)
+              .textTheme
+              .headlineSmall
+              ?.copyWith(fontSize: 24, fontWeight: FontWeight.w900),
+        ),
         actions: [
           IconButton(
             tooltip: strings.editProfile,
@@ -248,6 +277,9 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 }
+
+/// Room above the header board for the stickers on its top edge.
+const _stickerRoom = 20.0;
 
 Future<void> _showDonationDialog(
   BuildContext context,

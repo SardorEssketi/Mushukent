@@ -7,6 +7,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../posts/application/saved_posts.dart';
 import '../../../../core/widgets/app_back_button.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 
 /// The signed-in user's saved cat posts, most recently saved first. Private:
 /// only the owner can open it (Profile → Saved posts).
@@ -110,15 +111,10 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
                 slivers: [
                   SliverFillRemaining(
                     hasScrollBody: false,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          strings.noSavedPostsYet,
-                          key: const ValueKey('saved-posts-empty'),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
+                    child: AppEmptyState(
+                      key: const ValueKey('saved-posts-empty'),
+                      title: strings.noSavedPostsYet,
+                      message: strings.savedPostsHint,
                     ),
                   ),
                 ],

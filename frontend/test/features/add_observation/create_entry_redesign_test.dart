@@ -14,6 +14,7 @@ import 'package:mushukistan_frontend/core/location/location_service.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/core/theme/app_design_tokens.dart';
 import 'package:mushukistan_frontend/core/theme/app_theme.dart';
+import 'package:mushukistan_frontend/core/widgets/sticker.dart';
 import 'package:mushukistan_frontend/features/notifications/application/notification_push.dart';
 import 'package:mushukistan_frontend/features/add_observation/application/add_observation_controller.dart';
 import 'package:mushukistan_frontend/features/add_observation/presentation/screens/add_observation_details_screen.dart';
@@ -115,6 +116,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('desktop: the header stickers sit right after the heading',
+      (tester) async {
+    _size(tester, 1280);
+    await _mount(tester, FakeApiClient());
+    final heading = tester.getRect(find.text('What shall we add?'));
+    final hint = tester
+        .getRect(find.text('Choose a type: it decides who sees the post.'));
+    final textEnd = heading.right > hint.right ? heading.right : hint.right;
+    final stickers = find.byType(Sticker);
+    expect(stickers.evaluate().length, inInclusiveRange(1, 3));
+    for (final element in stickers.evaluate()) {
+      final rect = tester.getRect(find.byWidget(element.widget));
+      expect(rect.left, greaterThanOrEqualTo(textEnd));
+      expect(rect.left - textEnd, lessThan(AppSpacing.xxl * 2));
+      expect(rect.top, lessThan(hint.bottom + AppSpacing.xxl));
+    }
+  });
+
   testWidgets('mobile stacks cards and translated copy stays in bounds',
       (tester) async {
     _size(tester, 360);
@@ -197,7 +216,7 @@ void main() {
           expect(tester.getTopLeft(find.text(titles[i])).dy,
               greaterThan(tester.getTopLeft(find.text(titles[i - 1])).dy));
         }
-        // The status rows are tinted; the plain cat post is the grey Surface.
+        // The status rows are tinted; the plain cat post is the white mat.
         final colors = theme.extension<AppColors>()!;
         Color rowColor(String title) => tester
             .widget<Material>(find
@@ -205,8 +224,7 @@ void main() {
                     of: find.text(title), matching: find.byType(Material))
                 .first)
             .color!;
-        expect(rowColor(strings.catObservation),
-            theme.colorScheme.surfaceContainer);
+        expect(rowColor(strings.catObservation), colors.mat);
         expect(rowColor(strings.needsHelp), colors.help.tint);
         expect(rowColor(strings.lostPet), colors.lost.tint);
         expect(rowColor(strings.findANewHome), colors.home.tint);

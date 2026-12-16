@@ -58,10 +58,14 @@ flutter:
   uses-material-design: true
   assets:
     - assets/app_icon.png
+    - assets/mascot.png
   fonts:
     - family: Onest
       fonts:
         - asset: assets/fonts/Onest.ttf
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito.ttf
 
 flutter_launcher_icons:
   android: true

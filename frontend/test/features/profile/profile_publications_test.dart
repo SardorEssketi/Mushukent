@@ -165,7 +165,9 @@ void main() {
     final second = tester.getRect(tiles.at(1));
     expect(first.top, second.top);
     expect(second.left - first.right, ProfilePublicationGrid.gap);
-    expect(first.width, moreOrLessEquals((390 - 4) / 3, epsilon: 0.01));
+    // Matted tiles inside the 16 px side padding, 8 px apart.
+    expect(first.width,
+        moreOrLessEquals((390 - 2 * 16 - 2 * 8) / 3, epsilon: 0.01));
     expect(first.height, moreOrLessEquals(first.width, epsilon: 0.01));
     expect(tester.takeException(), isNull);
   });

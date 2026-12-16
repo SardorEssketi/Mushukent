@@ -80,7 +80,7 @@ void main() {
     // The status badge shows its word in capitals.
     expect(find.text('REUNITED'), findsOneWidget);
     expect(find.textContaining('hidden from others'), findsOneWidget);
-    expect(find.text('Contact Owner'), findsNothing);
+    expect(find.text('Contact owner'), findsNothing);
     expect(find.text('View on Map'), findsNothing);
     expect(find.text('Mark as found'), findsNothing);
     expect(find.text('Reopen search'), findsNothing);
@@ -603,14 +603,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Contact Owner'),
+      find.text('Contact owner'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Contact Owner'), findsOneWidget);
+    expect(find.text('Contact owner'), findsOneWidget);
 
-    await tester.tap(find.text('Contact Owner'));
-    await tester.tap(find.text('Contact Owner'));
+    await tester.tap(find.text('Contact owner'));
+    await tester.tap(find.text('Contact owner'));
     await tester.pump();
     expect(
       apiClient.calls

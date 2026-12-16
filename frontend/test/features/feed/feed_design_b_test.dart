@@ -109,7 +109,10 @@ Future<FakeApiClient> _pump(
   final client = FakeApiClient()
     ..setHandler('GET', 'feed', (_) => _page(items))
     ..setHandler('POST', 'posts/one/saved', (_) => null)
-    ..setHandler('DELETE', 'posts/one/saved', (_) => null);
+    ..setHandler('DELETE', 'posts/one/saved', (_) => null)
+    ..setHandler('POST', 'posts/one/likes',
+        (_) => {'liked': true, 'like_count': 1235})
+    ..setHandler('DELETE', 'posts/one/likes', (_) => null);
   await tester.pumpWidget(ProviderScope(
     key: key,
     overrides: [
@@ -173,12 +176,13 @@ void main() {
             expect(tester.takeException(), isNull, reason: reason);
             expect(find.byType(FeedCardFrame), findsNWidgets(4),
                 reason: reason);
-            // The photo spans the screen; nothing frames the post.
+            // «Соседи»: a matted card on the oat board, 12px of board on
+            // each side, the photo inside a 4px mat.
             for (final media in tester
                 .widgetList(find.byKey(const ValueKey('feed-media')))) {
               final rect = tester.getRect(find.byWidget(media));
-              expect(rect.left, 0, reason: reason);
-              expect(rect.width, 360, reason: reason);
+              expect(rect.left, 12 + 4, reason: reason);
+              expect(rect.width, 360 - 2 * (12 + 4), reason: reason);
             }
             expect(
               find.descendant(
@@ -225,7 +229,7 @@ void main() {
       // Never colour alone: each badge carries an icon next to its word.
       expect(find.descendant(of: finder, matching: find.byType(Icon)),
           findsOneWidget);
-      // On the photo, 12px from its top-left corner, 26 high.
+      // On the photo, 10px from its top-left corner, 26 high.
       final media = tester.getRect(find
           .ancestor(
               of: finder, matching: find.byKey(const ValueKey('feed-media')))
@@ -233,8 +237,8 @@ void main() {
       final rect = tester.getRect(find
           .descendant(of: finder, matching: find.byType(Container))
           .first);
-      expect(rect.left - media.left, 12);
-      expect(rect.top - media.top, 12);
+      expect(rect.left - media.left, 10);
+      expect(rect.top - media.top, 10);
       expect(rect.height, 26);
     }
   });
@@ -275,7 +279,10 @@ void main() {
           final text = tester.widget<Text>(
               find.descendant(of: finder, matching: find.byType(Text)));
           expect(text.style!.fontSize, 12, reason: reason);
-          expect(text.style!.fontWeight, FontWeight.w700, reason: reason);
+          // Nunito 800, uppercase (straight, plain, no rotation).
+          expect(text.style!.fontWeight, FontWeight.w800, reason: reason);
+          expect(text.style!.fontFamily, AppTheme.displayFamily,
+              reason: reason);
           expect(contrast(fill, text.style!.color!), greaterThanOrEqualTo(4.5),
               reason: '$reason ${text.data}');
           // The whole word fits on a 360px photo.
@@ -300,16 +307,16 @@ void main() {
     }
   });
 
-  testWidgets('the liked heart is filled with the accent, the outline is ink',
-      (tester) async {
+  testWidgets('the liked heart is filled with the liked colour, the outline '
+      'is ink', (tester) async {
     _size(tester, 390, 2400);
     await _pump(tester, [_post('liked', liked: true), _post('plain')]);
     final scheme = AppTheme.light.colorScheme;
     expect(tester.widget<Icon>(find.byIcon(Icons.favorite)).color,
-        AppColors.light.accent);
+        AppColors.light.liked);
     expect(tester.widget<Icon>(find.byIcon(Icons.favorite_outline)).color,
         scheme.onSurface);
-    // The accent is never a text colour: the count next to it stays ink.
+    // The liked colour is never a text colour: the count stays ink.
     final likedCount = tester.widget<Text>(find
         .descendant(
             of: find.ancestor(
@@ -327,8 +334,9 @@ void main() {
     final save = find.byKey(const ValueKey('feed-save:one'));
     expect(find.byTooltip('Save'), findsOneWidget);
     expect(find.byIcon(Icons.bookmark_outline_rounded), findsOneWidget);
-    // It closes the actions row, at the right edge of the post.
-    expect(tester.getRect(save).right, greaterThan(390 - 16));
+    // It closes the actions row, at the right edge of the card.
+    final card = tester.getRect(find.byType(FeedCardFrame));
+    expect(tester.getRect(save).right, greaterThan(card.right - 24));
 
     await tester.tap(save);
     await tester.pumpAndSettle();
@@ -396,6 +404,77 @@ void main() {
             of: find.byKey(const ValueKey('feed-media')),
             matching: find.byType(ClipRRect))
         .first);
-    expect(clip.borderRadius, BorderRadius.circular(AppRadii.card));
+    expect(clip.borderRadius, BorderRadius.circular(AppRadii.mattedPhoto));
+  });
+
+  testWidgets('«Соседи»: matted cards on the oat board in both themes',
+      (tester) async {
+    for (final (theme, colors) in [
+      (AppTheme.light, AppColors.light),
+      (AppTheme.dark, AppColors.dark),
+    ]) {
+      _size(tester, 390, 2400);
+      await _pump(tester, [_post('one'), _lost('lost')],
+          theme: theme, key: ValueKey(theme.brightness));
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(scaffold.backgroundColor, colors.board);
+      final mat = tester.widget<Material>(find
+          .descendant(
+              of: find.byType(FeedCardFrame).first,
+              matching: find.byType(Material))
+          .first);
+      expect(mat.color, colors.mat);
+      expect(mat.elevation, 0);
+      expect(
+        (mat.shape! as RoundedRectangleBorder).borderRadius,
+        BorderRadius.circular(AppRadii.mattedCard),
+      );
+      // Titles are Nunito.
+      final title = tester.widget<Text>(find.text('Cat one'));
+      expect(title.style?.fontFamily, AppTheme.displayFamily);
+    }
+  });
+
+  testWidgets('a like pops the heart with paws on the tapped card only',
+      (tester) async {
+    _size(tester, 390, 2400);
+    await _pump(tester, [_post('one'), _post('two')], authenticated: true);
+    final paws = find.byKey(const ValueKey('feed-like-paws'));
+    expect(paws, findsNothing);
+
+    await tester.tap(find.byTooltip('Like').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(paws, findsOneWidget);
+    final scaled = find.ancestor(
+        of: find.byIcon(Icons.favorite), matching: find.byType(Transform));
+    expect(scaled, findsWidgets);
+    await tester.pumpAndSettle();
+    expect(paws, findsNothing);
+    expect(tester.widget<Icon>(find.byIcon(Icons.favorite)).color,
+        AppColors.light.liked);
+
+    // Unliking does not pop.
+    await tester.tap(find.byTooltip('Unlike'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(paws, findsNothing);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('under reduced motion a like only swaps the icon and colour',
+      (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    _size(tester, 390, 2400);
+    await _pump(tester, [_post('one')], authenticated: true);
+    await tester.tap(find.byTooltip('Like'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('feed-like-paws')), findsNothing);
+    expect(tester.widget<Icon>(find.byIcon(Icons.favorite)).color,
+        AppColors.light.liked);
+    await tester.pumpAndSettle();
   });
 }

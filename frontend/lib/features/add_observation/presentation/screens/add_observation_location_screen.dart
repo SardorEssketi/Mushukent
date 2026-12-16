@@ -14,6 +14,7 @@ import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/osm_attribution.dart';
 import '../../../map/application/map_tiles.dart';
 import '../../../map/presentation/widgets/map_marker_visual.dart';
+import '../../../map/presentation/widgets/themed_map_tiles.dart';
 import '../../application/add_observation_controller.dart';
 
 /// Opens the map picker over the current page and returns the chosen point, or null when the
@@ -276,7 +277,7 @@ class _LocationPickerMap extends StatelessWidget {
                 onTap: (_, point) => onTap(point),
               ),
               children: [
-                tileLayer,
+                ThemedMapTiles(tiles: tileLayer),
                 MarkerLayer(markers: markers),
                 const OsmAttribution(),
               ],

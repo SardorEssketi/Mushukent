@@ -9,6 +9,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../../notifications/application/notification_push.dart';
 
 class MyLostPetsScreen extends ConsumerStatefulWidget {
@@ -106,15 +107,13 @@ class _MyLostPetsScreenState extends ConsumerState<MyLostPetsScreen> {
               slivers: [
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        strings.noLostPetsYet,
-                        key: const ValueKey('my-activity-empty'),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
+                  child: AppEmptyState(
+                    key: const ValueKey('my-activity-empty'),
+                    // Lost-pet list: no mascot.
+                    icon: Icons.search_outlined,
+                    playful: false,
+                    title: strings.emptyListTitle,
+                    message: strings.noLostPetsYet,
                   ),
                 ),
               ],

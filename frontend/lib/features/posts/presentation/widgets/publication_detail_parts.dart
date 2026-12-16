@@ -8,6 +8,7 @@ import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_remote_image.dart';
+import '../../../../core/widgets/serious_mode.dart';
 import '../../../feed/presentation/widgets/feed_card_parts.dart';
 
 /// Shared building blocks for the Post, Lost Pet and Rehoming detail screens.
@@ -25,7 +26,8 @@ const double kPublicationBleedWidth = 560;
 
 /// Phone: full-bleed media, then content, then discussion. Tablet: the same,
 /// in a bounded column. Desktop: media beside the summary, with the
-/// discussion in a readable column underneath.
+/// discussion under the summary in the same column, so it shares the page
+/// grid and the comment field shows on first view.
 class PublicationDetailLayout extends StatelessWidget {
   const PublicationDetailLayout({
     super.key,
@@ -34,9 +36,14 @@ class PublicationDetailLayout extends StatelessWidget {
     required this.comments,
     this.commentsKey,
     this.photoBar,
+    this.statusBand,
   });
 
   final Widget gallery;
+
+  /// The full-width status band under the photo of a serious page (lost
+  /// pet, cat needs help): [PublicationStatusBand].
+  final Widget? statusBand;
 
   /// Round buttons over the top of the full-bleed photo on phones
   /// ([PublicationPhotoBar]); the page then has no app bar.
@@ -51,6 +58,27 @@ class PublicationDetailLayout extends StatelessWidget {
     final split = width >= kPublicationSplitWidth;
     final bleed = width < kPublicationBleedWidth;
     final commentsBlock = KeyedSubtree(key: commentsKey, child: comments);
+    final band = statusBand;
+    // Beside or inside the column the band is a rounded strip under the
+    // photo; on phones it runs edge to edge.
+    Widget media(Widget photo, {required bool edgeToEdge}) => band == null
+        ? photo
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              photo,
+              if (edgeToEdge)
+                band
+              else
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.photo),
+                    child: band,
+                  ),
+                ),
+            ],
+          );
     final detailColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: details,
@@ -68,23 +96,23 @@ class PublicationDetailLayout extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: AppWidths.wide),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 6, child: gallery),
-                    const SizedBox(width: AppSpacing.xxl),
-                    Expanded(flex: 5, child: detailColumn),
-                  ],
+                Expanded(
+                  flex: 6,
+                  child: media(gallery, edgeToEdge: false),
                 ),
-                const SizedBox(height: AppSpacing.xxl),
-                Center(
-                  child: ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(maxWidth: AppWidths.readable),
-                    child: commentsBlock,
+                const SizedBox(width: AppSpacing.xxl),
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      detailColumn,
+                      const SizedBox(height: AppSpacing.xl),
+                      commentsBlock,
+                    ],
                   ),
                 ),
               ],
@@ -107,19 +135,22 @@ class PublicationDetailLayout extends StatelessWidget {
                 padding: bleed
                     ? EdgeInsets.zero
                     : EdgeInsets.fromLTRB(gutter, AppSpacing.sm, gutter, 0),
-                child: photoBar == null
-                    ? gallery
-                    : Stack(
-                        children: [
-                          gallery,
-                          Positioned(
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            child: photoBar!,
-                          ),
-                        ],
-                      ),
+                child: media(
+                  photoBar == null
+                      ? gallery
+                      : Stack(
+                          children: [
+                            gallery,
+                            Positioned(
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              child: photoBar!,
+                            ),
+                          ],
+                        ),
+                  edgeToEdge: bleed,
+                ),
               ),
               Padding(
                 padding: EdgeInsets.fromLTRB(gutter, AppSpacing.lg, gutter, 0),
@@ -513,6 +544,78 @@ class PublicationStatusLine extends StatelessWidget {
   }
 }
 
+/// Serious mode's status band: full width under the photo of a lost-pet or
+/// needs-help page, in the solid status colour, with the icon, the status
+/// word and the publication date. Lost is red with white text (4.8:1), help
+/// amber with ink text (8.4:1), found green with white text (5.0:1). Straight
+/// and plain: nothing playful sits on or next to it.
+class PublicationStatusBand extends StatelessWidget {
+  const PublicationStatusBand({
+    super.key,
+    required this.status,
+    required this.icon,
+    required this.label,
+    required this.createdAt,
+  });
+
+  final AppStatus status;
+  final IconData icon;
+
+  /// The status word ("Lost pet"); shown in capitals, read as written.
+  final String label;
+  final DateTime createdAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = AppColors.of(context).tone(status);
+    final date =
+        MaterialLocalizations.of(context).formatMediumDate(createdAt.toLocal());
+    final word = theme.textTheme.titleSmall?.copyWith(
+      fontSize: 16,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 0.4,
+      height: 1.2,
+      color: tone.onSolid,
+    );
+    return Container(
+      key: const ValueKey('publication-status-band'),
+      color: tone.solid,
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: 10,
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: tone.onSolid),
+          const SizedBox(width: 10),
+          // One line at any width: a long word («MUSHUKKA YORDAM KERAK» at
+          // 390 dp) shrinks a little instead of wrapping and growing the band.
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                label.toUpperCase(),
+                semanticsLabel: label,
+                maxLines: 1,
+                style: word,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Text(
+            date,
+            maxLines: 1,
+            style: word?.copyWith(fontSize: 14, letterSpacing: 0),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The publication's name. [display] is the large name at the top of a
 /// detail page (the pet's or cat's name).
 class PublicationTitle extends StatelessWidget {
@@ -617,9 +720,10 @@ class PublicationCallout extends StatelessWidget {
 }
 
 /// One line of the hairline fact list: muted label, semibold value, a chevron
-/// when it opens something. Looks like the shared `DetailRow`, but the label
-/// may wrap, so a long translated label never squeezes the value, and a row
-/// without a value is a plain link.
+/// when it opens something. Looks like the shared `DetailRow`, but when the
+/// label and the value do not fit on one line the value moves under the
+/// label, so neither is squeezed into a narrow wrapping column. A row without
+/// a value is a plain link.
 class PublicationFactRow extends StatelessWidget {
   const PublicationFactRow({
     super.key,
@@ -650,26 +754,33 @@ class PublicationFactRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              label,
-              style: value == null
-                  ? theme.textTheme.bodyMedium
-                      ?.copyWith(fontWeight: FontWeight.w600)
-                  : theme.textTheme.bodyMedium
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
+            child: value == null
+                ? Text(
+                    label,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  )
+                // Label left and value right on one line when both fit,
+                // otherwise the value on its own line under the label.
+                : Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.lg,
+                    runSpacing: 2,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      Text(
+                        value!,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
           ),
-          if (value != null) ...[
-            const SizedBox(width: AppSpacing.lg),
-            Flexible(
-              child: Text(
-                value!,
-                textAlign: TextAlign.end,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
           if (onTap != null)
             Padding(
               padding: const EdgeInsets.only(left: 4),
@@ -731,11 +842,10 @@ class PublicationContactButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: (value == null
-                        ? theme.textTheme.bodyLarge
-                        : theme.textTheme.labelLarge)
-                    ?.copyWith(
-                  fontWeight: FontWeight.w600,
+                // Nunito, as every button.
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontSize: value == null ? 16 : 15,
+                  fontWeight: FontWeight.w800,
                   height: 1.2,
                   color: foreground,
                 ),
@@ -755,11 +865,15 @@ class PublicationContactButton extends StatelessWidget {
         ),
       ],
     );
-    // The themed pill, 52 high; it grows with large system fonts.
-    const style = ButtonStyle(
-      padding: WidgetStatePropertyAll(
+    // The themed pill, 52 high; on a serious page (lost pet) the main
+    // contact is a 56 high ink button. It grows with large system fonts.
+    final style = ButtonStyle(
+      padding: const WidgetStatePropertyAll(
         EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 6),
       ),
+      minimumSize: SeriousMode.of(context)
+          ? const WidgetStatePropertyAll(Size(64, 56))
+          : null,
     );
     return primary
         ? FilledButton(onPressed: onPressed, style: style, child: child)

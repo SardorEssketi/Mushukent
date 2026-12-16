@@ -11,6 +11,7 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/validation/phone_numbers.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/sticker.dart';
 import '../../application/add_observation_controller.dart';
 import '../../application/pet_post_draft_controller.dart';
 
@@ -153,30 +154,36 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
     final tones = AppColors.of(context);
     final rows = [
       _CreateTypeRow(
+        key: const ValueKey('create-type-observation'),
         icon: Icons.photo_camera_outlined,
         title: strings.catObservation,
         description: strings.catObservationAddSubtitle,
-        background: scheme.surfaceContainer,
-        tileColor: scheme.surface,
+        background: tones.mat,
+        border: scheme.outlineVariant,
+        tileColor: scheme.surfaceContainer,
         iconColor: scheme.onSurface,
         descriptionColor: scheme.onSurfaceVariant,
         onTap: () => unawaited(_startCatPost('observation')),
       ),
       _CreateTypeRow(
+        key: const ValueKey('create-type-needs_help'),
         icon: Icons.favorite_outline_rounded,
         title: strings.needsHelp,
         description: strings.needsHelpCreateSubtitle,
         background: tones.help.tint,
+        border: _hairline(tones.help),
         tileColor: tones.help.solid,
         iconColor: tones.help.onSolid,
         descriptionColor: tones.bodyText,
         onTap: () => unawaited(_startCatPost('needs_help')),
       ),
       _CreateTypeRow(
+        key: const ValueKey('create-type-lost'),
         icon: Icons.search_outlined,
         title: strings.lostPet,
         description: strings.lostPetAlertSubtitle,
         background: tones.lost.tint,
+        border: _hairline(tones.lost),
         tileColor: tones.lost.solid,
         iconColor: tones.lost.onSolid,
         descriptionColor: tones.bodyText,
@@ -189,10 +196,12 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
         },
       ),
       _CreateTypeRow(
+        key: const ValueKey('create-type-adoption'),
         icon: Icons.home_outlined,
         title: strings.findANewHome,
         description: strings.findANewHomeSubtitle,
         background: tones.home.tint,
+        border: _hairline(tones.home),
         tileColor: tones.home.solid,
         iconColor: tones.home.onSolid,
         descriptionColor: tones.bodyText,
@@ -206,7 +215,10 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
       ),
     ];
 
-    // Design B: no app bar; the display heading names the page.
+    // No app bar; the display heading names the page. The stickers sit in
+    // the header only, in a column of their own right after the heading (not
+    // in the far corner of a wide window), never on or next to the help and
+    // lost tiles.
     return Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
       body: SafeArea(
@@ -216,19 +228,33 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
             padding: const EdgeInsets.fromLTRB(
                 AppSpacing.screen, 28, AppSpacing.screen, AppSpacing.xl),
             children: [
-              Semantics(
-                header: true,
-                child: Text(strings.createInMushukistan,
-                    style: theme.textTheme.displaySmall),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(strings.createInMushukistan,
+                              style: theme.textTheme.displaySmall),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          strings.chooseShareType,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  const _HeaderStickers(),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                strings.chooseShareType,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
               LayoutBuilder(builder: (context, constraints) {
                 if (constraints.maxWidth < AppWidths.readable - AppSpacing.xl) {
                   return Column(
@@ -277,17 +303,55 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
   }
 }
 
-const _rowGap = 10.0;
+const _rowGap = 12.0;
 
-/// One post type of the chooser (B-Create): a radius 18 row with a 52 px icon
-/// tile, the title, a hint and a chevron. The status rows are tinted; the
-/// colour always comes with the title and the icon.
+/// The hairline around a status tile: its solid colour over its tint.
+Color _hairline(StatusTone tone) =>
+    Color.alphaBlend(tone.solid.withValues(alpha: 0.28), tone.tint);
+
+/// The three header stickers («Соседи»): paw, speech bubble and fish, in a
+/// column of their own beside the heading, so they never cover text at any
+/// font size.
+class _HeaderStickers extends StatelessWidget {
+  const _HeaderStickers();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+        width: 72,
+        height: 112,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 4,
+              top: 0,
+              child: Sticker(StickerKind.paw, size: 40, angle: -8),
+            ),
+            Positioned(
+              right: 0,
+              top: 38,
+              child: Sticker(StickerKind.bubble, size: 34, angle: 6),
+            ),
+            Positioned(
+              left: 8,
+              top: 72,
+              child: Sticker(StickerKind.fish, size: 36, angle: -4),
+            ),
+          ],
+        ),
+      );
+}
+
+/// One post type of the chooser («Соседи»): a radius 22 tile on its tint with
+/// a hairline, a 54 px icon tile in the status colour, the title (Nunito), a
+/// hint and a chevron. The colour always comes with the title and the icon.
 class _CreateTypeRow extends StatelessWidget {
   const _CreateTypeRow({
+    super.key,
     required this.icon,
     required this.title,
     required this.description,
     required this.background,
+    required this.border,
     required this.tileColor,
     required this.iconColor,
     required this.descriptionColor,
@@ -298,6 +362,7 @@ class _CreateTypeRow extends StatelessWidget {
   final String title;
   final String description;
   final Color background;
+  final Color border;
   final Color tileColor;
   final Color iconColor;
   final Color descriptionColor;
@@ -312,50 +377,62 @@ class _CreateTypeRow extends StatelessWidget {
       label: title,
       child: Material(
         color: background,
-        borderRadius: BorderRadius.circular(18),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.mattedCard),
+          side: BorderSide(color: border),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: tileColor,
-                    borderRadius: BorderRadius.circular(14),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 98),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: tileColor,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(icon, size: 26, color: iconColor),
                   ),
-                  child: Icon(icon, size: 26, color: iconColor),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(color: scheme.onSurface),
-                      ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        description,
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(fontSize: 14, color: descriptionColor),
-                      ),
-                    ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontSize: 18,
+                            height: 1.2,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          description,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 14,
+                            height: 1.4,
+                            color: descriptionColor,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ],
+                  const SizedBox(width: AppSpacing.sm),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

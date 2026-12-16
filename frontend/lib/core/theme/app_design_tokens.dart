@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// Mushukistan design tokens, direction B "Чистый город" (clean and modern).
+/// Mushukistan design tokens: direction B "Чистый город" with the warmth pass
+/// «Соседи» (a friendly courtyard notice board).
 ///
-/// Identity: white paper, near-black ink, one orange accent that is only ever a
-/// fill (liked heart, "new" dot, the active Add button), and three status
-/// colours that always come with a word or an icon, never colour alone.
+/// Identity: warm paper and warm ink, an oat board under white-matted photo
+/// cards, an apricot pill for the active tab, one orange accent that is only
+/// ever a fill (liked heart, "new" dot, the cat-head Add button), and three
+/// status colours that always come with a word or an icon, never colour alone.
 /// The full system is described in `docs/design/DESIGN_SYSTEM.md`.
 ///
 /// These are the raw values. Widgets read colours from the theme
@@ -13,25 +15,38 @@ import 'package:flutter/material.dart';
 class AppPalette {
   const AppPalette._();
 
-  // Light neutrals.
-  static const ink = Color(0xFF0F0F10);
-  static const ink2 = Color(0xFF2B2B2E);
-  static const muted = Color(0xFF6B6B70);
-  static const line = Color(0xFFECECEE);
-  static const surface = Color(0xFFF3F3F4);
-  static const paper = Color(0xFFFFFFFF);
+  // Light neutrals. Contrast on [paper]: ink 16.7, ink2 12.7, muted 5.9.
+  static const ink = Color(0xFF221A14);
+  static const ink2 = Color(0xFF3A2F27);
+  static const muted = Color(0xFF6E6157);
+  static const line = Color(0xFFEADFCF);
 
-  // Dark neutrals.
-  static const darkBackground = Color(0xFF0F0F10);
-  static const darkSurface = Color(0xFF1F1F22);
-  static const darkLine = Color(0xFF2A2A2E);
-  static const darkText = Color(0xFFF5F5F6);
-  static const darkMuted = Color(0xFFA0A0A8);
+  /// Oat: the board under feed cards, tonal fills, chips (muted text 5.2).
+  static const surface = Color(0xFFF6EFE4);
+  static const paper = Color(0xFFFFFCF7);
+
+  /// The white mat of a photo card, tiles and menu groups.
+  static const card = Color(0xFFFFFFFF);
+
+  /// The active tab pill and selected chip highlight (ink on it 14.5).
+  static const apricot = Color(0xFFFFE8DC);
+
+  // Dark neutrals. Contrast on [darkBackground]: text 16.3, muted 7.7.
+  static const darkBackground = Color(0xFF17120F);
+  static const darkSurface = Color(0xFF2C231D);
+  static const darkCard = Color(0xFF231C17);
+  static const darkApricot = Color(0xFF3D2518);
+  static const darkLine = Color(0xFF3A2F27);
+  static const darkText = Color(0xFFF7EFE6);
+  static const darkMuted = Color(0xFFB3A597);
 
   // Accent: a fill only. [accentText] is the tone for the rare accent label.
   static const accent = Color(0xFFFF6A3D);
-  static const accentText = Color(0xFFC2410C);
+  static const accentText = Color(0xFFB8431A);
   static const accentTextDark = Color(0xFFFF9A75);
+
+  /// The liked heart on light surfaces: the accent alone is 2.8:1 on paper.
+  static const liked = Color(0xFFE04E1F);
 
   // Status: solid fill, tint background, text on the tint.
   static const lost = Color(0xFFD92D20);
@@ -40,12 +55,13 @@ class AppPalette {
   static const help = Color(0xFFF5A524);
   static const helpTint = Color(0xFFFFF6E0);
   static const helpText = Color(0xFF8A5A00);
-  static const home = Color(0xFF0E9F6E);
+  /// White text on it is 5.0:1 (the earlier #0E9F6E gave only 3.4:1).
+  static const home = Color(0xFF087F58);
   static const homeTint = Color(0xFFE8F7F0);
   static const homeText = Color(0xFF067647);
 
   /// Places on the map (vets, shops, pharmacies): quiet grey dots.
-  static const placeDot = Color(0xFFA3A3A8);
+  static const placeDot = Color(0xFF9A8B7C);
 }
 
 /// One status colour set. [solid] is a fill (badge, pin ring, icon tile) with
@@ -99,6 +115,10 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.photoScrim,
     required this.onPhotoScrim,
     required this.floatingShadow,
+    required this.board,
+    required this.mat,
+    required this.activePill,
+    required this.liked,
   });
 
   /// Long-form body text (Ink 2): a step softer than titles.
@@ -128,6 +148,18 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// The one allowed shadow: floating elements over the map.
   final List<BoxShadow> floatingShadow;
+
+  /// The oat board behind matted cards (feed, profile header, empty notes).
+  final Color board;
+
+  /// The white mat of a photo card, tiles and grouped menus.
+  final Color mat;
+
+  /// The apricot pill behind the active tab and selected chips.
+  final Color activePill;
+
+  /// The liked heart.
+  final Color liked;
 
   static AppColors of(BuildContext context) =>
       Theme.of(context).extension<AppColors>() ?? light;
@@ -162,19 +194,23 @@ class AppColors extends ThemeExtension<AppColors> {
       onTint: AppPalette.homeText,
     ),
     placeDot: AppPalette.placeDot,
-    photoScrim: Color(0xB80F0F10),
+    photoScrim: Color(0xB8221A14),
     onPhotoScrim: Colors.white,
     floatingShadow: [
       BoxShadow(
-        color: Color(0x14000000),
+        color: Color(0x1F3C2814),
         blurRadius: 12,
         offset: Offset(0, 2),
       ),
     ],
+    board: AppPalette.surface,
+    mat: AppPalette.card,
+    activePill: AppPalette.apricot,
+    liked: AppPalette.liked,
   );
 
   static const dark = AppColors(
-    bodyText: Color(0xFFDCDCDF),
+    bodyText: Color(0xFFE6DCD1),
     accent: AppPalette.accent,
     onAccent: AppPalette.ink,
     accentText: AppPalette.accentTextDark,
@@ -196,8 +232,8 @@ class AppColors extends ThemeExtension<AppColors> {
       tint: Color(0xFF10261D),
       onTint: Color(0xFF5FD3A6),
     ),
-    placeDot: Color(0xFF7C7C84),
-    photoScrim: Color(0xB80F0F10),
+    placeDot: Color(0xFF8C7E71),
+    photoScrim: Color(0xB8221A14),
     onPhotoScrim: Colors.white,
     floatingShadow: [
       BoxShadow(
@@ -206,6 +242,10 @@ class AppColors extends ThemeExtension<AppColors> {
         offset: Offset(0, 2),
       ),
     ],
+    board: AppPalette.darkBackground,
+    mat: AppPalette.darkCard,
+    activePill: AppPalette.darkApricot,
+    liked: AppPalette.accent,
   );
 
   @override
@@ -226,6 +266,10 @@ class AppColors extends ThemeExtension<AppColors> {
       photoScrim: Color.lerp(photoScrim, other.photoScrim, t)!,
       onPhotoScrim: Color.lerp(onPhotoScrim, other.onPhotoScrim, t)!,
       floatingShadow: t < 0.5 ? floatingShadow : other.floatingShadow,
+      board: Color.lerp(board, other.board, t)!,
+      mat: Color.lerp(mat, other.mat, t)!,
+      activePill: Color.lerp(activePill, other.activePill, t)!,
+      liked: Color.lerp(liked, other.liked, t)!,
     );
   }
 }
@@ -247,15 +291,25 @@ class AppSpacing {
   static const screen = lg;
 }
 
-/// Radii: 6 badge, 12 thumbnail or photo inside a card, 16 card and alert row,
-/// 20 to 24 sheet and preview card, pill for buttons, chips and search.
+/// Radii: 9 badge, 12 thumbnail, 16 card and alert row, 18 photo inside a
+/// matted card, 22 matted card and tile, 24 sheet and preview card, pill for
+/// buttons, chips and search.
 class AppRadii {
   const AppRadii._();
 
-  static const badge = 6.0;
+  static const badge = 9.0;
   static const photo = 12.0;
   static const card = 16.0;
-  static const preview = 20.0;
+
+  /// A matted photo card (feed, profile grid) and create/menu tiles.
+  static const mattedCard = 22.0;
+
+  /// The photo inside a matted card (the 4 px white mat around it).
+  static const mattedPhoto = 18.0;
+
+  /// The white mat around a photo.
+  static const mat = 4.0;
+  static const preview = 24.0;
   static const sheet = 24.0;
   static const dialog = 24.0;
   static const pill = 999.0;

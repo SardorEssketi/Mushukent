@@ -82,6 +82,10 @@ void main() {
     final loader = FontLoader('Onest')
       ..addFont(rootBundle.load('assets/fonts/Onest.ttf'));
     await loader.load();
+    // Titles, labels and buttons are Nunito.
+    await (FontLoader('Nunito')
+          ..addFont(rootBundle.load('assets/fonts/Nunito.ttf')))
+        .load();
   });
 
   testWidgets('shows the thumbnails, the add tile and the count',

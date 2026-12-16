@@ -7,6 +7,7 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../application/moderation_reports_controller.dart';
 import '../moderation_labels.dart';
 import '../widgets/moderation_badges.dart';
@@ -142,10 +143,15 @@ class _ReportList extends ConsumerWidget {
         onRefresh: refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
+          // The list's own padding, so the note starts at the filters' edge.
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.xl),
           children: [
-            const SizedBox(height: AppSpacing.xl),
-            AppStatePanel(
+            // A work tool: the quiet note, no mascot.
+            AppEmptyState(
               icon: Icons.inbox_outlined,
+              playful: false,
+              fillWidth: true,
               title: _emptyLabel(strings, status),
             ),
           ],

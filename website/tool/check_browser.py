@@ -101,8 +101,10 @@ def main():
             values = evaluate(r'''(() => {
               const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
               const l=c=>c.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
-              return ['.hero-intro','.steps p','.showcase-screen p','.button-primary','.button-tonal','.section-kicker','.step-number'].map(selector=>{
-                const node=document.querySelector(selector);let parent=node,bg;
+              // The download card's colour is drawn by its cat-head SVG, so its text is measured on the accent fill.
+              const onShape={'.get-card h3':'rgb(255, 106, 61)','.get-row p':'rgb(255, 106, 61)'};
+              return ['.eyebrow','.hero-intro','.hero-qr p','.hero-qr b','.button-primary','.button-outline','.pc-name','.pc-body','.pc-place','.badge-lost','.badge-help','.badge-home','.section-sub','.status-what span','.post h3','.post-body>p','.post-seen span','.post-seen b','.status-help .pill-link','.bubble','.bubble-me','.note-text b','.note-text span','.note-text small','.step>p','.step-number','.forum-copy p','.forum-sections li+li','.forum-sections li:first-child','.topic-title','.topic-replies','.forum-topic .bubble','.final-cta h2','.cta-copy p','.button-light','.get-card h3','.get-row p','.button-ink','.footer-top p','.footer-top nav a','.footer-bottom','.language a[aria-current=page]'].map(selector=>{
+                const node=document.querySelector(selector);let parent=onShape[selector]?null:node,bg=onShape[selector];
                 while(parent){bg=getComputedStyle(parent).backgroundColor;if(bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent')break;parent=parent.parentElement;}
                 const a=l(rgb(getComputedStyle(node).color)),b=l(rgb(bg));
                 return {selector,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
@@ -137,44 +139,39 @@ def main():
                 assert metric["cta_href"] == "https://play.google.com/store/apps/details?id=uz.mushukistan.app"
                 if not args.capture_only and width >= 1000:
                     assert 0 <= metric["cta_top"] < metric["cta_bottom"] <= height - 8, metric
-                if width in (1366, 390):
+                if width in (1440, 390):
                     screenshot(f"{lang}-{width}-hero-light")
                 if not args.capture_only:
                     metric["light_contrast"] = contrast()
-                    gallery = 'document.querySelector(".showcase-gallery")'
-                    evaluate(gallery + '.scrollIntoView({block:"start",behavior:"instant"})')
-                    wait('Array.from(document.querySelectorAll(".phone-preview img")).every(i=>i.complete&&i.naturalWidth>0)')
-                    geometry = evaluate('Array.from(document.querySelectorAll(".phone-preview img")).map(i=>({width:i.clientWidth,height:i.clientHeight,fit:getComputedStyle(i).objectFit}))')
-                    assert len(geometry) == 4 and all(abs(i["width"] / i["height"] - 540 / 1106) < .003 and i["fit"] == "contain" for i in geometry), geometry
-                    if width < 800:
-                        evaluate(gallery + '.focus();' + gallery + '.scrollLeft=0')
-                        time.sleep(.4)
-                        for kind in ["keyDown", "keyUp"]:
-                            cdp("Input.dispatchKeyEvent", {"type": kind, "key": "ArrowRight", "code": "ArrowRight", "windowsVirtualKeyCode": 39})
-                        wait(gallery + '.scrollLeft>30')
-                        assert evaluate('getComputedStyle(' + gallery + ').outlineWidth') == "3px"
-                        time.sleep(.5)
-                        keyboard = evaluate(gallery + '.scrollLeft')
-                        evaluate(gallery + '.scrollLeft=0')
-                        time.sleep(.6)
-                        point = evaluate('(() => {const r=' + gallery + '.getBoundingClientRect();return {x:Math.min(innerWidth-50,r.right-30),y:Math.min(innerHeight-100,Math.max(130,r.top+150))}})()')
-                        cdp("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
-                        for step in range(1, 11):
-                            cdp("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": point["x"] - 20 * step, "y": point["y"]}]})
-                            time.sleep(.07)
-                        cdp("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-                        wait(gallery + '.scrollLeft>30')
-                        time.sleep(.6)
-                        snapped = evaluate('(() => {const g=' + gallery + ';const second=g.children[1];return {position:g.scrollLeft,target:second.offsetLeft-g.children[0].offsetLeft}})()')
-                        assert abs(snapped["position"] - snapped["target"]) <= 2, snapped
-                        metric.update(keyboard_scroll=keyboard, touch_snap=snapped)
-                        evaluate(gallery + '.scrollLeft=0')
-                        time.sleep(.4)
-                    if width in (1366, 390):
-                        screenshot(f"{lang}-{width}-showcase-light", "#showcase")
-                        screenshot(f"{lang}-{width}-mission-light", "#mission")
+                    evaluate('document.querySelectorAll("img").forEach(i=>{i.loading="eager"})')
+                    wait('Array.from(document.querySelectorAll("picture img")).every(i=>i.complete&&i.naturalWidth>0)')
+                    # The capture in the device frame keeps its native ratio; the map fragment and
+                    # the demo-post photographs are crops.
+                    geometry = evaluate('Array.from(document.querySelectorAll(".phone img")).map(i=>({width:i.clientWidth,height:i.clientHeight}))')
+                    assert len(geometry) == 1 and all(abs(i["width"] / i["height"] - 540 / 1106) < .004 for i in geometry), geometry
+                    assert evaluate('Array.from(document.querySelectorAll(".vig-map img, .photo img")).every(i=>getComputedStyle(i).objectFit==="cover")')
+                    # Touch targets: every link and button is at least 44 px high (the 40 px header
+                    # pill extends its target with a pseudo-element).
+                    small = evaluate('Array.from(document.querySelectorAll("a,button")).filter(n=>n.offsetParent&&!n.classList.contains("button-small")&&!n.classList.contains("skip-link")).map(n=>({text:n.textContent.trim().slice(0,30),h:n.getBoundingClientRect().height})).filter(n=>n.h<43.5)')
+                    assert not small, small
+                    # The pinned posts stay inside the page; help and home drift only when motion
+                    # is allowed, the lost post never moves.
+                    cards = evaluate('Array.from(document.querySelectorAll(".pc")).map(n=>{const r=n.getBoundingClientRect();return {kind:n.className,left:r.left,right:r.right,animation:getComputedStyle(n).animationName,rotate:getComputedStyle(n).rotate}})')
+                    assert len(cards) == 3 and all(c["left"] >= 0 and c["right"] <= width for c in cards), cards
+                    assert [c["animation"] for c in cards] == ["none", "drift", "drift"] and cards[0]["rotate"] == "none", cards
+                    # Stickers: chrome only, never on or next to a lost or help post (at least 24 px
+                    # away from its box), and at most three in each section.
+                    near = evaluate('''(() => {const gap=(a,b)=>Math.max(a.left-b.right,b.left-a.right,a.top-b.bottom,b.top-a.bottom,0);
+                      const serious=Array.from(document.querySelectorAll(".pc-lost,.pc-help,.status-lost,.status-help,.note-lost")).map(n=>n.getBoundingClientRect());
+                      return Array.from(document.querySelectorAll(".sticker")).filter(s=>s.getClientRects().length).map(s=>({cls:s.getAttribute("class"),gap:Math.min(...serious.map(r=>gap(s.getBoundingClientRect(),r)))})).filter(s=>s.gap<24)})()''')
+                    assert not near, near
+                    assert evaluate('Array.from(document.querySelectorAll("section")).every(s=>s.querySelectorAll(".sticker").length<=3)')
+                    if width in (1440, 390):
+                        for section in ("statuses", "how", "forum", "get"):
+                            screenshot(f"{lang}-{width}-{section}-light", "#" + section)
                     cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
-                    assert evaluate('getComputedStyle(' + gallery + ').scrollBehavior') == "auto"
+                    assert evaluate('Array.from(document.querySelectorAll("*")).every(n=>getComputedStyle(n).animationName==="none")')
+                    assert evaluate('getComputedStyle(document.documentElement).scrollBehavior') == "auto"
                     cdp("Emulation.setEmulatedMedia", {"features": []})
                     metric["layout_shift"] = evaluate("window.__landingCLS")
                     assert metric["layout_shift"] < .03, metric
@@ -184,18 +181,18 @@ def main():
                 assert evaluate('document.documentElement.scrollWidth <= innerWidth+1')
                 if not args.capture_only:
                     metric["dark_contrast"] = contrast()
-                if width in (1366, 390):
+                if width in (1440, 390):
                     screenshot(f"{lang}-{width}-hero-dark")
                     if not args.capture_only:
-                        evaluate('document.querySelector(".showcase-gallery").scrollIntoView({block:"start",behavior:"instant"})')
-                        screenshot(f"{lang}-{width}-showcase-dark", "#showcase")
+                        for section in ("statuses", "how", "forum", "get"):
+                            screenshot(f"{lang}-{width}-{section}-dark", "#" + section)
                 report["checks"].append({"language": lang, "viewport": [width, height], "themes": ["light", "dark"], **metric})
-            print(f"Checked {lang}: hero, themes and {'baseline captures' if args.capture_only else 'native gallery'}.", flush=True)
+            print(f"Checked {lang}: hero, themes and {'baseline captures' if args.capture_only else 'sections'}.", flush=True)
         if not args.capture_only:
             cdp("Emulation.setScriptExecutionDisabled", {"value": True})
             for lang, path in [("ru", "/"), ("en", "/en/"), ("uz", "/uz/")]:
                 navigate(path)
-                assert evaluate('document.body.innerText.length>1500 && document.querySelectorAll(".phone-preview img").length===4')
+                assert evaluate('document.body.innerText.length>1500 && document.querySelectorAll("picture img").length===8 && document.querySelectorAll(".status-tile").length===3 && document.querySelectorAll(".qr-code").length===2')
                 assert evaluate('document.documentElement.scrollWidth <= innerWidth+1')
                 report["checks"].append({"language": lang, "javascript_disabled": True})
         assert not report["runtime_errors"], report["runtime_errors"]

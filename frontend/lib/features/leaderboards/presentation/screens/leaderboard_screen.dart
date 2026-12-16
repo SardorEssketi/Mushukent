@@ -6,6 +6,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
@@ -79,6 +80,7 @@ class LeaderboardScreen extends ConsumerWidget {
                 data: (entries) {
                   if (entries.isEmpty) {
                     return _EmptyLeaderboard(
+                      title: strings.emptyListTitle,
                       message: strings.noLeaderboardData,
                     );
                   }
@@ -454,15 +456,17 @@ class _RankBadge extends StatelessWidget {
 }
 
 class _EmptyLeaderboard extends StatelessWidget {
-  const _EmptyLeaderboard({required this.message});
+  const _EmptyLeaderboard({required this.title, required this.message});
 
+  final String title;
   final String message;
 
   @override
   Widget build(BuildContext context) {
-    return AppStatePanel(
+    return AppEmptyState(
       icon: Icons.leaderboard_outlined,
-      title: message,
+      title: title,
+      message: message,
     );
   }
 }

@@ -24,14 +24,14 @@ void main() {
         home: Scaffold(
           body: PublicationContactButton(
             icon: Icons.phone_outlined,
-            label: 'Contact Owner',
+            label: 'Contact owner',
             value: '+998 90 123 45 67',
             onPressed: () {},
           ),
         ),
       ));
       final scheme = theme.value.colorScheme;
-      final label = tester.widget<Text>(find.text('Contact Owner'));
+      final label = tester.widget<Text>(find.text('Contact owner'));
       final number = tester.widget<Text>(find.text('+998 90 123 45 67'));
       for (final text in [label, number]) {
         expect(text.style?.color, scheme.onPrimary);

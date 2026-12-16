@@ -32,6 +32,7 @@ import '../../../add_observation/presentation/widgets/contact_share_notice.dart'
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../map/application/map_tiles.dart';
 import '../../../map/presentation/widgets/map_marker_visual.dart';
+import '../../../map/presentation/widgets/themed_map_tiles.dart';
 
 class LostPetCreateScreen extends ConsumerStatefulWidget {
   const LostPetCreateScreen({super.key});
@@ -437,7 +438,7 @@ class _LostPetLocationPickerState extends State<LostPetLocationPicker> {
                 },
               ),
               children: [
-                _tileLayer,
+                ThemedMapTiles(tiles: _tileLayer),
                 if (selectedPoint != null)
                   MarkerLayer(
                     markers: [

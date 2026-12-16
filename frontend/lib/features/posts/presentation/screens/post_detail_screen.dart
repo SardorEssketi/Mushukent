@@ -9,9 +9,9 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
-import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/publication_unavailable.dart';
+import '../../../../core/widgets/serious_mode.dart';
 import '../../../comments/presentation/screens/comments_screen.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../application/post_view_recorder.dart';
@@ -356,7 +356,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           },
         ),
     ];
-    return Scaffold(
+    final page = Scaffold(
       appBar: overPhoto
           ? null
           : AppBar(
@@ -377,6 +377,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         ),
       ),
     );
+    // A cat that needs help is a serious page: no stickers, mascot or jokes
+    // (docs/design/DESIGN_SYSTEM.md).
+    return needsHelp ? SeriousMode(child: page) : page;
   }
 
   Widget _body(
@@ -415,7 +418,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           createdAt: post.createdAt,
           isEdited: post.isEdited,
           strings: strings,
-          // A needs-help page has the date next to its badge.
+          // A needs-help page has the date in its status band.
           showDate: !needsHelp,
           onAuthorTap:
               authorId == null ? null : () => context.push('/users/$authorId'),
@@ -446,21 +449,19 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           commentsKey: _commentsKey,
           photoBar: photoBar,
           gallery: PublicationGallery(photoUrls: post.photoUrls),
+          statusBand: needsHelp
+              ? PublicationStatusBand(
+                  status: AppStatus.help,
+                  icon: Icons.warning_amber_rounded,
+                  label: strings.needsHelp,
+                  createdAt: post.createdAt,
+                )
+              : null,
           details: needsHelp
               ? [
-                  PublicationStatusLine(
-                    createdAt: post.createdAt,
-                    badge: StatusBadge(
-                      label: strings.needsHelp,
-                      status: AppStatus.help,
-                    ),
-                  ),
-                  if (hasName) ...[
-                    const SizedBox(height: 10),
-                    PublicationTitle(title: catName, display: true),
-                  ],
+                  if (hasName) PublicationTitle(title: catName, display: true),
                   if (description != null && description.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.md),
+                    if (hasName) const SizedBox(height: AppSpacing.md),
                     PublicationCallout(
                       icon: Icons.volunteer_activism_outlined,
                       status: AppStatus.help,

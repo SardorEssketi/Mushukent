@@ -8,6 +8,7 @@ import 'package:mushukistan_frontend/core/network/api_client.dart';
 import 'package:mushukistan_frontend/core/theme/app_design_tokens.dart';
 import 'package:mushukistan_frontend/core/theme/app_theme.dart';
 import 'package:mushukistan_frontend/core/widgets/app_shell_scaffold.dart';
+import 'package:mushukistan_frontend/core/widgets/cat_head.dart';
 import 'package:mushukistan_frontend/features/auth/application/auth_controller.dart';
 import 'package:mushukistan_frontend/features/auth/domain/auth_repository.dart';
 import 'package:mushukistan_frontend/features/feed/presentation/screens/feed_screen.dart';
@@ -139,38 +140,65 @@ Finder _tab(String label) => find.descendant(
       matching: find.text(label),
     );
 
-/// The fill and the glyph colour of the Add square in the navigation.
-(Color?, Color?) _addButtonColours(WidgetTester tester) {
-  final square = find.byKey(const ValueKey('nav-add-button'));
-  final box = tester.widget<Container>(square);
+/// The fill, the shape and the glyph colour of the Add button.
+(Color?, ShapeBorder, Color?) _addButtonLook(WidgetTester tester) {
+  final head = find.byKey(const ValueKey('nav-add-button'));
+  final box = tester.widget<Container>(head);
   final glyph = tester.widget<Icon>(
-      find.descendant(of: square, matching: find.byType(Icon)));
-  return ((box.decoration! as BoxDecoration).color, glyph.color);
+      find.descendant(of: head, matching: find.byType(Icon)));
+  final decoration = box.decoration! as ShapeDecoration;
+  return (decoration.color, decoration.shape, glyph.color);
 }
 
 void main() {
-  // One rule for the Add button in both themes: the theme's primary fill, and
-  // the accent fill only while Add itself is open.
+  // «Соседи»: the Add button is a cat head in the accent fill with an ink plus,
+  // in both themes, whether or not Add is open.
   for (final entry in {
-    'light': (AppTheme.light, AppPalette.ink, Colors.white),
-    'dark': (AppTheme.dark, AppPalette.darkText, AppPalette.ink),
+    'light': AppTheme.light,
+    'dark': AppTheme.dark,
   }.entries) {
-    final (theme, fill, glyph) = entry.value;
     for (final size in const [Size(390, 844), Size(1440, 900)]) {
       final layout = size.width < 720 ? 'bottom bar' : 'rail';
       testWidgets(
-          'Add button, ${entry.key} theme, $layout: primary fill, accent '
-          'only while Add is open', (tester) async {
+          'Add button, ${entry.key} theme, $layout: accent cat head with an '
+          'ink plus', (tester) async {
         final (_, router) = await _mount(tester,
-            initialLocation: '/map', size: size, theme: theme);
-        expect(_addButtonColours(tester), (fill, glyph));
+            initialLocation: '/map', size: size, theme: entry.value);
+        const look = (AppPalette.accent, CatHeadBorder(), AppPalette.ink);
+        expect(_addButtonLook(tester), look);
+        final hit = tester.getSize(find.byKey(const ValueKey('nav-add-button')));
+        expect(hit.height, greaterThanOrEqualTo(44));
 
         router.go('/add');
         await tester.pumpAndSettle();
-        expect(_addButtonColours(tester), (AppPalette.accent, AppPalette.ink));
+        expect(_addButtonLook(tester), look);
       });
     }
   }
+
+  testWidgets('the active tab icon wiggles once, and not under reduced motion',
+      (tester) async {
+    final (_, router) = await _mount(tester, initialLocation: '/map');
+    Finder turned() => find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byWidgetPredicate(
+            (w) => w is Transform && w.transform.getRotation()[1] != 0));
+    router.go('/profile');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(turned(), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(turned(), findsNothing);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pump();
+    router.go('/map');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(turned(), findsNothing);
+  });
 
   testWidgets('tablet and desktop widths use a navigation rail',
       (tester) async {
@@ -190,6 +218,36 @@ void main() {
         of: find.byType(NavigationRail), matching: find.text('Profile')));
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/profile');
+  });
+
+  testWidgets(
+      'desktop rail destinations and the Add cat head are labelled '
+      'buttons with a selected state', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (_, router) = await _mount(tester,
+        initialLocation: '/map', size: const Size(1280, 800));
+    // The same labels as the bottom bar, Add included.
+    const labels = ['Feed', 'Map', 'Add', 'Forum', 'Profile'];
+    for (var i = 0; i < labels.length; i++) {
+      final label = labels[i];
+      final node = find.bySemanticsLabel('$label\nTab ${i + 1} of 5');
+      expect(node, findsOneWidget, reason: label);
+      expect(
+        tester.getSemantics(node),
+        isSemantics(
+          isButton: true,
+          hasTapAction: true,
+          hasSelectedState: true,
+          isSelected: label == 'Map',
+        ),
+        reason: label,
+      );
+    }
+
+    tester.semantics.tap(find.semantics.byLabel('Add\nTab 3 of 5'));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/add');
+    semantics.dispose();
   });
 
   testWidgets('Profile edit then Map then Profile returns to Profile root',

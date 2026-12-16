@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
+import 'package:mushukistan_frontend/core/widgets/app_components.dart';
 import 'package:mushukistan_frontend/core/widgets/app_remote_image.dart';
 import 'package:mushukistan_frontend/features/map/presentation/screens/map_screen.dart';
 import 'package:mushukistan_frontend/features/map/presentation/widgets/map_post_preview.dart';
@@ -114,11 +115,11 @@ void main() {
     );
     expect(
       tester
-          .widget<AppRemoteImage>(find.descendant(
+          .widget<PhotoPin>(find.descendant(
             of: find.byKey(const ValueKey('marker:observations:cat-1')),
-            matching: find.byType(AppRemoteImage),
+            matching: find.byType(PhotoPin),
           ))
-          .url,
+          .photoUrl,
       'https://example.com/cover.jpg',
     );
     // A view recorded in this session shows without reopening the card.

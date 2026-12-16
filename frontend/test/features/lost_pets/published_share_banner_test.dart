@@ -65,6 +65,10 @@ void main() {
     // Consumed: a later visit to the page shows no banner.
     expect(container.read(justPublishedProvider), isNull);
 
+    // The serious-mode status band under the photo pushes it down the page.
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('published-share-button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('published-share-button')));
     await tester.pumpAndSettle();
     expect(shared.single, startsWith('Mittens is lost. Help find them: '));

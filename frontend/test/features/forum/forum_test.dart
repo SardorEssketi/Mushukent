@@ -185,6 +185,10 @@ void main() {
     final loader = FontLoader('Onest')
       ..addFont(rootBundle.load('assets/fonts/Onest.ttf'));
     await loader.load();
+    // Titles, labels and buttons are Nunito.
+    await (FontLoader('Nunito')
+          ..addFont(rootBundle.load('assets/fonts/Nunito.ttf')))
+        .load();
   });
 
   group('forum list layout (design B)', () {
@@ -297,7 +301,7 @@ void main() {
       // Design B: a small uppercase label; screen readers get the plain word.
       expect(find.text('PINNED'), findsOneWidget);
       expect(tester.widget<Text>(find.text('PINNED')).semanticsLabel, 'Pinned');
-      expect(find.textContaining('3 replies'), findsOneWidget);
+      expect(find.textContaining('3\u00A0replies'), findsOneWidget);
       // PLAN_BATCH3B 0.7: the rules are one tap away, without pushing the list down.
       // On a wide window it is a button with its name written out.
       expect(
@@ -306,7 +310,7 @@ void main() {
               matching: find.text('Community guidelines')),
           findsOneWidget);
       expect(find.textContaining('No replies yet'), findsNWidgets(2));
-      expect(find.textContaining('1 h ago'), findsWidgets);
+      expect(find.textContaining('1\u00A0h\u00A0ago'), findsWidgets);
       expect(find.text('Health and vets'), findsWidgets);
     });
 
@@ -358,8 +362,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(client.calls.last.queryParameters?['unanswered'], isTrue);
       expect(client.calls.last.queryParameters?['category'], 'food_care');
-      expect(find.text('Every question has an answer. Thank you!'),
-          findsOneWidget);
+      expect(find.text('Every question has an answer'), findsOneWidget);
+      expect(find.text('Thank you for helping!'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('forum-unanswered')));
       await tester.pumpAndSettle();
@@ -371,8 +375,9 @@ void main() {
     testWidgets('an empty forum invites the first question (ru)',
         (tester) async {
       await _pump(tester, _container(_client(), language: AppLanguage.russian));
+      expect(find.text('Здесь пока тихо'), findsOneWidget);
       expect(
-        find.text('Здесь пока тихо. Задайте первый вопрос о своей кошке.'),
+        find.text('Задайте первый вопрос о своей кошке.'),
         findsOneWidget,
       );
       // QA P17: one call to action; the header button is hidden while the list is empty.

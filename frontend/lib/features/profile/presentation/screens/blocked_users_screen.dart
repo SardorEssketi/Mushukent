@@ -5,6 +5,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../application/blocking.dart';
 import '../../../../core/widgets/app_back_button.dart';
@@ -58,9 +59,10 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
       body: blocked.when(
         data: (users) {
           if (users.isEmpty) {
-            return AppStatePanel(
+            return AppEmptyState(
               icon: Icons.block_outlined,
-              title: strings.blockedUsersEmpty,
+              title: strings.emptyListTitle,
+              message: strings.blockedUsersEmpty,
             );
           }
           return RefreshIndicator(

@@ -15,9 +15,11 @@ import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/brand_header.dart';
 import '../../../../core/widgets/busy_retry_action.dart';
+import '../../../../core/widgets/edge_fade.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../auth/presentation/screens/session_unavailable_screen.dart';
 import '../../../leaderboards/presentation/screens/leaderboard_screen.dart';
@@ -520,12 +522,15 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     );
 
     final gutter = feedGutter(context);
-    // Posts run edge to edge without the rail; beside it they keep the gutter.
-    final postGutter = feedIsFullBleed(context) ? 0.0 : gutter;
+    // Cards sit on the oat board: 12px of board on each side on phones, the
+    // shared gutter beside the rail.
+    final postGutter = feedIsFullBleed(context) ? feedBoardGutter : gutter;
+    final board = AppColors.of(context).board;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      backgroundColor: board,
       appBar: AppBar(
+        backgroundColor: board,
         automaticallyImplyLeading: false,
         titleSpacing: 0,
         // The header row shares the feed column so the title and actions
@@ -647,11 +652,14 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     )
                   else if (items.isEmpty)
                     SliverToBoxAdapter(
-                      child: AppStatePanel(
+                      child: AppEmptyState(
                         icon: Icons.dynamic_feed_outlined,
-                        title: strings.feedEmptyMessage(mode),
-                        message:
-                            mode == 'recent' ? strings.emptyFeedMessage : null,
+                        // No mascot next to lost or help lists; the feed
+                        // header keeps the screen's stickers.
+                        playful: mode != 'lost_pets' && mode != 'needs_help',
+                        stickers: false,
+                        title: strings.feedEmptyTitle(mode),
+                        message: strings.feedEmptyMessage(mode),
                       ),
                     )
                   else
@@ -665,7 +673,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                           postGutter,
                           0,
                           postGutter,
-                          AppSpacing.lg,
+                          14,
                         ),
                         child: SeenOnScreen(
                           onSeen: () => _markSeen(items[index]),
@@ -857,13 +865,13 @@ class _FeedHeaderTitle extends ConsumerWidget {
   }
 }
 
-/// The wordmark at its 21px size. It never wraps, so where the header is too
+/// The wordmark at its 24px size. It never wraps, so where the header is too
 /// narrow for it (320dp with large text and the guest actions) it is set in a
 /// smaller size instead of being cut off.
 class _FeedWordmark extends StatelessWidget {
   const _FeedWordmark();
 
-  static const _size = 21.0;
+  static const _size = 24.0;
   static const _minSize = 14.0;
 
   @override
@@ -872,10 +880,7 @@ class _FeedWordmark extends StatelessWidget {
       final painter = TextPainter(
         text: TextSpan(
           text: 'Mushukistan.',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontSize: _size,
-                letterSpacing: -0.6,
-              ),
+          style: BrandWordmark.styleOf(context, _size),
         ),
         textDirection: TextDirection.ltr,
         textScaler: MediaQuery.textScalerOf(context),
@@ -947,9 +952,11 @@ class _FeedIntroCardState extends State<_FeedIntroCard> {
         );
     return DecoratedBox(
       key: const ValueKey('feed-intro'),
+      // A note pinned to the board: the card mat with a hairline edge.
       decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(AppRadii.card),
+        color: AppColors.of(context).mat,
+        borderRadius: BorderRadius.circular(AppRadii.mattedCard),
+        border: Border.all(color: colors.outlineVariant),
       ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -1041,8 +1048,8 @@ class _FeedIntroCardState extends State<_FeedIntroCard> {
   }
 }
 
-/// Placeholder posts while the first page loads: the same edge-to-edge shape
-/// as a post (author row, photo, a line of text).
+/// Placeholder posts while the first page loads: the same matted card as a
+/// post (photo, a line of text, the author row).
 class _FeedLoading extends StatelessWidget {
   const _FeedLoading({required this.gutter});
 
@@ -1051,7 +1058,7 @@ class _FeedLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final fullBleed = feedIsFullBleed(context);
+    final side = feedIsFullBleed(context) ? feedBoardGutter : gutter;
     final inset = feedCardInset(context);
     Widget bar(double width) => Container(
           width: width,
@@ -1063,46 +1070,52 @@ class _FeedLoading extends StatelessWidget {
         );
     return ExcludeSemantics(
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: fullBleed ? 0 : gutter),
+        padding: EdgeInsets.symmetric(horizontal: side),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < 2; i++) ...[
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: inset,
-                  vertical: AppSpacing.sm,
+            for (var i = 0; i < 2; i++)
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(AppRadii.mat),
+                decoration: BoxDecoration(
+                  color: AppColors.of(context).mat,
+                  borderRadius: BorderRadius.circular(AppRadii.mattedCard),
+                  border: Border.all(color: colors.outlineVariant),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(
-                      radius: FeedAuthorAvatar.size / 2,
-                      backgroundColor: colors.surfaceContainer,
+                    Container(
+                      height: 220,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainer,
+                        borderRadius:
+                            BorderRadius.circular(AppRadii.mattedPhoto),
+                      ),
                     ),
-                    const SizedBox(width: 10),
-                    bar(120),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                          inset, AppSpacing.lg, inset, AppSpacing.lg),
+                      child: bar(180),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                          inset, 0, inset, AppSpacing.md),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: FeedAuthorAvatar.size / 2,
+                            backgroundColor: colors.surfaceContainer,
+                          ),
+                          const SizedBox(width: 10),
+                          bar(120),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-              Container(
-                height: 220,
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainer,
-                  borderRadius: fullBleed
-                      ? null
-                      : BorderRadius.circular(AppRadii.card),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  inset,
-                  AppSpacing.lg,
-                  inset,
-                  AppSpacing.xl,
-                ),
-                child: bar(180),
-              ),
-            ],
           ],
         ),
       ),
@@ -1196,21 +1209,24 @@ class _FeedFilterBarState extends State<_FeedFilterBar> {
   Widget build(BuildContext context) {
     // The strip scrolls to the column edges while the first pill rests on
     // the shared gutter, so long translations scroll without a hard clip.
-    // Each tab is a full-height (>= 48 dp) touch target around its pill.
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: widget.gutter),
-      child: Row(
-        children: [
-          for (final mode in feedFilterModes)
-            _FilterTab(
-              key: _tabKeys[mode],
-              value: mode,
-              selectedValue: widget.selectedMode,
-              label: _label(mode),
-              onSelected: widget.onSelected,
-            ),
-        ],
+    // Each tab is a full-height (>= 48 dp) touch target around its pill. An
+    // edge with more tabs fades.
+    return EdgeFade(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: widget.gutter),
+        child: Row(
+          children: [
+            for (final mode in feedFilterModes)
+              _FilterTab(
+                key: _tabKeys[mode],
+                value: mode,
+                selectedValue: widget.selectedMode,
+                label: _label(mode),
+                onSelected: widget.onSelected,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1243,7 +1259,7 @@ class _FilterTab extends StatelessWidget {
         label: label,
         onTap: () => onSelected(value),
         child: ExcludeSemantics(
-          // The pill stays compact (36 dp); the transparent area above and
+          // The pill stays compact (40 dp); the transparent area above and
           // below it is part of the same target, so the hit region is at least
           // 48 dp tall without overlapping the neighboring tabs.
           child: GestureDetector(
@@ -1251,21 +1267,28 @@ class _FilterTab extends StatelessWidget {
             onTap: () => onSelected(value),
             child: ConstrainedBox(
               key: ValueKey('feed-filter-target-$value'),
+              // The 40 dp pill keeps 6 dp of target above and below it.
               constraints: const BoxConstraints(
                 minWidth: kMinInteractiveDimension,
-                minHeight: kMinInteractiveDimension,
+                minHeight: 52,
               ),
               child: Center(
                 widthFactor: 1,
                 child: AnimatedContainer(
                   duration: AppMotion.of(context, AppMotion.fast),
                   curve: AppMotion.curve,
-                  // Selected is ink with white text, the rest the grey
-                  // Surface fill: the same pill as the themed chips.
+                  // «Соседи»: the selected chip is the apricot pill, the
+                  // others the card mat with a hairline edge.
                   decoration: BoxDecoration(
-                    color:
-                        selected ? colors.primary : colors.surfaceContainer,
+                    color: selected
+                        ? AppColors.of(context).activePill
+                        : AppColors.of(context).mat,
                     borderRadius: BorderRadius.circular(AppRadii.pill),
+                    border: Border.all(
+                      color: selected
+                          ? AppColors.of(context).activePill
+                          : colors.outlineVariant,
+                    ),
                   ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -1273,18 +1296,17 @@ class _FilterTab extends StatelessWidget {
                     child: Container(
                       constraints: const BoxConstraints(
                         minWidth: 48,
-                        minHeight: AppSizes.chip,
+                        minHeight: 40,
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 15),
                       alignment: Alignment.center,
                       child: Text(
                         label,
                         maxLines: 1,
                         style: theme.textTheme.labelLarge?.copyWith(
-                          color:
-                              selected ? colors.onPrimary : colors.onSurface,
+                          color: colors.onSurface,
                           fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w500,
+                              selected ? FontWeight.w800 : FontWeight.w700,
                         ),
                       ),
                     ),
@@ -1374,21 +1396,6 @@ class _LostPetCard extends StatelessWidget {
     return FeedCardFrame(
       onTap: openPost,
       children: [
-        FeedAuthorHeader(
-          author: lostPet.author,
-          createdAt: lostPet.createdAt,
-          strings: strings,
-          onAuthorTap:
-              authorId == null ? null : () => context.push('/users/$authorId'),
-          meta: LiveFeedViewCount(
-            label: strings.views,
-            collection: PostViewCollection.lostPet,
-            id: lostPet.id,
-            count: lostPet.viewCount,
-            dense: true,
-          ),
-          trailing: FeedCardMenu(item: lostPet),
-        ),
         FeedMedia(
           photoUrl: lostPet.photoUrl,
           thumbUrl: lostPet.thumbUrl,
@@ -1441,6 +1448,22 @@ class _LostPetCard extends StatelessWidget {
             ],
           ),
         ),
+        // The author row closes the card («Соседи»).
+        FeedAuthorHeader(
+          author: lostPet.author,
+          createdAt: lostPet.createdAt,
+          strings: strings,
+          onAuthorTap:
+              authorId == null ? null : () => context.push('/users/$authorId'),
+          meta: LiveFeedViewCount(
+            label: strings.views,
+            collection: PostViewCollection.lostPet,
+            id: lostPet.id,
+            count: lostPet.viewCount,
+            dense: true,
+          ),
+          trailing: FeedCardMenu(item: lostPet),
+        ),
       ],
     );
   }
@@ -1460,21 +1483,6 @@ class _AdoptionPostCard extends StatelessWidget {
     return FeedCardFrame(
       onTap: openPost,
       children: [
-        FeedAuthorHeader(
-          author: post.author,
-          createdAt: post.createdAt,
-          strings: strings,
-          onAuthorTap:
-              authorId == null ? null : () => context.push('/users/$authorId'),
-          meta: LiveFeedViewCount(
-            label: strings.views,
-            collection: PostViewCollection.adoption,
-            id: post.id,
-            count: post.viewCount,
-            dense: true,
-          ),
-          trailing: FeedCardMenu(item: post),
-        ),
         FeedMedia(
           photoUrl: post.photoUrl,
           thumbUrl: post.thumbUrl,
@@ -1516,6 +1524,22 @@ class _AdoptionPostCard extends StatelessWidget {
               ],
             ],
           ),
+        ),
+        // The author row closes the card («Соседи»).
+        FeedAuthorHeader(
+          author: post.author,
+          createdAt: post.createdAt,
+          strings: strings,
+          onAuthorTap:
+              authorId == null ? null : () => context.push('/users/$authorId'),
+          meta: LiveFeedViewCount(
+            label: strings.views,
+            collection: PostViewCollection.adoption,
+            id: post.id,
+            count: post.viewCount,
+            dense: true,
+          ),
+          trailing: FeedCardMenu(item: post),
         ),
       ],
     );
@@ -1649,6 +1673,9 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
   late bool _liked = widget.post.isLikedByMe;
   bool _submittingLike = false;
 
+  /// Raised when the viewer likes the post on this card: the heart pops.
+  int _likePops = 0;
+
   @override
   void didUpdateWidget(covariant FeedPostCard oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -1676,6 +1703,7 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
       _submittingLike = true;
       _liked = !wasLiked;
       _likeCount = newCount;
+      if (!wasLiked) _likePops++;
     });
     setPostLikeOverride(
       ref,
@@ -1762,21 +1790,6 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
     return FeedCardFrame(
       onTap: widget.onTap,
       children: [
-        FeedAuthorHeader(
-          author: widget.post.author,
-          createdAt: widget.post.createdAt,
-          strings: strings,
-          onAuthorTap:
-              authorId == null ? null : () => context.push('/users/$authorId'),
-          meta: LiveFeedViewCount(
-            label: strings.views,
-            collection: PostViewCollection.observation,
-            id: widget.post.id,
-            count: widget.post.viewCount,
-            dense: true,
-          ),
-          trailing: FeedCardMenu(item: widget.post),
-        ),
         FeedMedia(
           photoUrl: widget.post.photoUrl,
           thumbUrl: widget.post.thumbUrl,
@@ -1801,6 +1814,7 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
                 count: likeCount,
                 active: liked,
                 toggled: liked,
+                popToken: _likePops,
                 onPressed: _toggleLike,
               ),
               FeedCountAction(
@@ -1842,7 +1856,7 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
                   (description == null || description.isEmpty))
                 Text(
                   strings.catObservation,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
               if (description != null && description.isNotEmpty) ...[
                 if (hasName) const SizedBox(height: AppSpacing.xxs),
@@ -1850,6 +1864,22 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
               ],
             ],
           ),
+        ),
+        // The author row closes the card («Соседи»).
+        FeedAuthorHeader(
+          author: widget.post.author,
+          createdAt: widget.post.createdAt,
+          strings: strings,
+          onAuthorTap:
+              authorId == null ? null : () => context.push('/users/$authorId'),
+          meta: LiveFeedViewCount(
+            label: strings.views,
+            collection: PostViewCollection.observation,
+            id: widget.post.id,
+            count: widget.post.viewCount,
+            dense: true,
+          ),
+          trailing: FeedCardMenu(item: widget.post),
         ),
       ],
     );

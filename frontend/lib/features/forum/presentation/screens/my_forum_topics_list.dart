@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../application/forum_providers.dart';
 import '../forum_strings.dart';
 import 'forum_screen.dart';
@@ -29,9 +30,10 @@ class MyForumTopicsList extends ConsumerWidget {
       child: topics.when(
         data: (list) => list.items.isEmpty
             ? _Fill(
-                child: AppStatePanel(
+                child: AppEmptyState(
                   icon: Icons.forum_outlined,
                   title: strings.get('my_topics_empty'),
+                  message: strings.get('my_topics_empty_hint'),
                   action: FilledButton.icon(
                     onPressed: () => context.push('/forum/new'),
                     icon: const Icon(Icons.add_rounded),

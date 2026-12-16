@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_design_tokens.dart';
+import '../../../../core/theme/app_theme.dart';
 
 /// Round paper-white button floating over the map, 48 across. The shared
 /// `CircleIconButton` has no place for a count badge or a progress ring, so
@@ -154,8 +155,9 @@ class MapLocationControl extends StatelessWidget {
   }
 }
 
-/// One layer switch over the map: a pill that is ink when the layer is shown
-/// and paper white when it is hidden, with an optional status dot.
+/// One layer switch over the map: a 40 high Nunito pill, apricot when the
+/// layer is shown and paper when it is hidden, with an optional status dot or
+/// icon and a small shadow (floating chrome).
 class MapLayerPill extends StatelessWidget {
   const MapLayerPill({
     super.key,
@@ -163,18 +165,27 @@ class MapLayerPill extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.dotColor,
+    this.icon,
   });
+
+  static const height = 40.0;
 
   final String label;
   final bool selected;
   final ValueChanged<bool> onChanged;
   final Color? dotColor;
+  final IconData? icon;
+
+  /// The border of a selected light pill (#F3C3AA on apricot).
+  static const _selectedLine = Color(0xFFF3C3AA);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final ink = selected ? colors.onPrimary : colors.onSurface;
+    final scheme = theme.colorScheme;
+    final colors = AppColors.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final ink = scheme.onSurface;
     return Semantics(
       button: true,
       checked: selected,
@@ -184,38 +195,60 @@ class MapLayerPill extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => onChanged(!selected),
-        // The pill is 36 high; the tap target is 48.
+        // The pill is 40 high; the tap target is 48.
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Center(
             widthFactor: 1,
             child: Container(
-              constraints: const BoxConstraints(minHeight: AppSizes.chip),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              constraints: const BoxConstraints(minHeight: height),
+              padding: const EdgeInsets.symmetric(horizontal: 15),
               decoration: ShapeDecoration(
-                color: selected ? colors.primary : colors.surface,
-                shape: const StadiumBorder(),
+                color: selected ? colors.activePill : scheme.surface,
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: selected && !dark
+                        ? _selectedLine
+                        : scheme.outlineVariant,
+                    width: selected ? 1.5 : 1,
+                  ),
+                ),
+                // Static, small and unblurred enough to stay inside the
+                // 48 px row; none in the dark theme.
+                shadows: dark
+                    ? null
+                    : const [
+                        BoxShadow(
+                          color: Color(0x29221A14),
+                          blurRadius: 3,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (dotColor != null) ...[
+                  if (icon != null) ...[
+                    Icon(icon, size: 16, color: ink),
+                    const SizedBox(width: 7),
+                  ] else if (dotColor != null) ...[
                     Container(
-                      width: 8,
-                      height: 8,
+                      width: 9,
+                      height: 9,
                       decoration: BoxDecoration(
                         color: dotColor,
                         shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 7),
                   ],
                   Text(
                     label,
                     maxLines: 1,
                     style: theme.textTheme.labelLarge?.copyWith(
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      fontFamily: AppTheme.displayFamily,
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
                       color: ink,
                     ),
                   ),

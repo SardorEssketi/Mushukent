@@ -10,6 +10,7 @@ import '../navigation/shell_back_handler.dart';
 import '../onboarding/authenticated_onboarding_flow.dart';
 import '../theme/app_design_tokens.dart';
 import 'brand_header.dart';
+import 'cat_head.dart';
 import '../../features/lost_pets/presentation/widgets/lost_pet_follow_up_listener.dart';
 
 /// Adaptive app shell: bottom navigation on phones, a navigation rail on
@@ -127,16 +128,29 @@ class AppShellScaffold extends ConsumerWidget {
               destinations: [
                 for (final item in items)
                   NavigationRailDestination(
-                    icon: item.navIcon(context, selected: false, rail: true),
-                    selectedIcon:
-                        item.navIcon(context, selected: true, rail: true),
-                    label: Text(item.label),
+                    icon: item.navIcon(context,
+                        selected: navigationShell.currentIndex ==
+                            items.indexOf(item),
+                        rail: true),
+                    selectedIcon: item.navIcon(context,
+                        selected: navigationShell.currentIndex ==
+                            items.indexOf(item),
+                        rail: true),
+                    // The cat-head Add button carries no pill behind it.
+                    indicatorColor: item.primary ? Colors.transparent : null,
+                    // Merged into the destination's node, which carries the
+                    // label, the selected state and the tap: a button, as on
+                    // the bottom bar, not an unnamed generic element.
+                    label: Semantics(button: true, child: Text(item.label)),
                   ),
               ],
             ),
           ),
           VerticalDivider(width: 1, color: scheme.outlineVariant),
-          Expanded(child: content),
+          // A semantics boundary: the pages' modal barriers block the
+          // semantics painted before them up to the nearest boundary, which
+          // otherwise hid the whole rail from assistive technology.
+          Expanded(child: Semantics(container: true, child: content)),
         ],
       ),
     );
@@ -172,8 +186,12 @@ class AppShellScaffold extends ConsumerWidget {
                       )
                     else
                       NavigationDestination(
-                        icon: items[i].navIcon(context, selected: false),
-                        selectedIcon: items[i].navIcon(context, selected: true),
+                        // One widget for both states, so the wiggle sees the
+                        // switch to selected.
+                        icon: items[i].navIcon(context,
+                            selected: navigationShell.currentIndex == i),
+                        selectedIcon: items[i].navIcon(context,
+                            selected: navigationShell.currentIndex == i),
                         label: items[i].label,
                       ),
                 ],
@@ -192,37 +210,88 @@ class _NavItem {
   final String label;
   final bool primary;
 
-  /// Add is the product's primary action: a rounded square instead of a plain
-  /// glyph. One rule in both themes, on the bottom bar and the rail: the
-  /// theme's primary fill (ink with a white glyph in the light theme,
-  /// near-white with an ink glyph in the dark theme) while another tab is
-  /// open, and the accent fill only while Add itself is open.
+  /// Add is the product's primary action: a cat head (two ears on a
+  /// rounded square) in the accent fill with an ink plus, on the bottom bar
+  /// and the rail, in both themes. Ink on the accent is 6:1; the glyph and the
+  /// central place identify it, so it needs no ring. The other tabs wiggle
+  /// once when they become active.
   Widget navIcon(
     BuildContext context, {
     required bool selected,
     bool rail = false,
   }) {
-    if (!primary) return Icon(selected ? selectedIcon : icon);
-    final scheme = Theme.of(context).colorScheme;
+    if (!primary) {
+      return _WiggleIcon(
+        selected: selected,
+        child: Icon(selected ? selectedIcon : icon),
+      );
+    }
     final colors = AppColors.of(context);
     return Container(
       key: const ValueKey('nav-add-button'),
-      width: rail ? 44 : 52,
-      height: rail ? 34 : 40,
-      decoration: BoxDecoration(
-        color: selected ? colors.accent : scheme.primary,
-        borderRadius: BorderRadius.circular(rail ? 12 : 14),
+      width: rail ? 52 : 58,
+      height: rail ? 44 : 50,
+      decoration: ShapeDecoration(
+        color: colors.accent,
+        shape: const CatHeadBorder(),
       ),
-      child: Icon(
-        icon,
-        color: selected ? colors.onAccent : scheme.onPrimary,
-        size: 24,
-      ),
+      // Centred on the head below the ears.
+      alignment: const Alignment(0, 0.2),
+      child: Icon(icon, color: colors.onAccent, size: rail ? 24 : 26),
     );
   }
 }
 
-/// The Add button of the bottom bar: the rounded square alone, centred, with
+/// A tab icon that wiggles (±8°, 150 ms) when its tab becomes active.
+/// Under reduced motion it stays still; idle tabs do no work.
+class _WiggleIcon extends StatefulWidget {
+  const _WiggleIcon({required this.selected, required this.child});
+
+  final bool selected;
+  final Widget child;
+
+  @override
+  State<_WiggleIcon> createState() => _WiggleIconState();
+}
+
+class _WiggleIconState extends State<_WiggleIcon>
+    with SingleTickerProviderStateMixin {
+  static const _angle = 8 * 3.141592653589793 / 180;
+
+  late final AnimationController _controller =
+      AnimationController(vsync: this, duration: AppMotion.fast);
+  late final Animation<double> _turn = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 0, end: _angle), weight: 1),
+    TweenSequenceItem(tween: Tween(begin: _angle, end: -_angle), weight: 2),
+    TweenSequenceItem(tween: Tween(begin: -_angle, end: 0), weight: 1),
+  ]).animate(_controller);
+
+  @override
+  void didUpdateWidget(_WiggleIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selected &&
+        !oldWidget.selected &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _turn,
+        builder: (context, child) =>
+            Transform.rotate(angle: _turn.value, child: child),
+        child: widget.child,
+      );
+}
+
+/// The Add button of the bottom bar: the cat head alone, centred, with
 /// no text under it. Its name stays available as a tooltip and to assistive
 /// technology, which also hears whether it is the open tab.
 class _AddDestination extends NavigationDestination {

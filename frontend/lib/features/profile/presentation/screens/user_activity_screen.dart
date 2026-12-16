@@ -8,6 +8,7 @@ import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
+import '../../../../core/widgets/app_empty_state.dart';
 import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
@@ -161,19 +162,12 @@ class _UserPostsScreenState extends ConsumerState<UserPostsScreen> {
               slivers: [
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.xl),
-                      child: Text(
-                        _emptyMessage(strings),
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
-                      ),
-                    ),
+                  child: AppEmptyState(
+                    title: strings.emptyListTitle,
+                    message: _emptyMessage(strings),
+                    // Help requests: no mascot.
+                    icon: Icons.volunteer_activism_outlined,
+                    playful: widget.kind != 'needs_help',
                   ),
                 ),
               ],
@@ -374,7 +368,7 @@ class UserCommentsScreen extends ConsumerWidget {
       body: commentsAsync.when(
         data: (page) {
           if (page.items.isEmpty) {
-            return Center(child: Text(strings.noCommentsYet));
+            return AppEmptyState(title: strings.noCommentsYet);
           }
           // A hairline list (design B), not a card per comment.
           return ListView.separated(

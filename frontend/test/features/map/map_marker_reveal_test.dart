@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
+import 'package:mushukistan_frontend/core/widgets/app_components.dart';
 import 'package:mushukistan_frontend/features/map/presentation/screens/map_screen.dart';
 import 'package:mushukistan_frontend/features/map/presentation/widgets/map_floating_controls.dart';
 import 'package:mushukistan_frontend/features/map/presentation/widgets/map_post_preview.dart';
@@ -32,8 +33,8 @@ const _cats = {
 };
 
 /// The lowest place of a selected photo pin's point under the pills: the top
-/// margin, the pills, a gap, and the pin with its stem.
-const _freeTop = 12.0 + 48 + 12 + 64 + 12;
+/// margin, the pills, a gap, and the pin with its ears and stem.
+final _freeTop = 12.0 + 48 + 12 + PhotoPin.selectedReach;
 
 const _marker = ValueKey('marker:observations:cat-1');
 

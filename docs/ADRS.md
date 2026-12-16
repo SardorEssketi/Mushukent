@@ -489,7 +489,7 @@ flag is not proof that the earlier activity was the Google owner's).
 
 ## ADR-0030: Visual identity B «Чистый город» with the Onest typeface
 
-- Status: Proposed (drafted with the redesign; waits for the owner's confirmation)
+- Status: Accepted (owner confirmed on 2026-12-16; the warmth layer of ADR-0031 builds on it)
 - Date: 2026-12-13
 
 The owner chose design direction B on 2026-12-13. It replaces the warm paper palette, the
@@ -516,3 +516,50 @@ mockups' rank stat and follow button, which are features that do not exist.
 Consequences: the profile makes one list request for its open tab (own cat posts) and one more
 for each other tab the user opens; cat pins on the map load the cover photo that the map data
 already carries, which is a full photo and not a thumbnail.
+
+## ADR-0031: Warmth pass «Соседи»: Nunito for titles, stickers, the mascot and serious mode
+
+- Status: Accepted (owner confirmed on 2026-12-16)
+- Date: 2026-12-15
+
+The owner found direction B (ADR-0030) clear but too formal for an app about cats, and on
+2026-12-15 picked the warmth direction «Соседи» (a friendly courtyard notice board) with two
+changes: serious mode from the direction «Кошачий квартал» and a cat-head Add button. B's layouts,
+navigation and flows stay; this is a visual layer on top of them.
+
+Decisions:
+
+- **Second typeface.** Nunito (SIL Open Font License 1.1, no Reserved Font Name) is used for
+  titles, numbers, buttons, chips and tab labels; Onest stays for body text. Nunito is bundled as
+  one variable font with its licence in `frontend/assets/fonts/` and `website/src/`, never fetched
+  at runtime. Its Uzbek apostrophes `ʻ` (U+02BB) and `ʼ` (U+02BC) are narrowed to Onest's proportion
+  by `frontend/tool/patch_nunito.py`, because the upstream glyphs set «qo ʻ shamiz» with gaps.
+- **Warm palette.** Warm paper, ink and muted tones, an oat board under white-matted photo cards and
+  an apricot pill for the active tab. The "looking for a home" green becomes `#087F58` so white text
+  on it reaches 5:1 (B's `#0E9F6E` gave 3.4:1).
+- **The app icon stays as it is**, in its own dark green and cream: not redrawn and not recoloured
+  (owner decision, 2026-12-15); the recolour candidates of the redesign are dropped. **The mascot** is
+  the icon's cat in those colours with a dark-green die-cut outline, cut out of the icon by
+  `frontend/tool/make_mascot.py`, never redrawn or animated. It appears in empty states and on the homepage.
+- **Stickers** are small die-cut vector shapes in the interface chrome only: at most three per
+  screen, never on or next to lost or help content.
+- **Serious mode.** The lost-pet and help-post detail screens drop the playful layer: a full-width
+  status band with the word, a full-width ink contact button, no stickers, mascot, rotation or
+  accent fields. It is enforced in code: `SeriousMode` marks those screens, and the sticker and
+  mascot widgets refuse to render inside it (a widget test guards this).
+- **The cat-head shape** (a rounded square with two ears) is used only for the central Add button
+  and, as ears, for the map's photo pins and clusters. Avatars stay round.
+- **The homepage** follows the same direction. Its statuses section shows the newest real lost,
+  needs-help and adoption posts from the public API, with the built demo cards as the fallback
+  (owner decision, 2026-12-16: no manual selection; moderation and the contact filter apply). It
+  has no visible demo-data notes and keeps a short forum section.
+- **No new packages and no architecture change.** Tokens and rules are in
+  `docs/design/DESIGN_SYSTEM.md`.
+
+Not included: the proposals from the design pass that need features or data (a «мурр» reaction,
+district lines, distance on lost posts, a nearby-lost strip, time-of-day greetings, sticker
+rewards, a printable poster). The app icon keeps its colours; the mascot is regenerated from it by the same
+script whenever the icon file changes.
+
+Consequences: one more font file in the app (about 280 KB) and on the homepage; map pins paint
+ears and are cached once per photo, status and size.
