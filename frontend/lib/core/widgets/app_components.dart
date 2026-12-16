@@ -4,6 +4,7 @@ import '../theme/app_design_tokens.dart';
 import '../theme/app_theme.dart';
 import 'cat_head.dart';
 import 'ear_pin.dart';
+import 'edge_fade.dart';
 
 /// Reusable pieces of design direction B. Photos are passed in as widgets so
 /// each feature keeps using its own image loader.
@@ -135,25 +136,28 @@ class AppChipRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: padding,
-      child: Row(
-        children: [
-          for (var i = 0; i < options.length; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            ChoiceChip(
-              key: options[i].chipKey,
-              selected: options[i].value == selected,
-              onSelected: (_) => onSelected(options[i].value),
-              backgroundColor: floating ? scheme.surface : null,
-              avatar: options[i].dotColor == null
-                  ? null
-                  : _Dot(color: options[i].dotColor!),
-              label: Text(options[i].label),
-            ),
+    // Fades at an edge with more chips instead of a hard cut.
+    return EdgeFade(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: padding,
+        child: Row(
+          children: [
+            for (var i = 0; i < options.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              ChoiceChip(
+                key: options[i].chipKey,
+                selected: options[i].value == selected,
+                onSelected: (_) => onSelected(options[i].value),
+                backgroundColor: floating ? scheme.surface : null,
+                avatar: options[i].dotColor == null
+                    ? null
+                    : _Dot(color: options[i].dotColor!),
+                label: Text(options[i].label),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

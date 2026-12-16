@@ -19,6 +19,7 @@ import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/brand_header.dart';
 import '../../../../core/widgets/busy_retry_action.dart';
+import '../../../../core/widgets/edge_fade.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../auth/presentation/screens/session_unavailable_screen.dart';
 import '../../../leaderboards/presentation/screens/leaderboard_screen.dart';
@@ -1208,21 +1209,24 @@ class _FeedFilterBarState extends State<_FeedFilterBar> {
   Widget build(BuildContext context) {
     // The strip scrolls to the column edges while the first pill rests on
     // the shared gutter, so long translations scroll without a hard clip.
-    // Each tab is a full-height (>= 48 dp) touch target around its pill.
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: widget.gutter),
-      child: Row(
-        children: [
-          for (final mode in feedFilterModes)
-            _FilterTab(
-              key: _tabKeys[mode],
-              value: mode,
-              selectedValue: widget.selectedMode,
-              label: _label(mode),
-              onSelected: widget.onSelected,
-            ),
-        ],
+    // Each tab is a full-height (>= 48 dp) touch target around its pill. An
+    // edge with more tabs fades.
+    return EdgeFade(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: widget.gutter),
+        child: Row(
+          children: [
+            for (final mode in feedFilterModes)
+              _FilterTab(
+                key: _tabKeys[mode],
+                value: mode,
+                selectedValue: widget.selectedMode,
+                label: _label(mode),
+                onSelected: widget.onSelected,
+              ),
+          ],
+        ),
       ),
     );
   }

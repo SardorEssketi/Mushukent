@@ -6,6 +6,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_empty_state.dart';
+import '../../../../core/widgets/edge_fade.dart';
 import '../screens/my_activity_screen.dart';
 import '../screens/user_activity_screen.dart';
 import 'profile_components.dart';
@@ -257,35 +258,38 @@ class _ProfilePublicationTabsState extends ConsumerState<ProfilePublicationTabs>
       children: [
         // The tabs are pills («Соседи»): each as wide as its label, apricot
         // behind the open one, no underline; they scroll when they do not
-        // fit. Styled here, not in the app's tab bar theme.
-        TabBar(
-          controller: _tabs,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          padding: const EdgeInsets.symmetric(horizontal: _side),
-          labelPadding:
-              const EdgeInsets.symmetric(horizontal: _pillPadding),
-          indicator: ShapeDecoration(
-            color: AppColors.of(context).activePill,
-            shape: const StadiumBorder(),
+        // fit, with a short fade at an edge that has more tabs. Styled here,
+        // not in the app's tab bar theme.
+        EdgeFade(
+          child: TabBar(
+            controller: _tabs,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            padding: const EdgeInsets.symmetric(horizontal: _side),
+            labelPadding:
+                const EdgeInsets.symmetric(horizontal: _pillPadding),
+            indicator: ShapeDecoration(
+              color: AppColors.of(context).activePill,
+              shape: const StadiumBorder(),
+            ),
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicatorPadding: const EdgeInsets.symmetric(vertical: 2),
+            dividerHeight: 0,
+            labelColor: colors.onSurface,
+            unselectedLabelColor: colors.onSurfaceVariant,
+            labelStyle: theme.textTheme.labelLarge
+                ?.copyWith(fontWeight: FontWeight.w800),
+            unselectedLabelStyle: theme.textTheme.labelLarge,
+            tabs: [
+              for (final (index, type) in widget.types.indexed)
+                Tab(
+                  key: ValueKey(
+                      'profile-publications-tab-${type.activityTab.query}'),
+                  height: AppSizes.touch,
+                  text: labels[index],
+                ),
+            ],
           ),
-          indicatorSize: TabBarIndicatorSize.tab,
-          indicatorPadding: const EdgeInsets.symmetric(vertical: 2),
-          dividerHeight: 0,
-          labelColor: colors.onSurface,
-          unselectedLabelColor: colors.onSurfaceVariant,
-          labelStyle: theme.textTheme.labelLarge
-              ?.copyWith(fontWeight: FontWeight.w800),
-          unselectedLabelStyle: theme.textTheme.labelLarge,
-          tabs: [
-            for (final (index, type) in widget.types.indexed)
-              Tab(
-                key: ValueKey(
-                    'profile-publications-tab-${type.activityTab.query}'),
-                height: AppSizes.touch,
-                text: labels[index],
-              ),
-          ],
         ),
         pages[selected]!.when(
           skipLoadingOnRefresh: true,
