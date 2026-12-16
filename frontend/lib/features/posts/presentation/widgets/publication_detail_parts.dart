@@ -576,7 +576,7 @@ class PublicationStatusBand extends StatelessWidget {
     final word = theme.textTheme.titleSmall?.copyWith(
       fontSize: 16,
       fontWeight: FontWeight.w800,
-      letterSpacing: 0.6,
+      letterSpacing: 0.4,
       height: 1.2,
       color: tone.onSolid,
     );
@@ -592,13 +592,18 @@ class PublicationStatusBand extends StatelessWidget {
         children: [
           Icon(icon, size: 22, color: tone.onSolid),
           const SizedBox(width: 10),
+          // One line at any width: a long word («MUSHUKKA YORDAM KERAK» at
+          // 390 dp) shrinks a little instead of wrapping and growing the band.
           Expanded(
-            child: Text(
-              label.toUpperCase(),
-              semanticsLabel: label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: word,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                label.toUpperCase(),
+                semanticsLabel: label,
+                maxLines: 1,
+                style: word,
+              ),
             ),
           ),
           const SizedBox(width: AppSpacing.md),
