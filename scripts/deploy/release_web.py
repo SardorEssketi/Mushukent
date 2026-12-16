@@ -159,8 +159,10 @@ def free_memory_mb() -> int:
 
 
 def live_client_id() -> str:
-    """The Google web client id is public: every visitor downloads it in main.dart.js."""
-    with urllib.request.urlopen("https://mushukistan.uz/main.dart.js", timeout=240) as resp:
+    """The Google web client id is public: every visitor downloads it in main.dart.js.
+    Cloudflare answers 403 to urllib's default User-Agent, so the request names itself."""
+    req = urllib.request.Request("https://mushukistan.uz/main.dart.js", headers={"User-Agent": "mushukistan-release"})
+    with urllib.request.urlopen(req, timeout=240) as resp:
         body = resp.read().decode("utf-8", "replace")
     ids = sorted(set(re.findall(r"[0-9]{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com", body)))
     if len(ids) != 1:

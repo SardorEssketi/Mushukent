@@ -621,6 +621,34 @@ class CliTests(Base):
 
 
 # =============================================================================== review regressions
+class LiveClientIdTests(unittest.TestCase):
+    def test_sends_a_user_agent_and_finds_one_id(self):
+        seen = {}
+
+        class Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self):
+                return b'x="123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com";'
+
+        def fake_urlopen(req, timeout=None):
+            seen["ua"] = req.get_header("User-agent")
+            return Resp()
+
+        saved = release_web.urllib.request.urlopen
+        release_web.urllib.request.urlopen = fake_urlopen
+        try:
+            cid = release_web.live_client_id()
+        finally:
+            release_web.urllib.request.urlopen = saved
+        self.assertEqual(cid, "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com")
+        self.assertTrue(seen["ua"] and "urllib" not in seen["ua"].lower(), "Cloudflare refuses urllib's default agent")
+
+
 class ReviewRegressionTests(Base):
     """Findings of the pre-installation security review (docs/DEPLOYMENT_AUTOMATION.md, section 8)."""
 
