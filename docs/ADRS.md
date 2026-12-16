@@ -594,3 +594,35 @@ Rejected: one polymorphic `target_type`/`target_id` table (no foreign keys or ca
 such table, `reports`, is not counted); migrating `likes` into it (risk to the hottest write path
 and the popular feed for no user benefit). Likes on the new targets do not count towards the
 profile's "likes received" or the Leaderboard, which stay cat-post metrics.
+
+## ADR-0032: Link previews: nginx sends preview crawlers to a backend Open Graph page
+
+- Status: Accepted (owner approved a separate PR after Share, 2026-12-16)
+- Date: 2026-12-16
+
+Shared links to posts, lost-pet and rehoming posts and Forum topics returned the Flutter
+`index.html`, which has no `og:` tags, so Telegram and WhatsApp showed no title or photo. Their
+crawlers do not run JavaScript.
+
+Decisions:
+
+- **nginx picks the crawler, the backend builds the card.** A `map` on the `User-Agent` marks a short
+  list of link-card crawlers. For exactly the four detail paths, a crawler is rewritten (inside `if`,
+  only `rewrite ... last`) to `GET /api/v1/link-preview/{kind}/{id}`, which the existing
+  `location /api/` proxies. Everyone else gets the same `try_files` as `location /`.
+- **Visibility is the anonymous detail read.** The routes call the same service methods as an
+  anonymous detail request, so no visibility rule is duplicated. Anything a guest cannot open, and
+  an invalid id, gets one identical generic card with status 200.
+- **Structured fields only.** Names, kind, status and the Forum title; never contacts,
+  coordinates, addresses or free text (which may hold a phone number). Russian only.
+- **Viewer-independent and cacheable.** The token is ignored; `Cache-Control: public, max-age=300`.
+- **No new service, dependency, migration or environment variable.** The default image is the
+  homepage's existing social image.
+
+Rejected: tags in the Flutter `index.html` (one static file cannot carry per-post titles);
+server-side rendering or a prerender service for everyone (a new component, and it would change
+what people get); serving the card to every visitor (people must keep getting the app unchanged).
+
+Consequences: the backend and the nginx config ship in the same release; a hidden publication can
+still show its card for up to five minutes in a cache; crawlers that are not in the list keep
+getting no card. Details and the post-release check: `docs/LINK_PREVIEWS.md`.

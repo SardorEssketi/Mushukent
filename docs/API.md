@@ -43,6 +43,7 @@ Rate limiting (MVP guidance)
 - Forum: `POST /forum/topics` uses the upload bucket, `PATCH /forum/topics/{id}` its own per-user
   bucket (`RATE_LIMIT_FORUM_EDIT_PER_MINUTE`), public Forum reads the public-read bucket; topic
   creation also has an hourly per-account cap (see Feature: Forum).
+- Link previews (`GET /link-preview/...`, crawlers only) use the public-read bucket.
 
 Pagination format
 -----------------
@@ -1329,6 +1330,31 @@ Feature: Analytics (client events, ADR-0027)
   (`0.3.0+18`) tag every event of the request; `X-Install-Id` on `auth/login`, `auth/google`,
   `auth/register` and `auth/verify-email` links the installation's earlier events to the account.
 
+Feature: Link previews (ADR-0032)
+---------------------------------
+For messenger crawlers only; see docs/LINK_PREVIEWS.md. nginx rewrites a known preview crawler's
+request for `/posts/{id}`, `/lost-pets/{id}`, `/adoption-posts/{id}` or `/forum/topics/{id}` to
+these routes; apps do not call them.
+
+1) GET /api/v1/link-preview/{kind}/{id}
+- `kind`: `posts`, `lost-pets`, `adoption-posts` or `forum-topics`; `id`: any string (a non-UUID
+  gets the generic card, never 422).
+- Auth: none. The Authorization header is ignored, so the answer is the same for every caller.
+- Response: always 200, `Content-Type: text/html; charset=utf-8`,
+  `Cache-Control: public, max-age=300`, `X-Robots-Tag: noindex`, no cookie, no JSON envelope. A
+  small HTML page with `<title>`, `og:site_name` (Mushukistan), `og:locale` (ru_RU), `og:type`,
+  `og:title`, `og:description`, `og:url` (the public page without the query string), `og:image` (the
+  first photo, absolute; the homepage social image with `og:image:width`/`height` when there is no
+  photo), `twitter:card` `summary_large_image`, `robots` `noindex`, a canonical link and a plain link.
+- Visible publication: the same rules as the anonymous detail route of that kind. Title from
+  structured fields only (cat name or «Кошка на Mushukistan»; «Кошке нужна помощь[: name]»; «Пропал
+  питомец: name» / «Питомец нашёлся: name»; «name ищет дом» / «name: нашёл новый дом»; the Forum
+  title cut to 100 characters); the description is a fixed sentence per type. Never contacts,
+  coordinates, addresses, descriptions or the topic body.
+- Missing, deleted, not public, removed cat, suspended author or invalid id: one identical generic
+  card (`og:title` Mushukistan, `og:url` the site root).
+- Rate limit: the public-read bucket.
+
 Feature: Moderation
 -------------------
 1) POST /api/v1/reports
@@ -1485,3 +1511,4 @@ Change log
 - 2026-12-04: Client analytics events (ADR-0027): `POST /analytics/events`, `X-Client-Platform`, `X-App-Version`, `X-Install-Id`.
 - 2026-12-14: Map photo pins: `GET /cats` items carry `preview_thumb_url`; `GET /lost-pets/map` items carry `thumb_url`.
 - 2026-12-16: Likes on lost-pet posts, adoption posts, Forum topics and comments (Forum replies included): `POST`/`DELETE /lost-pets/{id}/likes`, `/adoption-posts/{id}/likes`, `/forum/topics/{id}/likes`, `/comments/{id}/likes`; `like_count` and `is_liked_by_me` on those objects; `post_liked` gains `like_target`, new `comment_liked {comment_target}`.
+- 2026-12-16: Link previews (ADR-0032): `GET /link-preview/{posts|lost-pets|adoption-posts|forum-topics}/{id}` returns an Open Graph HTML page for messenger crawlers (nginx routes them there); public-read bucket.

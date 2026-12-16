@@ -95,6 +95,12 @@ Moderation
 
 Backend is the only component allowed to communicate with the database.
 
+Link previews: the web app is a single-page Flutter bundle, so messenger crawlers would see no
+title or photo. nginx sends a short list of preview crawlers that open a shareable detail page
+(`/posts/{id}`, `/lost-pets/{id}`, `/adoption-posts/{id}`, `/forum/topics/{id}`) to a backend route
+that returns a small Open Graph page built from the anonymous read of that publication; people get
+the app unchanged (ADR-0032, `docs/LINK_PREVIEWS.md`).
+
 PostgreSQL
 
 Stores:
