@@ -502,6 +502,9 @@ cmd_run() {
   LOG_FILE="$LOG_DIR/$REL.log"
   if [ -z "${RELEASE_FOREGROUND:-}" ]; then
     mkdir -p "$LOG_DIR"; chmod 700 "$LOG_DIR"
+    # create the log before the child does: tail -f gives up at once on a file that does not exist yet,
+    # and the first release then showed no progress and no RESULT line (it still waited and exited right)
+    touch "$LOG_FILE"; chmod 600 "$LOG_FILE"
     RELEASE_FOREGROUND=1 setsid nohup bash "$SELF" run --plan "$PLAN_FILE" --plan-id "$plan_id" \
       ${artifact:+--artifact "$(readlink -f "$artifact")"} ${image:+--image "$(readlink -f "$image")"} \
       ${staged:+--staged "$staged"} >> "$LOG_FILE" 2>&1 < /dev/null &

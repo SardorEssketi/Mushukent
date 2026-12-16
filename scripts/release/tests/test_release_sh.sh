@@ -201,6 +201,8 @@ setup both
 out="$(RELEASE_FOREGROUND= bash "$RS" run --plan "$PLAN" --plan-id "$PID" --artifact "$ART" --image "$IMG" 2>&1)"; rc=$?
 expect "run: detached mode follows the log and returns the result" \
   '[ $rc -eq 0 ] && grep -q "closing this session does not stop it" <<<"$out" && grep -q "RESULT: RELEASED" "$W/logs/$REL.log"' "$out"
+expect "run: detached mode shows the progress and the RESULT line, also on the first release (no log yet)" \
+  'grep -q "^== release $REL" <<<"$out" && grep -q "^RESULT: RELEASED" <<<"$out"' "$out"
 
 # ------------------------------------------------------------------ run: failures before the switch
 setup both
