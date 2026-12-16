@@ -71,6 +71,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('published-share-button')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('share-sheet:system')));
+    await tester.pumpAndSettle();
     expect(shared.single, startsWith('Mittens is lost. Help find them: '));
     expect(shared.single, endsWith('/lost-pets/pet-1?src=share'));
 

@@ -313,14 +313,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       if (loaded != null && loaded.isPublic)
         overPhoto
             ? PublicationShareCircle(
-                target: ShareTarget.post,
-                id: loaded.id,
-                text: strings.sharePostText(loaded.cat.name),
+                content: ShareContent.post(loaded, strings),
               )
             : ShareContentButton(
-                target: ShareTarget.post,
-                id: loaded.id,
-                text: strings.sharePostText(loaded.cat.name),
+                content: ShareContent.post(loaded, strings),
               ),
       if (loaded != null)
         PublicationActionsMenu<_PostAction>(

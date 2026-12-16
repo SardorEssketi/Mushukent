@@ -184,12 +184,11 @@ class _ForumTopicDetailScreenState
             ? strings.get('title')
             : strings.category(topic.category)),
         actions: [
-          // PLAN_BATCH3B 0.3: share the topic (system sheet; copy on the web without one).
+          // PLAN_BATCH3B 0.3: share the topic through the share menu.
           if (topic != null)
             ShareContentButton(
-              target: ShareTarget.forumTopic,
-              id: topic.id,
-              text: ref.watch(appStringsProvider).shareTopicText(topic.title),
+              content: ShareContent.forumTopic(
+                  topic, ref.watch(appStringsProvider)),
             ),
           if (actions.isNotEmpty)
             PopupMenuButton<_TopicAction>(

@@ -414,13 +414,28 @@ The `/leaderboards` link still works.
   Design B (2026-12-13): on phones the Lost Pet, rehoming and Cat-needs-help pages have no app bar: Back, Share and the ⋮ menu are round white buttons over the photo and scroll away with it. These pages show the photo at full width, the status badge with the date, the name as a large heading, the text, hairline detail rows, and a bottom bar pinned to the screen with the contact action (or the owner action). Tablet and desktop keep the app bar.
   Warmth pass «Соседи» (2026-12-15), serious mode: on the Lost Pet and Cat-needs-help pages a full-width status band in the status colour (red with white text, amber with ink text) runs under the photo with the icon, the word and the date, and the contact action is a full-width ink button, 56 high. These pages never show stickers, the mascot or other playful elements (`SeriousMode`, guarded by a widget test). The rehoming page keeps the status badge.
   - Polish pass (2026-12-14): the Cat post page uses the same phone layout (photo on top with the round buttons, square photo). Its title is the cat's name; without a name there is no title and the page starts with the text. The Cat-needs-help page no longer repeats its badge as a title. The author row is in the body. The comment field and the last comment end above the pinned contact bar.
-  included), Lost Pet (while missing), rehoming (while not resolved) and Forum topic pages opens the
-  system share sheet with a short text and the public link `https://<site>/<path>/<id>?src=share`
+  included), Lost Pet (while missing), rehoming (while not resolved) and Forum topic pages shares a
+  short text and the public link `https://<site>/<path>/<id>?src=share`
   («Пропал(а) {кличка}. Помогите найти:», «{кличка} ищет дом:», ««{тема}» на форуме Mushukistan:»,
   «{имя кошки или «Кошка»} на карте Mushukistan:»). The text never contains a contact. «Скопировать
-  ссылку» in the ⋮ menu copies the link; a browser without a share sheet copies it too and says
-  «Ссылка скопирована». Package `share_plus` (12.x, the newest that resolves with the project's
-  Flutter SDK).
+  ссылку» in the ⋮ menu copies the link and says «Ссылка скопирована». Package `share_plus` (12.x,
+  the newest that resolves with the project's Flutter SDK).
+  Share menu (owner decision, 2026-12-16): every Share button (feed cards, the four pages, the
+  published banner) opens one bottom sheet (`core/share/share_sheet.dart`, compact width): a header
+  with the photo thumbnail, the name or topic title and the short link, then «История в Instagram»,
+  «Telegram», «WhatsApp», «Скопировать ссылку» and «Ещё…». Telegram opens
+  `https://t.me/share/url?url=<link>&text=<text>` and WhatsApp `https://wa.me/?text=<text> <link>`
+  outside the app; when either cannot be opened the link is copied («Ссылка скопирована»). «Ещё…» is
+  the system share sheet (the Web Share API in a browser), and a browser without one copies the
+  link. «История в Instagram» shows only on Android builds with `ENABLE_INSTAGRAM_STORY=true` and a
+  non-empty `INSTAGRAM_FACEBOOK_APP_ID` (see `frontend/README.md`) when Instagram is installed; never
+  on the web. It draws a 1080×1920 card (`core/share/story_card.dart`): the photo cover-cropped
+  with dark scrims (no photo: a dark brand background with a faint logo), the logo and
+  «Mushukistan» at the top, then a coloured caption («Помогите найти», «Ищет дом», «На карте
+  Mushukistan», «Форум Mushukistan»), the name or topic title and the link without `https://`,
+  inside Instagram's safe area. The card is sent to Instagram's story editor; when that fails the
+  link is copied. Share texts and the card use only the name or title, a photo and the link: never
+  the description (free text may hold a phone number), a contact or a location.
 - After a successful delete, return to the destination and show a localized success message.
 
 5.8 Cat Post and Cat Needs Help Form
