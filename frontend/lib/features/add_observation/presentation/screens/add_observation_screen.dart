@@ -216,8 +216,9 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
     ];
 
     // No app bar; the display heading names the page. The stickers sit in
-    // the header only, in a column of their own, never on or next to the
-    // help and lost tiles.
+    // the header only, in a column of their own right after the heading (not
+    // in the far corner of a wide window), never on or next to the help and
+    // lost tiles.
     return Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
       body: SafeArea(
@@ -230,7 +231,7 @@ class _AddObservationScreenState extends ConsumerState<AddObservationScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
+                  Flexible(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
