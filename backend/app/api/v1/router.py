@@ -11,6 +11,7 @@ from app.api.v1.routes.forum import router as forum_router
 from app.api.v1.routes.health import router as health_router
 from app.api.v1.routes.leaderboards import router as leaderboards_router
 from app.api.v1.routes.likes import router as likes_router
+from app.api.v1.routes.link_previews import router as link_previews_router
 from app.api.v1.routes.lost_pets import router as lost_pets_router
 from app.api.v1.routes.moderation import router as moderation_router
 from app.api.v1.routes.notifications import router as notifications_router
@@ -42,3 +43,4 @@ api_v1_router.include_router(moderation_router, tags=["moderation"])
 api_v1_router.include_router(notifications_router, tags=["notifications"])
 api_v1_router.include_router(places_router, tags=["places"])
 api_v1_router.include_router(analytics_router, tags=["analytics"])
+api_v1_router.include_router(link_previews_router, tags=["link-previews"])

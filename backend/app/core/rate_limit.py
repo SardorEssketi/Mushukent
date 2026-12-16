@@ -32,6 +32,8 @@ _PUBLIC_READ_DETAIL = re.compile(
     r"|^/forum/(meta|topics)$|^/forum/topics/[^/]+(/comments)?$"
     r"|^/cats/[^/]+/posts$"
     r"|^/lost-pets/map$"
+    # Messenger crawlers behind a few addresses (docs/LINK_PREVIEWS.md).
+    r"|^/link-preview/(posts|lost-pets|adoption-posts|forum-topics)/[^/]+$"
 )
 # Forum topic edits (PATCH) have their own per-user bucket (ADR-0026). Topic creation uses the
 # upload bucket plus the hourly per-account cap in the forum service.
