@@ -25,3 +25,13 @@ RATE_LIMIT_PASSWORD_RESET_PER_MINUTE
 RATE_LIMIT_REDIS_URL
 REFRESH_SESSION_EXP_DAYS
 TRUSTED_PROXY_CIDRS
+
+# Audit batch 2 integrations (ADR-0028, PRIV-01). Unset, the code still runs: trash jobs and PostHog
+# deletion jobs wait in the database until the owner sets these in shared/.env (owner decision
+# 2026-12-16; docs/DEPLOYMENT_MANUAL.md, "Removed-photo trash, report alerts and PostHog deletion").
+CLOUDFLARE_CACHE_PURGE_TOKEN
+CLOUDFLARE_ZONE_ID
+POSTHOG_API_HOST
+POSTHOG_PERSONAL_API_KEY
+POSTHOG_PROJECT_ID
+R2_TRASH_BUCKET
