@@ -24,6 +24,7 @@ class AppEmptyState extends StatelessWidget {
     this.playful = true,
     this.stickers = true,
     this.compact = false,
+    this.fillWidth = false,
   });
 
   /// The visible height of the peeking mascot: its head and paws.
@@ -49,6 +50,11 @@ class AppEmptyState extends StatelessWidget {
   /// A small inline note (for example "No comments yet" under a post): the
   /// title only in muted body text, no mascot, icon or stickers.
   final bool compact;
+
+  /// Fills the width of its column, from the same left edge as the screen's
+  /// other content (filters, list cards), instead of a centred 420 px card.
+  /// The caller supplies the column's padding.
+  final bool fillWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -110,19 +116,22 @@ class AppEmptyState extends StatelessWidget {
     );
     if (compact) return note;
 
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (mascot) _MascotPeek(stickers: stickers),
+        note,
+      ],
+    );
+    if (fillWidth) return content;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (mascot) _MascotPeek(stickers: stickers),
-              note,
-            ],
-          ),
+          child: content,
         ),
       ),
     );
