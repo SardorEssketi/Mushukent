@@ -206,6 +206,44 @@ void main() {
     });
   }
 
+  for (final entry in screens.entries) {
+    testWidgets(
+        '${entry.key}, desktop: the discussion sits in the info column and its '
+        'field shows above the pinned bar', (tester) async {
+      await _mount(tester, entry.value);
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pumpAndSettle();
+
+      // The info column's edges, as the hairline engagement row draws them.
+      final info = tester.getRect(find.byType(PublicationEngagementBar));
+      final composer = tester.getRect(find.byType(TextField));
+      final heading = tester.getRect(find.text('Comments'));
+      expect(composer.left, moreOrLessEquals(info.left));
+      expect(heading.left, moreOrLessEquals(info.left));
+      expect(composer.right, lessThanOrEqualTo(info.right));
+      expect(composer.top, greaterThan(info.bottom));
+
+      // Visible on first view, clear of the contact bar when there is one.
+      final bar = find.byType(PublicationBottomBar);
+      double visibleBottom() =>
+          bar.evaluate().isEmpty ? 800 : tester.getTopLeft(bar).dy;
+      expect(composer.bottom, lessThanOrEqualTo(visibleBottom()));
+
+      // Scrolled to the end, nothing hides behind the bar.
+      final scrollable = find
+          .descendant(
+              of: find.byType(PublicationDetailLayout),
+              matching: find.byType(Scrollable))
+          .first;
+      final position = tester.state<ScrollableState>(scrollable).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('No comments yet.')).bottom,
+          lessThanOrEqualTo(visibleBottom()));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('owner: the bottom bar offers the resolution, not contacts',
       (tester) async {
     await _mount(

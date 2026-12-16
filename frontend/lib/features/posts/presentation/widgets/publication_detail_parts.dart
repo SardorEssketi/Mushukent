@@ -26,7 +26,8 @@ const double kPublicationBleedWidth = 560;
 
 /// Phone: full-bleed media, then content, then discussion. Tablet: the same,
 /// in a bounded column. Desktop: media beside the summary, with the
-/// discussion in a readable column underneath.
+/// discussion under the summary in the same column, so it shares the page
+/// grid and the comment field shows on first view.
 class PublicationDetailLayout extends StatelessWidget {
   const PublicationDetailLayout({
     super.key,
@@ -95,26 +96,23 @@ class PublicationDetailLayout extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: AppWidths.wide),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 6,
-                      child: media(gallery, edgeToEdge: false),
-                    ),
-                    const SizedBox(width: AppSpacing.xxl),
-                    Expanded(flex: 5, child: detailColumn),
-                  ],
+                Expanded(
+                  flex: 6,
+                  child: media(gallery, edgeToEdge: false),
                 ),
-                const SizedBox(height: AppSpacing.xxl),
-                Center(
-                  child: ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(maxWidth: AppWidths.readable),
-                    child: commentsBlock,
+                const SizedBox(width: AppSpacing.xxl),
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      detailColumn,
+                      const SizedBox(height: AppSpacing.xl),
+                      commentsBlock,
+                    ],
                   ),
                 ),
               ],
