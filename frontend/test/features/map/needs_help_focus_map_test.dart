@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:mushukistan_frontend/core/network/mushukistan_api.dart';
 import 'package:mushukistan_frontend/features/map/presentation/screens/map_screen.dart';
 
@@ -26,6 +27,16 @@ Future<void> _pumpMap(WidgetTester tester, Widget map) async {
   await tester.pump();
 }
 
+/// The focus stands in the middle of the map under the layer pills (no status
+/// bar in tests: a 12 px margin and the 48 px row), not under the pills.
+void _expectBelowPills(MapCamera camera, double lat, double lon,
+    {double epsilon = 0.5}) {
+  final offset = camera.latLngToScreenOffset(LatLng(lat, lon));
+  final size = camera.nonRotatedSize;
+  expect(offset.dx, moreOrLessEquals(size.width / 2, epsilon: epsilon));
+  expect(offset.dy, moreOrLessEquals(size.height / 2 + 30, epsilon: epsilon));
+}
+
 void main() {
   testWidgets('needs-help focus rings the exact coordinates', (tester) async {
     await _pumpMap(
@@ -37,8 +48,7 @@ void main() {
     );
     expect(find.byKey(_focusRing), findsOneWidget);
     final camera = MapCamera.of(tester.element(find.byKey(_focusRing)));
-    expect(camera.center.latitude, moreOrLessEquals(41.3111, epsilon: 1e-6));
-    expect(camera.center.longitude, moreOrLessEquals(69.2797, epsilon: 1e-6));
+    _expectBelowPills(camera, 41.3111, 69.2797);
     expect(camera.zoom, 16);
   });
 
@@ -92,7 +102,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump();
     final camera = MapCamera.of(tester.element(find.byKey(_focusRing)));
-    expect(camera.center.latitude, moreOrLessEquals(41.35, epsilon: 1e-4));
-    expect(camera.center.longitude, moreOrLessEquals(69.33, epsilon: 1e-4));
+    _expectBelowPills(camera, 41.35, 69.33, epsilon: 2);
   });
 }
