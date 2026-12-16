@@ -260,7 +260,8 @@ class ForumStrings {
 
   String category(String key) => get('category_$key');
 
-  /// "3 replies" with the plural rules of each language.
+  /// "3 replies" with the plural rules of each language; the space is
+  /// non-breaking so the count never wraps away from its word.
   String replyCount(int count) {
     switch (language) {
       case 'ru':
@@ -271,11 +272,11 @@ class ForumStrings {
             : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
                 ? 'ответа'
                 : 'ответов';
-        return '$count $word';
+        return '$count\u00A0$word';
       case 'uz':
-        return '$count ta javob';
+        return '$count\u00A0ta\u00A0javob';
       default:
-        return count == 1 ? '1 reply' : '$count replies';
+        return count == 1 ? '1\u00A0reply' : '$count\u00A0replies';
     }
   }
 
@@ -300,39 +301,40 @@ class ForumStrings {
   }
 
   /// Short relative time for list items: "just now", "5 min", "3 h", "2 d",
-  /// then the date.
+  /// then the date. Non-breaking spaces (U+00A0) keep the number, unit and
+  /// "ago" on one line when the meta line wraps.
   String relativeTime(DateTime time, DateTime now) {
     final difference = now.difference(time);
     final local = time.toLocal();
     if (difference.inMinutes < 1) {
       return switch (language) {
-        'ru' => 'только что',
+        'ru' => 'только\u00A0что',
         'uz' => 'hozirgina',
-        _ => 'just now',
+        _ => 'just\u00A0now',
       };
     }
     if (difference.inHours < 1) {
       final minutes = difference.inMinutes;
       return switch (language) {
-        'ru' => '$minutes мин назад',
-        'uz' => '$minutes daqiqa oldin',
-        _ => '$minutes min ago',
+        'ru' => '$minutes\u00A0мин\u00A0назад',
+        'uz' => '$minutes\u00A0daqiqa\u00A0oldin',
+        _ => '$minutes\u00A0min\u00A0ago',
       };
     }
     if (difference.inDays < 1) {
       final hours = difference.inHours;
       return switch (language) {
-        'ru' => '$hours ч назад',
-        'uz' => '$hours soat oldin',
-        _ => '$hours h ago',
+        'ru' => '$hours\u00A0ч\u00A0назад',
+        'uz' => '$hours\u00A0soat\u00A0oldin',
+        _ => '$hours\u00A0h\u00A0ago',
       };
     }
     if (difference.inDays < 7) {
       final days = difference.inDays;
       return switch (language) {
-        'ru' => '$days д назад',
-        'uz' => '$days kun oldin',
-        _ => '$days d ago',
+        'ru' => '$days\u00A0д\u00A0назад',
+        'uz' => '$days\u00A0kun\u00A0oldin',
+        _ => '$days\u00A0d\u00A0ago',
       };
     }
     final day = local.day.toString().padLeft(2, '0');

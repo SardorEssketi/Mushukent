@@ -301,7 +301,7 @@ void main() {
       // Design B: a small uppercase label; screen readers get the plain word.
       expect(find.text('PINNED'), findsOneWidget);
       expect(tester.widget<Text>(find.text('PINNED')).semanticsLabel, 'Pinned');
-      expect(find.textContaining('3 replies'), findsOneWidget);
+      expect(find.textContaining('3\u00A0replies'), findsOneWidget);
       // PLAN_BATCH3B 0.7: the rules are one tap away, without pushing the list down.
       // On a wide window it is a button with its name written out.
       expect(
@@ -310,7 +310,7 @@ void main() {
               matching: find.text('Community guidelines')),
           findsOneWidget);
       expect(find.textContaining('No replies yet'), findsNWidgets(2));
-      expect(find.textContaining('1 h ago'), findsWidgets);
+      expect(find.textContaining('1\u00A0h\u00A0ago'), findsWidgets);
       expect(find.text('Health and vets'), findsWidgets);
     });
 
