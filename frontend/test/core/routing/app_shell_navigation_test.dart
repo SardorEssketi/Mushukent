@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -235,7 +234,7 @@ void main() {
       expect(node, findsOneWidget, reason: label);
       expect(
         tester.getSemantics(node),
-        containsSemantics(
+        isSemantics(
           isButton: true,
           hasTapAction: true,
           hasSelectedState: true,
@@ -245,9 +244,7 @@ void main() {
       );
     }
 
-    final add = tester.getSemantics(find.bySemanticsLabel('Add\nTab 3 of 5'));
-    tester.binding.pipelineOwner.semanticsOwner!
-        .performAction(add.id, SemanticsAction.tap);
+    tester.semantics.tap(find.semantics.byLabel('Add\nTab 3 of 5'));
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/add');
     semantics.dispose();
