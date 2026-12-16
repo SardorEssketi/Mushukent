@@ -489,7 +489,7 @@ flag is not proof that the earlier activity was the Google owner's).
 
 ## ADR-0030: Visual identity B «Чистый город» with the Onest typeface
 
-- Status: Proposed (drafted with the redesign; waits for the owner's confirmation)
+- Status: Accepted (owner confirmed on 2026-12-16; the warmth layer of ADR-0031 builds on it)
 - Date: 2026-12-13
 
 The owner chose design direction B on 2026-12-13. It replaces the warm paper palette, the
