@@ -1284,8 +1284,10 @@ Feature: Analytics (client events, ADR-0027)
   `notification_opened {type}`, `forum_opened`, `forum_topic_viewed {category}`,
   `forum_chat_link_opened`, `push_permission_prompted {context}`,
   `push_permission_answered {context, accepted, granted}`, `auth_gate_shown {trigger}`,
-  `sign_up_started {method}`, `verification_shown`, `content_shared {target, channel}`
-  (`target` post|lost_pet|adoption_post|forum_topic, `channel` system|copy).
+  `sign_up_started {method}`, `verification_shown`, `share_opened {target}`,
+  `share_target_selected {target, channel}`, `content_shared {target, channel}`
+  (`target` post|lost_pet|adoption_post|forum_topic, `channel`
+  instagram_story|telegram|whatsapp|copy|system).
 - Response: 204 for a well-formed body, whether or not analytics is configured; 422 for a malformed
   one. Rate limit: the telemetry bucket.
 - Related headers on other requests: `X-Client-Platform` (`android`/`web`) and `X-App-Version`

@@ -408,8 +408,12 @@ Decisions:
   `map_opened`, `forum_opened`, `forum_topic_viewed`, `forum_chat_link_opened`,
   `post_create_started`, `post_publish_failed`, `push_permission_prompted`,
   `push_permission_answered`, `notification_opened`, `auth_gate_shown`, `sign_up_started`,
-  `verification_shown`, `content_shared` (`target` post/lost_pet/adoption_post/forum_topic,
-  `channel` system/copy; PLAN_BATCH3B 0.3). The worker adds `push_sent` (notification kind) for each delivered push.
+  `verification_shown`, and the share menu (PLAN_BATCH3B 0.3): `share_opened` (`target`
+  post/lost_pet/adoption_post/forum_topic) when the menu opens, `share_target_selected` (`target`,
+  `channel` instagram_story/telegram/whatsapp/copy/system) for the option chosen, and
+  `content_shared` (`target`, `channel`) once the share went out; a messenger, Instagram or share
+  sheet that could not be opened falls back to copying the link and reports `copy`. The worker
+  adds `push_sent` (notification kind) for each delivered push.
   Completion steps stay server-side (`user_registered`, `user_logged_in`, `email_verified`,
   `post_created`, `forum_topic_created`, `comment_created`, `app_active`).
 - **Notification permission** is asked once per account after a first successful cat post,
