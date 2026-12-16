@@ -27,6 +27,7 @@ import '../../../map/application/map_viewport.dart';
 import '../../../posts/application/post_view_recorder.dart';
 import '../../../posts/application/saved_posts.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
+import '../../../profile/application/friends.dart';
 import '../../application/feed_intro.dart';
 import '../widgets/feed_card_menu.dart';
 import '../widgets/feed_card_parts.dart';
@@ -61,7 +62,8 @@ Future<ApiPage<FeedItem>> _fetchFeedPage(
     return api.listAdoptionPosts(limit: _pageSize, cursor: cursor);
   }
   return api.listFeed(
-    filter: mode,
+    // A guest never asks for the Friends feed (the server answers 401).
+    filter: mode == 'friends' && !includeViewerContext ? 'recent' : mode,
     popularPeriod: mode == 'popular' ? period : null,
     limit: _pageSize,
     cursor: cursor,
@@ -74,12 +76,16 @@ final feedPostsProvider = FutureProvider.autoDispose<ApiPage<FeedItem>>((
 ) async {
   ref.watch(postMutationRevisionProvider);
   final api = ref.watch(mushukistanApiProvider);
-  final mode = ref.watch(feedModeProvider);
-  final period =
-      mode == 'popular' ? ref.watch(feedPopularPeriodProvider) : 'day';
   final includeViewerContext = ref.watch(
     authControllerProvider.select((state) => state.isAuthenticated),
   );
+  final selected = ref.watch(feedModeProvider);
+  // The Friends feed is for signed-in users only (the server answers 401).
+  final mode =
+      selected == 'friends' && !includeViewerContext ? 'recent' : selected;
+  if (mode == 'friends') ref.watch(friendshipRevisionProvider);
+  final period =
+      mode == 'popular' ? ref.watch(feedPopularPeriodProvider) : 'day';
   return _fetchFeedPage(
     api,
     mode: mode,
@@ -461,10 +467,24 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         );
       });
     });
-    final mode = ref.watch(feedModeProvider);
+    final selectedMode = ref.watch(feedModeProvider);
     final period = ref.watch(feedPopularPeriodProvider);
     final userId = ref.watch(currentUserProvider)?.id;
     final authenticated = userId != null;
+    // Signed out on the Friends feed: back to Recent, which the provider
+    // already loads.
+    final mode =
+        selectedMode == 'friends' && !authenticated ? 'recent' : selectedMode;
+    if (mode != selectedMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final notifier = ref.read(feedModeProvider.notifier);
+        if (notifier.state == 'friends' &&
+            ref.read(currentUserProvider) == null) {
+          notifier.state = 'recent';
+        }
+      });
+    }
     // Until the startup session check answers, the viewer is neither signed in nor a guest.
     final sessionResolving = ref.watch(
       authControllerProvider.select((state) => state.isResolving),
@@ -572,6 +592,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                         children: [
                           _FeedFilterBar(
                             selectedMode: mode,
+                            showFriends: authenticated,
                             strings: strings,
                             gutter: gutter,
                             onSelected: (value) => ref
@@ -1117,6 +1138,8 @@ class _FeedLoading extends StatelessWidget {
 const feedFilterModes = <String>[
   'recent',
   'popular',
+  // Signed-in users only (docs/FRIENDS.md).
+  'friends',
   'needs_help',
   'lost_pets',
   'adoption',
@@ -1125,12 +1148,14 @@ const feedFilterModes = <String>[
 class _FeedFilterBar extends StatefulWidget {
   const _FeedFilterBar({
     required this.selectedMode,
+    required this.showFriends,
     required this.strings,
     required this.gutter,
     required this.onSelected,
   });
 
   final String selectedMode;
+  final bool showFriends;
   final AppStrings strings;
   final double gutter;
   final ValueChanged<String> onSelected;
@@ -1189,6 +1214,7 @@ class _FeedFilterBarState extends State<_FeedFilterBar> {
 
   String _label(String mode) => switch (mode) {
         'popular' => widget.strings.popular,
+        'friends' => widget.strings.friends,
         'needs_help' => widget.strings.needsHelp,
         'lost_pets' => widget.strings.lostPets,
         'adoption' => widget.strings.adoption,
@@ -1208,13 +1234,14 @@ class _FeedFilterBarState extends State<_FeedFilterBar> {
         child: Row(
           children: [
             for (final mode in feedFilterModes)
-              _FilterTab(
-                key: _tabKeys[mode],
-                value: mode,
-                selectedValue: widget.selectedMode,
-                label: _label(mode),
-                onSelected: widget.onSelected,
-              ),
+              if (mode != 'friends' || widget.showFriends)
+                _FilterTab(
+                  key: _tabKeys[mode],
+                  value: mode,
+                  selectedValue: widget.selectedMode,
+                  label: _label(mode),
+                  onSelected: widget.onSelected,
+                ),
           ],
         ),
       ),
