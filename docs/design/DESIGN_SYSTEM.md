@@ -253,6 +253,7 @@ for the light and the dark theme, with the same values as the app. `website/READ
 | Pinned post | Card, radius 22, 6 px mat, photo radius 17, the float shadow. Lost: straight, on a plain tack. Help and home: tilted 3 and −2.5 degrees, drifting 6 px |
 | Status tile | Card, radius 28, hairline; inside, a post on paper, radius 22. Lost tile is the wide one, with "last seen" and a full-width ink button |
 | Step | Oat, radius 28; a 220 px vignette on card (map fragment, comment bubbles, notifications); a 30 px ink number |
+| Forum card | On an oat band, one card (radius 28, 24 on phones; hairline; 40 px padding, 24/20 on phones): the heart sticker and the section heading, one sentence in Text 2, an ink primary action with the comment icon. Beside it (below on phones) an example topic on paper, radius 22: the forum's section chips (oat pills, Nunito 800 13; the topic's own section in ink, as the app selects it), the title in Nunito 900 20, a muted «Ответы» over a hairline, one reply bubble on card |
 | Download card | The cat-head shape (`CAT_HEAD` in `build.py`) filled with the accent, ink text 6.02:1, a white QR plate, an ink button |
 | Sticker | Die-cut: white 7 px outline under the colour, 1 px offset shadow, rotated −12 to +12 degrees, 30 to 44 px. Colours: accent, pink `#F2A2B1`, sky `#7DB7DA`, peach `#FFB38A`; never a status colour |
 
@@ -265,8 +266,11 @@ Rules:
 - Motion: only the two drifting posts, CSS only, off under `prefers-reduced-motion`.
 - The header mark is the app icon itself (`src/logo.png`). The mascot is the icon's cat in the icon's own colours
   with its dark-green die-cut outline, never redrawn or recoloured; it needs no extra outline in the dark theme.
-- The captures show the app's design B light theme in both page themes.
+- The captures show the app's warmth light theme in both page themes.
 - The QR code is a real code for the Google Play page, shown on desktop only.
+- The forum card uses the app's own forum words (section names, the suggested topic title,
+  «Ответы»); it carries no capture, count or real post, and it is never placed on or next to a
+  lost or help post.
 
 ## Decisions and known differences from the mockups
 
