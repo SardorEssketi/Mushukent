@@ -11,10 +11,8 @@ from app.features.likes.application.service import LikesService
 router = APIRouter()
 
 
-def _capture(request: Request, event: str, properties: dict[str, str]) -> None:
-    posthog_client = getattr(request.app.state, "posthog_client", None)
-    if posthog_client is not None:
-        posthog_client.capture(event, properties=properties)
+def _posthog(request: Request):
+    return getattr(request.app.state, "posthog_client", None)
 
 
 @router.post(
@@ -29,7 +27,9 @@ def like_post(
     likes_service: LikesService = Depends(get_likes_service),
 ) -> ApiSuccess[LikeResponse]:
     like = likes_service.like_post(post_id, current_user)
-    _capture(request, "post_liked", {"like_target": "post"})
+    posthog_client = _posthog(request)
+    if posthog_client is not None:
+        posthog_client.capture("post_liked", properties={"like_target": "post"})
     return ApiSuccess(data=like)
 
 
@@ -50,7 +50,9 @@ def _like_publication(
     request: Request, target: str, target_id: UUID, user: AuthUser, service: LikesService
 ) -> ApiSuccess[LikeResponse]:
     like, _ = service.like_target(target, target_id, user)
-    _capture(request, "post_liked", {"like_target": target})
+    posthog_client = _posthog(request)
+    if posthog_client is not None:
+        posthog_client.capture("post_liked", properties={"like_target": target})
     return ApiSuccess(data=like)
 
 
@@ -141,7 +143,9 @@ def like_comment(
 ) -> ApiSuccess[LikeResponse]:
     """Comments of every publication, Forum replies included."""
     like, comment_target = likes_service.like_target("comment", comment_id, current_user)
-    _capture(request, "comment_liked", {"comment_target": comment_target})
+    posthog_client = _posthog(request)
+    if posthog_client is not None:
+        posthog_client.capture("comment_liked", properties={"comment_target": comment_target})
     return ApiSuccess(data=like)
 
 
