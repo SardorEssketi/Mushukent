@@ -47,6 +47,10 @@ def test_metadata_discovers_application_tables() -> None:
         "analytics_deletion_jobs",
         "forum_topics",
         "forum_topic_photos",
+        "lost_pet_likes",
+        "adoption_post_likes",
+        "forum_topic_likes",
+        "comment_likes",
     }
     assert Base.metadata.naming_convention == NAMING_CONVENTION
 
