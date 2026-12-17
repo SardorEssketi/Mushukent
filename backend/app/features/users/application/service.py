@@ -184,13 +184,21 @@ class UsersService:
 
             now = datetime.now(UTC)
             media_urls.append(current.avatar_url)
-            # Locked first: a friend request or acceptance involving this account holds a share
-            # lock on it, so it either finishes before this deletion or sees the account gone.
-            user_model = session.get(schema.User, user.id, with_for_update=True)
+            user_model = session.get(schema.User, user.id)
             if user_model is None:
                 raise api_error(401, "UNAUTHORIZED", "Missing or invalid Authorization header.")
 
             self._lock_affected_publications(session, user.id)
+            # After the publication locks (the order every deletion uses, so two deletions cannot
+            # deadlock): a friend request or acceptance involving this account holds a share lock
+            # on the user row, so it either finishes before this deletion or sees the account
+            # gone. NO KEY UPDATE conflicts with that share lock but not with the key-share locks
+            # foreign-key checks of other deletions take on this row.
+            session.execute(
+                select(schema.User.id)
+                .where(schema.User.id == user.id)
+                .with_for_update(key_share=True)
+            )
             post_rows = session.scalars(
                 select(schema.Post).where(schema.Post.user_id == user.id)
             ).all()
