@@ -178,7 +178,7 @@ def test_adoption_preview(client, site):
 
     update(site, schema.AdoptionPost, adoption_id, is_resolved=True)
     assert meta(preview(client, "adoption-posts", adoption_id))["og:title"] == (
-        "Снежок: нашёл новый дом"
+        "Нашёлся дом: Снежок"
     )
 
 

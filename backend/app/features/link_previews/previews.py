@@ -114,7 +114,7 @@ def lost_pet_preview(base_url: str, item: LostPetResponse) -> LinkPreview:
 def adoption_preview(base_url: str, item: AdoptionPostResponse) -> LinkPreview:
     name = _clip(item.pet_name, NAME_LIMIT)
     if item.is_resolved:
-        title = f"{name}: нашёл новый дом"
+        title = f"Нашёлся дом: {name}"
         description = "Объявление о пристройстве закрыто."
     else:
         title = f"{name} ищет дом"
