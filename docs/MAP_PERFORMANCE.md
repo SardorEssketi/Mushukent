@@ -158,3 +158,25 @@ by up to 40 %):
 Frame time is the larger of build and raster time; raster dominated in both
 (median build 2.9 ms before, 2.2 ms after). Every adjacent pair of runs showed
 the same direction. A real low-end Android device has not been measured.
+
+## Place tiles (2026-12-17)
+
+Places changed from a 12 px grey dot to a 28 px tile with the category's icon
+(`PlaceTile`, `PlaceClusterTile`; `docs/UI_UX.md`). The tile is a plain
+`BoxDecoration`: a fill, a white border and an unblurred 1.5 px drop (an ink
+spread ring when selected), so it paints without a blur, a clip or a separate
+layer, and nothing is drawn into an image. Grouping still changes only on
+whole zoom levels. The selected place is drawn by one extra `MarkerLayer`
+above the place layer with at most one marker, rebuilt only when the
+selection changes; its copy in the place layer turns into an empty box through
+its own selection listener, as before.
+
+A widget-test probe with 256 synthetic places of the four categories around
+the default centre, at the default zoom 13.6 on a 412 × 915 screen, counted the
+same before and after: 96 place markers (80 clusters), 54 of them on screen
+(9 single tiles, 45 clusters), 2 Map screen builds and 2 place regroupings on
+load, 0 Map screen builds and 0 regroupings on selecting a place, and 0
+regroupings on a same-zoom pan. The place layer's element count grew from
+1291 to 1705 (about 8 more elements per marker on screen: the icon, and the
+icon and count row of a cluster). Those elements are built when the layer
+regroups, not per frame. Frame build and raster times were not measured.

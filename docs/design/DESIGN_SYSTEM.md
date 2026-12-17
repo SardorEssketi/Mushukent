@@ -110,6 +110,21 @@ In the dark theme the primary button is near-white with ink text.
 | Needs help | `#F5A524` | Ink (8.4:1) | `#FFF6E0` | `#8A5A00` | `#2A2110` | `#F7C464` |
 | Looking for a home, found | `#087F58` | White (5.02:1) | `#E8F7F0` | `#067647` | `#10261D` | `#5FD3A6` |
 
+### Places on the map
+
+| Token | Light | Dark | Contrast |
+| --- | --- | --- | --- |
+| Place (`AppColors.place`, `AppPalette.place` / `.placeDark`) | `#2B59A6` | `#244C8F` | White icon 6.81:1 / 8.38:1 |
+| On place (`AppColors.onPlace`) | White | White | |
+
+One colour for every kind of place (vets, pharmacies, shops, shelters): a cool blue that no status, the accent or
+the ink clusters use, so places read as their own layer while the warm photo pins stay first. The dark value is
+darker because the dark theme dims the tiles to a mid grey. Against the tiles: light `#2B59A6` is 6.23:1 on land
+`#F8F4F0`, 5.07:1 on buildings and 4.42:1 on parks; dark `#244C8F` is 3.66:1 on dimmed land, 3.03:1 on dimmed
+buildings and 2.68:1 on dimmed parks, where the white ring (3.12:1) carries the edge. On dark chrome (the Places
+pill, the layer sheet) the tile keeps its white ring or its white icon, because the fill alone is only about 2:1
+there.
+
 In code: `AppColors.of(context).lost`, `.help`, `.home`, each with `solid`, `onSolid`, `tint`, `onTint`. The home
 green was `#0E9F6E` in B; white text on it reached only 3.39:1, so the warmth pass changed it in the app and on
 the homepage.
@@ -158,7 +173,7 @@ Rules:
 | Search field | Pill, 48 high | `AppSearchField` |
 | Photo pin | Round photo, 44 across, with two cat ears and a ring in the status colour (white for an ordinary cat); the selected pin grows to 64 on a stem. The tap target is 52 × 64 so the ears count. Each pin is drawn once per photo, status and size and cached (`EarPinCache`, at most 256 entries) | `PhotoPin`, `EarPinImage` |
 | Cluster | Ink head with ears and a white outline, the count in Nunito | `ClusterPin` |
-| Place | Small grey dot `#9A8B7C` with a white ring | `PlaceDot` |
+| Place | Rounded-square tile, 28 (radius 30 % of the side), in the place colour with a 2 px white ring, the category's filled white icon (vet: medical bag, pharmacy, shop: storefront, shelter: house) and a crisp 1.5 px drop. Selected: 40 with an ink outer ring, drawn above every other pin. A cluster of places is a tile-shaped badge (30 high) with the category's icon and the count in Nunito 900. The tap target stays 52 × 52 (64 × 64 for a cluster). The same tile, smaller, is the legend: the Places pill (12 px, ringed), the layer sheet chips (18 px) and the place sheet (40 px) | `PlaceTile`, `PlaceClusterTile` |
 | Preview card | Radius 24, photo left, straight status badge, name, detail, compact action | `PreviewCard` |
 | Round button over a photo or the map | Paper, 44 | `CircleIconButton` |
 | Photo counter | Dark translucent chip, "1 / 3" | `PhotoCounter` |
