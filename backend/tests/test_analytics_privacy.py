@@ -27,6 +27,8 @@ TELEGRAM = "private_handle"
 ALLOWED_EVENT_PROPERTIES = {
     "photo_count",
     "comment_target",
+    # Likes (ADR-0032): the kind of item liked, a fixed set.
+    "like_target",
     "login_method",
     # Forum (ADR-0026): a fixed category key and a boolean, never text.
     "category",
