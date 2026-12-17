@@ -58,6 +58,9 @@ class ForumTopicListItem(BaseModel):
     is_pinned: bool = False
     # Replies this viewer can see (docs/COMMENT_COUNTS.md), like comment_count on posts.
     reply_count: int = 0
+    # Global stored count; is_liked_by_me is false for anonymous viewers.
+    like_count: int = 0
+    is_liked_by_me: bool = False
     last_activity_at: datetime
     created_at: datetime
     edited_at: datetime | None = None

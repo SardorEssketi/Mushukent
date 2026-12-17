@@ -18,6 +18,7 @@ from app.features.posts.application.schemas import PostAuthor
 from app.infrastructure.db.models import schema
 from app.infrastructure.repositories.blocking import exclude_blocked
 from app.infrastructure.repositories.comment_visibility import visible_comment_count
+from app.infrastructure.repositories.like_state import liked_by_viewer
 
 Topic = schema.ForumTopic
 
@@ -63,6 +64,13 @@ class SqlAlchemyForumRepository:
             visible_comment_count(schema.Comment.forum_topic_id, Topic.id, viewer_user_id).label(
                 "reply_count"
             ),
+            Topic.like_count,
+            liked_by_viewer(
+                schema.ForumTopicLike.forum_topic_id,
+                schema.ForumTopicLike.user_id,
+                Topic.id,
+                viewer_user_id,
+            ).label("is_liked_by_me"),
         ]
         if full_body:
             columns.append(Topic.body)
@@ -274,6 +282,8 @@ def to_topic_response(row: dict[str, Any], *, detail: bool) -> dict[str, Any]:
         "photo_count": int(row["photo_count"] or 0),
         "is_pinned": row["is_pinned"],
         "reply_count": int(row["reply_count"] or 0),
+        "like_count": int(row["like_count"] or 0),
+        "is_liked_by_me": bool(row["is_liked_by_me"]),
         "last_activity_at": row["last_activity_at"],
         "created_at": row["created_at"],
         "edited_at": row["edited_at"],

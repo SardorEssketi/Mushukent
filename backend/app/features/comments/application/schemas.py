@@ -69,6 +69,9 @@ class CommentResponse(BaseModel):
     edit_until: datetime
     # The topic of a forum reply, in the by-user list only (E2E-09: replies could not be found).
     forum_topic_title: str | None = None
+    like_count: int = 0
+    # True when the signed-in viewer liked the comment; false for anonymous viewers.
+    is_liked_by_me: bool = False
 
 
 class CommentListQuery(BaseModel):
@@ -101,6 +104,8 @@ def to_comment_response(
         edited_at=comment.edited_at,
         edit_until=comment.created_at + timedelta(minutes=edit_window_minutes),
         forum_topic_title=comment.forum_topic_title,
+        like_count=comment.like_count,
+        is_liked_by_me=comment.is_liked_by_me,
     )
 
 

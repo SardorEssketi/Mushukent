@@ -56,6 +56,7 @@ class CommentRepository(Protocol):
         *,
         include_deleted: bool = False,
         for_update: bool = False,
+        viewer_user_id: UUID | None = None,
     ) -> CommentRecord | None: ...
 
     def list_for_post(
@@ -113,6 +114,7 @@ class CommentRepository(Protocol):
         *,
         content: str,
         edited_at: datetime,
+        viewer_user_id: UUID | None = None,
     ) -> CommentRecord | None: ...
 
     def lock_comment_target(self, comment: CommentRecord) -> None: ...
