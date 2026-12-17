@@ -667,6 +667,27 @@ def test_friend_posts_notify_friends_for_every_publication_type(client, runtime)
     assert notification_items(client, stranger) == []
 
 
+def test_friend_with_a_nearby_alert_is_told_once_about_a_lost_pet(client, runtime):
+    alice, bob = make_user(runtime, "Alice"), make_user(runtime, "Bob")
+    befriend(client, alice, bob)
+    _set_phone(runtime, alice)
+    with runtime.manager.session_scope() as session:
+        repo = NotificationRepository(session)
+        pref = repo.preferences(bob.id)
+        repo.set_alert_location(pref, 41.3, 69.2)
+        pref.nearby_enabled = True
+    files = [("photos", ("pet.jpg", _jpeg_bytes(), "image/jpeg"))]
+    lost = client.post(
+        f"{API}/lost-pets",
+        headers=alice.h,
+        data={"pet_name": "Rex", "last_seen_location": '{"latitude": 41.3, "longitude": 69.2}'},
+        files=files,
+    )
+    assert lost.status_code == 201, lost.text
+    lost_pet_kinds = [k for k in kinds(client, bob) if k in ("nearby_lost_pet", "friend_post")]
+    assert lost_pet_kinds == ["nearby_lost_pet"]
+
+
 def test_private_post_notifies_only_when_made_public(client, runtime):
     alice, bob = make_user(runtime, "Alice"), make_user(runtime, "Bob")
     befriend(client, alice, bob)

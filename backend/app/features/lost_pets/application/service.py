@@ -169,8 +169,12 @@ class LostPetsService:
                         lost_pet_id=created.id, recipient_ids=recipients
                     )
                     # The owner's friends (docs/FRIENDS.md), same transaction as the listing.
+                    # A friend who already got the nearby alert is not told twice.
                     notifications.create_friend_post_events(
-                        author_id=user.id, target_kind="lost_pet", target_id=created.id
+                        author_id=user.id,
+                        target_kind="lost_pet",
+                        target_id=created.id,
+                        exclude_recipient_ids=recipients,
                     )
                 if publication_context:
                     publication_context.complete(session)

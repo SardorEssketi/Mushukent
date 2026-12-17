@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from uuid import UUID
@@ -256,14 +257,21 @@ class NotificationRepository:
         return len(rows)
 
     def create_friend_post_events(
-        self, *, author_id: UUID, target_kind: str, target_id: UUID
+        self,
+        *,
+        author_id: UUID,
+        target_kind: str,
+        target_id: UUID,
+        exclude_recipient_ids: Sequence[UUID] = (),
     ) -> int:
         """Tell the author's friends about a new public publication (docs/FRIENDS.md).
 
         One ``INSERT ... SELECT`` over the author's friendships: active friends without a block
         either way who have not switched friend posts off (no preferences row means the default,
         on). The toggle covers the in-app notice and the push alike. The event key makes a repeat
-        (a post made public again) a no-op. Returns the number of notices created.
+        (a post made public again) a no-op. ``exclude_recipient_ids`` are people already told
+        about the same publication (the nearby lost-pet alert), so nobody gets two notices.
+        Returns the number of notices created.
         """
         friendship = schema.Friendship
         friend = aliased(schema.User)
@@ -290,6 +298,8 @@ class NotificationRepository:
                 ~blocked_between(author_id, friend.id),
             )
         )
+        if exclude_recipient_ids:
+            recipients = recipients.where(friend.id.not_in(list(exclude_recipient_ids)))
         rows = self.session.execute(
             insert(schema.Notification)
             .from_select(
