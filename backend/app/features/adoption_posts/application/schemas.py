@@ -85,6 +85,9 @@ class AdoptionPostListItem(BaseModel):
     is_resolved: bool = False
     comment_count: int = 0
     view_count: int = 0
+    like_count: int = 0
+    # True when the signed-in viewer liked it; false for anonymous viewers.
+    is_liked_by_me: bool = False
     created_at: datetime
 
 

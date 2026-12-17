@@ -327,6 +327,7 @@ class UsersService:
                 if post is not None:
                     post.like_count = max(0, post.like_count - int(like_count))
             session.execute(delete(schema.Like).where(schema.Like.user_id == user.id))
+            self._delete_account_target_likes(session, user.id)
             session.execute(delete(schema.SavedPost).where(schema.SavedPost.user_id == user.id))
             session.execute(
                 delete(schema.UserBlock).where(
@@ -654,14 +655,19 @@ class UsersService:
     def _lock_affected_publications(session, user_id: UUID) -> None:
         """Lock every publication row this account deletion will update, in one fixed order.
 
-        Deleting an account updates its own posts, lost-pet and adoption posts and the counters
-        of publications it commented on or liked. Two accounts deleted at the same time can share
-        such rows (each commented on the other's post); taking all of these row locks up front,
-        table by table and sorted by id, makes concurrent deletions wait for each other instead
-        of deadlocking.
+        Deleting an account updates its own posts, lost-pet and adoption posts, Forum topics and
+        comments and the counters of publications and comments it commented on or liked. Two
+        accounts deleted at the same time can share such rows (each commented on the other's
+        post); taking all of these row locks up front, table by table and sorted by id, makes
+        concurrent deletions wait for each other instead of deadlocking. Comments come last, after
+        the publications, the order comment deletion uses too.
         """
         comment, like = schema.Comment, schema.Like
         active_comment = (comment.user_id == user_id, comment.deleted_at.is_(None))
+
+        def liked(like_model, column_name: str):
+            return select(getattr(like_model, column_name)).where(like_model.user_id == user_id)
+
         targets = (
             (
                 schema.Post,
@@ -678,6 +684,7 @@ class UsersService:
                     select(comment.lost_pet_id).where(
                         comment.lost_pet_id.is_not(None), *active_comment
                     ),
+                    liked(schema.LostPetLike, "lost_pet_id"),
                 ),
             ),
             (
@@ -687,6 +694,7 @@ class UsersService:
                     select(comment.adoption_post_id).where(
                         comment.adoption_post_id.is_not(None), *active_comment
                     ),
+                    liked(schema.AdoptionPostLike, "adoption_post_id"),
                 ),
             ),
             (
@@ -696,6 +704,16 @@ class UsersService:
                     select(comment.forum_topic_id).where(
                         comment.forum_topic_id.is_not(None), *active_comment
                     ),
+                    liked(schema.ForumTopicLike, "forum_topic_id"),
+                ),
+            ),
+            # After the publications, as in comment deletion (publication row, then comment
+            # row): the account's own comments (soft-deleted below) and those it liked.
+            (
+                comment,
+                (
+                    select(comment.id).where(comment.user_id == user_id),
+                    liked(schema.CommentLike, "comment_id"),
                 ),
             ),
         )
@@ -706,6 +724,38 @@ class UsersService:
                 .order_by(model.id)
                 .with_for_update()
             ).all()
+
+    @staticmethod
+    def _delete_account_target_likes(session, user_id: UUID) -> None:
+        """Delete the account's likes on lost-pet posts, adoption posts, Forum topics and comments
+        and lower each target's stored ``like_count`` by the removed likes (one statement per
+        table). The target rows are already locked by ``_lock_affected_publications``."""
+        for like_model, column_name, model in (
+            (schema.LostPetLike, "lost_pet_id", schema.LostPet),
+            (schema.AdoptionPostLike, "adoption_post_id", schema.AdoptionPost),
+            (schema.ForumTopicLike, "forum_topic_id", schema.ForumTopic),
+            (schema.CommentLike, "comment_id", schema.Comment),
+        ):
+            removed = Counter(
+                session.scalars(
+                    delete(like_model)
+                    .where(like_model.user_id == user_id)
+                    .returning(getattr(like_model, column_name))
+                ).all()
+            )
+            if not removed:
+                continue
+            removed_counts = values(
+                column("id", PGUUID(as_uuid=True)),
+                column("removed", Integer),
+                name="removed_likes",
+            ).data(sorted(removed.items()))
+            session.execute(
+                update(model)
+                .where(model.id == removed_counts.c.id)
+                .values(like_count=func.greatest(model.like_count - removed_counts.c.removed, 0))
+                .execution_options(synchronize_session=False)
+            )
 
     @staticmethod
     def _delete_account_comments(session, user_id: UUID, now: datetime) -> None:

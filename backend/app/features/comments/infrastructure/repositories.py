@@ -29,6 +29,7 @@ from app.infrastructure.db.enums import PostKind
 from app.infrastructure.db.models import schema
 from app.infrastructure.repositories.blocking import exclude_blocked
 from app.infrastructure.repositories.comment_visibility import apply_comment_visibility
+from app.infrastructure.repositories.like_state import liked_by_viewer
 
 
 class SqlAlchemyCommentRepository(CommentRepository):
@@ -136,10 +137,11 @@ class SqlAlchemyCommentRepository(CommentRepository):
         *,
         include_deleted: bool = False,
         for_update: bool = False,
+        viewer_user_id: UUID | None = None,
     ) -> CommentRecord | None:
-        statement = self._comment_statement(include_deleted=include_deleted).where(
-            schema.Comment.id == comment_id
-        )
+        statement = self._comment_statement(
+            include_deleted=include_deleted, viewer_user_id=viewer_user_id
+        ).where(schema.Comment.id == comment_id)
         if for_update:
             statement = statement.with_for_update(of=schema.Comment)
         row = self.session.execute(statement).mappings().first()
@@ -156,9 +158,9 @@ class SqlAlchemyCommentRepository(CommentRepository):
         order: CommentOrder = CommentOrder.ASC,
         viewer_user_id: UUID | None = None,
     ) -> CommentPage:
-        statement = self._comment_statement(include_deleted=False).where(
-            schema.Comment.post_id == post_id
-        )
+        statement = self._comment_statement(
+            include_deleted=False, viewer_user_id=viewer_user_id
+        ).where(schema.Comment.post_id == post_id)
         statement = apply_comment_visibility(statement, viewer_user_id)
         statement = self._apply_cursor(statement, cursor, order, limit)
         rows = self.session.execute(statement).mappings().all()
@@ -179,9 +181,9 @@ class SqlAlchemyCommentRepository(CommentRepository):
         order: CommentOrder = CommentOrder.ASC,
         viewer_user_id: UUID | None = None,
     ) -> CommentPage:
-        statement = self._comment_statement(include_deleted=False).where(
-            schema.Comment.lost_pet_id == lost_pet_id
-        )
+        statement = self._comment_statement(
+            include_deleted=False, viewer_user_id=viewer_user_id
+        ).where(schema.Comment.lost_pet_id == lost_pet_id)
         statement = apply_comment_visibility(statement, viewer_user_id)
         statement = self._apply_cursor(statement, cursor, order, limit)
         rows = self.session.execute(statement).mappings().all()
@@ -202,9 +204,9 @@ class SqlAlchemyCommentRepository(CommentRepository):
         order: CommentOrder = CommentOrder.ASC,
         viewer_user_id: UUID | None = None,
     ) -> CommentPage:
-        statement = self._comment_statement(include_deleted=False).where(
-            schema.Comment.adoption_post_id == adoption_post_id
-        )
+        statement = self._comment_statement(
+            include_deleted=False, viewer_user_id=viewer_user_id
+        ).where(schema.Comment.adoption_post_id == adoption_post_id)
         statement = apply_comment_visibility(statement, viewer_user_id)
         statement = self._apply_cursor(statement, cursor, order, limit)
         rows = self.session.execute(statement).mappings().all()
@@ -225,9 +227,9 @@ class SqlAlchemyCommentRepository(CommentRepository):
         order: CommentOrder = CommentOrder.ASC,
         viewer_user_id: UUID | None = None,
     ) -> CommentPage:
-        statement = self._comment_statement(include_deleted=False).where(
-            schema.Comment.forum_topic_id == topic_id
-        )
+        statement = self._comment_statement(
+            include_deleted=False, viewer_user_id=viewer_user_id
+        ).where(schema.Comment.forum_topic_id == topic_id)
         statement = apply_comment_visibility(statement, viewer_user_id)
         statement = self._apply_cursor(statement, cursor, order, limit)
         rows = self.session.execute(statement).mappings().all()
@@ -282,9 +284,9 @@ class SqlAlchemyCommentRepository(CommentRepository):
         include_private: bool,
         viewer_user_id: UUID | None,
     ):
-        statement = self._comment_statement(include_deleted=False).where(
-            schema.Comment.user_id == user_id
-        )
+        statement = self._comment_statement(
+            include_deleted=False, viewer_user_id=viewer_user_id
+        ).where(schema.Comment.user_id == user_id)
         if not include_private:
             statement = statement.where(
                 or_(
@@ -343,6 +345,7 @@ class SqlAlchemyCommentRepository(CommentRepository):
         *,
         content: str,
         edited_at: datetime,
+        viewer_user_id: UUID | None = None,
     ) -> CommentRecord | None:
         self.session.execute(
             update(schema.Comment)
@@ -353,7 +356,7 @@ class SqlAlchemyCommentRepository(CommentRepository):
                 updated_at=edited_at,
             )
         )
-        return self.get_by_id(comment_id, include_deleted=False)
+        return self.get_by_id(comment_id, include_deleted=False, viewer_user_id=viewer_user_id)
 
     def lock_comment_target(self, comment: CommentRecord) -> None:
         """Lock the publication row a comment belongs to (``FOR UPDATE``).
@@ -446,7 +449,7 @@ class SqlAlchemyCommentRepository(CommentRepository):
         elif comment.forum_topic_id is not None:
             self.decrement_forum_topic_reply_count(comment.forum_topic_id)
 
-    def _comment_statement(self, *, include_deleted: bool):
+    def _comment_statement(self, *, include_deleted: bool, viewer_user_id: UUID | None = None):
         statement = (
             select(
                 schema.Comment.id.label("comment_id"),
@@ -462,6 +465,13 @@ class SqlAlchemyCommentRepository(CommentRepository):
                 schema.Comment.edited_at.label("edited_at"),
                 schema.Comment.deleted_at.label("deleted_at"),
                 schema.Comment.deleted_by_id.label("deleted_by_id"),
+                schema.Comment.like_count.label("like_count"),
+                liked_by_viewer(
+                    schema.CommentLike.comment_id,
+                    schema.CommentLike.user_id,
+                    schema.Comment.id,
+                    viewer_user_id,
+                ).label("is_liked_by_me"),
                 schema.User.id.label("user_id"),
                 schema.User.name.label("user_name"),
                 schema.User.avatar_url.label("user_avatar_url"),
@@ -625,6 +635,8 @@ class SqlAlchemyCommentRepository(CommentRepository):
                 else None
             ),
             forum_topic_title=row.get("forum_topic_title"),
+            like_count=int(row["like_count"] or 0),
+            is_liked_by_me=bool(row["is_liked_by_me"]),
         )
 
     def _row_to_post_detail(self, row: Any) -> PostDetailRecord:

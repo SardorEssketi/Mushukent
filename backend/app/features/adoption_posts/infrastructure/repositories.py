@@ -25,6 +25,7 @@ from app.infrastructure.repositories.blocking import (
     users_are_blocked,
 )
 from app.infrastructure.repositories.comment_visibility import visible_comment_counts
+from app.infrastructure.repositories.like_state import liked_ids
 
 
 class SqlAlchemyAdoptionPostRepository:
@@ -389,10 +390,22 @@ class SqlAlchemyAdoptionPostRepository:
             (item.id for item in items),
             viewer_user_id,
         )
-        return [self._model_to_record(item, comment_count=counts.get(item.id, 0)) for item in items]
+        liked = liked_ids(
+            self.session,
+            schema.AdoptionPostLike.adoption_post_id,
+            schema.AdoptionPostLike.user_id,
+            (item.id for item in items),
+            viewer_user_id,
+        )
+        return [
+            self._model_to_record(
+                item, comment_count=counts.get(item.id, 0), is_liked_by_me=item.id in liked
+            )
+            for item in items
+        ]
 
     def _model_to_record(
-        self, item: schema.AdoptionPost, *, comment_count: int
+        self, item: schema.AdoptionPost, *, comment_count: int, is_liked_by_me: bool = False
     ) -> AdoptionPostRecord:
         photos = sorted(item.photos, key=lambda photo: photo.position)
         photo_records = [
@@ -422,6 +435,8 @@ class SqlAlchemyAdoptionPostRepository:
             is_resolved=item.is_resolved,
             comment_count=comment_count,
             view_count=int(item.view_count or 0),
+            like_count=int(item.like_count or 0),
+            is_liked_by_me=is_liked_by_me,
             created_at=item.created_at,
             updated_at=item.updated_at,
             deleted_at=item.deleted_at,

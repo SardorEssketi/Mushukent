@@ -6,7 +6,6 @@ import '../../../../core/lifecycle/app_resume.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/mushukistan_api.dart';
-import '../../../../core/routing/auth_navigation.dart';
 import '../../../../core/share/content_share.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_surface.dart';
@@ -17,13 +16,12 @@ import '../../../feed/presentation/screens/feed_screen.dart';
 import '../../application/post_view_recorder.dart';
 import '../../application/saved_posts.dart';
 import '../widgets/publication_detail_parts.dart';
-import '../../../leaderboards/presentation/screens/leaderboard_screen.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../profile/presentation/screens/user_activity_screen.dart';
 import '../../../../core/navigation/detail_page_scope.dart';
 import '../../../moderation/presentation/widgets/removal_reason.dart';
-import '../../../feed/application/pending_like.dart';
+import '../../../likes/presentation/like_toggle.dart';
 
 final postDetailProvider =
     FutureProvider.autoDispose.family<PostDetail, String>((ref, postId) async {
@@ -49,9 +47,6 @@ class PostDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
-  bool _submittingLike = false;
-  bool? _likedOverride;
-  int? _likeCountOverride;
   final GlobalKey _commentsKey = GlobalKey();
 
   @override
@@ -125,86 +120,6 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))),
         );
-      }
-    }
-  }
-
-  Future<void> _toggleLike(PostDetail post) async {
-    if (_submittingLike) {
-      return;
-    }
-    if (!ref.read(authControllerProvider).isAuthenticated) {
-      rememberPendingLike(ref, post.id, _likeCountOverride ?? post.likeCount);
-      requestAuthentication(context, reason: AuthGateReason.like);
-      return;
-    }
-
-    final isLiked = _likedOverride ?? post.isLikedByMe;
-    final currentLikeCount = _likeCountOverride ?? post.likeCount;
-
-    setState(() {
-      _submittingLike = true;
-    });
-
-    try {
-      if (isLiked) {
-        await ref.read(mushukistanApiProvider).unlikePost(widget.postId);
-        final nextCount = (currentLikeCount - 1).clamp(0, 1 << 30);
-        setState(() {
-          _likedOverride = false;
-          _likeCountOverride = nextCount;
-        });
-        setPostLikeOverride(
-          ref,
-          widget.postId,
-          liked: false,
-          likeCount: nextCount,
-        );
-      } else {
-        final result =
-            await ref.read(mushukistanApiProvider).likePost(widget.postId);
-        setState(() {
-          _likedOverride = result.liked;
-          _likeCountOverride = result.likeCount;
-        });
-        setPostLikeOverride(
-          ref,
-          widget.postId,
-          liked: result.liked,
-          likeCount: result.likeCount,
-        );
-      }
-
-      // The page and [postLikeOverridesProvider] already hold the result, so neither this page
-      // nor the Feed is reloaded (APP-07); only the counters that depend on likes are.
-      ref.invalidate(profileMeProvider);
-      ref.invalidate(leaderboardProvider);
-    } on MushukistanApiException catch (error) {
-      if (!isLiked && error.code == 'ALREADY_LIKED') {
-        final nextCount = currentLikeCount + 1;
-        setState(() {
-          _likedOverride = true;
-          _likeCountOverride = nextCount;
-        });
-        setPostLikeOverride(
-          ref,
-          widget.postId,
-          liked: true,
-          likeCount: nextCount,
-        );
-      } else {
-        if (!mounted) {
-          return;
-        }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(ref.read(appStringsProvider).apiError(error))),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _submittingLike = false;
-        });
       }
     }
   }
@@ -396,11 +311,6 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       // unmounted the discussion and reset its loaded pages to page 1.
       skipLoadingOnReload: true,
       data: (post) {
-        final likeOverride = ref.watch(postLikeOverridesProvider)[post.id];
-        final isLiked =
-            likeOverride?.liked ?? _likedOverride ?? post.isLikedByMe;
-        final likeCount =
-            likeOverride?.likeCount ?? _likeCountOverride ?? post.likeCount;
         final authorId = post.author?.id;
         final needsHelp = post.kind == 'needs_help';
         final catName = post.cat.name?.trim();
@@ -423,27 +333,34 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           onAuthorTap:
               authorId == null ? null : () => context.push('/users/$authorId'),
         );
-        final engagement = PublicationEngagementBar(
-          strings: strings,
-          liked: isLiked,
-          likeCount: likeCount,
-          commentCount: post.commentCount,
-          viewCount: liveViewCount(
-            ref,
-            PostViewCollection.observation,
-            post.id,
-            post.viewCount,
-          ),
-          onLike: _submittingLike ? null : () => _toggleLike(post),
-          onComments: _openComments,
-          trailing: location == null
-              ? null
-              : PublicationInlineLink(
-                  label: strings.viewOnMap,
-                  onTap: () => context.go(
-                    '/map?lat=${location.latitude}&lon=${location.longitude}',
+        // Optimistic, with the Feed's shared like state and rollback (LikeToggle).
+        final engagement = LikeToggle(
+          target: LikeTarget.post,
+          id: post.id,
+          liked: post.isLikedByMe,
+          likeCount: post.likeCount,
+          builder: (context, like) => PublicationEngagementBar(
+            strings: strings,
+            liked: like.liked,
+            likeCount: like.count,
+            commentCount: post.commentCount,
+            viewCount: liveViewCount(
+              ref,
+              PostViewCollection.observation,
+              post.id,
+              post.viewCount,
+            ),
+            onLike: like.onPressed,
+            onComments: _openComments,
+            trailing: location == null
+                ? null
+                : PublicationInlineLink(
+                    label: strings.viewOnMap,
+                    onTap: () => context.go(
+                      '/map?lat=${location.latitude}&lon=${location.longitude}',
+                    ),
                   ),
-                ),
+          ),
         );
         return PublicationDetailLayout(
           commentsKey: _commentsKey,

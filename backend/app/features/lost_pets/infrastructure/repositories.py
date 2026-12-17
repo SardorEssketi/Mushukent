@@ -30,6 +30,7 @@ from app.infrastructure.repositories.blocking import (
     users_are_blocked,
 )
 from app.infrastructure.repositories.comment_visibility import visible_comment_counts
+from app.infrastructure.repositories.like_state import liked_ids
 
 
 class SqlAlchemyLostPetRepository:
@@ -479,9 +480,23 @@ class SqlAlchemyLostPetRepository:
             (item.id for item in items),
             viewer_user_id,
         )
-        return [self._model_to_record(item, comment_count=counts.get(item.id, 0)) for item in items]
+        liked = liked_ids(
+            self.session,
+            schema.LostPetLike.lost_pet_id,
+            schema.LostPetLike.user_id,
+            (item.id for item in items),
+            viewer_user_id,
+        )
+        return [
+            self._model_to_record(
+                item, comment_count=counts.get(item.id, 0), is_liked_by_me=item.id in liked
+            )
+            for item in items
+        ]
 
-    def _model_to_record(self, item: schema.LostPet, *, comment_count: int) -> LostPetRecord:
+    def _model_to_record(
+        self, item: schema.LostPet, *, comment_count: int, is_liked_by_me: bool = False
+    ) -> LostPetRecord:
         photos = sorted(item.photos, key=lambda photo: photo.position)
         photo_records = [
             LostPetPhotoRecord(
@@ -514,6 +529,8 @@ class SqlAlchemyLostPetRepository:
             is_public=item.is_public,
             comment_count=comment_count,
             view_count=int(item.view_count or 0),
+            like_count=int(item.like_count or 0),
+            is_liked_by_me=is_liked_by_me,
             created_at=item.created_at,
             updated_at=item.updated_at,
             deleted_at=item.deleted_at,

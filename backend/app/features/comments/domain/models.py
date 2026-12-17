@@ -36,6 +36,9 @@ class CommentRecord:
     user: CommentUserSummary | None
     # Only in the by-user list ("My comments"), so a forum reply can be found by its topic.
     forum_topic_title: str | None = None
+    # Global stored count; is_liked_by_me depends on the viewer (false when anonymous).
+    like_count: int = 0
+    is_liked_by_me: bool = False
 
 
 @dataclass(slots=True)

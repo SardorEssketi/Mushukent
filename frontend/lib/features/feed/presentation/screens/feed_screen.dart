@@ -33,29 +33,19 @@ import '../widgets/feed_card_parts.dart';
 import '../widgets/seen_on_screen.dart';
 import '../../../../core/localization/language_picker_button.dart';
 import '../../application/pending_like.dart';
+import '../../../likes/application/like_state.dart';
+import '../../../likes/presentation/like_toggle.dart';
+
+// The cat-post like state moved to the likes feature; kept importable from here.
+export '../../../likes/application/like_state.dart'
+    show postLikeOverridesProvider, setPostLikeOverride;
 
 final feedModeProvider = StateProvider<String>((ref) => 'recent');
 
 final feedPopularPeriodProvider = StateProvider<String>((ref) => 'day');
-final postLikeOverridesProvider = StateProvider<Map<String, LikeData>>(
-  (ref) => const {},
-);
-
 const _pageSize = 30;
 String _feedKey(String mode, String period, String? userId) =>
     '$mode:${mode == 'popular' ? period : ''}:${userId ?? 'guest'}';
-
-void setPostLikeOverride(
-  WidgetRef ref,
-  String postId, {
-  required bool liked,
-  required int likeCount,
-}) {
-  ref.read(postLikeOverridesProvider.notifier).state = {
-    ...ref.read(postLikeOverridesProvider),
-    postId: LikeData(liked: liked, likeCount: likeCount),
-  };
-}
 
 Future<ApiPage<FeedItem>> _fetchFeedPage(
   MushukistanApi api, {
@@ -1411,6 +1401,12 @@ class _LostPetCard extends StatelessWidget {
           padding: feedActionsPadding(context),
           child: Row(
             children: [
+              LikeAction(
+                target: LikeTarget.lostPet,
+                id: lostPet.id,
+                liked: lostPet.isLikedByMe,
+                likeCount: lostPet.likeCount,
+              ),
               FeedCountAction(
                 tooltip: strings.comments,
                 icon: Icons.chat_bubble_outline,
@@ -1498,6 +1494,12 @@ class _AdoptionPostCard extends StatelessWidget {
           padding: feedActionsPadding(context),
           child: Row(
             children: [
+              LikeAction(
+                target: LikeTarget.adoptionPost,
+                id: post.id,
+                liked: post.isLikedByMe,
+                likeCount: post.likeCount,
+              ),
               FeedCountAction(
                 tooltip: strings.comments,
                 icon: Icons.chat_bubble_outline,

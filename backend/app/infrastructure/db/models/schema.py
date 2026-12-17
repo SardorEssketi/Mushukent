@@ -580,6 +580,13 @@ class Comment(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         nullable=True,
     )
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # Global like count (likes table of this target), maintained with each like write.
+    like_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
 
     post: Mapped["Post"] = relationship(back_populates="comments")
     lost_pet: Mapped["LostPet | None"] = relationship(back_populates="comments")
@@ -599,6 +606,7 @@ class Comment(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
             "(forum_topic_id IS NOT NULL)::int) = 1",
             name="comments_exactly_one_target",
         ),
+        CheckConstraint("like_count >= 0", name="comments_like_count_non_negative"),
         Index("idx_comments_post_id", "post_id"),
         # Visible comment counts as index-only scans (migration 20261114_0035).
         Index(
@@ -644,6 +652,102 @@ class Like(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
         UniqueConstraint("post_id", "user_id", name="uq_likes_post_id_user_id"),
         Index("idx_likes_post_id", "post_id"),
         Index("idx_likes_user_id", "user_id"),
+    )
+
+
+class LostPetLike(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """A like on a row of ``lost_pets``; same shape and rules as ``likes`` (migration 0042)."""
+
+    __tablename__ = "lost_pet_likes"
+
+    lost_pet_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("lost_pets.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("lost_pet_id", "user_id", name="uq_lost_pet_likes_lost_pet_id_user_id"),
+        Index("idx_lost_pet_likes_lost_pet_id", "lost_pet_id"),
+        Index("idx_lost_pet_likes_user_id", "user_id"),
+    )
+
+
+class AdoptionPostLike(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """A like on a row of ``adoption_posts``; same shape and rules as ``likes`` (migration 0042)."""
+
+    __tablename__ = "adoption_post_likes"
+
+    adoption_post_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("adoption_posts.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "adoption_post_id", "user_id", name="uq_adoption_post_likes_adoption_post_id_user_id"
+        ),
+        Index("idx_adoption_post_likes_adoption_post_id", "adoption_post_id"),
+        Index("idx_adoption_post_likes_user_id", "user_id"),
+    )
+
+
+class ForumTopicLike(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """A like on a row of ``forum_topics``; same shape and rules as ``likes`` (migration 0042)."""
+
+    __tablename__ = "forum_topic_likes"
+
+    forum_topic_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("forum_topics.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "forum_topic_id", "user_id", name="uq_forum_topic_likes_forum_topic_id_user_id"
+        ),
+        Index("idx_forum_topic_likes_forum_topic_id", "forum_topic_id"),
+        Index("idx_forum_topic_likes_user_id", "user_id"),
+    )
+
+
+class CommentLike(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    """A like on a row of ``comments``; same shape and rules as ``likes`` (migration 0042)."""
+
+    __tablename__ = "comment_likes"
+
+    comment_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("comments.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("comment_id", "user_id", name="uq_comment_likes_comment_id_user_id"),
+        Index("idx_comment_likes_comment_id", "comment_id"),
+        Index("idx_comment_likes_user_id", "user_id"),
     )
 
 
@@ -889,6 +993,13 @@ class LostPet(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         default=0,
         server_default=text("0"),
     )
+    # Global like count (likes table of this target), maintained with each like write.
+    like_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
 
     deleted_by_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True),
@@ -911,6 +1022,7 @@ class LostPet(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __table_args__ = (
         CheckConstraint("comment_count >= 0", name="lost_pets_comment_count_non_negative"),
         CheckConstraint("view_count >= 0", name="lost_pets_view_count_non_negative"),
+        CheckConstraint("like_count >= 0", name="lost_pets_like_count_non_negative"),
         Index("lost_pets_last_seen_location_gist", "last_seen_location", postgresql_using="gist"),
         Index(
             "idx_lost_pets_location_geography_knn",
@@ -1089,6 +1201,13 @@ class AdoptionPost(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         default=0,
         server_default=text("0"),
     )
+    # Global like count (likes table of this target), maintained with each like write.
+    like_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
 
     deleted_by_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True),
@@ -1113,6 +1232,7 @@ class AdoptionPost(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __table_args__ = (
         CheckConstraint("comment_count >= 0", name="adoption_posts_comment_count_non_negative"),
         CheckConstraint("view_count >= 0", name="adoption_posts_view_count_non_negative"),
+        CheckConstraint("like_count >= 0", name="adoption_posts_like_count_non_negative"),
         Index("idx_adoption_posts_created_at", "created_at"),
         Index(
             "idx_adoption_posts_active_created_at",
@@ -1484,6 +1604,13 @@ class ForumTopic(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     reply_count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0")
     )
+    # Global like count (likes table of this target), maintained with each like write.
+    like_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
     last_activity_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
@@ -1519,6 +1646,7 @@ class ForumTopic(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
             name="forum_topics_body_length",
         ),
         CheckConstraint("reply_count >= 0", name="forum_topics_reply_count_non_negative"),
+        CheckConstraint("like_count >= 0", name="forum_topics_like_count_non_negative"),
         Index(
             "idx_forum_topics_list",
             text("is_pinned DESC"),

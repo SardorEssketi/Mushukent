@@ -1,4 +1,3 @@
-
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -201,7 +200,9 @@ void main() {
       await _pumpRouted(tester, [_lost('milo', _tashkent)]);
       final action = find.byKey(const ValueKey('lost-pet-view-on-map'));
       expect(action, findsOneWidget);
-      await tester.tap(action);
+      // The button sits at the end of the space the action takes.
+      await tester.tap(find.descendant(
+          of: action, matching: find.byIcon(Icons.map_outlined)));
       await tester.pumpAndSettle();
       expect(find.text('Map lat=41.3111&lon=69.2797&lostPetId=milo'),
           findsOneWidget);
@@ -305,18 +306,19 @@ void main() {
         final labels = tester.widgetList<Text>(
             find.descendant(of: action, matching: find.byType(Text)));
         for (final text in labels) {
-          final box = tester.renderObject<RenderParagraph>(find.descendant(
-              of: action, matching: find.text(text.data!)));
+          final box = tester.renderObject<RenderParagraph>(
+              find.descendant(of: action, matching: find.text(text.data!)));
           expect(box.didExceedMaxLines, isFalse,
               reason: '$width ${language.code}');
         }
         if (labels.isEmpty) {
-          expect(
-              find.descendant(
-                  of: action, matching: find.byType(IconButton)),
+          expect(find.descendant(of: action, matching: find.byType(IconButton)),
               findsOneWidget);
-          expect(tester.getSize(find.descendant(
-                  of: action, matching: find.byType(IconButton))).shortestSide,
+          expect(
+              tester
+                  .getSize(find.descendant(
+                      of: action, matching: find.byType(IconButton)))
+                  .shortestSide,
               greaterThanOrEqualTo(44));
         }
       }
@@ -572,8 +574,7 @@ void main() {
       source.dispose();
     });
 
-    testWidgets('frame is fixed, photos whole, and responsive',
-        (tester) async {
+    testWidgets('frame is fixed, photos whole, and responsive', (tester) async {
       for (final width in [320.0, 360.0, 390.0, 430.0, 800.0, 1280.0]) {
         await pumpMedia(tester, width);
         final frame = tester.getSize(find.byKey(const ValueKey('feed-media')));

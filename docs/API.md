@@ -681,7 +681,7 @@ Feature: Feed
   - popular: observation items only, ordered by like_count desc, then created_at desc
   - nearby: geolocated observation and lost-pet items, ordered by distance asc, then created_at desc, item-type rank desc, and UUID desc; adoption items have no location and are excluded
 - Response: GenericListResponse[FeedListItem]
-- Observation items include `is_liked_by_me`, which is `true` only when the request includes a valid authenticated user token and that user has liked the post.
+- Observation items include `is_liked_by_me`, which is `true` only when the request includes a valid authenticated user token and that user has liked the post. Lost-pet and adoption items carry `like_count` and `is_liked_by_me` the same way (see Feature: Likes).
 - Observation items expose `kind` directly. `needs_help` remains in the observation feed stream and has no ranking boost.
 - Example response:
   {
@@ -702,6 +702,8 @@ Feature: Feed
           "owner_phone_number":"+998 XX XXX XX XX",
           "owner_telegram_username":"sardor_dev",
           "comment_count":0,
+          "like_count":0,
+          "is_liked_by_me":false,
           "created_at":"..."
         },
         {
@@ -716,6 +718,8 @@ Feature: Feed
           "owner_phone_number":"+998 XX XXX XX XX",
           "owner_telegram_username":"sardor_dev",
           "comment_count":0,
+          "like_count":0,
+          "is_liked_by_me":false,
           "created_at":"..."
         }
       ],
@@ -1002,6 +1006,8 @@ Feature: Comments
 - Query: cursor, limit, order=asc|desc (default asc)
 - Response: GenericListResponse[CommentResponse]
 - The response is a flat page of comments with `parent_comment_id`; clients build the nested conversation tree.
+- Every comment response (all comment lists, Forum replies, `/users/{id}/comments`, create and
+  edit) carries `like_count` and `is_liked_by_me` (see Feature: Likes).
 
 3) POST /api/v1/lost-pets/{lost_pet_id}/comments
 - Purpose: create a comment on a lost pet post
@@ -1069,6 +1075,37 @@ Feature: Likes
 - Auth: Bearer
 - Response: 204 No Content or 200 with updated like_count
 - Behavior: idempotent; deleting non-existing like returns 204
+
+3) Likes on lost-pet posts, adoption posts, Forum topics and comments (migration `20261216_0042`)
+- `POST` and `DELETE` on:
+  - `/api/v1/lost-pets/{lost_pet_id}/likes` (404 `LOST_PET_NOT_FOUND`)
+  - `/api/v1/adoption-posts/{adoption_post_id}/likes` (404 `ADOPTION_POST_NOT_FOUND`)
+  - `/api/v1/forum/topics/{topic_id}/likes` (404 `FORUM_TOPIC_NOT_FOUND`)
+  - `/api/v1/comments/{comment_id}/likes` (404 `COMMENT_NOT_FOUND`): comments on any publication,
+    Forum replies included
+- Contract: the same as cat posts. Bearer required (401 otherwise). POST answers 200 with
+  LikeResponse `{"liked": true, "like_count": n}`; a repeated POST is 409 `ALREADY_LIKED` (clients
+  treat it as success); DELETE is idempotent (204, also when there is no like).
+- Who can like: the target must be visible to the viewer under its read path, otherwise the 404
+  above. Lost-pet and adoption posts: public and not deleted; resolved (found) and rehomed posts
+  stay readable by id, so they can still be liked. Forum topics: not deleted. Comments: not
+  deleted, and their publication visible to the viewer (for a cat post: public with a visible cat,
+  or the viewer is its author or a moderator). A block in either direction with, or a suspension
+  of, the target's author (for a comment also its publication's author) answers 404
+  (docs/BLOCKING.md). Authors may like their own items, as with cat posts.
+- Unlike skips the block and suspension checks, so a like can always be retracted; a deleted
+  or hidden target still answers 404, as for cat posts.
+- Side effects: insert into (delete from) the target's like table and add (subtract) 1 to the
+  target's stored `like_count` in the same transaction. No notification is sent for a like.
+- Read side: every response that returns these objects carries `like_count` (stored, global: it
+  includes likes of users the viewer blocked) and `is_liked_by_me` (false without a token):
+  lost-pet and adoption lists, details, `/mine` and their Feed items, Forum topic lists and
+  pages, and every comment response.
+- Analytics (server-side, PostHog, no ids or text): `post_liked {like_target}` for every
+  publication like, `like_target` one of `post`, `lost_pet`, `adoption_post`, `forum_topic` (cat
+  posts send `post`); `comment_liked {comment_target}` with the kind of publication the comment
+  belongs to (`post`, `lost_pet`, `adoption_post`, `forum_topic`). Unlikes and rejected likes send
+  nothing.
 
 Feature: Post views
 -------------------
@@ -1207,8 +1244,8 @@ direction, are hidden and interactions answer 404 like a missing topic.
 - Response: GenericListResponse[ForumTopicListItem]: `id`, `category`, `title`, `preview` (first
   200 characters of the text), `author` (`id`, `name`, `avatar_url`; null for a deleted account),
   `thumb_url` (first photo), `photo_count`, `is_pinned`, `reply_count`, `last_activity_at`,
-  `created_at`, `edited_at`. `reply_count` is the number of replies the same viewer gets from the
-  reply list (`docs/COMMENT_COUNTS.md`).
+  `created_at`, `edited_at`, `like_count`, `is_liked_by_me`. `reply_count` is the number of replies
+  the same viewer gets from the reply list (`docs/COMMENT_COUNTS.md`). Likes: see Feature: Likes.
 
 3) POST /api/v1/forum/topics
 - Auth: Bearer
@@ -1447,3 +1484,4 @@ Change log
 - 2026-12-06: Audit batch 2: `POST /moderation/users/{user_id}/unsuspend`; report target `status: "suspended"`; suspended accounts' content is hidden; a cat with no visible post answers 404 and is not listed (except for its creator and moderators); cat totals count public posts only.
 - 2026-12-04: Client analytics events (ADR-0027): `POST /analytics/events`, `X-Client-Platform`, `X-App-Version`, `X-Install-Id`.
 - 2026-12-14: Map photo pins: `GET /cats` items carry `preview_thumb_url`; `GET /lost-pets/map` items carry `thumb_url`.
+- 2026-12-16: Likes on lost-pet posts, adoption posts, Forum topics and comments (Forum replies included): `POST`/`DELETE /lost-pets/{id}/likes`, `/adoption-posts/{id}/likes`, `/forum/topics/{id}/likes`, `/comments/{id}/likes`; `like_count` and `is_liked_by_me` on those objects; `post_liked` gains `like_target`, new `comment_liked {comment_target}`.

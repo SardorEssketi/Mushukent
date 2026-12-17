@@ -26,6 +26,7 @@ import '../../features/auth/presentation/screens/reset_password_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/verify_email_screen.dart';
 import '../../features/feed/application/pending_like.dart';
+import '../../features/likes/application/like_state.dart';
 import '../../features/feed/presentation/screens/feed_screen.dart';
 import '../../features/forum/application/forum_providers.dart';
 import '../../features/forum/presentation/screens/forum_screen.dart';
@@ -792,6 +793,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ref.invalidate(profileMeProvider);
       ref.invalidate(feedPostsProvider);
       ref.invalidate(postLikeOverridesProvider);
+      ref.invalidate(likeOverridesProvider);
       ref.invalidate(savedPostOverridesProvider);
       ref.invalidate(addObservationControllerProvider);
       ref.invalidate(lostPetMutationOverridesProvider);

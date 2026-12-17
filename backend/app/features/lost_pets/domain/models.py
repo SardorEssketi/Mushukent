@@ -38,6 +38,9 @@ class LostPetRecord:
     updated_at: datetime
     deleted_at: datetime | None
     author: PostAuthorSummary | None
+    # Global stored count; is_liked_by_me depends on the viewer (false when anonymous).
+    like_count: int = 0
+    is_liked_by_me: bool = False
 
 
 @dataclass(slots=True)

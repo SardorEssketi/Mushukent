@@ -18,6 +18,7 @@ import '../../../../core/widgets/app_remote_image.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../../core/widgets/edge_fade.dart';
 import '../../../auth/application/auth_controller.dart';
+import '../../../likes/presentation/like_toggle.dart';
 import '../../application/forum_providers.dart';
 import '../forum_strings.dart';
 import '../../../../core/legal/community_guidelines_link.dart';
@@ -492,20 +493,34 @@ class ForumTopicTile extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 6),
-                  Text(
-                    [
-                      author == null || author.isEmpty
-                          ? strings.get('deleted_author')
-                          : author,
-                      strings.category(topic.category),
-                      topic.replyCount == 0
-                          ? strings.get('no_replies')
-                          : strings.replyCount(topic.replyCount),
-                      strings.relativeTime(topic.lastActivityAt, now),
-                    ].join(' · '),
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [
+                            author == null || author.isEmpty
+                                ? strings.get('deleted_author')
+                                : author,
+                            strings.category(topic.category),
+                            topic.replyCount == 0
+                                ? strings.get('no_replies')
+                                : strings.replyCount(topic.replyCount),
+                            strings.relativeTime(topic.lastActivityAt, now),
+                          ].join(' · '),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                      // Liking from the list does not open the topic.
+                      LikeAction(
+                        target: LikeTarget.forumTopic,
+                        id: topic.id,
+                        liked: topic.isLikedByMe,
+                        likeCount: topic.likeCount,
+                        dense: true,
+                      ),
+                    ],
                   ),
                 ],
               ),

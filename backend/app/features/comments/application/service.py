@@ -522,6 +522,7 @@ class CommentsService:
                 comment_id,
                 content=content,
                 edited_at=now,
+                viewer_user_id=user.id,
             )
             if updated is None:
                 raise api_error(404, "COMMENT_NOT_FOUND", "Comment not found.")

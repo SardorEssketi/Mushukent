@@ -999,9 +999,9 @@ class AppStrings {
         return contactRevealLimit;
       case 'ALREADY_LIKED':
         return pick(
-          uz: 'Siz bu postga allaqachon layk bosgansiz.',
+          uz: 'Siz allaqachon layk bosgansiz.',
           ru: 'Вы уже поставили лайк.',
-          en: 'You already liked this post.',
+          en: 'You already liked this.',
         );
       case 'CANNOT_SAVE_OWN_POST':
         return pick(
@@ -4492,6 +4492,15 @@ class AppStrings {
         _UzbekStrings() => 'Layk bosildi',
         _RussianStrings() => 'Лайк поставлен',
         _ => 'Liked',
+      };
+
+  /// A like or its removal failed without a server message; the heart is back as it was.
+  String get likeFailed => switch (this) {
+        _UzbekStrings() =>
+          'Laykni saqlab boʻlmadi. Internetni tekshirib, qayta urinib koʻring.',
+        _RussianStrings() =>
+          'Не удалось сохранить лайк. Проверьте интернет и попробуйте ещё раз.',
+        _ => 'Could not save the like. Check your connection and try again.',
       };
 
   /// The gate's text for what the guest was about to do (PLAN_BATCH3B 0.4, texts 0.5).

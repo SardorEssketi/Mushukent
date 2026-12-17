@@ -983,7 +983,8 @@ class PublicationEngagementBar extends StatelessWidget {
   final int? viewCount;
   final VoidCallback onComments;
 
-  /// Null hides the like action (Lost Pet and Rehoming have no likes).
+  /// Null hides the like action. Every publication page shows it; Forum topics have their own
+  /// page.
   final int? likeCount;
   final bool liked;
   final VoidCallback? onLike;
