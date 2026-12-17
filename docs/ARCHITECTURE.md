@@ -99,7 +99,7 @@ Link previews: the web app is a single-page Flutter bundle, so messenger crawler
 title or photo. nginx sends a short list of preview crawlers that open a shareable detail page
 (`/posts/{id}`, `/lost-pets/{id}`, `/adoption-posts/{id}`, `/forum/topics/{id}`) to a backend route
 that returns a small Open Graph page built from the anonymous read of that publication; people get
-the app unchanged (ADR-0032, `docs/LINK_PREVIEWS.md`).
+the app unchanged (ADR-0034, `docs/LINK_PREVIEWS.md`).
 
 PostgreSQL
 

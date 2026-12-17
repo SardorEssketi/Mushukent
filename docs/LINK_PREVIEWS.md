@@ -1,6 +1,6 @@
 # Link previews (Open Graph cards for shared links)
 
-Status: implemented on branch `feat/share-link-previews` (ADR-0032). Production gets it only with a
+Status: implemented on branch `feat/share-link-previews` (ADR-0034). Production gets it only with a
 release that carries **both** the backend and the nginx config (see "Release" below).
 
 ## Why
@@ -45,7 +45,7 @@ are not in it: the app pages stay `noindex`.
   cookie is set. A publication that is hidden shows the generic card within five minutes.
 - **Structured fields only.** Titles come from the cat name (or «Кошка на Mushukistan»), the post
   kind («Кошке нужна помощь»), the pet name with the lost-pet or rehoming status («Пропал питомец:
-  …», «Питомец нашёлся: …», «… ищет дом», «…: нашёл новый дом») and the Forum topic title (cut to
+  …», «Питомец нашёлся: …», «… ищет дом», «Нашёлся дом: …») and the Forum topic title (cut to
   100 characters). Descriptions are a fixed sentence per type. **Never** included: phone numbers,
   Telegram usernames, coordinates or addresses, free-text descriptions, the Forum topic body,
   comments, the author's name. Free text is left out because it may hold a phone number.

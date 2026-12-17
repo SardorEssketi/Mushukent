@@ -595,7 +595,7 @@ such table, `reports`, is not counted); migrating `likes` into it (risk to the h
 and the popular feed for no user benefit). Likes on the new targets do not count towards the
 profile's "likes received" or the Leaderboard, which stay cat-post metrics.
 
-## ADR-0032: Link previews: nginx sends preview crawlers to a backend Open Graph page
+## ADR-0034: Link previews: nginx sends preview crawlers to a backend Open Graph page
 
 - Status: Accepted (owner approved a separate PR after Share, 2026-12-16)
 - Date: 2026-12-16

@@ -1330,7 +1330,7 @@ Feature: Analytics (client events, ADR-0027)
   (`0.3.0+18`) tag every event of the request; `X-Install-Id` on `auth/login`, `auth/google`,
   `auth/register` and `auth/verify-email` links the installation's earlier events to the account.
 
-Feature: Link previews (ADR-0032)
+Feature: Link previews (ADR-0034)
 ---------------------------------
 For messenger crawlers only; see docs/LINK_PREVIEWS.md. nginx rewrites a known preview crawler's
 request for `/posts/{id}`, `/lost-pets/{id}`, `/adoption-posts/{id}` or `/forum/topics/{id}` to
@@ -1348,7 +1348,7 @@ these routes; apps do not call them.
   photo), `twitter:card` `summary_large_image`, `robots` `noindex`, a canonical link and a plain link.
 - Visible publication: the same rules as the anonymous detail route of that kind. Title from
   structured fields only (cat name or «Кошка на Mushukistan»; «Кошке нужна помощь[: name]»; «Пропал
-  питомец: name» / «Питомец нашёлся: name»; «name ищет дом» / «name: нашёл новый дом»; the Forum
+  питомец: name» / «Питомец нашёлся: name»; «name ищет дом» / «Нашёлся дом: name»; the Forum
   title cut to 100 characters); the description is a fixed sentence per type. Never contacts,
   coordinates, addresses, descriptions or the topic body.
 - Missing, deleted, not public, removed cat, suspended author or invalid id: one identical generic
@@ -1511,4 +1511,4 @@ Change log
 - 2026-12-04: Client analytics events (ADR-0027): `POST /analytics/events`, `X-Client-Platform`, `X-App-Version`, `X-Install-Id`.
 - 2026-12-14: Map photo pins: `GET /cats` items carry `preview_thumb_url`; `GET /lost-pets/map` items carry `thumb_url`.
 - 2026-12-16: Likes on lost-pet posts, adoption posts, Forum topics and comments (Forum replies included): `POST`/`DELETE /lost-pets/{id}/likes`, `/adoption-posts/{id}/likes`, `/forum/topics/{id}/likes`, `/comments/{id}/likes`; `like_count` and `is_liked_by_me` on those objects; `post_liked` gains `like_target`, new `comment_liked {comment_target}`.
-- 2026-12-16: Link previews (ADR-0032): `GET /link-preview/{posts|lost-pets|adoption-posts|forum-topics}/{id}` returns an Open Graph HTML page for messenger crawlers (nginx routes them there); public-read bucket.
+- 2026-12-16: Link previews (ADR-0034): `GET /link-preview/{posts|lost-pets|adoption-posts|forum-topics}/{id}` returns an Open Graph HTML page for messenger crawlers (nginx routes them there); public-read bucket.
