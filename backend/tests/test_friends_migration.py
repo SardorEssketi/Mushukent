@@ -20,7 +20,7 @@ from tests.test_forum_migration import (  # noqa: F401 (fixture)
     scratch_database_url,
 )
 
-BEFORE = "20261211_0041"
+BEFORE = "20261216_0042"
 FRIENDS = "20261216_0043"
 
 

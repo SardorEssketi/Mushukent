@@ -16,7 +16,7 @@ notifications and their push jobs first (they cannot satisfy the old CHECKs), th
 the tables (all friendships and requests are lost).
 
 Revision ID: 20261216_0043
-Revises: 20261211_0041
+Revises: 20261216_0042
 """
 
 import sqlalchemy as sa
@@ -25,7 +25,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "20261216_0043"
-down_revision = "20261211_0041"
+down_revision = "20261216_0042"
 branch_labels = None
 depends_on = None
 

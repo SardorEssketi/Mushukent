@@ -545,6 +545,44 @@ def test_account_deletion_removes_friendships_requests_and_friend_notices(client
     assert profile(client, bob, None)["friend_count"] == 1
 
 
+def test_account_deletion_removes_likes_and_friendships_together(client, runtime):
+    """Likes (ADR-0032) and friends (ADR-0033) both clean up in delete_me: one account with
+    both is fully removed, and the other person's counts drop."""
+    alice, bob = make_user(runtime, "Alice"), make_user(runtime, "Bob")
+    befriend(client, alice, bob)
+    post_id = str(make_post(runtime, bob))
+    lost_id = str(make_lost_pet(runtime, bob))
+    assert client.post(f"{API}/posts/{post_id}/likes", headers=alice.h).status_code == 200
+    assert client.post(f"{API}/lost-pets/{lost_id}/likes", headers=alice.h).status_code == 200
+
+    assert client.delete(f"{API}/users/me", headers=alice.h).status_code == 204
+
+    with runtime.manager.session_scope() as session:
+        assert session.get(schema.Post, UUID(post_id)).like_count == 0
+        assert session.get(schema.LostPet, UUID(lost_id)).like_count == 0
+        for like_model in (schema.Like, schema.LostPetLike):
+            assert (
+                session.scalar(
+                    select(func.count())
+                    .select_from(like_model)
+                    .where(like_model.user_id == alice.id)
+                )
+                == 0
+            )
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(schema.Friendship)
+                .where(
+                    (schema.Friendship.user_low_id == alice.id)
+                    | (schema.Friendship.user_high_id == alice.id)
+                )
+            )
+            == 0
+        )
+    assert profile(client, bob, None)["friend_count"] == 0
+
+
 # ---------------------------------------------------------------------------- the feed
 
 
