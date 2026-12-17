@@ -239,7 +239,30 @@ def test_client_events_drop_personal_data_and_free_text() -> None:
             {"target": "lost_pet", "channel": "system", "id": "abc", "app": "Telegram"},
             {"target": "lost_pet", "channel": "system"},
         ),
-        ("content_shared", {"target": "profile", "channel": "whatsapp"}, {}),
+        ("content_shared", {"target": "profile", "channel": "viber"}, {}),
+        (
+            "content_shared",
+            {"target": "post", "channel": "instagram_story"},
+            {"target": "post", "channel": "instagram_story"},
+        ),
+        ("content_shared", {"target": "post", "channel": "Instagram"}, {"target": "post"}),
+        (
+            "share_opened",
+            {"target": "forum_topic", "id": "abc", "text": "Call +998901234567"},
+            {"target": "forum_topic"},
+        ),
+        ("share_opened", {"target": "/lost-pets/abc"}, {}),
+        (
+            "share_target_selected",
+            {"target": "adoption_post", "channel": "telegram", "url": "https://t.me/x"},
+            {"target": "adoption_post", "channel": "telegram"},
+        ),
+        (
+            "share_target_selected",
+            {"target": "lost_pet", "channel": "whatsapp", "phone": "+998901234567"},
+            {"target": "lost_pet", "channel": "whatsapp"},
+        ),
+        ("share_target_selected", {"target": "lost_pet", "channel": "sms"}, {"target": "lost_pet"}),
     ],
 )
 def test_retention_events_keep_only_known_values(event, properties, kept) -> None:

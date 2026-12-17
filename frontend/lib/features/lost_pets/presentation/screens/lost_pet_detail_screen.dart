@@ -334,14 +334,10 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
       if (loaded != null && !loaded.isResolved)
         overPhoto
             ? PublicationShareCircle(
-                target: ShareTarget.lostPet,
-                id: loaded.id,
-                text: strings.shareLostPetText(loaded.petName),
+                content: ShareContent.lostPet(loaded, strings),
               )
             : ShareContentButton(
-                target: ShareTarget.lostPet,
-                id: loaded.id,
-                text: strings.shareLostPetText(loaded.petName),
+                content: ShareContent.lostPet(loaded, strings),
               ),
       if (loaded != null)
         PublicationActionsMenu<_LostPetDetailAction>(
@@ -523,9 +519,7 @@ class _LostPetDetailScreenState extends ConsumerState<LostPetDetailScreen> {
           details: [
             if (isOwner && !lostPet.isResolved)
               PublishedShareBanner(
-                target: ShareTarget.lostPet,
-                id: lostPet.id,
-                text: strings.shareLostPetText(lostPet.petName),
+                content: ShareContent.lostPet(lostPet, strings),
               ),
             PublicationTitle(title: lostPet.petName, display: true),
             if (info != null && info.isNotEmpty) ...[

@@ -374,16 +374,9 @@ class PublicationBackCircle extends StatelessWidget {
 
 /// [ShareContentButton] as a round button over the photo.
 class PublicationShareCircle extends ConsumerWidget {
-  const PublicationShareCircle({
-    super.key,
-    required this.target,
-    required this.id,
-    required this.text,
-  });
+  const PublicationShareCircle({super.key, required this.content});
 
-  final ShareTarget target;
-  final String id;
-  final String text;
+  final ShareContent content;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -393,8 +386,7 @@ class PublicationShareCircle extends ConsumerWidget {
         key: const ValueKey('share-content'),
         icon: Icons.ios_share_rounded,
         tooltip: strings.share,
-        onPressed: () => shareContent(buttonContext, ref,
-            target: target, id: id, text: text),
+        onPressed: () => shareContent(buttonContext, ref, content),
       ),
     );
   }

@@ -1414,9 +1414,7 @@ class _LostPetCard extends StatelessWidget {
                 onPressed: openPost,
               ),
               _FeedShareAction(
-                target: ShareTarget.lostPet,
-                id: lostPet.id,
-                text: strings.shareLostPetText(lostPet.petName),
+                content: ShareContent.lostPet(lostPet, strings),
               ),
               if (mapLocation != null)
                 _FeedViewOnMapAction(
@@ -1507,9 +1505,7 @@ class _AdoptionPostCard extends StatelessWidget {
                 onPressed: openPost,
               ),
               _FeedShareAction(
-                target: ShareTarget.adoptionPost,
-                id: post.id,
-                text: strings.shareRehomingText(post.petName),
+                content: ShareContent.adoptionPost(post, strings),
               ),
             ],
           ),
@@ -1548,28 +1544,21 @@ class _AdoptionPostCard extends StatelessWidget {
   }
 }
 
-/// Share in a post's actions row: the same share sheet (or copied link) and
-/// the same `content_shared` event as the publication's own page.
+/// Share in a post's actions row: the same share menu and events as the
+/// publication's own page.
 class _FeedShareAction extends ConsumerWidget {
-  const _FeedShareAction({
-    required this.target,
-    required this.id,
-    required this.text,
-  });
+  const _FeedShareAction({required this.content});
 
-  final ShareTarget target;
-  final String id;
-  final String text;
+  final ShareContent content;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Builder(
       builder: (buttonContext) => IconButton(
-        key: ValueKey('feed-share:${target.event}:$id'),
+        key: ValueKey('feed-share:${content.target.event}:${content.id}'),
         tooltip: ref.watch(appStringsProvider).share,
         icon: const Icon(Icons.ios_share_rounded),
-        onPressed: () => shareContent(buttonContext, ref,
-            target: target, id: id, text: text),
+        onPressed: () => shareContent(buttonContext, ref, content),
       ),
     );
   }
@@ -1826,9 +1815,7 @@ class _FeedPostCardState extends ConsumerState<FeedPostCard> {
                 onPressed: widget.onTap,
               ),
               _FeedShareAction(
-                target: ShareTarget.post,
-                id: widget.post.id,
-                text: strings.sharePostText(widget.post.cat.name),
+                content: ShareContent.post(widget.post, strings),
               ),
               if (mapLocation != null)
                 _FeedViewOnMapAction(

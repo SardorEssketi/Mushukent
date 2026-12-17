@@ -325,14 +325,10 @@ class _AdoptionPostDetailScreenState
       if (loaded != null && !loaded.isResolved)
         overPhoto
             ? PublicationShareCircle(
-                target: ShareTarget.adoptionPost,
-                id: loaded.id,
-                text: strings.shareRehomingText(loaded.petName),
+                content: ShareContent.adoptionPost(loaded, strings),
               )
             : ShareContentButton(
-                target: ShareTarget.adoptionPost,
-                id: loaded.id,
-                text: strings.shareRehomingText(loaded.petName),
+                content: ShareContent.adoptionPost(loaded, strings),
               ),
       if (loaded != null)
         PublicationActionsMenu<_AdoptionDetailAction>(
@@ -490,9 +486,7 @@ class _AdoptionPostDetailScreenState
           details: [
             if (isOwner && !post.isResolved)
               PublishedShareBanner(
-                target: ShareTarget.adoptionPost,
-                id: post.id,
-                text: strings.shareRehomingText(post.petName),
+                content: ShareContent.adoptionPost(post, strings),
               ),
             PublicationStatusLine(
               createdAt: post.createdAt,

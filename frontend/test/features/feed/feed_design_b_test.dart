@@ -367,7 +367,7 @@ void main() {
     expect(find.byKey(const ValueKey('feed-save:one')), findsNothing);
   });
 
-  testWidgets('Share in the actions row shares the publication link',
+  testWidgets('Share in the actions row opens the share menu for the link',
       (tester) async {
     _size(tester, 390, 4000);
     final shared = <String>[];
@@ -381,6 +381,9 @@ void main() {
       'feed-share:adoption_post:adopt',
     ]) {
       await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+      // More… in the share menu: the system share sheet.
+      await tester.tap(find.byKey(const ValueKey('share-sheet:system')));
       await tester.pumpAndSettle();
     }
     expect(shared, hasLength(3));

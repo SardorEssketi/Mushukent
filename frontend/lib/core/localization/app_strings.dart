@@ -320,6 +320,52 @@ class AppStrings {
     };
   }
 
+  /// The share sheet's options (PLAN_BATCH3B 0.3, share menu). Telegram and WhatsApp keep their
+  /// names in every language.
+  String get shareInstagramStory => switch (this) {
+        _UzbekStrings() => 'Instagram hikoyasi',
+        _RussianStrings() => 'История в Instagram',
+        _ => 'Instagram Story',
+      };
+
+  String get shareMore => switch (this) {
+        _UzbekStrings() => 'Yana…',
+        _RussianStrings() => 'Ещё…',
+        _ => 'More…',
+      };
+
+  /// The line above the name on an Instagram Story card.
+  String get shareStoryPostCaption => switch (this) {
+        _UzbekStrings() => 'Mushukistan xaritasida',
+        _RussianStrings() => 'На карте Mushukistan',
+        _ => 'On the Mushukistan map',
+      };
+
+  String get shareStoryLostCaption => switch (this) {
+        _UzbekStrings() => 'Topishga yordam bering',
+        _RussianStrings() => 'Помогите найти',
+        _ => 'Help find them',
+      };
+
+  String get shareStoryRehomingCaption => switch (this) {
+        _UzbekStrings() => 'Uy izlayapti',
+        _RussianStrings() => 'Ищет дом',
+        _ => 'Looking for a home',
+      };
+
+  String get shareStoryForumCaption => switch (this) {
+        _UzbekStrings() => 'Mushukistan forumi',
+        _RussianStrings() => 'Форум Mushukistan',
+        _ => 'Mushukistan forum',
+      };
+
+  /// The name on a story card of a cat post without a cat name.
+  String get shareStoryUnnamedCat => switch (this) {
+        _UzbekStrings() => 'Mushuk',
+        _RussianStrings() => 'Кошка',
+        _ => 'A cat',
+      };
+
   /// Where a forum reply was left, in "My comments" (E2E-09).
   String inForumTopic(String title) => switch (this) {
         _UzbekStrings() => 'Forum: «$title»',
