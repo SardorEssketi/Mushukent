@@ -11,7 +11,7 @@ void main() {
   });
 
   testWidgets(
-      'publications are ear pins and places are dots inside a 52 pixel wide '
+      'publications are ear pins and places are tiles inside a 52 pixel wide '
       'target', (tester) async {
     const places = {
       MapMarkerVisualKind.veterinary,
@@ -40,15 +40,14 @@ void main() {
           ),
         ));
         final graphic = find.byKey(const ValueKey('map-marker-graphic'));
-        expect(find.byType(place ? PlaceDot : PhotoPin), findsOneWidget);
+        expect(find.byType(place ? PlaceTile : PhotoPin), findsOneWidget);
         expect(
           tester.getSize(graphic).width,
-          place ? (selected ? 28 : 12) : (selected ? 64 : 44),
+          place ? (selected ? 40 : 28) : (selected ? 64 : 44),
         );
-        // Without a photo the pin shows the kind's icon; a place shows it
-        // once selected.
-        expect(find.byIcon(mapVisualIcon(kind)),
-            place && !selected ? findsNothing : findsOneWidget);
+        // Without a photo the pin shows the kind's icon; a place always
+        // shows its category's icon.
+        expect(find.byIcon(mapVisualIcon(kind)), findsOneWidget);
         // The whole box is the tap target, whatever the graphic.
         expect(tester.getSize(find.byType(MapMarkerVisual)), box);
         await tester.tapAt(
@@ -105,12 +104,21 @@ void main() {
       expect(find.descendant(of: graphic, matching: find.text('12')),
           findsOneWidget);
       expect(find.byTooltip('Vets: 12'), findsOneWidget);
-      // Publications cluster into the ink ear pin; places stay a quiet dot.
+      // Publications cluster into the ink ear pin; places into a tile badge
+      // with the category's icon, lower than the ink head.
       final publication = kind.index < 3;
       expect(find.byType(ClusterPin),
           publication ? findsOneWidget : findsNothing);
-      expect(tester.getSize(graphic).width,
-          publication ? 44 : lessThan(44));
+      expect(find.byType(PlaceClusterTile),
+          publication ? findsNothing : findsOneWidget);
+      if (publication) {
+        expect(tester.getSize(graphic).width, 44);
+      } else {
+        expect(tester.getSize(graphic).height, PlaceClusterTile.height);
+        expect(find.descendant(
+                of: graphic, matching: find.byIcon(mapVisualIcon(kind))),
+            findsOneWidget);
+      }
       expect(tester.takeException(), isNull);
     }
   });

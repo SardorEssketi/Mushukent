@@ -37,15 +37,16 @@ IconData mapVisualIcon(MapMarkerVisualKind kind) => switch (kind) {
       MapMarkerVisualKind.observations => Icons.pets_outlined,
       MapMarkerVisualKind.needsHelp => Icons.warning_amber_rounded,
       MapMarkerVisualKind.lostPets => Icons.search_rounded,
-      MapMarkerVisualKind.veterinary => Icons.medical_services_outlined,
-      MapMarkerVisualKind.veterinaryPharmacy => Icons.local_pharmacy_outlined,
-      MapMarkerVisualKind.petShop => Icons.storefront_outlined,
-      MapMarkerVisualKind.shelter => Icons.home_outlined,
+      // Places: filled, white on the place tile.
+      MapMarkerVisualKind.veterinary => Icons.medical_services,
+      MapMarkerVisualKind.veterinaryPharmacy => Icons.local_pharmacy,
+      MapMarkerVisualKind.petShop => Icons.storefront,
+      MapMarkerVisualKind.shelter => Icons.home,
     };
 
 /// One marker. A publication is a round photo pin with cat ears (the photo
-/// the marker already carries, or the kind's icon); a place is a quiet grey
-/// dot. The tap target is the whole marker box, whatever the size of the
+/// the marker already carries, or the kind's icon); a place is a rounded
+/// square tile with its category's icon ([PlaceTile]). The tap target is the whole marker box, whatever the size of the
 /// graphic: 52 wide, and [publicationBoxHeight] high for a publication so the
 /// ears are inside it while the circle stays centred on the point.
 class MapMarkerVisual extends StatelessWidget {
@@ -74,7 +75,7 @@ class MapMarkerVisual extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget graphic;
     if (_isPlace(kind)) {
-      graphic = PlaceDot(
+      graphic = PlaceTile(
         key: const ValueKey('map-marker-graphic'),
         selected: selected,
         icon: mapVisualIcon(kind),
@@ -127,8 +128,8 @@ class MapMarkerVisual extends StatelessWidget {
 
 /// Several markers of one kind. Publications are an ink head with ears and a
 /// white Nunito count, with a status dot for lost pets and cats that need
-/// help; places are a larger grey dot with the count, so they stay behind the
-/// cats.
+/// help; places are a tile-shaped badge with the category's icon and the
+/// count ([PlaceClusterTile]), smaller than the ink heads.
 class MapClusterVisual extends StatelessWidget {
   const MapClusterVisual({
     super.key,
@@ -149,31 +150,10 @@ class MapClusterVisual extends StatelessWidget {
     final status = mapVisualStatus(kind);
     final Widget graphic;
     if (_isPlace(kind)) {
-      graphic = Container(
+      graphic = PlaceClusterTile(
         key: const ValueKey('map-cluster-graphic'),
-        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: ShapeDecoration(
-          color: colors.placeDot,
-          shape: const StadiumBorder(
-            side: BorderSide(color: Colors.white, width: 2),
-          ),
-        ),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Text(
-            '$count',
-            maxLines: 1,
-            textScaler: TextScaler.noScaling,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              height: 1,
-              color: AppPalette.ink,
-            ),
-          ),
-        ),
+        icon: mapVisualIcon(kind),
+        count: count,
       );
     } else {
       final rise = CatHeadGeometry.earRise(ClusterPin.defaultSize);
