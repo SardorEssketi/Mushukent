@@ -599,7 +599,7 @@ such table, `reports`, is not counted); migrating `likes` into it (risk to the h
 and the popular feed for no user benefit). Likes on the new targets do not count towards the
 profile's "likes received" or the Leaderboard, which stay cat-post metrics.
 
-## ADR-0032: Friends with requests, a private list and a public count
+## ADR-0033: Friends with requests, a private list and a public count
 
 Date: 2026-12-16. Status: accepted (owner decisions: the list is visible only to its owner; the
 count is visible to everyone).

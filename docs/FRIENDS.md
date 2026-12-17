@@ -1,6 +1,6 @@
 # Friends
 
-Status: implemented on branch `feat/friends` (migration `20261216_0043`, ADR-0032).
+Status: implemented on branch `feat/friends` (migration `20261216_0043`, ADR-0033).
 
 Two users become friends when one sends a friend request and the other accepts it. Friends see
 each other's new public posts and listings in the Feed's «Друзья» filter and, if they want, as
