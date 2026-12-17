@@ -128,6 +128,10 @@ class _MapScreenState extends ConsumerState<MapScreen>
   bool _forceNextDynamicRefresh = false;
   bool _requestingLocation = false;
   List<MapMarkerGroup>? _cachedPlaceGroups;
+
+  /// The selected-place layer's marker for each place key, built with
+  /// [_cachedPlaceGroups].
+  Map<String, Marker> _selectedPlaceMarkers = const {};
   List<PlaceSummary>? _cachedPlaceSource;
   String? _cachedPlaceFilter;
   AppStrings? _cachedPlaceStrings;
@@ -685,33 +689,51 @@ class _MapScreenState extends ConsumerState<MapScreen>
       return _cachedPlaceGroups!;
     }
     final byCategory = <String, List<MapMarkerSpec>>{};
+    final selectedMarkers = <String, Marker>{};
     for (final place in _places) {
       if (!_isPlaceCategoryVisible(layers, place.category)) continue;
       final key = 'place:${place.id}';
+      final point = LatLng(place.location.latitude, place.location.longitude);
+      final kind = _placeClusterKind(place.category);
+      final label = mapPlaceMarkerLabel(place.name, place.category, strings);
+      void onTap() => _selectMarker(
+          key,
+          point,
+          place: true,
+          (onSheetHeight) => _showPlaceSheet(
+                context,
+                place,
+                strings,
+                ref.read(mushukistanApiProvider),
+                onSheetHeight: onSheetHeight,
+              ));
       byCategory.putIfAbsent(place.category, () => []).add(MapMarkerSpec(
             id: place.id,
-            point: LatLng(place.location.latitude, place.location.longitude),
+            point: point,
+            // Selected, the place is drawn by the selected-place layer above
+            // every other pin; here it leaves an empty box that takes no taps
+            // and has no semantics, so the place is named and tapped once.
             child: ValueListenableBuilder<bool>(
               valueListenable: _markerSelection.listenableFor(key),
-              builder: (context, selected, _) => MapMarkerVisual(
-                kind: _placeClusterKind(place.category),
-                label: mapPlaceMarkerLabel(place.name, place.category, strings),
-                selected: selected,
-                onTap: () => _selectMarker(
-                    key,
-                    LatLng(place.location.latitude, place.location.longitude),
-                    place: true,
-                    (onSheetHeight) => _showPlaceSheet(
-                          context,
-                          place,
-                          strings,
-                          ref.read(mushukistanApiProvider),
-                          onSheetHeight: onSheetHeight,
-                        )),
-              ),
+              builder: (context, selected, _) => selected
+                  ? const SizedBox.shrink()
+                  : MapMarkerVisual(kind: kind, label: label, onTap: onTap),
             ),
           ));
+      selectedMarkers[key] = Marker(
+        key: ValueKey<String>('selected-marker:${kind.name}:${place.id}'),
+        point: point,
+        width: 52,
+        height: 52,
+        child: MapMarkerVisual(
+          kind: kind,
+          label: label,
+          selected: true,
+          onTap: onTap,
+        ),
+      );
     }
+    _selectedPlaceMarkers = selectedMarkers;
     _cachedPlaceSource = _places;
     _cachedPlaceFilter = filter;
     _cachedPlaceStrings = strings;
@@ -992,6 +1014,18 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 layerKey: 'place-marker-layer',
                 groups: placeGroups,
                 onClusterTap: _zoomIntoCluster,
+              ),
+              // The selected place above its neighbours and the cats: at most
+              // one marker, rebuilt only when the selection changes.
+              ValueListenableBuilder<String?>(
+                valueListenable: _markerSelection.selectedKey,
+                builder: (context, key, _) {
+                  final marker = _selectedPlaceMarkers[key];
+                  return MarkerLayer(
+                    key: const ValueKey('selected-place-marker-layer'),
+                    markers: [if (marker != null) marker],
+                  );
+                },
               ),
               const OsmAttribution(),
             ],

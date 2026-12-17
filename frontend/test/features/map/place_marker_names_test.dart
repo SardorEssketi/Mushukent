@@ -119,8 +119,10 @@ void main() {
     await _mount(tester, _spread);
     await tester.tap(find.byKey(const ValueKey('marker:veterinary:v1')));
     await tester.pumpAndSettle();
+    // The selected place is drawn by the selected-place layer, above its
+    // neighbours.
     final marker = tester.widget<MapMarkerVisual>(find.descendant(
-        of: find.byKey(const ValueKey('marker:veterinary:v1')),
+        of: find.byKey(const ValueKey('selected-marker:veterinary:v1')),
         matching: find.byType(MapMarkerVisual)));
     expect(marker.selected, isTrue);
     expect(marker.label, 'Elvet, veterinary clinic');

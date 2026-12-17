@@ -6,6 +6,11 @@ class MapMarkerSelection {
   final _selectedByKey = <String, ValueNotifier<bool>>{};
   Set<String> _retainedKeys = const {};
   String? _selectedKey;
+  final _selectedKeyNotifier = ValueNotifier<String?>(null);
+
+  /// The selected marker's key, for the one layer that draws the selected
+  /// place above its neighbours. Changes only on selection.
+  ValueListenable<String?> get selectedKey => _selectedKeyNotifier;
 
   ValueListenable<bool> listenableFor(String key) =>
       _selectedByKey.putIfAbsent(key, () => ValueNotifier(false));
@@ -18,12 +23,14 @@ class MapMarkerSelection {
     _selectedKey = key;
     if (previous != null) _selectedByKey[previous]?.value = false;
     _selectedByKey.putIfAbsent(key, () => ValueNotifier(false)).value = true;
+    _selectedKeyNotifier.value = key;
   }
 
   void clearIfSelected(String key) {
     if (_selectedKey != key) return;
     _selectedKey = null;
     _selectedByKey[key]?.value = false;
+    _selectedKeyNotifier.value = null;
     if (!_retainedKeys.contains(key)) _selectedByKey.remove(key)?.dispose();
   }
 
@@ -41,5 +48,6 @@ class MapMarkerSelection {
       notifier.dispose();
     }
     _selectedByKey.clear();
+    _selectedKeyNotifier.dispose();
   }
 }
