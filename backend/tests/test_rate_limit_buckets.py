@@ -72,6 +72,10 @@ ID = str(uuid4())
         "/api/v1/forum/topics",
         f"/api/v1/forum/topics/{ID}",
         f"/api/v1/forum/topics/{ID}/comments",
+        f"/api/v1/link-preview/posts/{ID}",
+        f"/api/v1/link-preview/lost-pets/{ID}",
+        f"/api/v1/link-preview/adoption-posts/{ID}",
+        f"/api/v1/link-preview/forum-topics/{ID}",
     ],
 )
 def test_read_only_public_gets_use_the_public_read_bucket(settings, path: str) -> None:

@@ -229,6 +229,18 @@ HTTPServer(("0.0.0.0", 8000), Handler).serve_forever()
             if path.startswith("/media/"):
                 assert "immutable" in headers["cache-control"]
             report["checks"].append({"path": path, "status": status, "method": method})
+        # Link previews (docs/LINK_PREVIEWS.md): a preview crawler reaches the backend's card with
+        # the same id and no query string; a person keeps getting the app.
+        for path, kind in [("/posts/test-post?src=share", "posts"), ("/lost-pets/test-lost", "lost-pets"),
+                           ("/adoption-posts/test-adoption/", "adoption-posts"),
+                           ("/forum/topics/test-topic?src=share", "forum-topics")]:
+            status, headers, data = request(path, extra={"User-Agent": "TelegramBot (like TwitterBot)"})
+            item = path.split("?")[0].rstrip("/").rsplit("/", 1)[1]
+            value = json.loads(data)
+            assert status == 200 and value["path"] == f"/api/v1/link-preview/{kind}/{item}", (path, value)
+            report["checks"].append({"path": path + " (TelegramBot)", "status": status,
+                                     "upstream": value["path"]})
+            check_file(path, flutter / "index.html", "no-store")
         status, headers, data = request("/api/v1/probe?pad=" + "x" * 2048,  # above gzip_min_length
                                         extra={"Accept-Encoding": "gzip"})
         assert status == 200 and "content-encoding" not in headers, ("API must stay uncompressed", headers)
