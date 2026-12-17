@@ -100,7 +100,7 @@ class RecordTests(unittest.TestCase):
             release.write_docs(plan, "a" * 64, rec, {})
             public = next((Path(tmp) / "docs" / "releases").glob("*.md")).read_text(encoding="utf-8")
             private = next((Path(tmp) / "release" / "plans").glob("*.private.md")).read_text(encoding="utf-8")
-        for secret in ("abec3ea78cd5", "/root/", "/opt/", "mushukistan-backups", "f" * 64):
+        for secret in ("abec3ea78cd5", "/root/", "/opt/", "mushukistan-backups", "f" * 64, "290"):
             self.assertNotIn(secret, public)
         self.assertIn("VERIFIED: API health", public)
         self.assertIn("20261202_0038 -> 20261208_0040", public)

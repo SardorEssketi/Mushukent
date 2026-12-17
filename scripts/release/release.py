@@ -585,7 +585,8 @@ def write_docs(plan: dict, pid: str, rec: dict, meta: dict) -> None:
            + (" (non-additive, approved explicitly)" if plan["non_additive"] else "") + " |",
            f"| .env | {len(plan['env_required'])} required names present (names only)"
            + ("; shared .env created (first release under the new process)" if plan["bootstrap"] else "") + " |",
-           f"| Backup | taken and verified before any change ({rec.get('backup', {}).get('entries', '?')} restore entries); copy on the operator machine |",
+           # the restore entry count stays in the private notes: the repository is public (no backup inventories)
+           "| Backup | taken and verified before any change; copy on the operator machine |",
            f"| Result | **{'VERIFIED' if ok else 'FAILED'}**: {rec['result']} |",
            f"| Rollback target | backend `{Path(rec['previous']['backend_dir']).name}`, Nginx `{Path(rec['previous']['nginx_dir']).name}` "
            "(`release.sh rollback`; never alembic downgrade) |", "",
