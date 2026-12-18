@@ -71,6 +71,13 @@ class NotificationStrings {
       'nearby': 'Lost pets nearby',
       'nearby_hint': 'Within 500 m of you',
       'pref_inactivity': 'Remind me if I haven’t visited for a while',
+      'pref_friend_posts': 'Friends’ posts',
+      'pref_friend_posts_hint': 'New posts and listings from your friends',
+      'friend_request': '{actor} sent you a friend request',
+      'friend_accepted': '{actor} accepted your friend request',
+      'friend_post_post': '{actor} shared a new post',
+      'friend_post_lost_pet': '{actor} posted a lost pet alert',
+      'friend_post_adoption_post': '{actor} posted a rehoming listing',
       'save_failed': 'Couldn’t save. Try again.',
       'nearby_permission_denied': 'Nearby alerts need location access.',
       'open_location_settings': 'Open location settings',
@@ -137,6 +144,13 @@ class NotificationStrings {
       'pref_followups_hint': 'О пропаже и пристройстве',
       'nearby_hint': 'В 500 м от вас',
       'pref_inactivity': 'Напомнить, если я долго не заходил',
+      'pref_friend_posts': 'Посты друзей',
+      'pref_friend_posts_hint': 'Новые посты и объявления ваших друзей',
+      'friend_request': '{actor}: заявка в друзья',
+      'friend_accepted': '{actor}: заявка в друзья принята',
+      'friend_post_post': '{actor}: новый пост',
+      'friend_post_lost_pet': '{actor}: объявление о пропаже',
+      'friend_post_adoption_post': '{actor}: объявление о пристройстве',
       'save_failed': 'Не удалось сохранить. Попробуйте ещё раз.',
       'nearby_permission_denied':
           'Для оповещений рядом нужен доступ к геолокации.',
@@ -204,6 +218,13 @@ class NotificationStrings {
       'pref_followups_hint': 'Yoʻqolgan va uy izlayotgan jonivorlar',
       'nearby_hint': 'Sizdan 500 m ichida',
       'pref_inactivity': 'Uzoq vaqt kirmasam, eslatish',
+      'pref_friend_posts': 'Doʻstlar postlari',
+      'pref_friend_posts_hint': 'Doʻstlaringizning yangi postlari va eʼlonlari',
+      'friend_request': '{actor} sizga doʻstlik soʻrovini yubordi',
+      'friend_accepted': '{actor} doʻstlik soʻrovingizni qabul qildi',
+      'friend_post_post': '{actor} yangi post joyladi',
+      'friend_post_lost_pet': '{actor} yoʻqolgan jonivor haqida eʼlon joyladi',
+      'friend_post_adoption_post': '{actor} uy izlash eʼlonini joyladi',
       'save_failed': 'Saqlab boʻlmadi. Qayta urinib koʻring.',
       'nearby_permission_denied':
           'Yaqin atrofdagi ogohlantirishlar uchun joylashuvga ruxsat kerak.',
@@ -234,6 +255,15 @@ class NotificationStrings {
     final actor = entry.actorName?.trim().isNotEmpty == true
         ? entry.actorName!
         : get('deleted_actor');
+    // Friends (docs/FRIENDS.md): the name and what happened, no title.
+    if (entry.kind == 'friend_request' || entry.kind == 'friend_accepted') {
+      return get(entry.kind).replaceAll('{actor}', actor);
+    }
+    if (entry.kind == 'friend_post') {
+      final key = 'friend_post_${entry.targetKind}';
+      return (_copy['en']!.containsKey(key) ? get(key) : get('friend_post_post'))
+          .replaceAll('{actor}', actor);
+    }
     // UX-02: with the target's name the row says where («… : ответ в теме «…»»).
     // Every template carries the name itself as {actor}, so each language
     // decides where the name stands and nothing is glued on in code.

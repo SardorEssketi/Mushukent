@@ -23,6 +23,8 @@ class PreferencePatch(BaseModel):
     nearby_consent: bool | None = None
     expected_user_id: UUID | None = None
     inactivity_enabled: bool | None = None
+    # Notices (in-app and push) when a friend publishes a post or listing (docs/FRIENDS.md).
+    friend_posts_enabled: bool | None = None
     alert_location: AlertPoint | None = None
 
     @model_validator(mode="after")
@@ -41,6 +43,7 @@ class PreferenceResponse(BaseModel):
     push_followups: bool
     nearby_enabled: bool
     inactivity_enabled: bool
+    friend_posts_enabled: bool
     alert_location: AlertPoint | None
     push_available: bool
 

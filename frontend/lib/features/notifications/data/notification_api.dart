@@ -180,6 +180,7 @@ class NotificationPreferences {
     required this.nearbyEnabled,
     required this.inactivityEnabled,
     required this.pushAvailable,
+    this.friendPostsEnabled = true,
     this.alertLocation,
   });
 
@@ -189,11 +190,14 @@ class NotificationPreferences {
   final bool nearbyEnabled;
   final bool inactivityEnabled;
   final bool pushAvailable;
+
+  /// New posts and listings from friends, in the app and as push.
+  final bool friendPostsEnabled;
   final AlertPoint? alertLocation;
 
   /// The same preferences with one category switch (`push_comments`,
-  /// `push_replies`, `push_followups`, `inactivity_enabled`, `nearby_enabled`)
-  /// set to [value].
+  /// `push_replies`, `push_followups`, `inactivity_enabled`, `nearby_enabled`,
+  /// `friend_posts_enabled`) set to [value].
   NotificationPreferences withSwitch(String field, bool value) =>
       NotificationPreferences(
         pushComments: field == 'push_comments' ? value : pushComments,
@@ -203,6 +207,8 @@ class NotificationPreferences {
         inactivityEnabled:
             field == 'inactivity_enabled' ? value : inactivityEnabled,
         pushAvailable: pushAvailable,
+        friendPostsEnabled:
+            field == 'friend_posts_enabled' ? value : friendPostsEnabled,
         alertLocation: alertLocation,
       );
 
@@ -212,6 +218,7 @@ class NotificationPreferences {
         'push_followups' => pushFollowups,
         'inactivity_enabled' => inactivityEnabled,
         'nearby_enabled' => nearbyEnabled,
+        'friend_posts_enabled' => friendPostsEnabled,
         _ => throw ArgumentError.value(field, 'field'),
       };
 
@@ -224,6 +231,8 @@ class NotificationPreferences {
       nearbyEnabled: map['nearby_enabled'] as bool,
       inactivityEnabled: map['inactivity_enabled'] as bool,
       pushAvailable: map['push_available'] as bool,
+      // Absent on servers from before friends.
+      friendPostsEnabled: map['friend_posts_enabled'] as bool? ?? true,
       alertLocation: map['alert_location'] == null
           ? null
           : AlertPoint.fromJson(map['alert_location']),

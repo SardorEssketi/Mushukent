@@ -38,6 +38,8 @@ class UserProfile(BaseModel):
     observation_count: int = 0
     total_likes_received: int = 0
     comment_count: int = 0
+    # Active friends (suspended and deleted accounts are not counted), docs/FRIENDS.md.
+    friend_count: int = 0
     is_moderator: bool = False
     legal_acceptance_required: bool = False
     current_terms_version: str | None = None
@@ -59,6 +61,11 @@ class UserPublic(BaseModel):
     # True when the authenticated viewer has blocked this user; always False for anonymous
     # viewers. Lets the client offer "Unblock" instead of "Block".
     is_blocked_by_viewer: bool = False
+    # Public to everyone, anonymous viewers included (owner decision): active friends only.
+    friend_count: int = 0
+    # The signed-in viewer's relation to this user (none, request_sent, request_received,
+    # friends); omitted for anonymous viewers and on the viewer's own profile.
+    friendship_status: str | None = None
 
 
 class BlockedUser(BaseModel):

@@ -950,6 +950,7 @@ class AppStrings {
             _RussianStrings() => 'За этот период популярных постов нет.',
             _ => 'No popular posts for this period.',
           },
+        'friends' => friendsFeedEmpty,
         _ => emptyFeedMessage,
       };
 
@@ -4582,6 +4583,11 @@ class AppStrings {
             _RussianStrings() => 'Войдите, чтобы заблокировать пользователя',
             _ => 'Sign in to block this user',
           },
+        AuthGateReason.friend => switch (this) {
+            _UzbekStrings() => 'Doʻst qoʻshish uchun tizimga kiring',
+            _RussianStrings() => 'Войдите, чтобы добавить в друзья',
+            _ => 'Sign in to add a friend',
+          },
       };
 
   String get signInRequiredMessage {
@@ -4727,6 +4733,158 @@ class AppStrings {
         _UzbekStrings() => 'Lentaga oʻtish',
         _RussianStrings() => 'Открыть ленту',
         _ => 'Open the Feed',
+      };
+
+  // ---------------------------------------------------------------- Friends
+  // docs/FRIENDS.md. Russian per docs/RU_STYLE_GUIDE.md.
+
+  String get friends => switch (this) {
+        _UzbekStrings() => 'Doʻstlar',
+        _RussianStrings() => 'Друзья',
+        _ => 'Friends',
+      };
+
+  /// "5 friends"; Russian "1 друг / 2 друга / 5 друзей"; Uzbek "5 ta doʻst".
+  String friendCount(int count) => switch (this) {
+        _UzbekStrings() => '$count ta doʻst',
+        _RussianStrings() =>
+          '$count ${_russianPlural(count, 'друг', 'друга', 'друзей')}',
+        _ => '$count ${count == 1 ? 'friend' : 'friends'}',
+      };
+
+  String get addFriend => switch (this) {
+        _UzbekStrings() => 'Doʻst qoʻshish',
+        _RussianStrings() => 'Добавить в друзья',
+        _ => 'Add friend',
+      };
+
+  String get friendRequestSent => switch (this) {
+        _UzbekStrings() => 'Soʻrov yuborildi',
+        _RussianStrings() => 'Заявка отправлена',
+        _ => 'Request sent',
+      };
+
+  String get acceptFriendRequest => switch (this) {
+        _UzbekStrings() => 'Soʻrovni qabul qilish',
+        _RussianStrings() => 'Принять заявку',
+        _ => 'Accept request',
+      };
+
+  String get declineFriendRequest => switch (this) {
+        _UzbekStrings() => 'Rad etish',
+        _RussianStrings() => 'Отклонить',
+        _ => 'Decline',
+      };
+
+  /// The profile button when you are friends.
+  String get inFriends => switch (this) {
+        _UzbekStrings() => 'Doʻstingiz',
+        _RussianStrings() => 'В друзьях',
+        _ => 'Friends',
+      };
+
+  String get cancelFriendRequestTitle => switch (this) {
+        _UzbekStrings() => 'Soʻrovni bekor qilasizmi?',
+        _RussianStrings() => 'Отменить заявку?',
+        _ => 'Withdraw your friend request?',
+      };
+
+  String get cancelFriendRequestConfirm => switch (this) {
+        _UzbekStrings() => 'Bekor qilish',
+        _RussianStrings() => 'Отменить заявку',
+        _ => 'Withdraw',
+      };
+
+  /// Dismisses a confirmation without changing anything.
+  String get keepAsIs => switch (this) {
+        _UzbekStrings() => 'Qoldirish',
+        _RussianStrings() => 'Оставить',
+        _ => 'Keep',
+      };
+
+  String get removeFriendTitle => switch (this) {
+        _UzbekStrings() => 'Doʻstlardan olib tashlaysizmi?',
+        _RussianStrings() => 'Удалить из друзей?',
+        _ => 'Remove from friends?',
+      };
+
+  String get removeFriendMessage => switch (this) {
+        _UzbekStrings() => 'Bu haqda unga xabar bermaymiz.',
+        _RussianStrings() => 'Мы не сообщим об этом.',
+        _ => 'We will not tell them.',
+      };
+
+  String get removeFriend => switch (this) {
+        _UzbekStrings() => 'Olib tashlash',
+        _RussianStrings() => 'Удалить',
+        _ => 'Remove',
+      };
+
+  String get nowFriends => switch (this) {
+        _UzbekStrings() => 'Endi siz doʻstsiz',
+        _RussianStrings() => 'Теперь вы друзья',
+        _ => 'You are now friends',
+      };
+
+  String get friendRequestDeclined => switch (this) {
+        _UzbekStrings() => 'Soʻrov rad etildi',
+        _RussianStrings() => 'Заявка отклонена',
+        _ => 'Request declined',
+      };
+
+  String get friendRemoved => switch (this) {
+        _UzbekStrings() => 'Doʻstlardan olib tashlandi',
+        _RussianStrings() => 'Вы больше не друзья',
+        _ => 'Removed from friends',
+      };
+
+  String get couldNotUpdateFriendship => switch (this) {
+        _UzbekStrings() => 'Saqlab boʻlmadi. Qayta urinib koʻring.',
+        _RussianStrings() => 'Не удалось сохранить. Попробуйте ещё раз.',
+        _ => 'Could not save. Try again.',
+      };
+
+  String get friendRequestLimit => switch (this) {
+        _UzbekStrings() =>
+          'Siz juda koʻp soʻrov yubordingiz. Keyinroq urinib koʻring.',
+        _RussianStrings() => 'Вы отправили много заявок. Попробуйте позже.',
+        _ => 'You have sent a lot of friend requests. Try again later.',
+      };
+
+  String get friendRequestsTitle => switch (this) {
+        _UzbekStrings() => 'Doʻstlik soʻrovlari',
+        _RussianStrings() => 'Заявки в друзья',
+        _ => 'Friend requests',
+      };
+
+  String get yourFriends => switch (this) {
+        _UzbekStrings() => 'Doʻstlaringiz',
+        _RussianStrings() => 'Ваши друзья',
+        _ => 'Your friends',
+      };
+
+  String get friendsEmpty => switch (this) {
+        _UzbekStrings() =>
+          'Hozircha doʻstlar yoʻq. Doʻstni uning profilida qoʻshish mumkin.',
+        _RussianStrings() =>
+          'Пока нет друзей. Добавить в друзья можно в профиле пользователя.',
+        _ => 'No friends yet. You can add a friend from their profile.',
+      };
+
+  String get loadMoreFriends => switch (this) {
+        _UzbekStrings() => 'Yana doʻstlarni yuklash',
+        _RussianStrings() => 'Загрузить ещё',
+        _ => 'Load more friends',
+      };
+
+  /// The Friends feed with nothing to show.
+  String get friendsFeedEmpty => switch (this) {
+        _UzbekStrings() =>
+          'Bu yerda doʻstlaringizning postlari va eʼlonlari chiqadi. Doʻstni uning profilida qoʻshish mumkin.',
+        _RussianStrings() =>
+          'Здесь появятся посты и объявления ваших друзей. Добавить в друзья можно в профиле пользователя.',
+        _ =>
+          'Posts and listings from your friends will appear here. You can add a friend from their profile.',
       };
 
   static AppStrings forLanguage(AppLanguage language) {

@@ -11,12 +11,15 @@ import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
+import '../../application/friends.dart';
 import '../widgets/profile_avatar_actions.dart';
 import '../widgets/profile_components.dart';
 import '../widgets/profile_publications.dart';
 
 final profileMeProvider =
     FutureProvider.autoDispose<UserProfileData>((ref) async {
+  // The own friend count changes with every friend action.
+  ref.watch(friendshipRevisionProvider);
   return ref.watch(mushukistanApiProvider).getMe();
 });
 
@@ -66,6 +69,8 @@ class ProfileScreen extends ConsumerWidget {
             : () => handleProfileAvatarTap(context, ref,
                 avatarUrl: profile.avatarUrl),
         avatarBusy: ref.watch(profileAvatarBusyProvider),
+        friendCount: profile?.friendCount,
+        onFriendsTap: () => context.push('/profile/friends'),
       );
       // The visible label is short; assistive technology hears the full name.
       Widget buttonLabel(String text, String fullName) => FittedBox(
@@ -120,6 +125,12 @@ class ProfileScreen extends ConsumerWidget {
             icon: Icons.dynamic_feed_outlined,
             title: strings.yourActivities,
             onTap: () => context.push('/profile/activity'),
+          ),
+          ProfileActionRow(
+            key: const ValueKey('profile-friends-row'),
+            icon: Icons.people_outline,
+            title: strings.friends,
+            onTap: () => context.push('/profile/friends'),
           ),
           ProfileActionRow(
             icon: Icons.menu_book_outlined,

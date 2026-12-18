@@ -305,7 +305,8 @@ Feature: Users
       "comment_count": 17,
       "preferred_language": "en",
       "allow_public_activity_view": true,
-      "is_moderator": false
+      "is_moderator": false,
+      "friend_count": 4
     }
   }
 - Errors: 401 UNAUTHORIZED
@@ -318,8 +319,10 @@ Feature: Users
 - Path param: user_id (UUID)
 - Response model: UserPublic
   Example:
-{"success":true, "data": {"id":"uuid","name":"Sardor","avatar_url":"...","bio":"Cat lover","registered_at":"...","observation_count":12,"total_likes_received":45,"comment_count":17,"allow_public_activity_view":true}}
+{"success":true, "data": {"id":"uuid","name":"Sardor","avatar_url":"...","bio":"Cat lover","registered_at":"...","observation_count":12,"total_likes_received":45,"comment_count":17,"allow_public_activity_view":true,"friend_count":4,"friendship_status":"none"}}
 - Public bio and aggregate likes received are included; private email, phone, Telegram, language, and account fields are excluded.
+- `friend_count` (public, for everyone including anonymous viewers): the user's friends whose accounts are active (not deleted or suspended). The list of friends itself is never public.
+- `friendship_status`: the signed-in viewer's relation to this user, `none|request_sent|request_received|friends`. Omitted for anonymous viewers and on the viewer's own profile. See docs/FRIENDS.md.
 - Errors: 404 USER_NOT_FOUND
 - Sorting/Filtering: none
 - Rate limit: standard
@@ -431,6 +434,43 @@ Owner contact details (lost-pet and adoption posts): owner_phone_number and owne
 - Response: { items: [{ id, name, avatar_url, blocked_at }], limit }
 - Notes: GET /api/v1/users/{user_id} also returns is_blocked_by_viewer (false for anonymous viewers).
 - Blocking semantics for feed, comments, likes, contact and notifications are defined in docs/BLOCKING.md.
+
+Friends (docs/FRIENDS.md)
+- All endpoints need a Bearer token. Sending and accepting need an active, unsuspended target that neither user has blocked; otherwise 404 USER_NOT_FOUND. Withdrawing, declining and removing only change existing rows. Sending, accepting or declining for yourself is 422 VALIDATION_ERROR.
+- Mutations return `FriendshipState` `{status, friend_count}`: the viewer's new relation to the other user and that user's public friend count.
+
+9) POST /api/v1/users/{user_id}/friend-request
+- Purpose: Send a friend request. Idempotent: a pending request or an existing friendship returns the current state again. If the other user already asked you, this accepts their request instead.
+- Response: 200 FriendshipState (`request_sent`, or `friends` when it accepted theirs)
+- Errors: 401, 404 USER_NOT_FOUND, 422 VALIDATION_ERROR (yourself), 429 FRIEND_REQUEST_RATE_LIMITED with `Retry-After` (seconds)
+- Limits (per sender, counted over sent requests of any later status): FRIEND_REQUEST_LIMIT_PER_HOUR (default 20), FRIEND_REQUEST_LIMIT_PER_DAY (default 50) and FRIEND_REQUEST_LIMIT_PER_RECIPIENT_WEEK (default 3 requests to the same person in 7 days). An accepting call is never limited.
+- Effect: the recipient gets a `friend_request` notification (in the app and as push).
+
+10) DELETE /api/v1/users/{user_id}/friend-request
+- Purpose: Withdraw your pending request. Idempotent. The recipient's `friend_request` notification is removed with it.
+- Response: 204
+
+11) POST /api/v1/users/{user_id}/friend-request/accept
+- Purpose: Accept the request this user sent you. The sender gets a `friend_accepted` notification.
+- Response: 200 FriendshipState (`friends`)
+- Errors: 401, 404 USER_NOT_FOUND, 404 FRIEND_REQUEST_NOT_FOUND, 422 VALIDATION_ERROR
+
+12) POST /api/v1/users/{user_id}/friend-request/decline
+- Purpose: Decline the request this user sent you. Silent: the sender is not notified; their profile view of you shows `none` again, and a new request from them counts against the per-recipient weekly limit.
+- Response: 200 FriendshipState (`none`)
+- Errors: 401, 404 FRIEND_REQUEST_NOT_FOUND, 422 VALIDATION_ERROR
+
+13) DELETE /api/v1/users/{user_id}/friend
+- Purpose: End a friendship. Idempotent; the other user is not notified.
+- Response: 204
+
+14) GET /api/v1/users/me/friends?limit=50&cursor=...
+- Purpose: The current user's friends, newest friendship first. Only the user can see this list; no endpoint returns another user's friends.
+- Response: { items: [{ id, name, avatar_url, friends_since }], next_cursor, limit } (limit 1-100, default 50; opaque keyset cursor, 422 VALIDATION_ERROR when invalid). Suspended, deleted and blocked users are left out.
+
+15) GET /api/v1/users/me/friend-requests?direction=incoming|outgoing&limit=50&cursor=...
+- Purpose: Pending requests sent to the current user (`incoming`, default) or by them (`outgoing`), newest first.
+- Response: { items: [{ id, name, avatar_url, requested_at }], next_cursor, limit }; `id` is the other person. Suspended, deleted and blocked users are left out.
 
 Feature: Cats
 -------------
@@ -674,7 +714,7 @@ Feature: Feed
 - Auth: optional
 - Query params:
   - cursor, limit
-  - filter: recent|popular|nearby|adoption (default recent)
+  - filter: recent|popular|nearby|adoption|friends (default recent). `friends` needs a Bearer token (401 UNAUTHORIZED without one) and returns public posts, lost-pet and adoption listings by the viewer's friends, newest first, with the same blocking and suspension rules as `recent`.
   - popular_period: all|day|month (used only with filter=popular; default all)
   - lat, lon, radius_meters (required if filter=nearby)
 - Sorting options:
@@ -1477,16 +1517,18 @@ Common error response examples
 
 Notification API (authenticated)
 --------------------------------
-- `GET /api/v1/notifications?limit=20&cursor=...`: newest-first keyset page. Items contain `id`, structured `kind` (`comment`, `reply`, `nearby_lost_pet`, `publication_removed`), nullable actor name, `target_kind` (`post`, `lost_pet`, `adoption_post`, `forum_topic`), `target_id`, nullable `comment_id`, `created_at`, and nullable `read_at`. A `publication_removed` item also has nullable `removal_reason` (the
+- `GET /api/v1/notifications?limit=20&cursor=...`: newest-first keyset page. Items contain `id`, structured `kind` (`comment`, `reply`, `nearby_lost_pet`, `publication_removed`, `friend_request`, `friend_accepted`, `friend_post`), nullable actor name, `target_kind` (`post`, `lost_pet`, `adoption_post`, `forum_topic`, `user`), `target_id`, nullable `comment_id`, `created_at`, and nullable `read_at`. A `publication_removed` item also has nullable `removal_reason` (the
 moderator's category, see Moderation; null for other kinds). Every item has nullable `target_title`:
 the topic's title, the pet's name or the cat's name while the target exists (a removal notice names
 the owner's own removed item), and nullable `snippet`: the first 120 characters of the comment or
 reply ("…" when cut) while it and its publication exist (UX-02; computed when read, no migration).
 The cursor is opaque. Deleted actors display generically; unavailable targets remain in history.
+`friend_request` and `friend_accepted` point at the other person (`target_kind` `user`, `target_id` = actor);
+`friend_post` points at a friend's new public post, lost-pet or adoption listing.
 - `GET /api/v1/notifications/unread-count`: `{count}` for the current user.
 - `POST /api/v1/notifications/{id}/read`: mark one of the caller's items read; 404 for another user's or missing item.
 - `POST /api/v1/notifications/read-all`: mark unread items read, returning `{marked}`. Opening the inbox itself does not change read state.
-- `GET/PATCH /api/v1/notifications/preferences`: owner-only status: categories `push_comments`, `push_replies`, `push_followups` and `inactivity_enabled` (all true for a new user; each can be switched with PATCH and the choice is kept), `nearby_enabled`, private `alert_location`, and `push_available`. Every nearby enable/location upload must include `nearby_enabled=true`, `nearby_consent=true` (explicit disclosure acknowledgement), and an authorized `alert_location` pair. Without consent, enabling returns 422 `NEARBY_CONSENT_REQUIRED`; without a point, 422 `ALERT_LOCATION_REQUIRED`. `nearby_enabled=false` or `nearby_consent=false` removes the stored point. Nearby consent is never inferred from category normalization or OS permission. Automatic location writes/clears also send `expected_user_id`; a mismatch with the authenticated account returns 409 `SESSION_CHANGED` before any preference/location write, guarding account switches during token acquisition. These fields are never included in public profiles. Rollout compatibility: older installed clients may still submit the exact explicit save-point pair (`nearby_enabled=true` plus `alert_location`) without either new field. This retains their existing disclosure/owner-action contract. Bare enabling, point-only writes, explicit refusal, and modern automatic writes missing `nearby_consent=true` remain rejected; OS permission never implies consent.
+- `GET/PATCH /api/v1/notifications/preferences`: owner-only status: categories `push_comments`, `push_replies`, `push_followups`, `inactivity_enabled` and `friend_posts_enabled` (all true for a new user; each can be switched with PATCH and the choice is kept; `friend_posts_enabled=false` stops `friend_post` notices both in the app and as push), `nearby_enabled`, private `alert_location`, and `push_available`. Every nearby enable/location upload must include `nearby_enabled=true`, `nearby_consent=true` (explicit disclosure acknowledgement), and an authorized `alert_location` pair. Without consent, enabling returns 422 `NEARBY_CONSENT_REQUIRED`; without a point, 422 `ALERT_LOCATION_REQUIRED`. `nearby_enabled=false` or `nearby_consent=false` removes the stored point. Nearby consent is never inferred from category normalization or OS permission. Automatic location writes/clears also send `expected_user_id`; a mismatch with the authenticated account returns 409 `SESSION_CHANGED` before any preference/location write, guarding account switches during token acquisition. These fields are never included in public profiles. Rollout compatibility: older installed clients may still submit the exact explicit save-point pair (`nearby_enabled=true` plus `alert_location`) without either new field. This retains their existing disclosure/owner-action contract. Bare enabling, point-only writes, explicit refusal, and modern automatic writes missing `nearby_consent=true` remain rejected; OS permission never implies consent.
 - `POST /api/v1/notifications/activity`: coarse authenticated launch/resume signal; the server limits writes to once per 15 minutes. 204.
 - `POST /api/v1/notifications/devices` and `POST /api/v1/notifications/devices/unregister`: body `{platform:"android",token:"..."}`. Registration may also include `previous_token` to replace an older token belonging to the same authenticated user atomically. These endpoints require the current user. Registration returns 503 until private FCM configuration is provisioned. Tokens are encrypted at rest, hashed for uniqueness, and never returned by public APIs.
 
@@ -1514,3 +1556,4 @@ Change log
 - 2026-12-14: Map photo pins: `GET /cats` items carry `preview_thumb_url`; `GET /lost-pets/map` items carry `thumb_url`.
 - 2026-12-16: Likes on lost-pet posts, adoption posts, Forum topics and comments (Forum replies included): `POST`/`DELETE /lost-pets/{id}/likes`, `/adoption-posts/{id}/likes`, `/forum/topics/{id}/likes`, `/comments/{id}/likes`; `like_count` and `is_liked_by_me` on those objects; `post_liked` gains `like_target`, new `comment_liked {comment_target}`.
 - 2026-12-16: Link previews (ADR-0034): `GET /link-preview/{posts|lost-pets|adoption-posts|forum-topics}/{id}` returns an Open Graph HTML page for messenger crawlers (nginx routes them there); public-read bucket.
+- 2026-12-16: Friends (docs/FRIENDS.md): friend request, accept, decline, cancel and remove endpoints; `GET /users/me/friends` and `/users/me/friend-requests`; `friend_count` on own and public profiles, `friendship_status` on public profiles; feed `filter=friends`; notification kinds `friend_request`, `friend_accepted`, `friend_post`, target kind `user` and preference `friend_posts_enabled`.

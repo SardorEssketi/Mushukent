@@ -61,6 +61,8 @@ class FeedService:
         *,
         current_user: AuthUser | None = None,
     ) -> GenericListResponse[FeedListItem]:
+        if query.filter_by == FeedFilter.FRIENDS and current_user is None:
+            raise api_error(401, "UNAUTHORIZED", "Missing or invalid Authorization header.")
         with self.db_session_manager.session_scope() as session:
             if query.filter_by == FeedFilter.ADOPTION:
                 adoption_repository = self.adoption_post_repository_factory(session)
@@ -86,7 +88,7 @@ class FeedService:
             repository = self.repository_factory(session)
             viewer_user_id = current_user.id if current_user is not None else None
             viewer_is_moderator = bool(current_user is not None and current_user.is_moderator)
-            if query.filter_by in {FeedFilter.RECENT, FeedFilter.NEARBY}:
+            if query.filter_by in {FeedFilter.RECENT, FeedFilter.NEARBY, FeedFilter.FRIENDS}:
                 try:
                     cursor = self._decode_mixed_cursor(query.cursor, query=query)
                     key_page = repository.list_mixed_feed_keys(

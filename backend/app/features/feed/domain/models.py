@@ -13,6 +13,8 @@ class FeedFilter(StrEnum):
     INJURED = "injured"
     NEEDS_HELP = "needs_help"
     ADOPTION = "adoption"
+    # Posts, lost-pet and adoption posts of the viewer's friends, newest first (sign-in only).
+    FRIENDS = "friends"
 
 
 class FeedPopularPeriod(StrEnum):

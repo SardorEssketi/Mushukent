@@ -5,6 +5,7 @@ import '../../comments/presentation/screens/comments_screen.dart';
 import '../../forum/presentation/screens/forum_topic_detail_screen.dart';
 import '../../lost_pets/presentation/screens/lost_pet_detail_screen.dart';
 import '../../posts/presentation/screens/post_detail_screen.dart';
+import '../../profile/presentation/screens/public_profile_screen.dart';
 import '../data/notification_api.dart';
 
 /// A push was tapped for the page that is already on screen: reload that page's publication and
@@ -24,6 +25,9 @@ void refreshNotificationTarget(WidgetRef ref, Uri target) {
       case 'adoption-posts':
         ref.invalidate(adoptionPostDetailProvider(id));
         ref.invalidate(adoptionPostCommentsProvider(id));
+      case 'users':
+        // A friend request or acceptance for the profile on screen.
+        ref.invalidate(publicProfileProvider(id));
     }
   } else if (segments.length == 3 &&
       segments[0] == 'forum' &&

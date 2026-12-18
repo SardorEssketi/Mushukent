@@ -11,6 +11,8 @@ import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_surface.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../application/blocking.dart';
+import '../../application/friends.dart';
+import '../widgets/friend_action_button.dart';
 import '../widgets/profile_components.dart';
 import '../widgets/profile_publications.dart';
 import 'user_activity_screen.dart';
@@ -33,6 +35,7 @@ final publicProfileProvider =
     FutureProvider.autoDispose.family<PublicProfileBundle, String>(
   (ref, userId) async {
     ref.watch(postMutationRevisionProvider);
+    ref.watch(friendshipRevisionProvider);
     // The signed-in viewer gets their own block state with the profile.
     ref.watch(
       authControllerProvider.select((state) => state.isAuthenticated),
@@ -66,6 +69,19 @@ class PublicProfileScreen extends ConsumerStatefulWidget {
 class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   bool _isBlocking = false;
   bool? _blockedOverride;
+
+  /// The friend state after a tap, before the profile is loaded again: shown
+  /// at once and rolled back if the server refuses. It belongs to one loaded
+  /// profile; a newer load replaces it.
+  UserPublicData? _friendStateFor;
+  FriendshipStatus? _friendStatus;
+  int _friendCount = 0;
+  bool _friendBusy = false;
+
+  ({FriendshipStatus? status, int count}) _friendView(UserPublicData profile) =>
+      identical(_friendStateFor, profile)
+          ? (status: _friendStatus, count: _friendCount)
+          : (status: profile.friendshipStatus, count: profile.friendCount);
 
   @override
   Widget build(BuildContext context) {
@@ -128,23 +144,70 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                 _ => false,
               };
           final activityAvailable = listable && !refused;
+          final friend = _friendView(profile);
+          final viewerId = ref.watch(currentUserProvider)?.id;
+          final signedIn = ref.watch(
+            authControllerProvider.select((state) => state.isAuthenticated),
+          );
+          // No button on the own profile or for a blocked user; a guest gets
+          // the add button, which asks them to sign in.
+          final friendButton = viewerId == profile.id || blocked
+              ? null
+              : !signedIn
+                  ? FriendActionButton(
+                      status: FriendshipStatus.none,
+                      strings: strings,
+                      busy: false,
+                      onAdd: () => requestAuthentication(context,
+                          reason: AuthGateReason.friend),
+                      onCancelRequest: () {},
+                      onAccept: () {},
+                      onDecline: () {},
+                      onRemove: () {},
+                    )
+                  : friend.status == null
+                      ? null
+                      : FriendActionButton(
+                          status: friend.status!,
+                          strings: strings,
+                          busy: _friendBusy,
+                          onAdd: () => _sendFriendRequest(profile, strings),
+                          onCancelRequest: () =>
+                              _cancelFriendRequest(profile, strings),
+                          onAccept: () => _acceptFriendRequest(profile, strings),
+                          onDecline: () =>
+                              _declineFriendRequest(profile, strings),
+                          onRemove: () => _removeFriend(profile, strings),
+                        );
+          final summaryCard = ProfileSummaryCard(
+            name: profile.name ?? strings.unnamedUser,
+            strings: strings,
+            avatarUrl: profile.avatarUrl,
+            bio: profile.bio,
+            observationCount: profile.observationCount,
+            likesReceived: profile.totalLikesReceived,
+            commentCount: profile.commentCount,
+            onObservationsTap: activityAvailable
+                ? () => context.push('/users/${profile.id}/observations')
+                : null,
+            onCommentsTap: activityAvailable
+                ? () => context.push('/users/${profile.id}/comments')
+                : null,
+            friendCount: friend.count,
+          );
           // The same oat board as the own profile, without stickers.
           final summary = ProfileHeaderBoard(
-            child: ProfileSummaryCard(
-              name: profile.name ?? strings.unnamedUser,
-              strings: strings,
-              avatarUrl: profile.avatarUrl,
-              bio: profile.bio,
-              observationCount: profile.observationCount,
-              likesReceived: profile.totalLikesReceived,
-              commentCount: profile.commentCount,
-              onObservationsTap: activityAvailable
-                  ? () => context.push('/users/${profile.id}/observations')
-                  : null,
-              onCommentsTap: activityAvailable
-                  ? () => context.push('/users/${profile.id}/comments')
-                  : null,
-            ),
+            child: friendButton == null
+                ? summaryCard
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      summaryCard,
+                      const SizedBox(height: AppSpacing.md),
+                      friendButton,
+                    ],
+                  ),
           );
           Widget notice(IconData icon, String text, {Widget? action}) =>
               AppCard(
@@ -263,6 +326,149 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _sendFriendRequest(
+    UserPublicData profile,
+    AppStrings strings,
+  ) =>
+      _changeFriendship(
+        profile,
+        strings,
+        optimistic: FriendshipStatus.requestSent,
+        countChange: 0,
+        call: (api) => api.sendFriendRequest(profile.id),
+      );
+
+  Future<void> _cancelFriendRequest(
+    UserPublicData profile,
+    AppStrings strings,
+  ) async {
+    final confirmed = await confirmFriendChange(
+      context,
+      title: strings.cancelFriendRequestTitle,
+      confirmLabel: strings.cancelFriendRequestConfirm,
+      keepLabel: strings.keepAsIs,
+    );
+    if (!confirmed || !mounted) return;
+    await _changeFriendship(
+      profile,
+      strings,
+      optimistic: FriendshipStatus.none,
+      countChange: 0,
+      call: (api) async {
+        await api.cancelFriendRequest(profile.id);
+        return null;
+      },
+    );
+  }
+
+  Future<void> _acceptFriendRequest(
+    UserPublicData profile,
+    AppStrings strings,
+  ) =>
+      _changeFriendship(
+        profile,
+        strings,
+        optimistic: FriendshipStatus.friends,
+        countChange: 1,
+        call: (api) => api.acceptFriendRequest(profile.id),
+      );
+
+  Future<void> _declineFriendRequest(
+    UserPublicData profile,
+    AppStrings strings,
+  ) =>
+      _changeFriendship(
+        profile,
+        strings,
+        optimistic: FriendshipStatus.none,
+        countChange: 0,
+        call: (api) => api.declineFriendRequest(profile.id),
+        done: strings.friendRequestDeclined,
+      );
+
+  Future<void> _removeFriend(UserPublicData profile, AppStrings strings) async {
+    final confirmed = await confirmFriendChange(
+      context,
+      title: strings.removeFriendTitle,
+      message: strings.removeFriendMessage,
+      confirmLabel: strings.removeFriend,
+      keepLabel: strings.keepAsIs,
+    );
+    if (!confirmed || !mounted) return;
+    await _changeFriendship(
+      profile,
+      strings,
+      optimistic: FriendshipStatus.none,
+      countChange: -1,
+      call: (api) async {
+        await api.removeFriend(profile.id);
+        return null;
+      },
+      done: strings.friendRemoved,
+    );
+  }
+
+  /// Shows [optimistic] at once, then the server's answer; a refusal puts
+  /// the previous state back and says why.
+  Future<void> _changeFriendship(
+    UserPublicData profile,
+    AppStrings strings, {
+    required FriendshipStatus optimistic,
+    required int countChange,
+    required Future<FriendshipStateData?> Function(MushukistanApi api) call,
+    String? done,
+  }) async {
+    if (_friendBusy) return;
+    final before = _friendView(profile);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _friendBusy = true;
+      _friendStateFor = profile;
+      _friendStatus = optimistic;
+      _friendCount = (before.count + countChange).clamp(0, 1 << 31);
+    });
+    try {
+      final result = await call(ref.read(mushukistanApiProvider));
+      if (!mounted) return;
+      if (result != null) {
+        setState(() {
+          _friendStatus = result.status;
+          _friendCount = result.friendCount;
+        });
+      }
+      final becameFriends = before.status != FriendshipStatus.friends &&
+          result?.status == FriendshipStatus.friends;
+      refreshAfterFriendChange(ref);
+      final message = becameFriends ? strings.nowFriends : done;
+      if (message != null) {
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _friendStatus = before.status;
+        _friendCount = before.count;
+      });
+      if (error is MushukistanApiException &&
+          error.code == 'USER_NOT_FOUND') {
+        // Gone or blocked meanwhile: load the page again.
+        ref.invalidate(publicProfileProvider(widget.userId));
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            error is MushukistanApiException &&
+                    error.code == 'FRIEND_REQUEST_RATE_LIMITED'
+                ? strings.friendRequestLimit
+                : strings.couldNotUpdateFriendship,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _friendBusy = false);
+    }
   }
 
   Future<void> _toggleBlock(

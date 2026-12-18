@@ -198,6 +198,7 @@ class PostsService:
                 detail = post_repository.get_by_id(created.id, viewer_user_id=user.id)
                 if detail is None:
                     raise RuntimeError("Created post could not be loaded.")
+                self._notify_friends_if_public(session, detail, was_public=False)
                 if publication_context:
                     publication_context.complete(session)
                 return to_post_response(detail)
@@ -464,6 +465,10 @@ class PostsService:
                 )
                 if audited is None:
                     raise RuntimeError("Updated post could not be loaded after audit write.")
+                # A private post made public reaches the author's friends now (FRIENDS.md).
+                self._notify_friends_if_public(
+                    session, audited, was_public=self._can_view_post(current, None)
+                )
                 return to_post_response(audited)
         except CommitOutcomeUnknownError as exc:
             raise api_error(
@@ -751,6 +756,22 @@ class PostsService:
                 self.media_storage_service.delete_object(key)
             except Exception:  # pragma: no cover - best-effort cleanup
                 logger.warning("post_upload_cleanup_failed", key=key)
+
+    def _notify_friends_if_public(
+        self, session, post: PostDetailRecord, *, was_public: bool
+    ) -> None:
+        """Friend post notices for a post that has just become visible to everyone (created
+        public, or made public by an edit). Same transaction as the post (docs/FRIENDS.md)."""
+        if (
+            self.notification_repository_factory is None
+            or post.user_id is None
+            or was_public
+            or not self._can_view_post(post, None)
+        ):
+            return
+        self.notification_repository_factory(session).create_friend_post_events(
+            author_id=post.user_id, target_kind="post", target_id=post.id
+        )
 
     @staticmethod
     def _can_view_post(post: PostDetailRecord, current_user: AuthUser | None) -> bool:

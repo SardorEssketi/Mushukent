@@ -127,6 +127,17 @@ class Settings(BaseSettings):
     forum_topic_create_limit_per_hour: int = Field(
         default=5, ge=1, alias="FORUM_TOPIC_CREATE_LIMIT_PER_HOUR"
     )
+    # Friend requests one account may send per rolling hour and day, and to one person per
+    # rolling 7 days (docs/FRIENDS.md). Cancelled and declined requests count too.
+    friend_request_limit_per_hour: int = Field(
+        default=20, ge=1, alias="FRIEND_REQUEST_LIMIT_PER_HOUR"
+    )
+    friend_request_limit_per_day: int = Field(
+        default=50, ge=1, alias="FRIEND_REQUEST_LIMIT_PER_DAY"
+    )
+    friend_request_limit_per_recipient_week: int = Field(
+        default=3, ge=1, alias="FRIEND_REQUEST_LIMIT_PER_RECIPIENT_WEEK"
+    )
 
     rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
     rate_limit_auth_per_minute: int = Field(default=10, alias="RATE_LIMIT_AUTH_PER_MINUTE")

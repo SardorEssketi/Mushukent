@@ -49,6 +49,7 @@ class NotificationService:
             push_followups=preference.push_followups,
             nearby_enabled=preference.nearby_enabled,
             inactivity_enabled=preference.inactivity_enabled,
+            friend_posts_enabled=preference.friend_posts_enabled,
             alert_location=(
                 AlertPoint(latitude=location[0], longitude=location[1]) if location else None
             ),
@@ -97,7 +98,13 @@ class NotificationService:
                 session.flush()
             # Category switches of the notification settings page. Released clients before
             # 2026-11-25 never sent them (docs/PRD.md, notification preferences).
-            for field in ("push_comments", "push_replies", "push_followups", "inactivity_enabled"):
+            for field in (
+                "push_comments",
+                "push_replies",
+                "push_followups",
+                "inactivity_enabled",
+                "friend_posts_enabled",
+            ):
                 if field in patch.model_fields_set:
                     setattr(preference, field, bool(getattr(patch, field)))
             if "nearby_enabled" in patch.model_fields_set:

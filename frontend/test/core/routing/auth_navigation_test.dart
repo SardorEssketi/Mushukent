@@ -51,6 +51,7 @@ void main() {
         AuthGateReason.newTopic: 'Войдите, чтобы создать тему',
         AuthGateReason.contact: 'Войдите, чтобы увидеть контакт',
         AuthGateReason.block: 'Войдите, чтобы заблокировать пользователя',
+        AuthGateReason.friend: 'Войдите, чтобы добавить в друзья',
       },
     );
     expect(ru.signInRequiredFor(null), ru.signInRequiredMessage);
