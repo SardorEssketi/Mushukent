@@ -38,6 +38,7 @@ from tests.test_blocking import (
     make_user,
     notification_items,
 )
+from tests.test_likes_all_targets import LIKE_MODEL, like, make_comment, make_topic, stored
 from tests.test_posts import FakeObjectStorage, _jpeg_bytes, _with_photo
 
 # --------------------------------------------------------------------------- fixtures
@@ -511,6 +512,31 @@ def test_block_removes_friendship_and_requests_both_ways(client, runtime):
     assert profile(client, bob, alice)["friendship_status"] == "none"
 
 
+def test_block_by_the_recipient_cancels_requests_in_both_directions(client, runtime):
+    """The person who received a request blocks its sender, and a sender blocks the person
+    they asked: either way no pending request is left and nobody is left as a friend."""
+    alice, bob, carol = (make_user(runtime, n) for n in ("Alice", "Bob", "Carol"))
+    assert send(client, alice, bob).status_code == 200  # Bob received it
+    assert send(client, carol, alice).status_code == 200  # Alice received it
+    assert send(client, alice, carol).status_code == 200  # crossing: becomes a friendship
+    assert profile(client, alice, carol)["friendship_status"] == "friends"
+    assert send(client, bob, carol).status_code == 200
+
+    assert client.post(f"{API}/users/{alice.id}/block", headers=bob.h).status_code == 204
+    assert client.post(f"{API}/users/{carol.id}/block", headers=alice.h).status_code == 204
+    assert list_ids(client, bob, "/users/me/friend-requests") == []
+    assert list_ids(client, alice, "/users/me/friend-requests", direction="outgoing") == []
+    assert list_ids(client, alice, "/users/me/friends") == []
+    assert profile(client, alice, None)["friend_count"] == 0
+    with runtime.manager.session_scope() as session:
+        pending = session.execute(
+            select(schema.FriendRequest.sender_id, schema.FriendRequest.recipient_id).where(
+                schema.FriendRequest.status == "pending"
+            )
+        ).all()
+    assert pending == [(bob.id, carol.id)]  # not part of either block
+
+
 def test_account_deletion_removes_friendships_requests_and_friend_notices(client, runtime):
     alice, bob, carol, dave = (make_user(runtime, n) for n in ("Alice", "Bob", "Carol", "Dave"))
     befriend(client, alice, bob)
@@ -545,42 +571,120 @@ def test_account_deletion_removes_friendships_requests_and_friend_notices(client
     assert profile(client, bob, None)["friend_count"] == 1
 
 
+def _like_every_target(client: TestClient, runtime, liker: Person, owner: Person) -> dict:
+    """``liker`` likes one of ``owner``'s cat posts, lost-pet and adoption posts, Forum topics
+    and comments. Returns {target: id}, where "post" is the cat post."""
+    targets = {
+        "post": make_post(runtime, owner),
+        "lost_pet": make_lost_pet(runtime, owner),
+        "adoption_post": make_adoption(runtime, owner),
+        "forum_topic": make_topic(runtime, owner),
+    }
+    targets["comment"] = make_comment(runtime, owner, "forum_topic", targets["forum_topic"])
+    response = client.post(f"{API}/posts/{targets['post']}/likes", headers=liker.h)
+    assert response.status_code == 200, response.text
+    for target in LIKE_MODEL:
+        response = like(client, target, targets[target], liker)
+        assert response.status_code == 200, response.text
+    return targets
+
+
+def _like_rows_of(runtime, user_id: UUID) -> int:
+    with runtime.manager.session_scope() as session:
+        return sum(
+            session.scalar(select(func.count()).select_from(model).where(model.user_id == user_id))
+            for model in (schema.Like, *(m for m, _, _ in LIKE_MODEL.values()))
+        )
+
+
+def _friend_rows_of(runtime, user_id: UUID) -> tuple[int, int]:
+    """(friendships, friend requests) that involve the user."""
+    with runtime.manager.session_scope() as session:
+        friendships = session.scalar(
+            select(func.count())
+            .select_from(schema.Friendship)
+            .where(
+                (schema.Friendship.user_low_id == user_id)
+                | (schema.Friendship.user_high_id == user_id)
+            )
+        )
+        requests = session.scalar(
+            select(func.count())
+            .select_from(schema.FriendRequest)
+            .where(
+                (schema.FriendRequest.sender_id == user_id)
+                | (schema.FriendRequest.recipient_id == user_id)
+            )
+        )
+        return int(friendships), int(requests)
+
+
+def _stored_post_likes(runtime, post_id: UUID) -> tuple[int, int]:
+    with runtime.manager.session_scope() as session:
+        count = session.scalar(select(schema.Post.like_count).where(schema.Post.id == post_id))
+        rows = session.scalar(
+            select(func.count()).select_from(schema.Like).where(schema.Like.post_id == post_id)
+        )
+        return int(count), int(rows)
+
+
 def test_account_deletion_removes_likes_and_friendships_together(client, runtime):
-    """Likes (ADR-0032) and friends (ADR-0033) both clean up in delete_me: one account with
-    both is fully removed, and the other person's counts drop."""
-    alice, bob = make_user(runtime, "Alice"), make_user(runtime, "Bob")
+    """Likes (ADR-0032) and friends (ADR-0033) both clean up in delete_me: the account's likes
+    on every target, its friendships and its friend requests in both directions go, and the
+    other people's counts drop."""
+    alice, bob, carol, dave = (make_user(runtime, n) for n in ("Alice", "Bob", "Carol", "Dave"))
     befriend(client, alice, bob)
-    post_id = str(make_post(runtime, bob))
-    lost_id = str(make_lost_pet(runtime, bob))
-    assert client.post(f"{API}/posts/{post_id}/likes", headers=alice.h).status_code == 200
-    assert client.post(f"{API}/lost-pets/{lost_id}/likes", headers=alice.h).status_code == 200
+    assert send(client, alice, carol).status_code == 200
+    assert send(client, dave, alice).status_code == 200
+    targets = _like_every_target(client, runtime, alice, bob)
+    assert _like_rows_of(runtime, alice.id) == 5
 
     assert client.delete(f"{API}/users/me", headers=alice.h).status_code == 204
 
-    with runtime.manager.session_scope() as session:
-        assert session.get(schema.Post, UUID(post_id)).like_count == 0
-        assert session.get(schema.LostPet, UUID(lost_id)).like_count == 0
-        for like_model in (schema.Like, schema.LostPetLike):
-            assert (
-                session.scalar(
-                    select(func.count())
-                    .select_from(like_model)
-                    .where(like_model.user_id == alice.id)
-                )
-                == 0
-            )
-        assert (
-            session.scalar(
-                select(func.count())
-                .select_from(schema.Friendship)
-                .where(
-                    (schema.Friendship.user_low_id == alice.id)
-                    | (schema.Friendship.user_high_id == alice.id)
-                )
-            )
-            == 0
-        )
+    assert _like_rows_of(runtime, alice.id) == 0
+    assert _friend_rows_of(runtime, alice.id) == (0, 0)
+    assert _stored_post_likes(runtime, targets["post"]) == (0, 0)
+    for target in LIKE_MODEL:
+        assert stored(runtime, target, targets[target]) == (0, 0), target
     assert profile(client, bob, None)["friend_count"] == 0
+    assert list_ids(client, carol, "/users/me/friend-requests") == []
+
+
+def test_concurrent_deletion_of_friends_who_liked_each_other(client, runtime):
+    """Two friends who liked each other's publications and comments delete their accounts at
+    the same time: both deletions succeed (no deadlock) and every stored like count is exact."""
+    witness = make_user(runtime, "Witness")
+    for round_index in range(3):
+        first = make_user(runtime, f"A{round_index}")
+        second = make_user(runtime, f"B{round_index}")
+        befriend(client, first, second)
+        assert send(client, first, witness).status_code == 200
+        assert send(client, witness, second).status_code == 200
+        targets = [
+            _like_every_target(client, runtime, second, first),
+            _like_every_target(client, runtime, first, second),
+        ]
+        for owned in targets:  # a like that must survive on the other side's targets
+            for target in LIKE_MODEL:
+                assert like(client, target, owned[target], witness).status_code == 200
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(
+                pool.map(
+                    lambda person: client.delete(f"{API}/users/me", headers=person.h).status_code,
+                    (first, second),
+                )
+            )
+        assert results == [204, 204]
+        for person in (first, second):
+            assert _like_rows_of(runtime, person.id) == 0
+            assert _friend_rows_of(runtime, person.id) == (0, 0)
+        for owned in targets:
+            assert _stored_post_likes(runtime, owned["post"]) == (0, 0)
+            for target in LIKE_MODEL:
+                assert stored(runtime, target, owned[target]) == (1, 1), target
+        assert list_ids(client, witness, "/users/me/friend-requests") == []
+    assert _like_rows_of(runtime, witness.id) == 3 * 2 * len(LIKE_MODEL)
 
 
 # ---------------------------------------------------------------------------- the feed
