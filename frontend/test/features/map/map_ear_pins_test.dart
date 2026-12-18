@@ -212,20 +212,20 @@ void main() {
     }
   });
 
-  testWidgets('a place stays a grey dot with a white ring', (tester) async {
+  testWidgets('a place is a tile in the place colour with a white ring',
+      (tester) async {
     for (final theme in [AppTheme.light, AppTheme.dark]) {
-      await tester.pumpWidget(_app(const PlaceDot(), theme: theme));
+      await tester.pumpWidget(
+          _app(const PlaceTile(icon: Icons.storefront), theme: theme));
       // The theme animates from the previous one.
       await tester.pumpAndSettle();
       final decoration = tester
           .widget<Container>(find.descendant(
-              of: find.byType(PlaceDot), matching: find.byType(Container)))
+              of: find.byType(PlaceTile), matching: find.byType(Container)))
           .decoration! as BoxDecoration;
-      expect(
-          decoration.color,
-          theme.brightness == Brightness.dark
-              ? AppColors.dark.placeDot
-              : AppColors.light.placeDot);
+      final colors =
+          theme.brightness == Brightness.dark ? AppColors.dark : AppColors.light;
+      expect(decoration.color, colors.place);
       expect((decoration.border! as Border).top.color, Colors.white);
     }
   });

@@ -165,6 +165,7 @@ class MapLayerPill extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.dotColor,
+    this.squareDot = false,
     this.icon,
   });
 
@@ -174,6 +175,10 @@ class MapLayerPill extends StatelessWidget {
   final bool selected;
   final ValueChanged<bool> onChanged;
   final Color? dotColor;
+
+  /// The dot as a small place tile (a rounded square with a white ring), the
+  /// legend of the place markers.
+  final bool squareDot;
   final IconData? icon;
 
   /// The border of a selected light pill (#F3C3AA on apricot).
@@ -233,12 +238,19 @@ class MapLayerPill extends StatelessWidget {
                     const SizedBox(width: 7),
                   ] else if (dotColor != null) ...[
                     Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: dotColor,
-                        shape: BoxShape.circle,
-                      ),
+                      width: squareDot ? 12 : 9,
+                      height: squareDot ? 12 : 9,
+                      decoration: squareDot
+                          ? BoxDecoration(
+                              color: dotColor,
+                              borderRadius: BorderRadius.circular(3.5),
+                              border:
+                                  Border.all(color: Colors.white, width: 1.5),
+                            )
+                          : BoxDecoration(
+                              color: dotColor,
+                              shape: BoxShape.circle,
+                            ),
                     ),
                     const SizedBox(width: 7),
                   ],

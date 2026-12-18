@@ -15,7 +15,7 @@ import '../../../../core/location/location_service.dart';
 import '../../../../core/network/mushukistan_api.dart';
 import '../../../../core/theme/app_design_tokens.dart';
 import '../../../../core/validation/phone_numbers.dart';
-import '../../../../core/widgets/app_components.dart' show PhotoPin;
+import '../../../../core/widgets/app_components.dart' show PhotoPin, PlaceTile;
 import '../../../../core/widgets/marker_detail_actions.dart';
 import '../../../../core/widgets/osm_attribution.dart';
 import '../../../posts/application/post_view_recorder.dart';
@@ -41,10 +41,11 @@ enum _MapLayer {
   observations(Icons.pets_outlined, null),
   needsHelp(Icons.warning_amber_outlined, null),
   lostPets(Icons.search_outlined, null),
-  vets(Icons.local_hospital_outlined, 'veterinary'),
-  vetPharmacies(Icons.local_pharmacy_outlined, 'veterinary_pharmacy'),
-  shops(Icons.storefront_outlined, 'pet_shop'),
-  shelters(Icons.home_work_outlined, 'shelter');
+  // Places: the marker's own icons (see [mapVisualIcon]).
+  vets(Icons.medical_services, 'veterinary'),
+  vetPharmacies(Icons.local_pharmacy, 'veterinary_pharmacy'),
+  shops(Icons.storefront, 'pet_shop'),
+  shelters(Icons.home, 'shelter');
 
   const _MapLayer(this.icon, this.placeCategory);
 
@@ -72,9 +73,6 @@ const _layerPillsFade = 24.0;
 
 /// How far the top scrim fades out below the layer pills.
 const _topScrimFade = 20.0;
-
-/// Half of the selected place dot.
-const _selectedPlaceDotRadius = 14.0;
 
 /// Height of a bottom sheet's drag handle (Material 3).
 const _sheetDragHandleHeight = 48.0;
@@ -130,6 +128,10 @@ class _MapScreenState extends ConsumerState<MapScreen>
   bool _forceNextDynamicRefresh = false;
   bool _requestingLocation = false;
   List<MapMarkerGroup>? _cachedPlaceGroups;
+
+  /// The selected-place layer's marker for each place key, built with
+  /// [_cachedPlaceGroups].
+  Map<String, Marker> _selectedPlaceMarkers = const {};
   List<PlaceSummary>? _cachedPlaceSource;
   String? _cachedPlaceFilter;
   AppStrings? _cachedPlaceStrings;
@@ -461,11 +463,16 @@ class _MapScreenState extends ConsumerState<MapScreen>
                         for (final layer in group.$2)
                           FilterChip(
                             key: ValueKey('layer:${layer.name}'),
-                            avatar: Icon(layer.icon,
-                                size: 18,
-                                color: selected.contains(layer)
-                                    ? colors.onPrimary
-                                    : colors.onSurface),
+                            // Places show the marker's tile, so the sheet
+                            // is also the map's legend.
+                            avatar: layer.placeCategory != null
+                                ? PlaceTile(
+                                    icon: layer.icon, size: 18, ring: 0)
+                                : Icon(layer.icon,
+                                    size: 18,
+                                    color: selected.contains(layer)
+                                        ? colors.onPrimary
+                                        : colors.onSurface),
                             label: Text(_layerLabel(layer, strings)),
                             selected: selected.contains(layer),
                             onSelected: (value) {
@@ -640,10 +647,8 @@ class _MapScreenState extends ConsumerState<MapScreen>
     const gap = AppSpacing.md;
     // How far the selected graphic reaches from its point: a photo pin stands on the point
     // with its stem, a place is a dot around it.
-    final above = place
-        ? _selectedPlaceDotRadius
-        : PhotoPin.selectedReach;
-    final below = place ? _selectedPlaceDotRadius : 0.0;
+    final above = place ? PlaceTile.selectedReach : PhotoPin.selectedReach;
+    final below = place ? PlaceTile.selectedReach : 0.0;
     final side = math.min(PhotoPin.selectedSize / 2 + gap, size.width / 2);
     final top = MediaQuery.paddingOf(context).top +
         AppSpacing.md +
@@ -684,33 +689,51 @@ class _MapScreenState extends ConsumerState<MapScreen>
       return _cachedPlaceGroups!;
     }
     final byCategory = <String, List<MapMarkerSpec>>{};
+    final selectedMarkers = <String, Marker>{};
     for (final place in _places) {
       if (!_isPlaceCategoryVisible(layers, place.category)) continue;
       final key = 'place:${place.id}';
+      final point = LatLng(place.location.latitude, place.location.longitude);
+      final kind = _placeClusterKind(place.category);
+      final label = mapPlaceMarkerLabel(place.name, place.category, strings);
+      void onTap() => _selectMarker(
+          key,
+          point,
+          place: true,
+          (onSheetHeight) => _showPlaceSheet(
+                context,
+                place,
+                strings,
+                ref.read(mushukistanApiProvider),
+                onSheetHeight: onSheetHeight,
+              ));
       byCategory.putIfAbsent(place.category, () => []).add(MapMarkerSpec(
             id: place.id,
-            point: LatLng(place.location.latitude, place.location.longitude),
+            point: point,
+            // Selected, the place is drawn by the selected-place layer above
+            // every other pin; here it leaves an empty box that takes no taps
+            // and has no semantics, so the place is named and tapped once.
             child: ValueListenableBuilder<bool>(
               valueListenable: _markerSelection.listenableFor(key),
-              builder: (context, selected, _) => MapMarkerVisual(
-                kind: _placeClusterKind(place.category),
-                label: mapPlaceMarkerLabel(place.name, place.category, strings),
-                selected: selected,
-                onTap: () => _selectMarker(
-                    key,
-                    LatLng(place.location.latitude, place.location.longitude),
-                    place: true,
-                    (onSheetHeight) => _showPlaceSheet(
-                          context,
-                          place,
-                          strings,
-                          ref.read(mushukistanApiProvider),
-                          onSheetHeight: onSheetHeight,
-                        )),
-              ),
+              builder: (context, selected, _) => selected
+                  ? const SizedBox.shrink()
+                  : MapMarkerVisual(kind: kind, label: label, onTap: onTap),
             ),
           ));
+      selectedMarkers[key] = Marker(
+        key: ValueKey<String>('selected-marker:${kind.name}:${place.id}'),
+        point: point,
+        width: 52,
+        height: 52,
+        child: MapMarkerVisual(
+          kind: kind,
+          label: label,
+          selected: true,
+          onTap: onTap,
+        ),
+      );
     }
+    _selectedPlaceMarkers = selectedMarkers;
     _cachedPlaceSource = _places;
     _cachedPlaceFilter = filter;
     _cachedPlaceStrings = strings;
@@ -992,6 +1015,18 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 groups: placeGroups,
                 onClusterTap: _zoomIntoCluster,
               ),
+              // The selected place above its neighbours and the cats: at most
+              // one marker, rebuilt only when the selection changes.
+              ValueListenableBuilder<String?>(
+                valueListenable: _markerSelection.selectedKey,
+                builder: (context, key, _) {
+                  final marker = _selectedPlaceMarkers[key];
+                  return MarkerLayer(
+                    key: const ValueKey('selected-place-marker-layer'),
+                    markers: [if (marker != null) marker],
+                  );
+                },
+              ),
               const OsmAttribution(),
             ],
           ),
@@ -1060,7 +1095,8 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             label: strings.mapPlaces,
                             selected: selectedLayers
                                 .any((layer) => layer.placeCategory != null),
-                            dotColor: AppColors.of(context).placeDot,
+                            dotColor: AppColors.of(context).place,
+                            squareDot: true,
                             onChanged: (value) {
                               final places = _MapLayer.values
                                   .where((layer) => layer.placeCategory != null)
@@ -1707,7 +1743,7 @@ Color? _layerDotColor(_MapLayer layer, BuildContext context) {
     _MapLayer.needsHelp => colors.help.solid,
     _MapLayer.lostPets => colors.lost.solid,
     _MapLayer.observations => null,
-    _ => colors.placeDot,
+    _ => colors.place,
   };
 }
 
@@ -1722,11 +1758,10 @@ class _PlaceBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kind = _placeClusterKind(category);
-    final colors = Theme.of(context).colorScheme;
-    return CircleAvatar(
-      backgroundColor: colors.surfaceContainer,
-      child: Icon(mapVisualIcon(kind), color: colors.onSurface),
+    // The marker's tile, so the sheet reads as that marker's card.
+    return PlaceTile(
+      icon: mapVisualIcon(_placeClusterKind(category)),
+      size: 40,
     );
   }
 }

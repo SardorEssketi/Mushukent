@@ -60,8 +60,15 @@ class AppPalette {
   static const homeTint = Color(0xFFE8F7F0);
   static const homeText = Color(0xFF067647);
 
-  /// Places on the map (vets, shops, pharmacies): quiet grey dots.
-  static const placeDot = Color(0xFF9A8B7C);
+  /// Places on the map (vets, pharmacies, shops, shelters): one blue for the
+  /// whole layer, a hue no status, accent or cluster uses. White icon on it
+  /// 6.8:1; on light tiles 6.2:1 (land) and 4.4:1 (parks).
+  static const place = Color(0xFF2B59A6);
+
+  /// [place] in the dark theme, where the tiles are dimmed to a mid grey:
+  /// white icon 8.4:1, 3.7:1 on dimmed land (2.7:1 on dimmed parks, where the
+  /// white ring carries the edge at 3.1:1).
+  static const placeDark = Color(0xFF244C8F);
 }
 
 /// One status colour set. [solid] is a fill (badge, pin ring, icon tile) with
@@ -111,7 +118,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.lost,
     required this.help,
     required this.home,
-    required this.placeDot,
+    required this.place,
+    required this.onPlace,
     required this.photoScrim,
     required this.onPhotoScrim,
     required this.floatingShadow,
@@ -140,7 +148,12 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Looking for a home, and found.
   final StatusTone home;
 
-  final Color placeDot;
+  /// Place markers on the map (vets, pharmacies, shops, shelters) and the
+  /// legend that names them: a filled tile with a white ring.
+  final Color place;
+
+  /// The icon and count on [place].
+  final Color onPlace;
 
   /// Dark chip over a photo (photo counter) and its text.
   final Color photoScrim;
@@ -193,7 +206,8 @@ class AppColors extends ThemeExtension<AppColors> {
       tint: AppPalette.homeTint,
       onTint: AppPalette.homeText,
     ),
-    placeDot: AppPalette.placeDot,
+    place: AppPalette.place,
+    onPlace: Colors.white,
     photoScrim: Color(0xB8221A14),
     onPhotoScrim: Colors.white,
     floatingShadow: [
@@ -232,7 +246,8 @@ class AppColors extends ThemeExtension<AppColors> {
       tint: Color(0xFF10261D),
       onTint: Color(0xFF5FD3A6),
     ),
-    placeDot: Color(0xFF8C7E71),
+    place: AppPalette.placeDark,
+    onPlace: Colors.white,
     photoScrim: Color(0xB8221A14),
     onPhotoScrim: Colors.white,
     floatingShadow: [
@@ -262,7 +277,8 @@ class AppColors extends ThemeExtension<AppColors> {
       lost: StatusTone.lerp(lost, other.lost, t),
       help: StatusTone.lerp(help, other.help, t),
       home: StatusTone.lerp(home, other.home, t),
-      placeDot: Color.lerp(placeDot, other.placeDot, t)!,
+      place: Color.lerp(place, other.place, t)!,
+      onPlace: Color.lerp(onPlace, other.onPlace, t)!,
       photoScrim: Color.lerp(photoScrim, other.photoScrim, t)!,
       onPhotoScrim: Color.lerp(onPhotoScrim, other.onPhotoScrim, t)!,
       floatingShadow: t < 0.5 ? floatingShadow : other.floatingShadow,

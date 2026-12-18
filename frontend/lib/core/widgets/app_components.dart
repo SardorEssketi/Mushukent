@@ -402,31 +402,117 @@ class ClusterPin extends StatelessWidget {
   }
 }
 
-/// A place on the map (vet, shop, pharmacy): a quiet grey dot, so places do
-/// not drown the cats. The tap target is supplied by the marker around it.
-class PlaceDot extends StatelessWidget {
-  const PlaceDot({super.key, this.selected = false, this.icon});
+/// A place on the map (vet, pharmacy, shop, shelter): a rounded-square tile
+/// in the place colour with a white ring and the category's white icon. The
+/// square sets places apart from the round cat pins; the size (28 against the
+/// cats' 44) keeps the cats first. A selected tile grows to 40 with an ink
+/// outer ring. The tap target is supplied by the marker around it. Plain
+/// fills, the drop and the ring are unblurred, so a tile never needs a
+/// separate layer to paint.
+class PlaceTile extends StatelessWidget {
+  const PlaceTile({
+    super.key,
+    this.icon,
+    this.selected = false,
+    this.size,
+    this.ring = ringWidth,
+  });
 
+  static const defaultSize = 28.0;
+  static const selectedSize = 40.0;
+
+  /// The white ring, and the ink ring outside it on a selected tile.
+  static const ringWidth = 2.0;
+
+  /// How far a selected tile reaches from its point: half the tile and the
+  /// ink ring.
+  static const selectedReach = selectedSize / 2 + ringWidth;
+
+  /// The category's icon; none on the legend dot of the Places pill.
+  final IconData? icon;
   final bool selected;
 
-  /// Shown inside the enlarged dot of the selected place.
-  final IconData? icon;
+  /// Overrides the tile size (legends: the Places pill, the layer sheet and
+  /// the place sheet).
+  final double? size;
+
+  /// The white ring. Zero drops the ring and the drop (a legend inside a
+  /// chip, which has its own edge).
+  final double ring;
+
+  /// A crisp 1.5 px drop, as under the ear pins; no blur.
+  static const _drop = [
+    BoxShadow(color: Color(0x40000000), offset: Offset(0, 1.5)),
+  ];
+  static const _selectedRing = [
+    BoxShadow(color: AppPalette.ink, spreadRadius: ringWidth),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final diameter = selected ? 28.0 : 12.0;
+    final side = size ?? (selected ? selectedSize : defaultSize);
     return Container(
-      width: diameter,
-      height: diameter,
+      width: side,
+      height: side,
       decoration: BoxDecoration(
-        color: selected ? AppPalette.ink : colors.placeDot,
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2),
+        color: colors.place,
+        borderRadius: BorderRadius.circular(side * 0.3),
+        border: ring > 0 ? Border.all(color: Colors.white, width: ring) : null,
+        boxShadow: selected ? _selectedRing : (ring > 0 ? _drop : null),
       ),
-      child: selected && icon != null
-          ? Icon(icon, size: 16, color: Colors.white)
-          : null,
+      child: icon == null
+          ? null
+          : Icon(
+              icon,
+              size: (side - 2 * ring) * 0.65,
+              color: colors.onPlace,
+            ),
+    );
+  }
+}
+
+/// Several places of one category: a tile-shaped badge in the place colour
+/// with the category's icon and the count in Nunito.
+class PlaceClusterTile extends StatelessWidget {
+  const PlaceClusterTile({super.key, required this.icon, required this.count});
+
+  static const height = 30.0;
+
+  final IconData icon;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Container(
+      height: height,
+      padding: const EdgeInsets.only(left: 5, right: 8),
+      decoration: BoxDecoration(
+        color: colors.place,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: Colors.white, width: PlaceTile.ringWidth),
+        boxShadow: PlaceTile._drop,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: colors.onPlace),
+          const SizedBox(width: 3),
+          Text(
+            '$count',
+            maxLines: 1,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontFamily: AppTheme.displayFamily,
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+              height: 1,
+              color: colors.onPlace,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
